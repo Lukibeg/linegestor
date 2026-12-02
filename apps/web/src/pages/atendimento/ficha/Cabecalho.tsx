@@ -8,7 +8,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Bot, CalendarClock, Check, Copy, Handshake, History, Kanban, Layers, List, MessageSquare, Monitor, Pencil, Plug, Rocket, RotateCcw } from 'lucide-react';
-import { DICA_TIPO_ETAPA, NOME_ORIGEM, campoLigado, reaisInteiros, type Origem } from '@gestor/shared';
+import { DICA_TIPO_ETAPA, NOME_ORIGEM, campoLigado, mensalidadeNaTela, reais, reaisInteiros, type Origem } from '@gestor/shared';
 import { api } from '../../../api/index.js';
 import { Chip, Spinner, useToast, type TomChip } from '../../../components/ui/index.js';
 import { paraALista } from '../../../lib/voltar.js';
@@ -65,7 +65,18 @@ export function Cabecalho({ emJanela = false }: { emJanela?: boolean }) {
         {vendas ? (
           <>
             <ChipResultado r={f.resultado} motivo={f.motivoPerda} />
-            {f.valor !== null && <Chip tone="neutral" className="tnum font-semibold" title="A mensalidade da negociação (o que conta no relatório e na meta)">{reaisInteiros(f.valor)}/mês</Chip>}
+            {/* a mensalidade que conta (2.4.12): com o desconto sem prazo das Condições especiais, em amarelo, com a cheia riscada */}
+            {f.valor !== null && (() => {
+              const m = mensalidadeNaTela(f.valor, f.condicoes);
+              return m.comDesconto ? (
+                <span id="ficha-mensalidade" data-com-desconto="">
+                  <Chip tone="amarelo" className="tnum font-semibold"
+                    title={`A mensalidade que conta, com o desconto sem prazo das Condições especiais: ${reais(m.cheia)} − ${reais(m.desconto)} = ${reais(m.valor)} por mês`}>
+                    {reaisInteiros(m.valor ?? 0)}/mês <s className="font-normal opacity-70">{reaisInteiros(m.cheia ?? 0)}</s>
+                  </Chip>
+                </span>
+              ) : <Chip tone="neutral" className="tnum font-semibold" title="A mensalidade da negociação (o que conta no quadro e no relatório)">{reaisInteiros(f.valor)}/mês</Chip>;
+            })()}
           </>
         ) : (!painel || campoLigado(painel.ajustes, 'prioridade')) && <ChipPrioridade p={f.prioridade} />}
         {f.tipoChamado === 'problema' && <Chip tone="rosa" title="Problema: junta os incidentes de várias empresas"><Layers size={12} /> Problema</Chip>}

@@ -160,8 +160,9 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------- abrir e mexer ----------
 
-  // 2.4.11: com as imagens do relato e da descrição (até 10, que a tela reduz antes): o pedido pode passar do padrão de 30 MB
-  app.post('/chamados', { ...trabalhar, bodyLimit: 45 * 1024 * 1024, schema: { tags, summary: 'Abrir um chamado (nasce na entrada do painel, com o número seguinte da sigla); com as imagens do relato e da descrição', body: ChamadoCriarSchema } },
+  // 2.4.11: com os anexos do relato e da descrição (até 10 e, de uma vez, até 30 MB na tela; desde o 2.4.12, também os arquivos): o
+  // pedido pode passar do padrão de 30 MB
+  app.post('/chamados', { ...trabalhar, bodyLimit: 45 * 1024 * 1024, schema: { tags, summary: 'Abrir um chamado (nasce na entrada do painel, com o número seguinte da sigla); com os anexos do relato e da descrição', body: ChamadoCriarSchema } },
     async (req, reply) => {
       const r = await svc.criarChamado(app, ator(req), req.body);
       await app.audit(req, {
@@ -240,14 +241,15 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     schema: { tags, summary: 'Anexar num campo do card ou numa caixinha (opcaoId): arquivos de até 30 MB (um por pedido, na tela), até 20 em cada', params: Id.extend({ campoId: z.string().min(1) }), body: AnexosDoCampoSchema },
   }, async (req) => fichaDepois(req, await svc.anexarNoCampo(app, ator(req), req.params.id, req.params.campoId, req.body)));
 
-  // 2.4.11: as imagens do relato e da descrição (a tela manda uma de cada vez, já reduzida)
+  // 2.4.11: as imagens do relato e da descrição; 2.4.12: também os arquivos, de até 30 MB (a tela manda um de cada vez: uns 40 MB
+  // no pedido, com o base64)
   app.post('/chamados/:id/textos/:campo/imagens', {
     ...trabalhar, bodyLimit: 45 * 1024 * 1024,
-    schema: { tags, summary: 'Pôr imagens no relato ou na descrição (só imagens, até 10 MB cada; até 20 em cada texto)', params: Id.extend({ campo: z.enum(TEXTOS_COM_IMAGEM) }), body: ImagensDoTextoSchema },
+    schema: { tags, summary: 'Anexar imagens ou arquivos no relato ou na descrição (até 30 MB cada; até 20 em cada texto)', params: Id.extend({ campo: z.enum(TEXTOS_COM_IMAGEM) }), body: ImagensDoTextoSchema },
   }, async (req) => fichaDepois(req, await svc.anexarNoTexto(app, ator(req), req.params.id, req.params.campo, req.body)));
 
   app.delete('/chamados/:id/anexos/:anexoId', {
-    ...trabalhar, schema: { tags, summary: 'Tirar o anexo de um campo ou a imagem do relato e da descrição (o seu, ou qualquer um se você cuida dos chamados)', params: Id.extend({ anexoId: z.string().min(1) }) },
+    ...trabalhar, schema: { tags, summary: 'Tirar o anexo de um campo, do relato ou da descrição (o seu, ou qualquer um se você cuida dos chamados)', params: Id.extend({ anexoId: z.string().min(1) }) },
   }, async (req) => fichaDepois(req, await svc.tirarAnexoDoCampo(app, ator(req), req.params.id, req.params.anexoId), 'delete'));
 
   app.post('/chamados/:id/ligacoes', { ...trabalhar, schema: { tags, summary: 'Ligar a outro chamado (relacionado, duplicado, repete)', params: Id, body: LigarChamadoSchema } },

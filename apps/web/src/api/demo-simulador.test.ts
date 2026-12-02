@@ -5,7 +5,7 @@
  * não veem o Comercial.
  */
 import { describe, expect, it } from 'vitest';
-import { contasDoCenario, duplicarCenario, lerZipSemCompressao, linhaDaTabela, quadroDoLineChat, textoDoSePagaEm, textoDosInclusos, type CenarioDaSimulacao } from '@gestor/shared';
+import { contasDoCenario, duplicarCenario, lerZipSemCompressao, linhaDaTabela, quadroDoLineChat, somarDias, textoDoSePagaEm, textoDosInclusos, type CenarioDaSimulacao } from '@gestor/shared';
 import { demoApi } from './demo.js';
 import { ApiError } from './types.js';
 import { AJUSTES_DO_SIMULADOR_DEMO } from './demo-simulador.js';
@@ -222,10 +222,11 @@ describe('a principal da negociação preenche o card (2.3, como o servidor)', (
 });
 
 describe('a margem no relatório do Comercial (a prévia)', () => {
-  it('as ganhas do mês com simulação: no total e por produto', async () => {
+  it('as ganhas do período com simulação: no total e por produto', async () => {
     await entrar('camila');
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-    const r = await demoApi.atendimento.relatorioDeVendas({ painel: 'COM', de: `${hoje.slice(0, 7)}-01`, ate: hoje });
+    // os últimos 28 dias (e não o mês: no primeiro dia do mês ainda não há ganha nele — as de exemplo acabaram de 1 a 27 dias atrás)
+    const r = await demoApi.atendimento.relatorioDeVendas({ painel: 'COM', de: somarDias(hoje, -28), ate: hoje });
     expect(r.margem).not.toBeNull();
     const m = r.margem!;
     expect(m.comSimulacao).toBeGreaterThanOrEqual(1);

@@ -1,0 +1,97 @@
+# 0067 — O arquivo no relato e na descrição, o desconto sem prazo na mensalidade, os prazos no calendário, os papéis e o filtro dos painéis do calendário
+
+**Data:** 01/12/2026 · **Patch:** 2.4.12 · **Situação:** aceita · **Revê:** a 0058 (as condições não mudavam o valor: agora o desconto
+sem prazo muda a mensalidade que conta), a 0066 (o relato e a descrição recebiam só imagens), a 0049 (o calendário: os painéis do
+filtro; os prazos dos chamados entram nele) e a 0063 (os painéis pessoais: o administrador continua vendo os de todos na tela
+Painéis, mas o calendário dele não mostra os dos outros)
+
+## O pedido
+
+O Luan, 01/12, num documento com cinco prints, *"veja essas melhorias por favor"*:
+
+1. Com o print da Descrição do GLA-67 (o botão Imagem do 2.4.11): *"Em descrição tem q ter a opção de eu colocar um arquivo tbm
+   anexado."*
+2. Com o print do CIG-42 (Condições especiais: −R$ 160,00/mês, sem prazo; R$ 1.450/mês no alto) e o do cartão no quadro
+   (R$ 1.450/mês): *"Quando eu colocar uma condição especial sem prezo como foi, vc tem q alterar na mensalidade tbm, pode colocar
+   até uma cor diferente como um amarelo indicando tipo nesse caso 1290 em amarelo ou algum outro formato que vc achar melhor só
+   pra indicar que houve um desconto."*
+3. *"Eu quero que os prazos de painéis apareçam nos calendários mas n como padrão quero que tenha uma opção 'prazos chamados' ou
+   algo do tipo e ai vai aparecer todos os painéis e eu vou ter a opção de selecionar quais eu vou querer que os prazos
+   apareçam."*
+4. Com o print de Administração › Papéis: *"Aqui ta aparecendo 0 usuários sendo que tem usuários com essas funções."*
+5. Com o print do botão Painéis do calendário: *"Aqui ta aparecendo os painéis pessoais e o 'comercial' que já foi excluido."*
+
+## O que fica decidido
+
+1. **O arquivo no relato e na descrição** (revê a 0066). O botão **Imagem** virou **Anexar**, no mesmo lugar: imagem ou qualquer
+   arquivo (PDF, Word, Excel…), até **30 MB** cada (como os anexos dos campos; a imagem do 2.4.11 ia até 10 MB) e até 20 em cada
+   texto. O print (ou o arquivo copiado) continua indo com Ctrl+V na caixa. A imagem aparece em miniatura; o arquivo, com o nome e
+   o tamanho — o PDF abre no leitor do Gestor, o resto baixa. Na ficha, cada arquivo vai sozinho (um que falha não derruba os
+   outros, e o de 30 MB cabe no pedido); no Abrir chamado, eles esperam o Abrir (até 10 e 30 MB juntos; o que passar vai depois,
+   na ficha). Vale no relato e na descrição, como a imagem, e no "Sobre a negociação".
+2. **O desconto sem prazo muda a mensalidade que conta** (revê a 0058, item 8: *"as condições não mudam o valor"*). A mensalidade
+   que conta — no cartão e na soma da coluna do quadro de Vendas, na lista e no relatório do Comercial (o Ganho, o Perdido, as que
+   entraram e o valor médio) — é a da negociação **menos o desconto sem prazo** das Condições especiais (`mensalidadeQueConta`).
+   - Na tela, a que conta fica **em amarelo, com a cheia riscada ao lado** (a dica diz a conta: "R$ 1.450,00 − R$ 160,00 =
+     R$ 1.290,00 por mês"): no cartão do quadro, na lista, no alto da ficha; no cartão A negociação, uma faixa amarela diz quanto
+     fica.
+   - **A mensalidade guardada continua a cheia**: é dela que o desconto sai. Tirar a condição volta a cheia, e o desconto nunca é
+     tirado duas vezes (nem quando a principal do Simulador preenche o card).
+   - O **desconto com prazo** não muda o que conta: ele acaba (a mensalidade volta a cheia). O desconto na **ativação** também
+     ficou como estava.
+3. **Os prazos dos chamados no calendário** (revê a 0049). O botão **Prazos dos chamados**, ao lado de Painéis e Tipos, abre a
+   lista dos painéis de Gestão — os da equipe e o pessoal de quem olha; o que não conta prazo aparece com "não conta prazo".
+   **Nada marcado é o padrão** (nenhum prazo aparece). O que se marca fica guardado no navegador, de cada pessoa.
+   - Entra o **prazo de solução dos chamados em aberto** (o Novo e o Em andamento): o do assunto (2.4.8) ou o escrito no chamado
+     (2.4.11), **na hora em que vence**. O vencido fica na hora em que venceu (as esperas do cliente empurram o vencimento, como no
+     quadro); o parado esperando o cliente não entra (o prazo dele não anda, e não tem hora para vencer).
+   - Na **Semana**, na altura da hora, ao lado dos eventos que se encontram com ele (meia hora); no **Mês**, no quadradinho do dia
+     e na lista do dia escolhido; na **Lista**, no dia. Sempre com a ampulheta e a borda tracejada (para não parecer um evento):
+     **vermelho** o vencido, **laranja** o perto de vencer, neutro o que está no prazo.
+   - O **"Só os meus"** mostra os prazos dos chamados com quem olha; a **busca** acha o código, o título, o cliente e o responsável.
+     Clicar abre a ficha do chamado por cima do calendário.
+4. **Os papéis com a contagem certa** (um defeito, sem decisão a rever). A causa: a contagem era uma subconsulta dentro do select, e
+   ali o Drizzle escreve o `id` sem o nome da tabela — `u.role_id = "id"` comparava o papel de cada usuário com o id do próprio
+   usuário, e dava sempre 0. Agora é uma consulta agrupada à parte. A tela mostra quantos **ativos** têm o papel e, à parte, quantos
+   **desativados** (eles ainda seguram o papel: o Apagar recusa, como antes).
+5. **O filtro dos painéis do calendário** (revê a 0049 e a 0063). A lista é a mesma da janela do evento (2.4.8) e do Trocar
+   (2.4.11): **os ativos da equipe e o painel pessoal de quem olha**. O desativado (o "comercial") e o pessoal de outra pessoa só
+   aparecem se já estiverem marcados (para dar para desmarcar). E o **evento que está só no pessoal de outra pessoa não entra no
+   calendário** de quem administra (nem no "Hoje, fora do escritório"), a não ser que ele esteja no evento. O evento do painel
+   desativado continua aparecendo no "todos": é a história da equipe.
+
+## Por quê
+
+- O relato e a descrição são onde a equipe escreve o caso; a proposta em PDF e a planilha do cliente moram com ele. O botão único
+  (o Anexar) é o da anotação: ninguém precisa escolher entre "imagem" e "arquivo".
+- O desconto sem prazo não acaba: a receita de todo mês é a com o desconto. Contar a cheia no quadro e no relatório inflaria o que
+  o Comercial ganha. A cheia fica guardada porque é a base do desconto (e a do contrato).
+- O prazo no calendário é uma informação de outro módulo: por isso começa desligado e é escolhido por painel, como ele pediu. A
+  conta é a do quadro, no servidor — o calendário e o quadro nunca dizem horas diferentes para o mesmo chamado.
+- Os painéis pessoais existem para cada um organizar o próprio trabalho (0063); o administrador os vê na tela Painéis, "à parte".
+  No calendário, o "todos" passa a ser o da lista do filtro, para o que aparece bater com o que dá para escolher.
+
+## Para quem vem depois
+
+- **Sem migração.** O anexo do texto usa o `ticket_attachments.text_field` da 0037; os nomes do 2.4.11 ficaram (`TEXTOS_COM_IMAGEM`,
+  `imagensDosTextos`, a rota `POST /api/atendimento/chamados/:id/textos/:campo/imagens`), agora com qualquer arquivo
+  (`anexoDoTextoParaGuardar`, `MAX_BYTES_ANEXO_DO_TEXTO`). Na tela: `ImagensDoTexto.tsx` (`BotaoAnexarNoTexto`, `AnexosNovos`,
+  `lerAnexos`, `anexosColados`).
+- A mensalidade que conta mora em `packages/shared/src/negociacao.ts` (`descontoSemPrazo`, `mensalidadeQueConta`,
+  `mensalidadeNaTela`): o servidor a usa na soma da coluna (`leitura.ts`) e na base do relatório (`vendas.ts`); a prévia, igual; a
+  tela, no `MensalidadeNaTela` (`pages/atendimento/comum.tsx`), no cabeçalho da ficha e no cartão A negociação. O `valor` do cartão
+  e da ficha continua o guardado (o cheio).
+- Os prazos no calendário: as contas em `packages/shared/src/calendario-prazos.ts` (`quandoVenceOPrazo`, `prazosDoCalendario`,
+  `filtrarPrazos`, `arrumarNoDiaComPrazos`, `PrazosDoCalendarioSchema`); a rota `GET /api/calendario/prazos?de&ate&paineis=a,b`
+  (quem vê o calendário; só os painéis de Gestão que a pessoa vê; até 62 dias; ler não vai para a auditoria); o servidor monta a
+  base com o `baseDoPrazoDaLinha` (`contexto.ts`, o mesmo do cartão). As opções do calendário levam o `tipo` e o `contaPrazo` de
+  cada painel. Na tela, `pages/calendario/Prazos.tsx` (o botão, a escolha guardada em `gestor:calendario-prazos:<id da pessoa>`,
+  o desenho de cada vista); a Semana arruma eventos e prazos juntos (`arrumarLadoALado`, que o `arrumarNoDia` também usa agora).
+- O filtro dos painéis: `paineisDoFiltro` e `pessoaisDosOutros` (`calendario.ts`), e o `filtrarEventos` com o `pessoaisDosOutros`
+  e o `eu`. O servidor continua mandando tudo o que a pessoa vê (a regra de quem vê não mudou: a do calendário é de tela).
+- Testes: `apps/api/test/patch2412.test.ts`, `packages/shared/src/atendimento-2412.test.ts` e os da prévia (`demo-calendario`,
+  `demo-atendimento`: a Construtora Horizonte da prévia foi ganha com R$ 90 de desconto sem prazo, e conta R$ 750). Os dois testes
+  da prévia que dependiam do dia do mês (o Comercial e a margem das ganhas) quebravam no dia 1º (ainda não há ganha no mês): o da
+  margem passou a olhar os últimos 28 dias, e o do Comercial só confere a ativação do mês quando já há ganha nele.
+- Em aberto: se o Luan quiser o desconto da ativação também tirado do valor da ativação no relatório, é a mesma ideia
+  (`ativacaoAPagar` já faz a conta).

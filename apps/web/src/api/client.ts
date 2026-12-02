@@ -400,6 +400,7 @@ export const realApi: Api = {
     opcoes: () => http('GET', '/calendario/opcoes'),
     eventos: (de, ate) => http('GET', `/calendario/eventos${qs({ de, ate })}`),
     doChamado: (chamadoId) => http('GET', `/calendario/do-chamado/${encodeURIComponent(chamadoId)}`),
+    prazos: (de, ate, paineis) => http('GET', `/calendario/prazos${qs({ de, ate, paineis: paineis.join(',') })}`),
     criar: (d) => http('POST', '/calendario/eventos', d),
     alterar: (id, d) => http('PUT', `/calendario/eventos/${encodeURIComponent(id)}`, d),
     situacao: (id, situacao) => http('POST', `/calendario/eventos/${encodeURIComponent(id)}/situacao`, { situacao }),

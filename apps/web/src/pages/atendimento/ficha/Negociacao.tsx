@@ -1,13 +1,14 @@
 /**
  * A negociação na ficha (o painel de Vendas, 2.0.1, decisão 0050), na coluna do lado, logo depois da
- * empresa: o valor — a **mensalidade** (o que conta no quadro, no relatório e na meta) e a **ativação**
+ * empresa: o valor — a **mensalidade** (o que conta no quadro, no relatório e na meta; desde o 2.4.12, com o desconto sem prazo
+ * das Condições especiais tirado: a faixa amarela embaixo diz quanto fica) e a **ativação**
  * (à parte), cada uma única ou **por produto**, com os totais (os pedidos do Luan na prévia, em 17/10);
  * grava ao sair de cada campo — e, quando acabou, o Ganho ou o Perdido com o dia e o motivo da perda, que
  * dá para trocar (fica no histórico).
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { HandCoins } from 'lucide-react';
-import { campoLigado, reais, somaDosProdutos, type ChamadoAlterarEntrada, type ValoresDosProdutos } from '@gestor/shared';
+import { campoLigado, mensalidadeNaTela, reais, somaDosProdutos, type ChamadoAlterarEntrada, type ValoresDosProdutos } from '@gestor/shared';
 import { api } from '../../../api/index.js';
 import { Spinner } from '../../../components/ui/index.js';
 import { ChipResultado, dataCurta } from '../comum.js';
@@ -121,6 +122,7 @@ export function Negociacao() {
 
   const motivos = painel.ajustes.motivosDePerda;
   const linhas = linhasDoValor(f.produtos, f.valoresDosProdutos, f.ativacoesDosProdutos);
+  const comDesconto = mensalidadeNaTela(f.valor, f.condicoes);
   return (
     <Secao titulo="A negociação" icone={<HandCoins size={16} />} id="ficha-negociacao">
       <div className="flex flex-col gap-3.5">
@@ -141,6 +143,13 @@ export function Negociacao() {
               <p className="text-[13px] text-ink-2 tnum">Ativação: {f.ativacao === null ? '—' : reais(f.ativacao)}</p>
               <p className="text-[12px] text-muted">{SO_A_MENSALIDADE_CONTA}</p>
             </div>
+          )}
+          {/* 2.4.12: o desconto sem prazo das Condições especiais muda a mensalidade que conta (a daqui continua a cheia) */}
+          {comDesconto.comDesconto && (
+            <p className="mt-2 text-[12.5px] leading-snug rounded-md bg-amarelo-soft text-amarelo-ink px-2.5 py-1.5" id="ficha-mensalidade-que-conta">
+              Com o desconto sem prazo das Condições especiais ({reais(comDesconto.desconto)}/mês), a mensalidade que conta no quadro e no relatório é{' '}
+              <b className="tnum whitespace-nowrap">{reais(comDesconto.valor)}/mês</b>.
+            </p>
           )}
         </Linha>
         {f.resultado === 'perdido' && (

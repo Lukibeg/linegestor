@@ -79,9 +79,20 @@ export async function updateUser(db: Db, id: string, data: Partial<UsuarioCriar>
 
 // ---------- Papéis ----------
 
+/**
+ * Os papéis com quantas pessoas têm cada um: as ativas (`userCount`) e as desativadas (que ainda seguram o papel: o Apagar
+ * recusa). 2.4.12: a contagem era uma subconsulta dentro do select, e o Drizzle escreve ali o `id` sem a tabela — `u.role_id =
+ * "id"` comparava o papel do usuário com o id do próprio usuário, e dava sempre 0 ("Aqui ta aparecendo 0 usuários sendo que tem
+ * usuários com essas funções"). Agora é uma consulta agrupada à parte.
+ */
 export async function listRoles(db: Db) {
-  const rows = await db.select({ r: roles, userCount: sql<number>`(select count(*) from users u where u.role_id = ${roles.id})` }).from(roles).orderBy(asc(roles.isSystem), asc(roles.name));
-  return rows.map((x) => ({ ...x.r, userCount: Number(x.userCount) }));
+  const [rows, porPapel] = await Promise.all([
+    db.select().from(roles).orderBy(asc(roles.isSystem), asc(roles.name)),
+    db.select({ roleId: users.roleId, ativos: sql<number>`count(*) filter (where ${users.active})::int`, desativados: sql<number>`count(*) filter (where not ${users.active})::int` })
+      .from(users).groupBy(users.roleId),
+  ]);
+  const conta = new Map(porPapel.map((p) => [p.roleId, p]));
+  return rows.map((r) => ({ ...r, userCount: Number(conta.get(r.id)?.ativos ?? 0), inactiveCount: Number(conta.get(r.id)?.desativados ?? 0) }));
 }
 
 export function permissionCatalog() {

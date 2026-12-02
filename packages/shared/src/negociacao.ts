@@ -14,8 +14,12 @@
  *    seguinte começa logo depois ("R$ 200 até março, depois R$ 100 sem prazo"). Só o último pode ser **sem prazo**.
  *  - **A ativação**: o desconto nela (em reais), em quantas vezes e o mês da 1ª parcela (nulo: o 1º mês de faturamento).
  *
- * A mensalidade e a ativação continuam as da negociação (as que contam no quadro, na meta e no relatório): as condições dizem
- * **como** elas vão ser cobradas, mês a mês. O servidor, a prévia e a tela usam as mesmas funções daqui.
+ * A mensalidade e a ativação continuam as da negociação: as condições dizem **como** elas vão ser cobradas, mês a mês. A exceção
+ * (2.4.12, o Luan: "Quando eu colocar uma condição especial sem prazo como foi, vc tem q alterar na mensalidade tbm, pode colocar
+ * até uma cor diferente como um amarelo"): o desconto **sem prazo** não acaba, e a mensalidade que conta no quadro, na lista e no
+ * relatório é a da negociação menos ele (`mensalidadeQueConta`); a tela a mostra em amarelo, com a cheia riscada. A da negociação
+ * continua guardada (é dela que o desconto sai: tirar a condição volta a cheia). O desconto com prazo não muda o que conta.
+ * O servidor, a prévia e a tela usam as mesmas funções daqui.
  *
  * O que foi guardado no formato do 2.4 continua valendo: o "de" do desconto fica de fora (ele começa no 1º mês) e a ativação
  * sem desconto é a mesma de antes.
@@ -157,6 +161,36 @@ export function textoDaAtivacao(a: AtivacaoCombinada): string {
     ...(a.aPartirDe ? [a.vezes > 1 ? `a partir de ${mesEscrito(a.aPartirDe)}` : `paga em ${mesEscrito(a.aPartirDe)}`] : a.vezes > 1 ? ['a partir do 1º mês'] : []),
   ];
   return partes.join(', ');
+}
+
+/**
+ * O desconto sem prazo (2.4.12): o último desconto da sequência, quando não tem mês para acabar — é ele que fica para sempre na
+ * mensalidade. Sem condição, ou com todos os descontos com prazo: 0.
+ */
+export function descontoSemPrazo(c: CondicoesDaNegociacao | null | undefined): number {
+  const ultimo = c?.descontos[c.descontos.length - 1];
+  return ultimo && ultimo.ate === null ? Math.max(0, ultimo.valor) : 0;
+}
+
+/**
+ * A mensalidade que conta (2.4.12): a da negociação menos o desconto sem prazo, nunca abaixo de zero — a do quadro (o cartão e a
+ * soma da coluna), da lista e do relatório (o Ganho, o Perdido, o valor médio). Sem mensalidade, nula.
+ */
+export function mensalidadeQueConta(mensalidade: number | null | undefined, c: CondicoesDaNegociacao | null | undefined): number | null {
+  if (mensalidade === null || mensalidade === undefined) return null;
+  return Math.max(0, mensalidade - descontoSemPrazo(c));
+}
+
+/**
+ * A mensalidade para a tela (2.4.12): a que conta e, quando o desconto sem prazo a mudou, a cheia e o desconto (a tela pinta de
+ * amarelo e risca a cheia). `comDesconto` falso: a mesma da negociação.
+ */
+export function mensalidadeNaTela(mensalidade: number | null | undefined, c: CondicoesDaNegociacao | null | undefined):
+  { valor: number | null; cheia: number | null; desconto: number; comDesconto: boolean } {
+  const valor = mensalidadeQueConta(mensalidade, c);
+  const cheia = mensalidade ?? null;
+  const desconto = cheia === null || valor === null ? 0 : cheia - valor;
+  return { valor, cheia, desconto, comDesconto: desconto > 0 };
 }
 
 /** O texto de um desconto na mensalidade: "R$ 200,00/mês até mar/2027" / "R$ 100,00/mês sem prazo". */

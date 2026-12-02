@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checklistLigadoNaImplantacao, MENSAGEM_DO_TITULO, CARGOS_DE_FABRICA, caminhoDoAssunto, diaLocal, EXEMPLO_DO_LINECHAT, MAPA_DO_ROBO_PADRAO, mensagemDoQueFalta, mensagemPreenchida, prioridadeSugeridaDoPainel, reais, somarDias, TROCA_ENTRA_NO_FUNIL,
   NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, VALOR_E_A_SOMA, ATIVACAO_E_A_SOMA, NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
-  NIA_PADRAO, resumoDaNia, contaDoCampo,
+  NIA_PADRAO, resumoDaNia, contaDoCampo, mensalidadeQueConta,
   type CartaoChamado,
 } from '@gestor/shared';
 import { demoApi } from './demo.js';
@@ -990,15 +990,16 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     // o histórico: a negociação é criada
     const estrela = await chamadoPeloTitulo('PABX em nuvem — 40 ramais');
     expect(estrela.historico.find((e) => e.tipo === 'criado')?.texto).toMatch(/^criou a negociação/);
-    // o quadro soma o valor de cada coluna (o das abertas em cada etapa)
+    // o quadro soma o valor de cada coluna (o das abertas em cada etapa): a mensalidade que conta (2.4.12: com o desconto sem prazo)
     const q = await api.quadro({ painel: com.id });
-    for (const col of q.colunas.filter((c) => !c.etapa.resultado)) expect(col.valor).toBe(col.chamados.reduce((t, c) => t + (c.valor ?? 0), 0));
-    // os últimos 28 dias: 12 entraram; 4 ganhas e 2 perdidas acabaram
+    for (const col of q.colunas.filter((c) => !c.etapa.resultado)) expect(col.valor).toBe(col.chamados.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0));
+    // os últimos 28 dias: 12 entraram; 4 ganhas e 2 perdidas acabaram (a renovação da Construtora Horizonte, ganha com R$ 90 de
+    // desconto sem prazo, conta R$ 750 — e não R$ 840 — nas que entraram e nas ganhas, 2.4.12)
     const hoje = diaLocal(new Date());
     const r = await api.relatorioDeVendas({ painel: 'COM', de: somarDias(hoje, -28), ate: hoje });
     expect(r.numeros).toMatchObject({
-      novos: { qtd: 12, valor: 1_008_000 }, ganhos: { qtd: 4, valor: 298_000 }, perdidos: { qtd: 2, valor: 99_000 },
-      conversao: 66.7, ticketMedio: 74_500,
+      novos: { qtd: 12, valor: 999_000 }, ganhos: { qtd: 4, valor: 289_000 }, perdidos: { qtd: 2, valor: 99_000 },
+      conversao: 66.7, ticketMedio: 72_250,
     });
     expect(r.funil.map((f) => [f.nome, f.chegaram.length, f.perdidas.length])).toEqual([
       ['Lead', 12, 0], ['Qualificação', 10, 0], ['Proposta enviada', 8, 1], ['Negociação', 6, 1],
@@ -1026,10 +1027,29 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     // a ativação, à parte (19/10): a das ganhas do mês, e o mês a mês dela com os mesmos meses
     const comAtivacao = doMes.numeros.ganhos.ids.map((id) => doMes.negociacoes.find((n) => n.id === id)!).filter((n) => (n.ativacao ?? 0) > 0);
     expect(doMes.numeros.ativacoes).toMatchObject({ qtd: comAtivacao.length, valor: comAtivacao.reduce((t, n) => t + n.ativacao!, 0) });
-    expect(doMes.numeros.ativacoes.qtd).toBeGreaterThan(0);
+    // no primeiro dia do mês ainda não há ganha no mês (as de exemplo acabaram de 1 a 9 dias atrás): a conta acima vale igual
+    if (doMes.numeros.ganhos.qtd) expect(doMes.numeros.ativacoes.qtd).toBeGreaterThan(0);
     expect(doMes.mesesDaAtivacao.map((m) => m.mes)).toEqual(doMes.meses.map((m) => m.mes));
     expect(doMes.mesesDaAtivacao.at(-1)).toMatchObject({ ganho: doMes.numeros.ativacoes.valor, qtd: doMes.numeros.ativacoes.qtd });
     expect(doMes.mesesDaAtivacao.filter((m) => m.ganho > 0).length).toBeGreaterThanOrEqual(9);
+  }, DEMORA);
+
+  it('a condição especial sem prazo (2.4.12): a Construtora Horizonte conta R$ 750 no quadro; tirar a condição volta a cheia', async () => {
+    await entrar('camila');
+    const op = await api.opcoes();
+    const com = painel(op, 'COM');
+    const ganhas = () => api.quadro({ painel: com.id }).then((q) => q.colunas.find((c) => c.etapa.resultado === 'ganho')!);
+    const coluna = await ganhas();
+    const horizonte = coluna.chamados.find((c) => c.titulo === 'Renovação do contrato de telefonia')!;
+    expect(horizonte).toMatchObject({ valor: 84_000, condicoes: { descontos: [{ valor: 9_000, ate: null }] } });
+    expect(mensalidadeQueConta(horizonte.valor, horizonte.condicoes)).toBe(75_000);
+    expect(coluna.valor).toBe(coluna.chamados.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0));
+    const antes = coluna.valor;
+    await api.alterar(horizonte.id, { condicoes: null });
+    expect((await ganhas()).valor).toBe(antes + 9_000);
+    // de volta, como o exemplo (os outros testes contam com ele)
+    await api.alterar(horizonte.id, { condicoes: { descontos: [{ valor: 9_000, ate: null }], ativacao: null, observacao: null } });
+    expect((await ganhas()).valor).toBe(antes);
   }, DEMORA);
 
   it('a negociação: nasce no Lead sem prioridade; o Perdido pede o motivo; o Ganho fecha', async () => {
@@ -1716,7 +1736,7 @@ describe('o 2.4.11 na prévia (como o servidor)', () => {
     expect((await api.quadro({ painel: painel(op, 'SUP').id })).colunas.every((c) => c.lucro === undefined)).toBe(true);
   });
 
-  it('as imagens do relato e da descrição: no abrir e na ficha; só imagem; saem', async () => {
+  it('os anexos do relato e da descrição: no abrir e na ficha; a imagem e (2.4.12) o arquivo; saem', async () => {
     await entrar('admin');
     const op = await api.opcoes();
     const r = await api.criar({ ...(await baseDoSuporte(op, 'Imagens no relato (teste)')), descricao: 'O registro', imagens: [{ campo: 'relato', fileName: 'print.png', conteudo: PNG }, { campo: 'descricao', fileName: 'registro.png', conteudo: PNG }] });
@@ -1725,7 +1745,10 @@ describe('o 2.4.11 na prévia (como o servidor)', () => {
     expect(f.historico.some((ev) => ev.texto === 'anexou print.png em Relato do cliente')).toBe(true);
     f = await api.imagensNoTexto(r.id, 'descricao', { imagens: [{ fileName: 'mais.png', conteudo: PNG }] });
     expect(f.imagensDosTextos.filter((i) => i.campo === 'descricao')).toHaveLength(2);
-    expect((await erroDe(api.imagensNoTexto(r.id, 'descricao', { imagens: [{ fileName: 'contrato.pdf', conteudo: PDF }] }))).message).toMatch(/não é uma imagem/);
+    // 2.4.12 (o Luan: "Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"): o PDF entra, como arquivo (não abre como imagem)
+    f = await api.imagensNoTexto(r.id, 'descricao', { imagens: [{ fileName: 'contrato.pdf', conteudo: PDF }] });
+    expect(f.imagensDosTextos.find((i) => i.nome === 'contrato.pdf')).toMatchObject({ campo: 'descricao', imagem: false, tipo: 'application/pdf' });
+    expect(f.historico.some((ev) => ev.texto === 'anexou contrato.pdf em Descrição')).toBe(true);
     const mais = f.imagensDosTextos.find((i) => i.nome === 'mais.png')!;
     f = await api.tirarAnexoDoCampo(r.id, mais.id);
     expect(f.imagensDosTextos.some((i) => i.id === mais.id)).toBe(false);

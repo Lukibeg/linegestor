@@ -11,7 +11,7 @@ import { Link, NavLink, useLocation, useNavigate, type LinkProps, type Location 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Flag, GitBranch, Hourglass, Layers, MessageSquare, Plus, RotateCcw, Siren, ThumbsDown, TriangleAlert, Trophy, X } from 'lucide-react';
 import {
-  CORES_ETIQUETA, NOME_COR_ETIQUETA, NOME_ESPERA, NOME_PRIORIDADE, NOME_SITUACAO_CHAMADO, corDaEtiqueta, ehPainelDaImplantacao, etiquetasDoPainel, paraBusca, partesNoCartao, reaisInteiros, telefoneLegivel, textoDoPrazo,
+  CORES_ETIQUETA, NOME_COR_ETIQUETA, NOME_ESPERA, NOME_PRIORIDADE, NOME_SITUACAO_CHAMADO, corDaEtiqueta, ehPainelDaImplantacao, etiquetasDoPainel, mensalidadeNaTela, paraBusca, partesNoCartao, reais, reaisInteiros, telefoneLegivel, textoDoPrazo,
   horasSemAtualizacao, textoSemAtualizacao, type AjustesDoPainel,
   type CartaoChamado, type CorEtiqueta, type CorPainel, type EstadoPrazo, type FichaChamado, type OpcoesAtendimento, type Painel, type Prioridade, type ResultadoDaVenda,
   type TipoEspera, caminhoDoAssunto, emOrdemDeArvore, type Assunto,
@@ -646,9 +646,9 @@ function CartaoDaNegociacao({ c, cor, mostrarEtapa, nomeDaEtapa, arrastavel, aju
         {!empresa && <div className="text-signal text-[12px] font-medium">sem empresa</div>}
         {c.contato && (c.contato.nome || c.contato.telefone || c.contato.email) && <div className="text-muted text-[12px] truncate">{c.contato.nome ?? (c.contato.telefone ? telefoneLegivel(c.contato.telefone) : c.contato.email)}</div>}
       </div>
-      {/* o valor do cartão é a mensalidade (o que conta); a ativação fica na ficha */}
+      {/* o valor do cartão é a mensalidade que conta (2.4.12: com o desconto sem prazo, em amarelo); a ativação fica na ficha */}
       <div className={c.valor === null ? 'text-[12px] text-muted' : 'font-display font-semibold text-[15px] tnum text-ink'} data-valor>
-        {c.valor !== null ? <>{reaisInteiros(c.valor)}<span className="text-[11.5px] font-normal text-muted">/mês</span></> : 'sem valor'}
+        {c.valor !== null ? <MensalidadeNaTela valor={c.valor} condicoes={c.condicoes} /> : 'sem valor'}
       </div>
       {c.resultado === 'perdido' && c.motivoPerda && <div className="text-[12px] text-muted truncate" title={`Motivo da perda: ${c.motivoPerda}`}>{c.motivoPerda}</div>}
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -661,6 +661,29 @@ function CartaoDaNegociacao({ c, cor, mostrarEtapa, nomeDaEtapa, arrastavel, aju
       </div>
       {c.etiquetas.length > 0 && <Etiquetas lista={c.etiquetas} painelId={c.painelId} />}
     </div>
+  );
+}
+
+/**
+ * A mensalidade da negociação na tela (2.4.12, o Luan: "Quando eu colocar uma condição especial sem prazo como foi, vc tem q
+ * alterar na mensalidade tbm, pode colocar até uma cor diferente como um amarelo indicando tipo nesse caso 1290 em amarelo"): com
+ * o desconto sem prazo das Condições especiais, a que conta em amarelo e a cheia riscada ao lado (a dica diz a conta); sem ele, a
+ * de sempre. `centavos`: com os centavos (a ficha); sem, em reais inteiros (o cartão do quadro e a lista).
+ */
+export function MensalidadeNaTela({ valor, condicoes, centavos = false, porMes = true }: {
+  valor: number | null; condicoes: CartaoChamado['condicoes'] | undefined; centavos?: boolean; porMes?: boolean;
+}) {
+  const m = mensalidadeNaTela(valor, condicoes);
+  if (m.valor === null) return null;
+  const formato = centavos ? reais : reaisInteiros;
+  const mes = porMes ? <span className="text-[0.77em] font-normal opacity-80">/mês</span> : null;
+  if (!m.comDesconto) return <>{formato(m.valor)}{porMes && <span className="text-[0.77em] font-normal text-muted">/mês</span>}</>;
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 max-w-full" data-com-desconto=""
+      title={`Com o desconto sem prazo das Condições especiais: ${reais(m.cheia)} − ${reais(m.desconto)} = ${reais(m.valor)} por mês. É esta que conta no quadro e no relatório.`}>
+      <span className="rounded px-1 -mx-0.5 bg-amarelo-soft text-amarelo-ink whitespace-nowrap">{formato(m.valor)}{mes}</span>
+      <s className="text-[0.75em] font-normal text-muted whitespace-nowrap" aria-label={`sem o desconto, ${formato(m.cheia!)}`}>{formato(m.cheia!)}</s>
+    </span>
   );
 }
 

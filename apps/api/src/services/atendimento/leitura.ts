@@ -19,7 +19,7 @@ import {
 } from '@gestor/db';
 import {
   campoLigado, compararNoQuadro, compararUrgencia, csvDosChamados, dentroDoHorario, diaLocal, didFormatado, emOrdemDeArvore, faltaParaEtapa,
-  filhosQueTravam, filtrarCartoes, grafoDeLigacoes, horaLocal, linkDaConversa, macFormatado, NOME_LIGACAO, ordenarCartoes, prioridadeSugeridaDoPainel,
+  filhosQueTravam, filtrarCartoes, grafoDeLigacoes, horaLocal, linkDaConversa, macFormatado, mensalidadeQueConta, NOME_LIGACAO, ordenarCartoes, prioridadeSugeridaDoPainel,
   referenciasNoTexto, resumoDosPaineis, situacaoDaEtapa, trajetoria,
   type Alcance, type AnotacaoChamado, type Assunto, type AvisosNaTela, type CadastroDoCliente, type CartaoChamado,
   type CartaoParaLista, type CasoOperadora, type DadosObrigatorios, type FichaChamado, type FiltrosAtendimento, type Gravidade, type ItemChecklist, type ListasDosCampos,
@@ -185,7 +185,8 @@ export async function quadro(app: FastifyInstance, ator: Ator, f: FiltrosQuadro)
         ? [...daqui].sort((a, b) => maisRecente(a.fechadoEm ?? a.ultimaAtividadeEm, b.fechadoEm ?? b.ultimaAtividadeEm))
         : [...daqui].sort(compararNoQuadro(painel));
     const mostrados = etapa.tipo === 'fechado' ? ordenados.slice(0, FECHADOS_NO_QUADRO) : ordenados;
-    return { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (c.valor ?? 0), 0), ids: daqui.map((c) => c.id) };
+    // a soma da coluna é a da mensalidade que conta (2.4.12: menos o desconto sem prazo das Condições especiais)
+    return { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0), ids: daqui.map((c) => c.id) };
   });
   // o lucro de cada coluna do quadro de Vendas (2.4.11): a sobra por mês da simulação principal de cada negociação
   const margens = painel.tipo === 'vendas' ? (await margensDasNegociacoes(app.db, colunas.flatMap((c) => c.ids))).margens : null;

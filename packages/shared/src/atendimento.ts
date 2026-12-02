@@ -1651,23 +1651,30 @@ const ValorEntradaSchema = z.union([z.string().max(MAX_LETRAS_DO_CAMPO.texto_lon
 const ValoresEntradaSchema = z.record(z.string().trim().min(1).max(60), ValorEntradaSchema.nullable())
   .refine((r) => Object.keys(r).length <= 60, 'Campos demais no pedido');
 
-/** Os textos do chamado que recebem imagem (2.4.11): o relato do cliente e a descrição. */
+/**
+ * Os textos do chamado que recebem anexo: o relato do cliente e a descrição — as imagens desde o 2.4.11 e, desde o 2.4.12, também
+ * os arquivos (o Luan: "Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"). Os nomes continuam os do 2.4.11
+ * (`TEXTOS_COM_IMAGEM`, `imagensDosTextos`): mudar a palavra mexeria na tela, no servidor e nos testes sem mudar o que fazem.
+ */
 export const TEXTOS_COM_IMAGEM = ['relato', 'descricao'] as const;
 export type TextoComImagem = (typeof TEXTOS_COM_IMAGEM)[number];
 export const NOME_TEXTO_COM_IMAGEM: Record<TextoComImagem, string> = { relato: 'Relato do cliente', descricao: 'Descrição' };
-/** Até quantas imagens cabem em cada texto, e de quantas em quantas sobem (o Abrir chamado manda as dos dois juntas). */
+/** Até quantos anexos (as imagens e os arquivos) cabem em cada texto, e de quantos em quantos sobem (o Abrir chamado manda os dos dois juntos). */
 export const MAX_IMAGENS_DO_TEXTO = 20;
 export const MAX_IMAGENS_DE_UMA_VEZ = 10;
-/** Uma imagem que chega para um texto (o nome e o conteúdo em data URL ou base64; até 10 MB, conferida no servidor). */
+/** O tamanho de cada anexo do texto (2.4.12): até 30 MB, como o dos campos do card (a imagem do 2.4.11 ia até 10 MB). */
+export const MAX_MB_ANEXO_DO_TEXTO = 30;
+export const MAX_BYTES_ANEXO_DO_TEXTO = MAX_MB_ANEXO_DO_TEXTO * 1024 * 1024;
+/** Um anexo que chega para um texto (o nome e o conteúdo em data URL; até 30 MB — o base64 tem uns 42 milhões de letras —, conferido no servidor). */
 export const ImagemDoTextoSchema = z.object({
   campo: z.enum(TEXTOS_COM_IMAGEM),
   fileName: z.string().trim().min(1).max(200),
-  conteudo: z.string().min(1).max(15_000_000),
+  conteudo: z.string().min(1).max(42_000_000),
 });
 export type ImagemDoTextoEntrada = z.input<typeof ImagemDoTextoSchema>;
-/** Anexar imagens num texto do chamado, na ficha (o campo vem no endereço). */
+/** Anexar imagens ou arquivos num texto do chamado, na ficha (o campo vem no endereço; a tela manda um de cada vez). */
 export const ImagensDoTextoSchema = z.object({
-  imagens: z.array(ImagemDoTextoSchema.omit({ campo: true })).min(1, 'Escolha a imagem.').max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} imagens de uma vez.`),
+  imagens: z.array(ImagemDoTextoSchema.omit({ campo: true })).min(1, 'Escolha o arquivo.').max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} arquivos de uma vez.`),
 });
 
 /**
@@ -1733,8 +1740,8 @@ export const ChamadoCriarSchema = z.object({
   empresa: TextoOpcional(120),
   /** o prazo escrito à mão (2.4.11, no painel com o prazo manual): o dia e a hora; nulo, sem prazo */
   prazo: PrazoEscritoSchema.nullish().transform((v) => v ?? null),
-  /** as imagens do relato e da descrição (2.4.11), coladas ou anexadas no Abrir chamado: gravadas junto com o chamado */
-  imagens: z.array(ImagemDoTextoSchema).max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} imagens ao abrir o chamado.`).default([]),
+  /** os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12), colados ou anexados no Abrir chamado: gravados junto com o chamado */
+  imagens: z.array(ImagemDoTextoSchema).max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} anexos ao abrir o chamado.`).default([]),
 });
 export type ChamadoCriar = z.infer<typeof ChamadoCriarSchema>;
 
@@ -2360,7 +2367,10 @@ export function textoSemAtualizacao(horas: number): string {
 //  AS IMAGENS DO RELATO E DA DESCRIÇÃO (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e descrição")
 // =====================================================================
 
-/** Uma imagem de um texto, na ficha: abre grande na tela; sai quem anexou ou quem cuida dos chamados (os schemas ficam junto do Abrir chamado). */
+/**
+ * Um anexo de um texto, na ficha (a imagem, 2.4.11, abre grande na tela; o arquivo, 2.4.12, aparece com o nome e baixa — o PDF abre
+ * no leitor); sai quem anexou ou quem cuida dos chamados (os schemas ficam junto do Abrir chamado).
+ */
 export type ImagemDoTexto = AnexoChamado & { campo: TextoComImagem; por: PessoaCurta | null; em: string; podeTirar: boolean };
 /** Uma parte da ficha e quanto já foi feito: os campos preenchidos e as caixinhas marcadas (os módulos não contam). */
 export type ProgressoDaParte = { parte: string; feitos: number; total: number };
@@ -2464,7 +2474,7 @@ export type FichaChamado = CartaoChamado & {
   marcas: MarcasDosCampos;
   /** os anexos dos campos e das caixinhas (2.3), na ordem em que chegaram */
   anexosDosCampos: AnexoDoCampo[];
-  /** as imagens do relato e da descrição (2.4.11), na ordem em que chegaram */
+  /** os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12), na ordem em que chegaram */
   imagensDosTextos: ImagemDoTexto[];
   /**
    * De onde o card veio (2.3): no card da implantação, a negociação; no card de faturamento (2.4.11), o card da implantação

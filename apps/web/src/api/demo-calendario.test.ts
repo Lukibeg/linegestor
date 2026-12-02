@@ -247,3 +247,28 @@ describe('repetir na prévia: a data não troca de dia e a lixeira devolve a rep
   });
 });
 
+
+describe('os prazos dos chamados no calendário (2.4.12, o Luan: "quero que tenha uma opção \'prazos chamados\'")', () => {
+  it('as opções dizem o tipo e se o painel conta prazo; nada marcado, nada; o Suporte tem os prazos dele, em ordem', async () => {
+    await entrar('admin');
+    const op = await api.opcoes();
+    const sup = op.paineis.find((p) => p.sigla === 'SUP')!;
+    const com = op.paineis.find((p) => p.sigla === 'COM')!;
+    expect(sup).toMatchObject({ tipo: 'gestao', contaPrazo: true });
+    expect(com).toMatchObject({ tipo: 'vendas' });
+    const [de, ate] = [somarDias(hoje, -40), somarDias(hoje, 20)];
+    expect(await api.prazos(de, ate, [])).toEqual([]);
+    const prazos = await api.prazos(de, ate, [sup.id]);
+    expect(prazos.length).toBeGreaterThan(0);
+    expect(prazos.every((p) => p.painelId === sup.id && p.dia >= de && p.dia <= ate && p.codigo.startsWith('SUP-'))).toBe(true);
+    expect(prazos.map((p) => p.vence)).toEqual([...prazos.map((p) => p.vence)].sort());
+    expect(new Set(prazos.map((p) => p.situacao)).size).toBeGreaterThanOrEqual(1);
+    // o de Vendas não tem prazo; o período longo demais é recusado, como no servidor
+    expect(await api.prazos(de, ate, [com.id])).toEqual([]);
+    expect((await erroDe(api.prazos(hoje, somarDias(hoje, 90), [sup.id]))).status).toBe(400);
+    // quem não vê o painel não recebe (o técnico não vê o Administrativo)
+    const adm = op.paineis.find((p) => p.sigla === 'ADM')!;
+    await entrar('tecnico');
+    expect(await api.prazos(de, ate, [adm.id])).toEqual([]);
+  });
+});

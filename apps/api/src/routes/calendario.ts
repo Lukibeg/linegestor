@@ -3,14 +3,14 @@
  * equipe, nos painéis dos chamados.
  *
  * Ver é de quem vê chamados (`support.read`) ou o Comercial (`sales.read`, 2.0.1) — e só os eventos dos
- * painéis que a pessoa vê; criar, mudar,
+ * painéis que a pessoa vê (desde o 2.4.12, também os prazos dos chamados dos painéis de Gestão que ela marcar); criar, mudar,
  * marcar como feito ou cancelado e mandar para a lixeira é de quem trabalha nos chamados (`tickets.work`);
  * os tipos (Visita, Folga…) são de quem cuida dos chamados (`tickets.manage`). Tudo o que muda vai para a
  * auditoria (`calendar_event`; os tipos, `settings`).
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { EventoGravarSchema, EventosDoPeriodoSchema, NOME_QUEM_RECEBE_O_LEMBRETE, RemoverEventoSchema, SituacaoDoEventoSchema, TiposDoCalendarioSchema } from '@gestor/shared';
+import { EventoGravarSchema, EventosDoPeriodoSchema, NOME_QUEM_RECEBE_O_LEMBRETE, PrazosDoCalendarioSchema, RemoverEventoSchema, SituacaoDoEventoSchema, TiposDoCalendarioSchema } from '@gestor/shared';
 import { atorDaPessoa } from '../services/atendimento/contexto.js';
 import * as svc from '../services/calendario.js';
 
@@ -29,6 +29,10 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/eventos', { ...ver, schema: { tags, summary: 'Os eventos que a pessoa vê e que tocam o período (de … até, AAAA-MM-DD)', querystring: EventosDoPeriodoSchema } },
     async (req) => svc.listar(app.db, ator(req), req.query.de, req.query.ate));
+
+  // 2.4.12: os prazos dos chamados dos painéis que a pessoa marcou (o botão Prazos dos chamados; ler não vai para a auditoria)
+  app.get('/prazos', { ...ver, schema: { tags, summary: 'Os prazos de solução dos chamados em aberto dos painéis marcados (paineis=a,b), que vencem ou venceram no período (de … até, AAAA-MM-DD)', querystring: PrazosDoCalendarioSchema } },
+    async (req) => svc.prazos(app.db, ator(req), req.query.de, req.query.ate, req.query.paineis));
 
   app.get('/do-chamado/:id', { ...ver, schema: { tags, summary: 'Os eventos ligados a um chamado (a ficha do chamado)', params: Id } },
     async (req) => svc.doChamado(app.db, ator(req), req.params.id));

@@ -242,5 +242,7 @@ faturamento**, que é o mês do Ganho (antes do Ganho, a conta usa o mês de hoj
 - **O que mais foi combinado**, em texto.
 
 Embaixo, **Como fica a cobrança** mostra mês a mês a mensalidade, o desconto, a parcela da ativação e o total do mês, até a
-mensalidade voltar cheia. As condições não mudam o valor: a mensalidade e a ativação continuam as que contam no quadro, na
-meta, no Ganho e no relatório. Mudar vai para o histórico (uma linha) e para a auditoria; **Tirar as condições** apaga.
+mensalidade voltar cheia. O **desconto sem prazo** muda a mensalidade que conta (2.4.12): no quadro (o cartão e a soma da
+coluna), na lista e no relatório (o Ganho), ela fica **em amarelo**, com a cheia riscada ao lado — R$ 1.450 com R$ 160 sem prazo
+conta R$ 1.290. A mensalidade da negociação continua a cheia (o desconto sai dela). O desconto com prazo e o da ativação não mudam
+o que conta. Mudar vai para o histórico (uma linha) e para a auditoria; **Tirar as condições** apaga.

@@ -39,8 +39,9 @@ import {
   itensDoChecklist, listasEfetivas, TIPOS_QUE_GERAM_ITENS, ChecklistNaImplantacaoSchema, checklistLigadoNaImplantacao, GRUPO_DA_IMPLANTACAO,
   nomeDoChecklistDaImplantacao, podeLigarNaImplantacao,
   mesmasCondicoes, semCondicoes, textoDasCondicoes, NOME_CONDICOES, CondicoesDaNegociacaoSchema, mesDeHoje, type CondicoesDaNegociacao,
-  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, ImagensDoTextoSchema, type TextoComImagem,
-  cnpjFormatado, condicoesGuardadas, descricaoDoFaturamento, emailValido, informacoesDoFaturamento, pedidoDoPlano, produtosDoFaturamento, tituloDoFaturamento,
+  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, MAX_BYTES_ANEXO_DO_TEXTO, ImagensDoTextoSchema, type TextoComImagem,
+  prazosDoCalendario, type BaseDoPrazo, type ChamadoParaOsPrazos, type PrazoNoCalendario,
+  cnpjFormatado, condicoesGuardadas, descricaoDoFaturamento, emailValido, informacoesDoFaturamento, mensalidadeQueConta, pedidoDoPlano, produtosDoFaturamento, tituloDoFaturamento,
   type PedidoDoFaturamento, type PlanoDoFaturamento,
   type AssinaturaNoCadastro, type MarcasDosCampos, type NegociacaoNoFim, type OQueAEtapaFaz, type PlanoDaImplantacao, type PlanoDoCadastro, type PedidoDoCliente,
   duracaoDoPrazo, emOrdemDeArvore, estadoDosPrazos, etapaAoAssumir, etapaAoReabrir, etapaDeEntrada, etiquetasUnicas, faltaParaAbrir, faltaParaEtapa, trocaEntreTiposDePainel, TROCA_ENTRA_NO_FUNIL, NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, negociacaoNaoEIncidente, NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
@@ -411,6 +412,11 @@ export type AcessoDoCalendarioDemo = {
   /** os chamados de exemplo (para ligar os eventos de exemplo a eles) */
   chamados: () => Array<{ id: string; codigo: string; titulo: string; painelId: string; clienteId: string | null }>;
   /**
+   * Os prazos dos chamados no calendário (2.4.12, como o servidor): dos painéis de Gestão marcados que a pessoa vê, os chamados em
+   * aberto com o prazo de solução vencendo (ou vencido) no período.
+   */
+  prazos: (a: Ator, paineisIds: readonly string[], de: string, ate: string) => PrazoNoCalendario[];
+  /**
    * A negociação (o Simulador do Comercial, 2.0.2): o chamado fora da lixeira, pelo id ou pelo código, com a
    * empresa (o cliente ou a que ainda não é cliente) e o resultado da etapa (ganho, perdido).
    */
@@ -653,10 +659,11 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
 
   const esperaAberta = (esperas: Espera[]) => [...esperas].reverse().find((w) => !w.fim) ?? null;
 
-  function prazosDe(t: ChamadoRow, agora: Date) {
+  /** O que a conta do prazo precisa do chamado (o `baseDoPrazoDaLinha` do servidor): o cartão e, desde o 2.4.12, o calendário. */
+  function baseDoPrazoDe(t: ChamadoRow): BaseDoPrazo {
     const painel = A.paineis.find((p) => p.id === t.painelId);
     const usaAssunto = !painel || campoLigado(painel.ajustes, 'assunto');
-    return estadoDosPrazos({
+    return {
       criadoEm: t.criadoEm, resolvidoEm: t.resolvidoEm ?? t.fechadoEm, esperas: t.esperas,
       // 2.4.8: o prazo de solução é o do assunto (o dele, ou o herdado do de cima), como o servidor
       assuntoId: usaAssunto ? t.assuntoId : null,
@@ -664,7 +671,10 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       contaPrazo: painel ? painelContaPrazo(painel.ajustes) : true,
       // 2.4.11: no painel com o prazo escrito em cada chamado, vale o do chamado
       prazoManual: painel ? prazoEscritoNoChamado(painel.ajustes) : false, prazoEscrito: t.prazoEscrito ?? null,
-    }, A.prazos, agora);
+    };
+  }
+  function prazosDe(t: ChamadoRow, agora: Date) {
+    return estadoDosPrazos(baseDoPrazoDe(t), A.prazos, agora);
   }
 
   type Parentes = { filhos: Map<string, SituacaoDoChamado[]>; incidentes: Map<string, number>; anotacoes: Map<string, number>; codigos: Map<string, string> };
@@ -1099,7 +1109,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const motivoPrioridade = prioridade && sugerida && prioridade !== sugerida ? d.motivoPrioridade ?? null : null;
     // o prazo escrito à mão e as imagens do relato e da descrição (2.4.11, como o servidor)
     const prazoEscrito = prazoEscritoNoChamado(painel.ajustes) && d.prazo ? iso(new Date(d.prazo)) : null;
-    const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...imagemParaGuardar(i) }));
+    const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...anexoDoTextoParaGuardar(i) }));
 
     // o número sai do painel: nunca repete, nem depois da lixeira
     const linha = A.paineis.find((p) => p.id === painel.id)!;
@@ -2221,24 +2231,22 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       depois: { campo: nome, opcao: opcao?.nome ?? null, anexos: guardar.map((a) => a.nome) },
     };
   }
-  /** A imagem do relato ou da descrição (2.4.11): só imagem de verdade (como o servidor). */
-  function imagemParaGuardar(a: { fileName: string; conteudo: string }) {
-    const g = anexoParaGuardar(a);
-    if (!IMAGENS_NA_TELA.includes(g.tipo)) throw bad(`${g.nome} não é uma imagem: no relato e na descrição vão só imagens (PNG, JPG, WEBP ou GIF).`);
-    return g;
+  /** O anexo do relato ou da descrição: a imagem (2.4.11) ou, desde o 2.4.12, qualquer arquivo de até 30 MB (como o servidor). */
+  function anexoDoTextoParaGuardar(a: { fileName: string; conteudo: string }) {
+    return anexoParaGuardar(a, MAX_BYTES_ANEXO_DO_TEXTO);
   }
-  /** Pôr imagens no relato ou na descrição (2.4.11, como o servidor): até 20 em cada texto. */
+  /** Anexar no relato ou na descrição (as imagens, 2.4.11; os arquivos, 2.4.12 — como o servidor): até 20 em cada texto. */
   function anexarNoTexto(ator: Ator, ref: string, campo: TextoComImagem, d: { imagens: Array<{ fileName: string; conteudo: string }> }, agora: Date = agoraReal()): Feito {
     exigirTrabalhar(ator);
-    if (!d.imagens.length) throw bad('Escolha a imagem.');
-    const guardar = d.imagens.map((a) => imagemParaGuardar(a));
+    if (!d.imagens.length) throw bad('Escolha o arquivo.');
+    const guardar = d.imagens.map((a) => anexoDoTextoParaGuardar(a));
     const e = carregar(ator, ref, agora);
     const { t } = e;
     if (campo === 'relato' && !campoLigado(e.painel.ajustes, 'relato')) throw bad(`O painel ${e.painel.nome} não usa o relato do cliente.`);
     const nome = NOME_TEXTO_COM_IMAGEM[campo];
     const n = A.anexos.filter((a) => a.chamadoId === t.id && a.campoDoTexto === campo && !a.deletedAt).length;
     if (n + guardar.length > MAX_IMAGENS_DO_TEXTO) {
-      throw bad(`${campo === 'descricao' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'imagem', 'imagens')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire uma antes de pôr outra.`);
+      throw bad(`${campo === 'descricao' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'anexo', 'anexos')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire um antes de pôr outro.`);
     }
     const pessoa = pessoaDoAtor(ator);
     guardar.forEach((a, i) => A.anexos.push({ id: novoId(), chamadoId: t.id, notaId: null, campoId: null, opcaoId: null, campoDoTexto: campo, ...a, porId: pessoa, em: iso(new Date(agora.getTime() + i)), deletedAt: null }));
@@ -2247,7 +2255,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     camposAosObservadores(ator, t, [nome], agora);
     return {
       ...nada(t),
-      resumo: `Pôs ${guardar.length === 1 ? `a imagem ${guardar[0]!.nome}` : plural(guardar.length, 'imagem', 'imagens')} em ${nome} (${t.codigo})`,
+      resumo: `Anexou ${guardar.length === 1 ? guardar[0]!.nome : plural(guardar.length, 'arquivo', 'arquivos')} em ${nome} (${t.codigo})`,
       depois: { campo: nome, imagens: guardar.map((a) => a.nome) },
     };
   }
@@ -2879,7 +2887,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
           // onde a ordem é à mão (Vendas e, desde o 2.1.3, Gestão sem prazo): a que a equipe deixou; senão, o mais urgente
           : [...daqui].sort(compararNoQuadro(painel));
       const mostrados = etapa.tipo === 'fechado' ? ordenados.slice(0, FECHADOS_NO_QUADRO) : ordenados;
-      const coluna = { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (c.valor ?? 0), 0) };
+      // a soma da coluna é a da mensalidade que conta (2.4.12, como o servidor: menos o desconto sem prazo)
+      const coluna = { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0) };
       // o lucro de cada coluna do quadro de Vendas (2.4.11, como o servidor): a sobra por mês da simulação principal de cada negociação
       if (painel.tipo !== 'vendas' || !margens) return coluna;
       const com = daqui.map((c) => margens.get(c.id)).filter((m): m is MargemDaNegociacao => !!m);
@@ -2909,7 +2918,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         id: t.id, codigo: t.codigo, titulo: t.titulo,
         empresa: t.clienteId ? nomeCliente(t.clienteId) : t.empresa,
         responsavel: t.responsavelId ? S.users.find((u) => u.id === t.responsavelId)?.name ?? null : null,
-        valor: t.valor, ativacao: t.ativacao, etapaId: t.etapaId,
+        // a mensalidade que conta (2.4.12, como o servidor): menos o desconto sem prazo das Condições especiais
+        valor: mensalidadeQueConta(t.valor, t.condicoes ?? null), ativacao: t.ativacao, etapaId: t.etapaId,
         // a que veio de outro painel conta de quando entrou neste
         criadoEm: passagens[0]?.desde ?? t.criadoEm, fechadoEm: t.fechadoEm,
         resultado: etapaPorId(t.etapaId)?.resultado ?? null, motivoPerda: t.motivoPerda, passagens,
@@ -4649,6 +4659,14 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
           alterar(atorDaPessoa(idDa('camila')), beira, { condicoes: CondicoesDaNegociacaoSchema.parse({ descontos: [{ valor: 20_000, ate: marco }], ativacao: { aPartirDe: marco, vezes: 6 } }) }, noDia(1, '18:00'));
         } catch (err) { A.erros.push(`comercial beira-mar (as condições): ${err instanceof Error ? err.message : String(err)}`); }
       }
+      // 2.4.12, o exemplo do Luan ("condição especial sem prazo ... 1290 em amarelo"): a renovação da Construtora Horizonte, ganha
+      // com R$ 90 de desconto sem prazo — a mensalidade que conta fica R$ 750 (R$ 840 − R$ 90), em amarelo no quadro
+      const horizonte = negociacaoDoExemplo.get('horizonte-renova');
+      if (horizonte) {
+        try {
+          alterar(atorDaPessoa(idDa('camila')), horizonte, { condicoes: CondicoesDaNegociacaoSchema.parse({ descontos: [{ valor: 9_000, ate: null }] }) }, noDia(2, '17:00'));
+        } catch (err) { A.erros.push(`comercial horizonte-renova (as condições): ${err instanceof Error ? err.message : String(err)}`); }
+      }
     }
 
     // os cards da implantação na ordem em que nasceram (as negociações são vividas uma de cada vez, a mais antiga primeiro, e
@@ -4887,7 +4905,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     // 2.4.11: as imagens do relato e da descrição
     async imagensNoTexto(id, campo, d) {
       await ctx.wait(250); const dados = ler(ImagensDoTextoSchema, d); ctx.requirePerm('tickets.work'); preparar();
-      if (!TEXTOS_COM_IMAGEM.includes(campo)) throw bad('Só o relato e a descrição recebem imagens.');
+      if (!TEXTOS_COM_IMAGEM.includes(campo)) throw bad('Só o relato e a descrição recebem anexos.');
       return fichaDepois(anexarNoTexto(eu(), id, campo, dados));
     },
     async apagarAnotacao(id, notaId) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(apagarAnotacao(eu(), id, notaId), 'delete'); },
@@ -5755,6 +5773,21 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       chamados: () => {
         semear();
         return A.chamados.filter((t) => !t.deletedAt).map((t) => ({ id: t.id, codigo: t.codigo, titulo: t.titulo, painelId: t.painelId, clienteId: t.clienteId }));
+      },
+      prazos: (a, paineisIds, de, ate) => {
+        semear();
+        if (!paineisIds.length) return [];
+        const escolhidos = new Set(paineis().filter((p) => paineisIds.includes(p.id) && p.tipo !== 'vendas' && podeVerPainel(p, a)).map((p) => p.id));
+        const agora = agoraReal();
+        const chamados: ChamadoParaOsPrazos[] = A.chamados
+          .filter((t) => !t.deletedAt && escolhidos.has(t.painelId) && ['entrada', 'andamento'].includes(etapaPorId(t.etapaId)?.tipo ?? ''))
+          .map((t) => ({
+            id: t.id, codigo: t.codigo, titulo: t.titulo, painelId: t.painelId,
+            responsavelId: t.responsavelId, responsavel: t.responsavelId ? S.users.find((u) => u.id === t.responsavelId)?.name ?? null : null,
+            cliente: t.clienteId ? nomeCliente(t.clienteId) : t.empresa ?? null,
+            base: baseDoPrazoDe(t),
+          }));
+        return prazosDoCalendario(chamados, A.prazos, de, ate, agora);
       },
       negociacao: (ref) => {
         semear();

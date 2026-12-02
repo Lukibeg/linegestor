@@ -11,18 +11,24 @@
  * Lista (o mês dia a dia); desde o 2.4.1, a Semana (Semana.tsx, como no Outlook), que é a que abre. O evento abre numa janela (Janela.tsx); quem trabalha nos chamados cria e
  * muda; quem cuida deles muda os tipos. O endereço com `?evento=` (o lembrete do sininho e do WhatsApp,
  * 2.0.2) abre o calendário no dia, com a janela do evento.
+ *
+ * 2.4.12: o filtro dos painéis oferece os da equipe e o seu painel pessoal (o Luan: "Aqui ta aparecendo os painéis pessoais e o
+ * 'comercial' que já foi excluido") — os pessoais dos outros e os desativados saem da lista, e o evento que está só no pessoal de
+ * outra pessoa não aparece (a não ser que você esteja nele); e o botão **Prazos dos chamados** (Prazos.tsx) põe no calendário os
+ * prazos dos chamados dos painéis que você marcar — desligado, de começo.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Columns3, LayoutGrid, List, Plus, Repeat, Shapes, SlidersHorizontal, SquareKanban, Tags, UserRoundCheck } from 'lucide-react';
 import {
-  DIAS_DA_SEMANA, diaCurto, diaPorExtenso, diasDaGradeDoMes, diasDaSemanaDoDia, diaValido, eventosDoDia, filtrarEventos, hojeNoCalendario, mesDoDia, numeroDaSemana,
-  ordemDoDia, somarDias, somarMeses, textoDaSemana, textoDoHorario, textoDoMes, textoDoPeriodo, tipoDoEvento,
-  type CalendarioOpcoes, type CorPainel, type EventoDoCalendario, type FiltroDoCalendario,
+  DIAS_DA_SEMANA, diaCurto, diaPorExtenso, diasDaGradeDoMes, diasDaSemanaDoDia, diaValido, eventosDoDia, filtrarEventos, filtrarPrazos, FILTRO_DO_CALENDARIO_VAZIO,
+  hojeNoCalendario, mesDoDia, numeroDaSemana, ordemDoDia, paineisDoFiltro, paineisDosPrazos, pessoaisDosOutros, somarDias, somarMeses, textoDaSemana, textoDoHorario,
+  textoDoMes, textoDoPeriodo, tipoDoEvento,
+  type CalendarioOpcoes, type CorPainel, type EventoDoCalendario, type FiltroDoCalendario, type PrazoNoCalendario,
 } from '@gestor/shared';
 import { Carregando, Chip, mensagemErro, useToast } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
 import { FiltroEmBotao } from '../../lib/filtros.js';
-import { AMOSTRA_DA_COR } from '../atendimento/comum.js';
+import { AMOSTRA_DA_COR, useAbrirChamado } from '../atendimento/comum.js';
 import { CampoBusca, PONTO_DO_PAINEL, useFiltrosNoEndereco } from '../atendimento/quadro/filtros.js';
 import {
   BORDA_DO_TIPO, ForaDoEscritorio, FUNDO_DO_TIPO, LinhaDoEvento, useEventosDoPeriodo, useNomesDasPessoas, useOpcoesDoCalendario,
@@ -30,6 +36,7 @@ import {
 import { JanelaDoEvento, type AberturaDoEvento } from './Janela.js';
 import { JanelaDosTipos } from './Tipos.js';
 import { GradeDaSemana } from './Semana.js';
+import { BarraDoPrazo, BotaoDosPrazos, LinhaDoPrazo, PontoDoPrazo, usePrazosDoPeriodo, usePrazosEscolhidos, usePrazosPorDia } from './Prazos.js';
 
 /** Quantos eventos cabem no quadradinho do dia (o resto vira "+2"). */
 const NO_DIA = 3;
@@ -68,17 +75,31 @@ export function Calendario() {
   // no celular os filtros ficam atrás de um botão (a grade aparece logo); no computador, sempre à vista
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
+  const eu = user?.id ?? null;
+  // os pessoais dos outros (2.4.12): fora da lista dos painéis e do "todos" (o evento com você continua)
+  const outros = useMemo(() => pessoaisDosOutros(opcoes.data?.paineis ?? [], eu), [opcoes.data, eu]);
   const filtro: FiltroDoCalendario = {
-    paineis: listaDoEndereco(valor('painel')), tipos: listaDoEndereco(valor('tipo')), pessoa: valor('meus') === '1' ? user?.id ?? null : null,
+    paineis: listaDoEndereco(valor('painel')), tipos: listaDoEndereco(valor('tipo')), pessoa: valor('meus') === '1' ? eu : null,
     // os cancelados só aparecem com a caixa marcada (2.4.6: "não quero que apareçam, a não ser que eu marque alguma flag")
     cancelados: valor('cancelados') === '1', busca: valor('q'),
+    pessoaisDosOutros: outros, eu,
   };
   const filtrados = filtrarEventos(eventos.data ?? [], filtro, nomes);
-  // no celular, o "Só os meus" fica à vista, fora do botão Filtros (2.4): o número do botão conta só o que está atrás dele
-  const ligados = [filtro.paineis.length > 0, filtro.tipos.length > 0, filtro.cancelados, !!filtro.busca].filter(Boolean).length;
-  const filtrando = ligados > 0 || !!filtro.pessoa;
+  // os prazos dos chamados (2.4.12): só dos painéis de Gestão marcados que a pessoa vê; nenhum marcado, nenhum pedido
+  const [prazosEscolhidos, escolherPrazos] = usePrazosEscolhidos(eu);
+  const comPrazos = useMemo(() => (opcoes.data ? paineisDosPrazos(opcoes.data.paineis).filter((p) => prazosEscolhidos.includes(p.id)).map((p) => p.id) : []), [opcoes.data, prazosEscolhidos]);
+  const prazos = usePrazosDoPeriodo(de, ate, comPrazos);
+  const prazosFiltrados = useMemo(() => (comPrazos.length ? filtrarPrazos(prazos.data ?? [], { pessoa: filtro.pessoa, busca: filtro.busca }) : []),
+    [comPrazos.length, prazos.data, filtro.pessoa, filtro.busca]);
+  const abrirChamado = useAbrirChamado();
+  const abrirPrazo = (p: PrazoNoCalendario) => abrirChamado(p.codigo);
+  // no celular, o "Só os meus" fica à vista, fora do botão Filtros (2.4): o número do botão conta só o que está atrás dele (os
+  // prazos marcados também: eles moram ali); o "com esses filtros" e o Limpar filtros não contam os prazos (eles põem, não tiram)
+  const filtrosLigados = [filtro.paineis.length > 0, filtro.tipos.length > 0, filtro.cancelados, !!filtro.busca].filter(Boolean).length;
+  const ligados = filtrosLigados + (comPrazos.length > 0 ? 1 : 0);
+  const filtrando = filtrosLigados > 0 || !!filtro.pessoa;
   const soOsMeus = (className: string, id: string) => (
-    <BotaoDeFiltro ativo={!!filtro.pessoa} onClick={() => mudar({ meus: filtro.pessoa ? null : '1' })} titulo="Só os eventos de que você participa" id={id} className={className}>
+    <BotaoDeFiltro ativo={!!filtro.pessoa} onClick={() => mudar({ meus: filtro.pessoa ? null : '1' })} titulo="Só os eventos de que você participa (e os prazos dos chamados com você)" id={id} className={className}>
       <UserRoundCheck size={13} aria-hidden /> Só os meus
     </BotaoDeFiltro>
   );
@@ -148,9 +169,18 @@ export function Calendario() {
         </div>
       </div>
 
-      {deHoje.data && <ForaDoEscritorio eventos={deHoje.data} opcoes={op} nomes={nomes} dia={hoje} className="mb-3 rounded-xl border border-line bg-surface px-3 py-2" />}
+      {/* quem está fora hoje: dos painéis que entram no calendário (2.4.12: o pessoal de outra pessoa, só com você no evento) */}
+      {deHoje.data && <ForaDoEscritorio eventos={filtrarEventos(deHoje.data, { ...FILTRO_DO_CALENDARIO_VAZIO, cancelados: true, pessoaisDosOutros: outros, eu })} opcoes={op} nomes={nomes} dia={hoje} className="mb-3 rounded-xl border border-line bg-surface px-3 py-2" />}
 
-      <Filtros op={op} filtro={filtro} mudar={mudar} eventos={eventos.data ?? []} filtrando={filtrando} aberto={filtrosAbertos} soOsMeus={soOsMeus('hidden sm:inline-flex', 'calendario-so-meus')} />
+      <Filtros op={op} filtro={filtro} mudar={mudar} eventos={eventos.data ?? []} filtrando={filtrando} aberto={filtrosAbertos} soOsMeus={soOsMeus('hidden sm:inline-flex', 'calendario-so-meus')}
+        prazos={<BotaoDosPrazos op={op} escolhidos={prazosEscolhidos} onChange={escolherPrazos} eu={eu} />} />
+
+      {prazos.isError && comPrazos.length > 0 && (
+        <div className="card p-3 text-sm mb-3" role="alert">
+          <span className="text-bad">Os prazos dos chamados não vieram: {mensagemErro(prazos.error)}</span>{' '}
+          <button type="button" className="link" onClick={() => void prazos.refetch()}>Tentar de novo</button>
+        </div>
+      )}
 
       {eventos.isError && (
         <div className="card p-3 text-sm mb-3" role="alert">
@@ -161,15 +191,17 @@ export function Calendario() {
 
       {ver === 'mes' ? (
         <div className="grid grid-cols-1 gap-4 items-start xl:grid-cols-[minmax(0,1fr)_300px]">
-          <GradeDoMes mes={mes} dias={grade} eventos={filtrados} op={op} hoje={hoje} escolhido={diaEscolhido} carregando={eventos.isFetching && !eventos.data}
-            onEscolher={(dia) => mudar({ dia: dia === hoje && mes === mesDoDia(hoje) ? null : dia })} onAbrir={(e) => setJanela({ evento: e })} onNovo={novo} />
-          <PainelDoDia dia={diaEscolhido} eventos={filtrados} op={op} nomes={nomes} hoje={hoje} filtrando={filtrando} eu={user?.id ?? null}
-            onAbrir={(e) => setJanela({ evento: e })} onNovo={novo} />
+          <GradeDoMes mes={mes} dias={grade} eventos={filtrados} prazos={prazosFiltrados} op={op} hoje={hoje} escolhido={diaEscolhido} carregando={eventos.isFetching && !eventos.data}
+            onEscolher={(dia) => mudar({ dia: dia === hoje && mes === mesDoDia(hoje) ? null : dia })} onAbrir={(e) => setJanela({ evento: e })} onAbrirPrazo={abrirPrazo} onNovo={novo} />
+          <PainelDoDia dia={diaEscolhido} eventos={filtrados} prazos={prazosFiltrados} op={op} nomes={nomes} hoje={hoje} filtrando={filtrando} eu={eu}
+            onAbrir={(e) => setJanela({ evento: e })} onAbrirPrazo={abrirPrazo} onNovo={novo} />
         </div>
       ) : ver === 'semana' ? (
-        <GradeDaSemana dias={semana} eventos={filtrados} op={op} hoje={hoje} carregando={eventos.isFetching && !eventos.data} onAbrir={(e) => setJanela({ evento: e })} onNovo={novo} />
+        <GradeDaSemana dias={semana} eventos={filtrados} prazos={prazosFiltrados} op={op} hoje={hoje} carregando={eventos.isFetching && !eventos.data}
+          onAbrir={(e) => setJanela({ evento: e })} onAbrirPrazo={abrirPrazo} onNovo={novo} />
       ) : (
-        <ListaDoMes mes={mes} eventos={filtrados} op={op} nomes={nomes} hoje={hoje} filtrando={filtrando} eu={user?.id ?? null} onAbrir={(e) => setJanela({ evento: e })} />
+        <ListaDoMes mes={mes} eventos={filtrados} prazos={prazosFiltrados} op={op} nomes={nomes} hoje={hoje} filtrando={filtrando} eu={eu}
+          onAbrir={(e) => setJanela({ evento: e })} onAbrirPrazo={abrirPrazo} />
       )}
 
       {janela && <JanelaDoEvento key={'evento' in janela ? janela.evento.id : `novo-${janela.novo.inicio}-${janela.novo.horaInicio ?? ''}`} abertura={janela} opcoes={op} onFechar={() => setJanela(null)} />}
@@ -191,15 +223,19 @@ function BotaoDeFiltro({ ativo, onClick, children, titulo, id, className = '' }:
   );
 }
 
-function Filtros({ op, filtro, mudar, eventos, filtrando, aberto, soOsMeus }: {
+function Filtros({ op, filtro, mudar, eventos, filtrando, aberto, soOsMeus, prazos }: {
   op: CalendarioOpcoes; filtro: FiltroDoCalendario; mudar: (o: Record<string, string | null>) => void; eventos: EventoDoCalendario[]; filtrando: boolean; aberto: boolean;
   /** o "Só os meus" (no computador, aqui; no celular, no alto, à vista) */
   soOsMeus: ReactNode;
+  /** o botão Prazos dos chamados (2.4.12) */
+  prazos: ReactNode;
 }) {
   // os painéis: um botão que abre a lista com caixas de marcar (2.0.2, o pedido do Luan: "clicar em painéis e
-  // aparecer uma multisseleção para eu selecionar os que eu quero ver"); nada marcado = todos
-  const paineis = [{ opcoes: op.paineis.map((p) => ({ key: p.id, label: p.nome, classeDoPonto: PONTO_DO_PAINEL[p.cor as CorPainel] ?? 'bg-line-strong' })) }];
-  const nomesDosEscolhidos = op.paineis.filter((p) => filtro.paineis.includes(p.id)).map((p) => p.nome);
+  // aparecer uma multisseleção para eu selecionar os que eu quero ver"); nada marcado = todos os da lista. Desde o 2.4.12, a lista
+  // é a da janela do evento e do Trocar: os ativos da equipe e o seu pessoal (o desativado e o pessoal de outra pessoa só se marcados)
+  const oferecidos = paineisDoFiltro(op.paineis, filtro.paineis, filtro.eu);
+  const paineis = [{ opcoes: oferecidos.map((p) => ({ key: p.id, label: p.ativo ? p.nome : `${p.nome} (desativado)`, classeDoPonto: PONTO_DO_PAINEL[p.cor as CorPainel] ?? 'bg-line-strong' })) }];
+  const nomesDosEscolhidos = oferecidos.filter((p) => filtro.paineis.includes(p.id)).map((p) => p.nome);
   // os tipos (2.1, o pedido do Luan: "esse filtro de tags tem q ser rolagem tipo o de paineis"): o mesmo botão
   // com a lista, cada tipo com a bolinha da cor dele (a legenda das cores fica ali); os ativos e os desativados que
   // ainda aparecem no mês, e o marcado que saiu da lista (para dar para desmarcar)
@@ -208,11 +244,11 @@ function Filtros({ op, filtro, mudar, eventos, filtrando, aberto, soOsMeus }: {
   const tiposEscolhidos = tipos.filter((t) => filtro.tipos.includes(t.id)).map((t) => t.nome);
   return (
     <div className={`${aberto ? 'flex' : 'hidden'} sm:flex flex-wrap items-center gap-2 mb-3`} id="calendario-filtros">
-      {op.paineis.length > 1 && (
+      {oferecidos.length > 1 && (
         <div id="calendario-paineis" className="contents">
           <FiltroEmBotao icone={SquareKanban} nome="Painéis" grupos={paineis} escolhidos={filtro.paineis} alinhar="esquerda" vazio="Nenhum marcado: aparecem os eventos de todos."
-            onChange={(v) => mudar({ painel: v.length && v.length < op.paineis.length ? v.join(',') : null })}
-            dica={nomesDosEscolhidos.length ? `Mostrando os eventos de: ${nomesDosEscolhidos.join(', ')}` : 'Mostrando os eventos de todos os painéis que você vê'} />
+            onChange={(v) => mudar({ painel: v.length && v.length < oferecidos.length ? v.join(',') : null })}
+            dica={nomesDosEscolhidos.length ? `Mostrando os eventos de: ${nomesDosEscolhidos.join(', ')}` : 'Mostrando os eventos de todos os painéis da lista'} />
         </div>
       )}
       <div id="calendario-tipos-filtro" className="contents">
@@ -220,6 +256,7 @@ function Filtros({ op, filtro, mudar, eventos, filtrando, aberto, soOsMeus }: {
           onChange={(v) => mudar({ tipo: v.length && v.length < tipos.length ? v.join(',') : null })}
           dica={tiposEscolhidos.length ? `Mostrando só: ${tiposEscolhidos.join(', ')}` : 'Mostrando os eventos de todos os tipos (a lista tem a cor de cada um)'} />
       </div>
+      {prazos}
       {soOsMeus}
       <CampoBusca valor={filtro.busca} onChange={(v) => mudar({ q: v || null })} placeholder="Buscar no calendário" titulo="Busca no título, no cliente, no local, na observação, no chamado e nas pessoas"
         className="basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px] sm:max-w-[320px]" id="calendario-busca" />
@@ -253,15 +290,16 @@ function useLargura(ref: RefObject<HTMLElement | null>) {
   return largura;
 }
 
-function GradeDoMes({ mes, dias, eventos, op, hoje, escolhido, carregando, onEscolher, onAbrir, onNovo }: {
-  mes: string; dias: string[]; eventos: EventoDoCalendario[]; op: CalendarioOpcoes; hoje: string; escolhido: string; carregando: boolean;
-  onEscolher: (dia: string) => void; onAbrir: (e: EventoDoCalendario) => void; onNovo: (dia: string) => void;
+function GradeDoMes({ mes, dias, eventos, prazos, op, hoje, escolhido, carregando, onEscolher, onAbrir, onAbrirPrazo, onNovo }: {
+  mes: string; dias: string[]; eventos: EventoDoCalendario[]; prazos: readonly PrazoNoCalendario[]; op: CalendarioOpcoes; hoje: string; escolhido: string; carregando: boolean;
+  onEscolher: (dia: string) => void; onAbrir: (e: EventoDoCalendario) => void; onAbrirPrazo: (p: PrazoNoCalendario) => void; onNovo: (dia: string) => void;
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const largura = useLargura(caixa);
   // o quadradinho estreito (o celular, a tela pequena) mostra as bolinhas; o título vai para o dia escolhido
   const compacto = largura > 0 && largura / 7 < 88;
   const porDia = useMemo(() => new Map(dias.map((d) => [d, eventosDoDia(eventos, d)])), [dias, eventos]);
+  const prazosPorDia = usePrazosPorDia(prazos);
   return (
     <div ref={caixa} className={`card overflow-hidden min-w-0 ${carregando ? 'opacity-70' : ''}`} id="calendario-grade" data-compacto={compacto ? '1' : '0'}>
       <div className="grid grid-cols-7 bg-surface-2 border-b border-line" aria-hidden>
@@ -271,22 +309,25 @@ function GradeDoMes({ mes, dias, eventos, op, hoje, escolhido, carregando, onEsc
       </div>
       <div className="grid grid-cols-7">
         {dias.map((dia, i) => (
-          <Dia key={dia} dia={dia} i={i} doMes={mesDoDia(dia) === mes} eventos={porDia.get(dia) ?? []} op={op} hoje={hoje} escolhido={escolhido === dia} compacto={compacto}
-            onEscolher={onEscolher} onAbrir={onAbrir} onNovo={onNovo} />
+          <Dia key={dia} dia={dia} i={i} doMes={mesDoDia(dia) === mes} eventos={porDia.get(dia) ?? []} prazos={prazosPorDia.get(dia) ?? []} op={op} hoje={hoje} escolhido={escolhido === dia} compacto={compacto}
+            onEscolher={onEscolher} onAbrir={onAbrir} onAbrirPrazo={onAbrirPrazo} onNovo={onNovo} />
         ))}
       </div>
     </div>
   );
 }
 
-function Dia({ dia, i, doMes, eventos, op, hoje, escolhido, compacto, onEscolher, onAbrir, onNovo }: {
-  dia: string; i: number; doMes: boolean; eventos: EventoDoCalendario[]; op: CalendarioOpcoes; hoje: string; escolhido: boolean; compacto: boolean;
-  onEscolher: (dia: string) => void; onAbrir: (e: EventoDoCalendario) => void; onNovo: (dia: string) => void;
+function Dia({ dia, i, doMes, eventos, prazos, op, hoje, escolhido, compacto, onEscolher, onAbrir, onAbrirPrazo, onNovo }: {
+  dia: string; i: number; doMes: boolean; eventos: EventoDoCalendario[]; prazos: PrazoNoCalendario[]; op: CalendarioOpcoes; hoje: string; escolhido: boolean; compacto: boolean;
+  onEscolher: (dia: string) => void; onAbrir: (e: EventoDoCalendario) => void; onAbrirPrazo: (p: PrazoNoCalendario) => void; onNovo: (dia: string) => void;
 }) {
   const ehHoje = dia === hoje;
-  const mostrar = compacto ? [] : eventos.slice(0, eventos.length > NO_DIA ? NO_DIA - 1 : NO_DIA);
-  const resto = eventos.length - mostrar.length;
-  const rotulo = `${diaPorExtenso(dia)}${ehHoje ? ' (hoje)' : ''}: ${eventos.length ? `${eventos.length} ${eventos.length === 1 ? 'evento' : 'eventos'}` : 'nada marcado'}`;
+  // os eventos primeiro, depois os prazos dos chamados (2.4.12), na ordem da hora; o que não cabe vira "+2 outros"
+  const itens: Array<{ evento: EventoDoCalendario } | { prazo: PrazoNoCalendario }> = [...eventos.map((evento) => ({ evento })), ...prazos.map((prazo) => ({ prazo }))];
+  const mostrar = compacto ? [] : itens.slice(0, itens.length > NO_DIA ? NO_DIA - 1 : NO_DIA);
+  const resto = itens.length - mostrar.length;
+  const contagem = [eventos.length ? `${eventos.length} ${eventos.length === 1 ? 'evento' : 'eventos'}` : '', prazos.length ? `${prazos.length} ${prazos.length === 1 ? 'prazo' : 'prazos'}` : ''].filter(Boolean).join(' e ');
+  const rotulo = `${diaPorExtenso(dia)}${ehHoje ? ' (hoje)' : ''}: ${contagem || 'nada marcado'}`;
   return (
     <div data-dia={dia} data-escolhido={escolhido ? '1' : undefined}
       className={`group relative min-w-0 flex flex-col cursor-pointer ${i % 7 ? 'border-l border-line' : ''} ${i >= 7 ? 'border-t border-line' : ''} ${doMes ? 'bg-surface' : 'bg-surface-2'} ${compacto ? 'min-h-[58px]' : 'min-h-[118px]'} ${escolhido ? 'outline outline-2 -outline-offset-2 outline-accent z-[1]' : 'hover:bg-surface-2'}`}
@@ -304,18 +345,21 @@ function Dia({ dia, i, doMes, eventos, op, hoje, escolhido, compacto, onEscolher
         )}
       </div>
       {compacto ? (
-        eventos.length > 0 && (
+        itens.length > 0 && (
           <div className="flex flex-wrap justify-center gap-[3px] px-1 pb-1.5 pt-0.5" aria-hidden>
             {eventos.slice(0, 6).map((e) => <span key={e.id} className={`w-1.5 h-1.5 rounded-full ${AMOSTRA_DA_COR[tipoDoEvento(op.tipos, e.tipoId).cor]} ${e.situacao === 'cancelado' ? 'opacity-40' : ''}`} />)}
-            {eventos.length > 6 && <span className="text-[9.5px] leading-[6px] text-muted font-semibold">+</span>}
+            {prazos.slice(0, Math.max(0, 6 - eventos.length)).map((p) => <PontoDoPrazo key={`prazo-${p.chamadoId}`} p={p} />)}
+            {itens.length > 6 && <span className="text-[9.5px] leading-[6px] text-muted font-semibold">+</span>}
           </div>
         )
       ) : (
         <div className="flex flex-col gap-[3px] px-1 pb-1.5 pt-0.5 min-w-0">
-          {mostrar.map((e) => <Barra key={e.id} e={e} dia={dia} op={op} onAbrir={onAbrir} />)}
+          {mostrar.map((x) => ('evento' in x
+            ? <Barra key={x.evento.id} e={x.evento} dia={dia} op={op} onAbrir={onAbrir} />
+            : <BarraDoPrazo key={`prazo-${x.prazo.chamadoId}`} p={x.prazo} onAbrir={onAbrirPrazo} />))}
           {resto > 0 && (
             <button type="button" className="text-left text-[11.5px] font-semibold text-muted hover:text-ink px-1.5" onClick={(ev) => { ev.stopPropagation(); onEscolher(dia); }}
-              title={`Ver os ${eventos.length} eventos do dia`}>
+              title={`Ver tudo o que há no dia (${contagem})`}>
               +{resto} {resto === 1 ? 'outro' : 'outros'}
             </button>
           )}
@@ -349,11 +393,12 @@ function Barra({ e, dia, op, onAbrir }: { e: EventoDoCalendario; dia: string; op
 //  O DIA ESCOLHIDO (do lado da grade; no celular, embaixo)
 // =====================================================================
 
-function PainelDoDia({ dia, eventos, op, nomes, hoje, filtrando, eu, onAbrir, onNovo }: {
-  dia: string; eventos: EventoDoCalendario[]; op: CalendarioOpcoes; nomes: ReadonlyMap<string, string>; hoje: string; filtrando: boolean; eu: string | null;
-  onAbrir: (e: EventoDoCalendario) => void; onNovo: (dia: string) => void;
+function PainelDoDia({ dia, eventos, prazos, op, nomes, hoje, filtrando, eu, onAbrir, onAbrirPrazo, onNovo }: {
+  dia: string; eventos: EventoDoCalendario[]; prazos: readonly PrazoNoCalendario[]; op: CalendarioOpcoes; nomes: ReadonlyMap<string, string>; hoje: string; filtrando: boolean; eu: string | null;
+  onAbrir: (e: EventoDoCalendario) => void; onAbrirPrazo: (p: PrazoNoCalendario) => void; onNovo: (dia: string) => void;
 }) {
   const doDia = eventosDoDia(eventos, dia);
+  const prazosDoDia = prazos.filter((p) => p.dia === dia);
   return (
     <section className="card p-3 min-w-0 xl:sticky xl:top-4" id="calendario-dia" aria-labelledby="calendario-dia-titulo">
       <div className="flex items-start gap-2 mb-2 min-w-0">
@@ -362,11 +407,21 @@ function PainelDoDia({ dia, eventos, op, nomes, hoje, filtrando, eu, onAbrir, on
         </h2>
         {op.podeEditar && <button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => onNovo(dia)} id="calendario-dia-novo"><Plus size={14} /> Novo</button>}
       </div>
-      {doDia.length ? (
+      {doDia.length > 0 && (
         <ul className="flex flex-col gap-0.5 -mx-1">
           {doDia.map((e) => <li key={e.id}><LinhaDoEvento e={e} opcoes={op} nomes={nomes} comVoce={eu} onAbrir={() => onAbrir(e)} /></li>)}
         </ul>
-      ) : (
+      )}
+      {/* os prazos dos chamados do dia (2.4.12), depois dos eventos */}
+      {prazosDoDia.length > 0 && (
+        <div className={doDia.length ? 'mt-2 pt-2 border-t border-line' : ''} id="calendario-dia-prazos">
+          <div className="eyebrow mb-1">Prazos dos chamados ({prazosDoDia.length})</div>
+          <ul className="flex flex-col gap-0.5 -mx-1">
+            {prazosDoDia.map((p) => <li key={p.chamadoId}><LinhaDoPrazo p={p} op={op} onAbrir={onAbrirPrazo} /></li>)}
+          </ul>
+        </div>
+      )}
+      {!doDia.length && !prazosDoDia.length && (
         <p className="text-[13px] text-muted rounded-lg border border-dashed border-line-strong px-3 py-4">
           Nada marcado neste dia{filtrando ? ' com esses filtros' : ''}.{op.podeEditar ? ' Dois cliques num dia da grade também abrem um evento novo.' : ''}
         </p>
@@ -379,22 +434,23 @@ function PainelDoDia({ dia, eventos, op, nomes, hoje, filtrando, eu, onAbrir, on
 //  A LISTA (o mês, dia a dia)
 // =====================================================================
 
-function ListaDoMes({ mes, eventos, op, nomes, hoje, filtrando, eu, onAbrir }: {
-  mes: string; eventos: EventoDoCalendario[]; op: CalendarioOpcoes; nomes: ReadonlyMap<string, string>; hoje: string; filtrando: boolean; eu: string | null;
-  onAbrir: (e: EventoDoCalendario) => void;
+function ListaDoMes({ mes, eventos, prazos, op, nomes, hoje, filtrando, eu, onAbrir, onAbrirPrazo }: {
+  mes: string; eventos: EventoDoCalendario[]; prazos: readonly PrazoNoCalendario[]; op: CalendarioOpcoes; nomes: ReadonlyMap<string, string>; hoje: string; filtrando: boolean; eu: string | null;
+  onAbrir: (e: EventoDoCalendario) => void; onAbrirPrazo: (p: PrazoNoCalendario) => void;
 }) {
   const primeiro = `${mes}-01`;
   const ultimo = somarDias(`${somarMeses(mes, 1)}-01`, -1);
-  // cada evento uma vez, no primeiro dia dele dentro do mês
+  // cada evento uma vez, no primeiro dia dele dentro do mês; os prazos dos chamados (2.4.12) no dia em que vencem
   const grupos = useMemo(() => {
-    const m = new Map<string, EventoDoCalendario[]>();
+    const m = new Map<string, { eventos: EventoDoCalendario[]; prazos: PrazoNoCalendario[] }>();
+    const doDia = (dia: string) => m.get(dia) ?? m.set(dia, { eventos: [], prazos: [] }).get(dia)!;
     for (const e of eventos) {
       if (e.fim < primeiro || e.inicio > ultimo) continue;
-      const dia = e.inicio < primeiro ? primeiro : e.inicio;
-      m.set(dia, [...(m.get(dia) ?? []), e]);
+      doDia(e.inicio < primeiro ? primeiro : e.inicio).eventos.push(e);
     }
-    return [...m].sort(([a], [b]) => a.localeCompare(b)).map(([dia, es]) => ({ dia, eventos: es.sort(ordemDoDia) }));
-  }, [eventos, primeiro, ultimo]);
+    for (const p of prazos) if (p.dia >= primeiro && p.dia <= ultimo) doDia(p.dia).prazos.push(p);
+    return [...m].sort(([a], [b]) => a.localeCompare(b)).map(([dia, g]) => ({ dia, eventos: g.eventos.sort(ordemDoDia), prazos: g.prazos }));
+  }, [eventos, prazos, primeiro, ultimo]);
   if (!grupos.length) {
     return (
       <div className="card p-8 text-center" id="calendario-lista">
@@ -407,11 +463,12 @@ function ListaDoMes({ mes, eventos, op, nomes, hoje, filtrando, eu, onAbrir }: {
     <div className="card divide-y divide-line" id="calendario-lista">
       {grupos.map((g) => (
         <section key={g.dia} className="px-3 py-2.5 grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] gap-x-4 gap-y-1" aria-label={diaPorExtenso(g.dia)} data-dia={g.dia}>
-          <h3 className={`font-display text-[13.5px] font-semibold pt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 ${g.dia === hoje ? 'text-accent' : 'text-ink-2'}`}>
+          <h3 className={`font-display text-[13.5px] font-semibold pt-1.5 self-start flex flex-wrap items-center gap-x-2 gap-y-1 ${g.dia === hoje ? 'text-accent' : 'text-ink-2'}`}>
             <span className="first-letter:uppercase">{diaPorExtenso(g.dia)}</span>{g.dia === hoje && <Chip tone="accent">Hoje</Chip>}
           </h3>
           <ul className="flex flex-col gap-0.5 min-w-0 -mx-1">
             {g.eventos.map((e) => <li key={e.id}><LinhaDoEvento e={e} opcoes={op} nomes={nomes} comVoce={eu} comPeriodo={e.inicio !== e.fim} onAbrir={() => onAbrir(e)} /></li>)}
+            {g.prazos.map((p) => <li key={`prazo-${p.chamadoId}`}><LinhaDoPrazo p={p} op={op} onAbrir={onAbrirPrazo} /></li>)}
           </ul>
         </section>
       ))}

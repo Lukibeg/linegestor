@@ -250,19 +250,20 @@ describe('as imagens do relato e da descrição (o Luan: "quero poder colocar um
     expect(img.headers['content-type']).toMatch(/image\/png/);
   });
 
-  it('na ficha: vai na hora; só imagem; até 20 em cada texto; sai quem pôs', async () => {
+  it('na ficha: vai na hora; desde o 2.4.12 também o arquivo; até 20 em cada texto; sai quem pôs', async () => {
     const um = await s.post(`/atendimento/chamados/${chamado.id}/textos/descricao/imagens`, { imagens: [{ fileName: 'mais.png', conteudo: PNG }] });
     expect(um.statusCode, um.body).toBe(200);
     expect((um.json() as FichaChamado).imagensDosTextos.filter((i) => i.campo === 'descricao')).toHaveLength(2);
+    // 2.4.12 (o Luan: "Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"): o PDF entra (era recusado no 2.4.11)
     const pdf = await s.post(`/atendimento/chamados/${chamado.id}/textos/descricao/imagens`, { imagens: [{ fileName: 'contrato.pdf', conteudo: PDF }] });
-    expect(pdf.statusCode).toBe(400);
-    expect(pdf.json().error).toMatch(/não é uma imagem/);
+    expect(pdf.statusCode, pdf.body).toBe(200);
+    expect((pdf.json() as FichaChamado).imagensDosTextos.find((i) => i.nome === 'contrato.pdf')).toMatchObject({ campo: 'descricao', imagem: false, tipo: 'application/pdf' });
     expect((await s.post(`/atendimento/chamados/${chamado.id}/textos/solucao/imagens`, { imagens: [{ fileName: 'x.png', conteudo: PNG }] })).statusCode).toBe(400);
     const dez = Array.from({ length: 10 }, (_, i) => ({ fileName: `p${i}.png`, conteudo: PNG }));
     expect((await s.post(`/atendimento/chamados/${chamado.id}/textos/descricao/imagens`, { imagens: dez })).statusCode).toBe(200);
-    const demais = await s.post(`/atendimento/chamados/${chamado.id}/textos/descricao/imagens`, { imagens: dez.slice(0, 9) });
+    const demais = await s.post(`/atendimento/chamados/${chamado.id}/textos/descricao/imagens`, { imagens: dez.slice(0, 8) });
     expect(demais.statusCode).toBe(400);
-    expect(demais.json().error).toBe('A descrição já tem 12 imagens: cabem até 20. Tire uma antes de pôr outra.');
+    expect(demais.json().error).toBe('A descrição já tem 13 anexos: cabem até 20. Tire um antes de pôr outro.');
     const f = await ficha(chamado.id);
     const tirar = f.imagensDosTextos.find((i) => i.nome === 'mais.png')!;
     const t = await s.del(`/atendimento/chamados/${chamado.id}/anexos/${tirar.id}`);

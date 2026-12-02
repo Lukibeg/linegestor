@@ -36,8 +36,14 @@ navegador, o jeito de ver que você usou por último.
 ### Filtrar
 
 - **Painéis**: o botão abre a lista dos painéis; marque os que quer ver (um, dois, quantos quiser). O
-  botão mostra quantos estão marcados. Nenhum marcado (ou todos) mostra os eventos de todos.
-- **Só os meus**: os eventos de que você participa.
+  botão mostra quantos estão marcados. Nenhum marcado (ou todos) mostra os eventos de todos. Desde o 2.4.12, a lista tem os
+  painéis da equipe e o **seu** painel pessoal (os pessoais dos outros e os desativados não aparecem); o evento que está só no
+  pessoal de outra pessoa não entra no seu calendário, a não ser que você esteja nele.
+- **Prazos dos chamados** (2.4.12): o botão abre a lista dos painéis de Gestão; marque os painéis cujos prazos você quer ver.
+  Nenhum marcado — o padrão — e o calendário não mostra prazo. A escolha fica guardada neste navegador. O prazo de solução de
+  cada chamado em aberto aparece na hora em que vence (com a ampulheta e a borda tracejada): vermelho o vencido, laranja o perto
+  de vencer. O chamado parado esperando o cliente não aparece (o prazo dele está parado). Clicar abre o chamado.
+- **Só os meus**: os eventos de que você participa (e os prazos dos chamados com você).
 - A **busca** acha o título, o cliente, o local, a observação, o chamado e as pessoas. (O filtro de
   cliente saiu no 2.0.2: para achar os eventos de um cliente, escreva o nome dele na busca.)
 - **Tipos** (2.1): o botão abre a lista dos tipos (Visita, Folga…), cada um com a bolinha da cor dele (é

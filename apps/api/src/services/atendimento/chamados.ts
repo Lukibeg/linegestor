@@ -39,7 +39,7 @@ import {
   type ValoresDosCampos, type MarcasDosCampos, ehCaixinhas, marcasDepois, nomeCompletoDoCampo, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO,
   type CampoPersonalizado, condicoesGuardadas, mesmasCondicoes, semCondicoes, textoDasCondicoes, NOME_CONDICOES,
   listaDepois, itensDoChecklist, type AcaoNaLista, type ListasDosCampos, type PedidoDoFaturamento,
-  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, type TextoComImagem,
+  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, MAX_BYTES_ANEXO_DO_TEXTO, type TextoComImagem,
 } from '@gestor/shared';
 import type { Tx } from './ajustes.js';
 import { BadRequest, Conflict, Forbidden, NotFound } from '../../plugins/errors.js';
@@ -392,8 +392,8 @@ export async function criarChamado(
   const motivoPrioridade = prioridade && sugerida && prioridade !== sugerida ? d.motivoPrioridade ?? null : null;
   // o prazo escrito à mão (2.4.11): só no painel que escreve o prazo em cada chamado
   const prazoEscrito = prazoEscritoNoChamado(painel.ajustes) && d.prazo ? new Date(d.prazo) : null;
-  // as imagens do relato e da descrição (2.4.11): só imagem; a do relato, só no painel que usa o relato
-  const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...imagemParaGuardar(i) }));
+  // os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12): o do relato, só no painel que usa o relato
+  const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...anexoDoTextoParaGuardar(i) }));
 
   // 6 a 10: o número, o chamado e o histórico, juntos
   const criado = await db.transaction(async (tx) => {
@@ -420,7 +420,7 @@ export async function criarChamado(
       dueAt: prazoEscrito,
     });
     await registrarEvento(tx, id, 'criado', ator, { origem, etapa: etapa.nome, etapaId: etapa.id, painel: painel.nome, ...(vendas ? { venda: true } : {}) }, quando());
-    // as imagens do relato e da descrição (2.4.11), na ordem em que foram escolhidas
+    // os anexos do relato e da descrição (2.4.11; os arquivos, 2.4.12), na ordem em que foram escolhidos
     if (imagens.length) {
       await tx.insert(ticketAttachments).values(imagens.map((a, i) => ({
         id: newId(), ticketId: id, noteId: null, fieldId: null, optionId: null, textField: a.campo, fileName: a.fileName, mimeType: a.mimeType, sizeBytes: a.sizeBytes,
@@ -1317,13 +1317,12 @@ export async function trocarPainel(app: FastifyInstance, ator: Ator, ref: string
 const NOME_PRAZO_ESCRITO = 'Prazo';
 
 /**
- * A imagem do relato ou da descrição (2.4.11) como fica guardada: só imagem de verdade (PNG, JPG, WEBP ou GIF, conferida pelos
- * bytes), até 10 MB (a tela reduz o print antes de mandar).
+ * O anexo do relato ou da descrição como fica guardado: a imagem (2.4.11) ou, desde o 2.4.12, qualquer arquivo (o Luan: "Em
+ * descrição tem q ter a opção de eu colocar um arquivo tbm anexado"), de até 30 MB, como o anexo dos campos. A imagem é conferida
+ * pelos bytes e abre na tela; o resto (e a "imagem" que não é imagem) baixa como arquivo.
  */
-function imagemParaGuardar(a: { fileName: string; conteudo: string }) {
-  const g = anexoParaGuardar(a);
-  if (!IMAGENS_NA_TELA.includes(g.mimeType)) throw new BadRequest(`${g.fileName} não é uma imagem: no relato e na descrição vão só imagens (PNG, JPG, WEBP ou GIF).`);
-  return g;
+function anexoDoTextoParaGuardar(a: { fileName: string; conteudo: string }) {
+  return anexoParaGuardar(a, MAX_BYTES_ANEXO_DO_TEXTO);
 }
 
 /** O anexo como fica guardado: o tipo de verdade da imagem (pelos bytes); a imagem que não é imagem baixa como arquivo. */
@@ -1494,13 +1493,14 @@ export async function anexarNoCampo(app: FastifyInstance, ator: Ator, ref: strin
 // =====================================================================
 
 /**
- * Anexar imagens no relato ou na descrição (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e
- * descrição"): só imagens, até 10 de uma vez e até 20 em cada texto. O histórico conta, como o anexo de um campo.
+ * Anexar no relato ou na descrição: as imagens (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e
+ * descrição") e, desde o 2.4.12, os arquivos ("Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"); até 10 de
+ * uma vez, de até 30 MB cada, e até 20 em cada texto. O histórico conta, como o anexo de um campo.
  */
 export async function anexarNoTexto(app: FastifyInstance, ator: Ator, ref: string, campo: TextoComImagem, d: { imagens: Array<{ fileName: string; conteudo: string }> }): Promise<Feito> {
   exigirTrabalhar(ator);
-  if (!d.imagens.length) throw new BadRequest('Escolha a imagem.');
-  const guardar = d.imagens.map((a) => imagemParaGuardar(a));
+  if (!d.imagens.length) throw new BadRequest('Escolha o arquivo.');
+  const guardar = d.imagens.map((a) => anexoDoTextoParaGuardar(a));
   const e = await carregar(app, ator, ref);
   const { t, agora } = e;
   if (campo === 'relato' && !campoLigado(e.painel.ajustes, 'relato')) throw new BadRequest(`O painel ${e.painel.nome} não usa o relato do cliente.`);
@@ -1513,7 +1513,7 @@ export async function anexarNoTexto(app: FastifyInstance, ator: Ator, ref: strin
       .where(and(eq(ticketAttachments.ticketId, t.id), eq(ticketAttachments.textField, campo), isNull(ticketAttachments.deletedAt)));
     const n = Number(ja?.n ?? 0);
     if (n + guardar.length > MAX_IMAGENS_DO_TEXTO) {
-      throw new BadRequest(`${nome === 'Descrição' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'imagem', 'imagens')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire uma antes de pôr outra.`);
+      throw new BadRequest(`${nome === 'Descrição' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'anexo', 'anexos')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire um antes de pôr outro.`);
     }
     await tx.insert(ticketAttachments).values(guardar.map((a, i) => ({
       id: newId(), ticketId: t.id, noteId: null, fieldId: null, optionId: null, textField: campo, ...a, uploadedById: pessoa, createdAt: new Date(agora.getTime() + i),
@@ -1524,7 +1524,7 @@ export async function anexarNoTexto(app: FastifyInstance, ator: Ator, ref: strin
   await camposAosObservadores(app, ator, t, [nome]);
   return {
     ...nada(t),
-    resumo: `Pôs ${guardar.length === 1 ? `a imagem ${guardar[0]!.fileName}` : plural(guardar.length, 'imagem', 'imagens')} em ${nome} (${t.code})`,
+    resumo: `Anexou ${guardar.length === 1 ? guardar[0]!.fileName : plural(guardar.length, 'arquivo', 'arquivos')} em ${nome} (${t.code})`,
     depois: { campo: nome, imagens: guardar.map((a) => a.fileName) },
   };
 }
@@ -1536,7 +1536,7 @@ export async function tirarAnexoDoCampo(app: FastifyInstance, ator: Ator, ref: s
   const { t, agora } = e;
   const [a] = await app.db.select({ id: ticketAttachments.id, fileName: ticketAttachments.fileName, fieldId: ticketAttachments.fieldId, optionId: ticketAttachments.optionId, textField: ticketAttachments.textField, uploadedById: ticketAttachments.uploadedById, createdAt: ticketAttachments.createdAt })
     .from(ticketAttachments)
-    // o anexo de um campo ou (2.4.11) a imagem do relato e da descrição; o da anotação sai com a anotação
+    // o anexo de um campo ou (2.4.11) o do relato e da descrição; o da anotação sai com a anotação
     .where(and(eq(ticketAttachments.id, anexoId), eq(ticketAttachments.ticketId, t.id), or(isNotNull(ticketAttachments.fieldId), isNotNull(ticketAttachments.textField)), isNull(ticketAttachments.deletedAt))).limit(1);
   if (!a) throw new NotFound('Anexo');
   const meu = ator.tipo === 'pessoa' && a.uploadedById === ator.id;

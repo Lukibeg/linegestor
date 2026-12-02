@@ -93,3 +93,10 @@ O Luan, 12/11, com o print do Repetir: *"quero ter a opção de repetir por dia 
 O Luan, com o print do Trocar: *"Aqui n precisa aparecer os painéis pessoais"*, e depois: *"o de cada eu quero que tenha, n
 quero que apareça os dos outros"*. O Trocar do alto do painel lista os da equipe e o seu painel pessoal, e não lista mais os
 pessoais das outras pessoas (o painel aberto continua na lista). A tela Painéis não mudou. Ver a **0066** (seção 8).
+
+## Revisto no 2.4.12 (01/12/2026): o calendário sem os painéis pessoais dos outros
+
+Com o print do botão Painéis do calendário: *"Aqui ta aparecendo os painéis pessoais e o 'comercial' que já foi excluido"*. O
+filtro dos painéis do calendário segue a regra do Trocar (2.4.11) e da janela do evento (2.4.8): os da equipe e o seu pessoal; o
+evento que está só no pessoal de outra pessoa não entra no calendário de quem administra, a não ser que ele esteja no evento. A tela
+Painéis não mudou (o administrador continua vendo os pessoais de todos, à parte). A decisão inteira está na **0067**.

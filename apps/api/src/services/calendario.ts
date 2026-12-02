@@ -23,13 +23,13 @@ import {
   chaveDoLembrete, comecoDoEvento, eventoVisivel, hojeNoCalendario, lembretesAoGravar, lembretesDevidos, NOME_SITUACAO_DO_EVENTO, paineisDepoisDaEdicao,
   quemRecebeOLembrete, somarDias, textoDoLembrete, textoDoPeriodo, textoDosLembretes, tipoDoEvento, tiposDoCalendario, TiposDoCalendarioSchema, valoresDoLembrete,
   quemRecebeAInclusao, textoDaInclusao, valoresDaInclusao,
-  MAX_ANTES_DO_LEMBRETE,
-  type CalendarioOpcoes, type EventoDoCalendario, type EventoGravar, type Painel, type QuemRecebeOLembrete, type SituacaoDoEvento, type TipoDeEvento,
+  MAX_ANTES_DO_LEMBRETE, painelContaPrazo, prazosDoCalendario,
+  type CalendarioOpcoes, type ChamadoParaOsPrazos, type EventoDoCalendario, type EventoGravar, type Painel, type PrazoNoCalendario, type QuemRecebeOLembrete, type SituacaoDoEvento, type TipoDeEvento,
   type TiposDoCalendario,
 } from '@gestor/shared';
 import { BadRequest, Forbidden, NotFound } from '../plugins/errors.js';
 import { avisarDoCalendario } from './atendimento/avisos.js';
-import { atorDaPessoa, carregarPaineis, podeCuidar, podeTrabalhar, podeVerPainel, type Ator } from './atendimento/contexto.js';
+import { atorDaPessoa, baseDoPrazoDaLinha, carregarContexto, carregarPaineis, podeCuidar, podeTrabalhar, podeVerPainel, type Ator } from './atendimento/contexto.js';
 import { enderecoPublico } from './envio.js';
 import * as integ from './integracoes.js';
 
@@ -100,7 +100,8 @@ export async function opcoes(db: Db, ator: Ator, agora = new Date()): Promise<Ca
   const [{ visiveis }, pessoas, tipos] = await Promise.all([paineisDe(db, ator), pessoasAtivas(db), lerTipos(db)]);
   return {
     tipos,
-    paineis: visiveis.map((p) => ({ id: p.id, nome: p.nome, sigla: p.sigla, cor: p.cor, ativo: p.ativo, pessoas: quemVe(p, pessoas), donoId: p.donoId })),
+    // o tipo e se conta prazo (2.4.12): o botão Prazos dos chamados oferece os de Gestão
+    paineis: visiveis.map((p) => ({ id: p.id, nome: p.nome, sigla: p.sigla, cor: p.cor, ativo: p.ativo, pessoas: quemVe(p, pessoas), donoId: p.donoId, tipo: p.tipo, contaPrazo: painelContaPrazo(p.ajustes) })),
     pessoas: pessoas.map((p) => ({ id: p.id, nome: p.nome })),
     podeEditar: podeTrabalhar(ator),
     podeCuidar: podeCuidar(ator),
@@ -146,6 +147,30 @@ async function paraTela(db: Db, linhas: Linha[]): Promise<EventoDoCalendario[]> 
 function repeticaoDaLinha(l: Linha, series: ReadonlyMap<string, typeof calendarSeries.$inferSelect>): EventoDoCalendario['repeticao'] {
   const s = l.seriesId ? series.get(l.seriesId) : undefined;
   return s ? { serieId: s.id, frequencia: s.frequency as FrequenciaDaRepeticao, ate: s.untilOn, ancora: s.anchorOn, dias: s.weekdays ?? null } : null;
+}
+
+/**
+ * Os prazos dos chamados no calendário (2.4.12, decisão 0067): dos painéis de Gestão escolhidos que a pessoa vê, os chamados em
+ * aberto (o Novo e o Em andamento) com o prazo de solução vencendo — ou vencido — no período. A conta é a do quadro
+ * (`baseDoPrazoDaLinha` e `prazosDoCalendario`); o painel que a pessoa não vê fica de fora sem erro (a escolha guardada pode ter um
+ * painel que ela deixou de ver).
+ */
+export async function prazos(db: Db, ator: Ator, de: string, ate: string, paineisIds: readonly string[]): Promise<PrazoNoCalendario[]> {
+  if (!paineisIds.length) return [];
+  const ctx = await carregarContexto(db);
+  const escolhidos = ctx.paineis.filter((p) => paineisIds.includes(p.id) && p.tipo !== 'vendas' && podeVerPainel(p, ator)).map((p) => p.id);
+  if (!escolhidos.length) return [];
+  const abertas = [...ctx.etapas].filter(([, v]) => v.etapa.tipo === 'entrada' || v.etapa.tipo === 'andamento').map(([id]) => id);
+  if (!abertas.length) return [];
+  const linhas = await db.select().from(tickets)
+    .where(and(inArray(tickets.panelId, escolhidos), inArray(tickets.stageId, abertas), isNull(tickets.deletedAt)));
+  const chamados: ChamadoParaOsPrazos[] = linhas.map((t) => ({
+    id: t.id, codigo: t.code, titulo: t.title, painelId: t.panelId,
+    responsavelId: t.assigneeId, responsavel: t.assigneeId ? ctx.pessoas.get(t.assigneeId)?.nome ?? null : null,
+    cliente: t.clientId ? ctx.clientes.get(t.clientId) ?? null : t.prospect ?? null,
+    base: baseDoPrazoDaLinha(t, ctx),
+  }));
+  return prazosDoCalendario(chamados, ctx.prazos, de, ate, ctx.agora);
 }
 
 /** Os eventos que a pessoa vê e que tocam o período (o mês da tela, com as pontas da grade). */

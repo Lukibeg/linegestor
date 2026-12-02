@@ -200,3 +200,16 @@ Os filtros (os painéis, os tipos, o Só os meus, a busca e os cancelados) valem
   flag"*). A caixa **Mostrar os cancelados** começa desmarcada e mora no endereço como `?cancelados=1` (antes, o padrão era
   mostrar, e `?cancelados=0` escondia — esse endereço continua escondendo). Marcada, o cancelado aparece riscado, como antes.
   Na ficha do chamado, "Na agenda" faz o mesmo, com **Mostrar os cancelados (N)**.
+
+## Revisto no 2.4.12 (01/12/2026): os prazos dos chamados e os painéis do filtro
+
+O Luan, 01/12: *"Eu quero que os prazos de painéis apareçam nos calendários mas n como padrão quero que tenha uma opção 'prazos
+chamados' ou algo do tipo e ai vai aparecer todos os painéis e eu vou ter a opção de selecionar quais eu vou querer que os prazos
+apareçam"*; e, com o print do botão Painéis: *"Aqui ta aparecendo os painéis pessoais e o 'comercial' que já foi excluido"*.
+
+- O botão **Prazos dos chamados**, ao lado de Painéis e Tipos: os painéis de Gestão para marcar, nenhum de começo; os marcados
+  ficam guardados no navegador, de cada pessoa. O prazo de solução dos chamados em aberto aparece na hora em que vence (na Semana,
+  no Mês e na Lista), vermelho o vencido e laranja o perto de vencer; clicar abre o chamado. O parado esperando o cliente não entra.
+- O botão **Painéis** oferece os ativos da equipe e o pessoal de quem olha (a regra da janela do evento, 2.4.8); o "todos" é o
+  dessa lista: o evento que está só no pessoal de outra pessoa não aparece, a não ser que você esteja nele.
+- A decisão inteira está na **0067**.
