@@ -1819,3 +1819,30 @@ describe('o 2.4.11 na prévia (como o servidor)', () => {
     expect((await erroDe(api.alterar(t.id, { campos: { [c.id]: 'talvez' } }))).message).toBe('Backup conferido: marque como feito (sim) ou desmarque (não)');
   });
 });
+
+describe('quem não recebe as Novidades na prévia (2.4.12, como o servidor)', () => {
+  it('desligado em Administração › Usuários: a nota não abre no login, o menu não marca e a pessoa sai da conta de quem leu', async () => {
+    await entrar('admin');
+    const leitor = (await demoApi.admin.users()).find((u) => u.email === 'leitor@gestor.local')!;
+    expect(leitor.recebeNovidades).toBe(true);
+    await entrar('leitor');
+    const nota = await demoApi.novidades.pendente();
+    expect(nota).not.toBeNull();
+    await entrar('admin');
+    const antes = (await demoApi.novidades.lista()).items.find((n) => n.id === nota!.id)!;
+    expect((await demoApi.admin.updateUser(leitor.id, { recebeNovidades: false })).recebeNovidades).toBe(false);
+    expect((await demoApi.novidades.lista()).items.find((n) => n.id === nota!.id)!.pessoas).toBe(antes.pessoas - 1);
+    expect((await demoApi.novidades.leituras(nota!.id)).pessoas.some((p) => p.id === leitor.id)).toBe(false);
+    await entrar('leitor');
+    expect(await demoApi.novidades.pendente()).toBeNull();
+    const lista = await demoApi.novidades.lista();
+    expect(lista.naoLidas).toBe(0);
+    // a página continua aberta para ele
+    expect(lista.items.some((n) => n.id === nota!.id)).toBe(true);
+    // ligado de novo, volta a abrir
+    await entrar('admin');
+    await demoApi.admin.updateUser(leitor.id, { recebeNovidades: true });
+    await entrar('leitor');
+    expect(await demoApi.novidades.pendente()).not.toBeNull();
+  }, DEMORA);
+});

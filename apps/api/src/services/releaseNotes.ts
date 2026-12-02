@@ -11,6 +11,9 @@
  *  - **o vídeo do patch** (1.9, decisão 0046): a nota com vídeo abre no login com ele, no lugar dos
  *    cartões (que continuam na página). O vídeo fica em disco (`PORTAL_DIR/novidades`), como os do
  *    portal; sobe sozinho, sem nota, e passa a ser dela ao salvar; trocar ou tirar só o tira da nota
+ *  - **quem recebe** (2.4.12, decisão 0067; o Luan: "quero que o usuário dashboard n receba as notas de atualização"):
+ *    a pessoa com o Recebe as Novidades desligado (`users.receives_release_notes`) não tem a janela no login nem nota por
+ *    ler no menu, e não entra na conta de quem já leu; a página continua aberta para ela
  */
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
@@ -72,22 +75,25 @@ export async function list(db: Db, userId: string, opts: { includeDrafts?: boole
   const notas = await db.select().from(releaseNotes).where(and(...conds))
     .orderBy(desc(sql`coalesce(${releaseNotes.publishedAt}, ${releaseNotes.createdAt})`));
   const ids = notas.map((n) => n.id);
-  const [itens, leituras, [total], videos] = await Promise.all([
+  const [itens, leituras, quemRecebe, videos] = await Promise.all([
     itensDe(db, ids),
     ids.length ? db.select({ noteId: releaseNoteReads.noteId, userId: releaseNoteReads.userId }).from(releaseNoteReads).where(inArray(releaseNoteReads.noteId, ids)) : [],
-    db.select({ n: sql<number>`count(*)` }).from(users).where(eq(users.active, true)),
+    // a conta de quem leu é das pessoas ativas que recebem as Novidades (2.4.12)
+    db.select({ id: users.id }).from(users).where(and(eq(users.active, true), eq(users.receivesReleaseNotes, true))),
     videosDe(db, ids),
   ]);
+  const recebem = new Set(quemRecebe.map((u) => u.id));
   return notas.map((n) => {
     const minhas = leituras.filter((l) => l.noteId === n.id);
+    const lidasDeQuemRecebe = minhas.filter((l) => recebem.has(l.userId));
     const video = videos.get(n.id);
     return {
       id: n.id, version: n.version, title: n.title, summary: n.summary,
       publishedAt: n.publishedAt, createdAt: n.createdAt, updatedAt: n.updatedAt,
       lida: minhas.some((l) => l.userId === userId),
-      leituras: minhas.length,
-      /** quantas pessoas ativas existem hoje — o "4 de 6" da tela de acompanhamento */
-      pessoas: Number(total?.n ?? 0),
+      leituras: lidasDeQuemRecebe.length,
+      /** quantas pessoas ativas recebem as Novidades hoje — o "4 de 6" da tela de acompanhamento */
+      pessoas: recebem.size,
       items: itens.filter((i) => i.noteId === n.id).map(shapeItem),
       /** com vídeo, é ele que abre no login (os cartões ficam na página) */
       video: video ? shapeVideo(video) : null,
@@ -95,11 +101,18 @@ export async function list(db: Db, userId: string, opts: { includeDrafts?: boole
   });
 }
 
+/** A pessoa recebe as Novidades? (2.4.12: o usuário do Dashboard, não) */
+async function recebeNovidades(db: Db, userId: string) {
+  const [u] = await db.select({ recebe: users.receivesReleaseNotes }).from(users).where(eq(users.id, userId)).limit(1);
+  return u?.recebe !== false;
+}
+
 /**
  * A nota que deve abrir no login desta pessoa: **a mais recente publicada**, e só se ela
- * ainda não marcou "Li e entendi". Nota antiga nunca volta a abrir sozinha.
+ * ainda não marcou "Li e entendi". Nota antiga nunca volta a abrir sozinha. Quem não recebe as Novidades (2.4.12), nada.
  */
 export async function pending(db: Db, userId: string) {
+  if (!(await recebeNovidades(db, userId))) return null;
   const [nota] = await db.select().from(releaseNotes)
     .where(and(isNull(releaseNotes.deletedAt), sql`${releaseNotes.publishedAt} is not null`))
     .orderBy(desc(releaseNotes.publishedAt)).limit(1);
@@ -115,8 +128,9 @@ export async function pending(db: Db, userId: string) {
   };
 }
 
-/** Quantas notas publicadas esta pessoa ainda não leu (o número do sininho). */
+/** Quantas notas publicadas esta pessoa ainda não leu (o número do sininho). Quem não recebe as Novidades (2.4.12): zero. */
 export async function unreadCount(db: Db, userId: string) {
+  if (!(await recebeNovidades(db, userId))) return 0;
   const [r] = await db.select({ n: sql<number>`count(*)` }).from(releaseNotes)
     .where(and(
       isNull(releaseNotes.deletedAt),
@@ -135,11 +149,12 @@ export async function markRead(db: Db, noteId: string, userId: string) {
   return nota;
 }
 
-/** Quem já leu e quem ainda não (só pessoas ativas). É o "4 de 6" da Administração. */
+/** Quem já leu e quem ainda não (só pessoas ativas que recebem as Novidades, 2.4.12). É o "4 de 6" da Administração. */
 export async function reads(db: Db, noteId: string) {
   const [nota] = await db.select().from(releaseNotes).where(eq(releaseNotes.id, noteId));
   if (!nota) throw new NotFound('Nota');
-  const pessoas = await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.active, true)).orderBy(asc(users.name));
+  const pessoas = await db.select({ id: users.id, name: users.name, email: users.email }).from(users)
+    .where(and(eq(users.active, true), eq(users.receivesReleaseNotes, true))).orderBy(asc(users.name));
   const lidas = await db.select({ userId: releaseNoteReads.userId, readAt: releaseNoteReads.readAt }).from(releaseNoteReads).where(eq(releaseNoteReads.noteId, noteId));
   return {
     version: nota.version, title: nota.title, publishedAt: nota.publishedAt,

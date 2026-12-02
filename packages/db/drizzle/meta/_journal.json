@@ -267,6 +267,13 @@
       "when": 1795611623221,
       "tag": "0037_imagens_prazo_manual_e_faturamento",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796246901587,
+      "tag": "0038_novidades_por_usuario",
+      "breakpoints": true
     }
   ]
 }

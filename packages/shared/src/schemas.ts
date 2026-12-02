@@ -455,6 +455,11 @@ export const UsuarioCriarSchema = z.object({
   whatsapp: WhatsAppDaPessoa,
   /** recebe os avisos dos chamados no WhatsApp; desligado, o número fica guardado e nada sai (pausado) */
   whatsappAvisos: z.boolean().optional(),
+  /**
+   * recebe as Novidades (as notas de atualização, 2.4.12): desligado, a janela não abre no login e a pessoa não entra na conta
+   * de quem já leu (o usuário do Dashboard: "não precisa"). Sem o campo, liga.
+   */
+  recebeNovidades: z.boolean().optional(),
 });
 export const UsuarioAtualizarSchema = UsuarioCriarSchema.partial();
 

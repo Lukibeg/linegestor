@@ -291,8 +291,11 @@ export type Product = {
   /** quantos clientes assinam hoje */
   activeClients?: number;
 };
-/** `whatsapp`: só os dígitos, com o 55 (os avisos dos chamados, 2.0.1); `whatsappAvisos` falso = pausado. */
-export type User = { id: string; name: string; email: string; active: boolean; roleId: string; roleName: string; lastLoginAt: string | null; whatsapp: string | null; whatsappAvisos: boolean };
+/**
+ * `whatsapp`: só os dígitos, com o 55 (os avisos dos chamados, 2.0.1); `whatsappAvisos` falso = pausado. `recebeNovidades`
+ * falso (2.4.12): as notas de atualização não abrem no login (o usuário do Dashboard).
+ */
+export type User = { id: string; name: string; email: string; active: boolean; roleId: string; roleName: string; lastLoginAt: string | null; whatsapp: string | null; whatsappAvisos: boolean; recebeNovidades: boolean };
 /** O papel; `userCount`: as pessoas ativas com ele; `inactiveCount` (2.4.12): as desativadas, que ainda o seguram (o Apagar recusa). */
 export type Role = { id: string; key: string | null; name: string; description: string | null; permissions: string[]; isSystem: boolean; userCount: number; inactiveCount?: number };
 export type AuditItem = { id: string; action: string; entityType: string; entityId: string | null; summary: string; before: unknown; after: unknown; userName: string | null; createdAt: string };

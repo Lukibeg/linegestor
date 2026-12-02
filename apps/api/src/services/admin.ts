@@ -20,12 +20,17 @@ import { derrubarSessoesDaEquipe } from './portal.js';
 // ---------- Usuários ----------
 
 /** O que o criar e o editar devolvem (e a auditoria guarda): nunca a senha. */
-const COMO_VOLTA = { id: users.id, name: users.name, email: users.email, active: users.active, roleId: users.roleId, whatsapp: users.whatsapp, whatsappAvisos: users.whatsappAvisos };
+const COMO_VOLTA = {
+  id: users.id, name: users.name, email: users.email, active: users.active, roleId: users.roleId, whatsapp: users.whatsapp, whatsappAvisos: users.whatsappAvisos,
+  recebeNovidades: users.receivesReleaseNotes,
+};
 
 export async function listUsers(db: Db) {
   return db.select({
     id: users.id, name: users.name, email: users.email, active: users.active, roleId: users.roleId, roleName: roles.name, lastLoginAt: users.lastLoginAt, createdAt: users.createdAt,
     whatsapp: users.whatsapp, whatsappAvisos: users.whatsappAvisos,
+    // recebe as Novidades (2.4.12): desligado, a janela das notas de atualização não abre no login dele
+    recebeNovidades: users.receivesReleaseNotes,
   })
     .from(users).innerJoin(roles, eq(roles.id, users.roleId)).orderBy(asc(users.name));
 }
@@ -37,7 +42,7 @@ export async function createUser(db: Db, data: UsuarioCriar) {
   if (!role) throw new NotFound('Papel');
   const [row] = await db.insert(users).values({
     id: newId(), name: data.name, email: data.email, passwordHash: await argon2.hash(data.password), roleId: data.roleId, active: data.active,
-    whatsapp: data.whatsapp ?? null, whatsappAvisos: data.whatsappAvisos ?? true,
+    whatsapp: data.whatsapp ?? null, whatsappAvisos: data.whatsappAvisos ?? true, receivesReleaseNotes: data.recebeNovidades ?? true,
   }).returning(COMO_VOLTA);
   return row!;
 }
@@ -66,13 +71,17 @@ export async function updateUser(db: Db, id: string, data: Partial<UsuarioCriar>
   // o WhatsApp: ausente não mexe; vazio tira o número
   if (data.whatsapp !== undefined) set.whatsapp = data.whatsapp;
   if (data.whatsappAvisos !== undefined) set.whatsappAvisos = data.whatsappAvisos;
+  if (data.recebeNovidades !== undefined) set.receivesReleaseNotes = data.recebeNovidades;
   const [after] = await db.update(users).set(set).where(eq(users.id, id)).returning(COMO_VOLTA);
   // a equipe entra no portal do cliente com este mesmo login (decisão 0044): senha nova ou usuário
   // desativado derruba as sessões abertas lá — quem sabia a senha antiga não continua dentro
   if (data.password || data.active === false) await derrubarSessoesDaEquipe(db, id);
   void actorId;
   return {
-    before: { id: before.id, name: before.name, email: before.email, active: before.active, roleId: before.roleId, whatsapp: before.whatsapp, whatsappAvisos: before.whatsappAvisos },
+    before: {
+      id: before.id, name: before.name, email: before.email, active: before.active, roleId: before.roleId, whatsapp: before.whatsapp, whatsappAvisos: before.whatsappAvisos,
+      recebeNovidades: before.receivesReleaseNotes,
+    },
     after: after!,
   };
 }

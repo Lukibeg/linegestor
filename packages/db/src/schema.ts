@@ -662,6 +662,12 @@ export const users = pgTable('users', {
   whatsapp: text('whatsapp'),
   /** Recebe os avisos dos chamados no WhatsApp. Desligado (pausado), o número fica guardado e nada sai. */
   whatsappAvisos: boolean('whatsapp_avisos').notNull().default(true),
+  /**
+   * Recebe as Novidades (as notas de atualização, 2.4.12, decisão 0067; o Luan: "quero que o usuário dashboard n receba as
+   * notas de atualização"). Desligado, a janela não abre no login, o menu não marca nota por ler e a pessoa não entra na conta
+   * de quem já leu; a página Novidades continua aberta. A migração 0038 desligou o do papel Dashboard.
+   */
+  receivesReleaseNotes: boolean('receives_release_notes').notNull().default(true),
   /** Última vez que entrou */
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   /**

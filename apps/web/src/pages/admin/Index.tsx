@@ -42,7 +42,9 @@ export function Admin() {
 /**
  * Administração › Usuários. Desde o 2.0.1 o WhatsApp de cada pessoa (os avisos dos chamados, pelo número
  * da equipe) mora aqui, no editar do usuário — o pedido do Luan: "pode ficar na parte de usuários que já
- * existe, n precisa de uma parte só pra isso". Pausar guarda o número e não manda nada.
+ * existe, n precisa de uma parte só pra isso". Pausar guarda o número e não manda nada. Desde o 2.4.12, o
+ * **Recebe as Novidades** (o Luan: "quero que o usuário dashboard n receba as notas de atualização"):
+ * desligado, as notas de atualização não abrem no login da pessoa, e a lista marca "sem novidades".
  */
 function Usuarios() {
   const q = useQuery({ queryKey: ['users'], queryFn: api.admin.users }); const roles = useQuery({ queryKey: ['roles'], queryFn: api.admin.roles });
@@ -50,8 +52,8 @@ function Usuarios() {
   const [edit, setEdit] = useState<User | null | 'novo'>(null); const [f, setF] = useState<Record<string, any>>({}); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const qc = useQueryClient(); const toast = useToast();
   useEffect(() => {
-    if (edit === 'novo') setF({ name: '', email: '', password: '', roleId: roles.data?.[0]?.id ?? '', active: true, whatsapp: '', whatsappAvisos: true });
-    else if (edit) setF({ name: edit.name, email: edit.email, password: '', roleId: edit.roleId, active: edit.active, whatsapp: edit.whatsapp ? telefoneLegivel(edit.whatsapp) : '', whatsappAvisos: edit.whatsappAvisos });
+    if (edit === 'novo') setF({ name: '', email: '', password: '', roleId: roles.data?.[0]?.id ?? '', active: true, whatsapp: '', whatsappAvisos: true, recebeNovidades: true });
+    else if (edit) setF({ name: edit.name, email: edit.email, password: '', roleId: edit.roleId, active: edit.active, whatsapp: edit.whatsapp ? telefoneLegivel(edit.whatsapp) : '', whatsappAvisos: edit.whatsappAvisos, recebeNovidades: edit.recebeNovidades });
     setErr('');
   }, [edit, roles.data]);
   const whats = String(f.whatsapp ?? '').trim();
@@ -90,7 +92,10 @@ function Usuarios() {
                     ? <span className="inline-flex items-center gap-1.5"><span className="font-mono text-[13px] tnum">{telefoneLegivel(u.whatsapp)}</span>{!u.whatsappAvisos && <Chip tone="muted" title="Tem o número, mas não recebe os avisos dos chamados">pausado</Chip>}</span>
                     : <span className="text-muted">—</span>}
                 </td>
-                <td><Chip tone="accent">{u.roleName}</Chip></td>
+                <td>
+                  <span className="inline-flex flex-wrap items-center gap-1.5"><Chip tone="accent">{u.roleName}</Chip>
+                    {!u.recebeNovidades && <Chip tone="muted" title="As notas de atualização (Novidades) não abrem no login desta pessoa">sem novidades</Chip>}</span>
+                </td>
                 <td>{u.active ? <Chip tone="ok">ativo</Chip> : <Chip tone="muted">desativado</Chip>}</td>
                 <td className="text-muted">{u.lastLoginAt ? relativo(u.lastLoginAt) : 'nunca'}</td>
                 <td className="text-right"><button className="btn-ghost btn-sm" onClick={() => setEdit(u)}>Editar</button></td>
@@ -112,6 +117,8 @@ function Usuarios() {
               onBlur={(e) => { const n = numeroWhatsApp(e.target.value); if (n) setF({ ...f, whatsapp: telefoneLegivel(n) }); }} />
           </Campo>
           {whats && !whatsInvalido && <Toggle checked={!!f.whatsappAvisos} onChange={(v) => setF({ ...f, whatsappAvisos: v })} label="Receber os avisos dos chamados no WhatsApp (desligado, o número fica guardado)" />}
+          {/* 2.4.12: o usuário do dashboard não precisa das notas de atualização */}
+          <Toggle checked={f.recebeNovidades !== false} onChange={(v) => setF({ ...f, recebeNovidades: v })} label="Receber as Novidades: a janela das notas de atualização no login (desligado, ela não abre)" />
           {edit !== 'novo' && <Toggle checked={!!f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (desativado não entra no Gestor nem no portal do cliente)" />}
           {err && <div className="text-bad text-sm">{err}</div>}
         </div>

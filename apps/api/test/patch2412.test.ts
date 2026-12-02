@@ -5,11 +5,15 @@
  *  - o arquivo na descrição ("Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado") — o resto está no patch2411;
  *  - a condição especial sem prazo muda a mensalidade que conta ("nesse caso 1290 em amarelo");
  *  - os prazos dos chamados no calendário ("quero que tenha uma opção 'prazos chamados'") e o tipo de cada painel nas opções;
- *  - e, em 02/12, a ativação uma só ("aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos").
+ *  - e, em 02/12, a ativação uma só ("aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos") e o
+ *    usuário que não recebe as Novidades ("quero que o usuário dashboard n receba as notas de atualização").
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
-import { tickets } from '@gestor/db';
+import { eq, sql } from 'drizzle-orm';
+import { tickets, users } from '@gestor/db';
 import { diaLocal, horaLocal, MAX_VALOR_EM_CENTAVOS, reais, somarDias, type CalendarioOpcoes, type CartaoChamado, type FichaChamado, type Painel, type PrazoNoCalendario, type QuadroAtendimento, type RelatorioDeVendas } from '@gestor/shared';
 import { makeApp, Session, type App } from './helpers.js';
 import { esperarSegundoPlano } from '../src/services/atendimento/avisos.js';
@@ -265,5 +269,70 @@ describe('os prazos dos chamados no calendário (o Luan: "quero que tenha uma op
     expect(await prazos(s, [cig.id])).toEqual([]);
     // o pedido malformado (o período longo demais) dá 400
     expect((await s.get(`/calendario/prazos?de=${hoje}&ate=${somarDias(hoje, 90)}&paineis=${prj.id}`)).statusCode).toBe(400);
+  });
+});
+
+describe('quem não recebe as Novidades (o Luan, em 02/12: "quero que o usuário dashboard n receba as notas de atualização, não precisa")', () => {
+  let dash: Session;
+  let dashId = '';
+  let notaId = '';
+
+  beforeAll(async () => {
+    const papeis = (await s.get('/admin/roles')).json() as Array<{ id: string; name: string }>;
+    let papel = papeis.find((p) => p.name === 'Dashboard');
+    if (!papel) papel = (await s.post('/admin/roles', { name: 'Dashboard', permissions: ['records.read'] })).json() as { id: string; name: string };
+    const u = await s.post('/admin/users', { name: 'TV do Suporte', email: 'tv@gestor.local', password: 'SenhaDeTeste!123', roleId: papel.id });
+    expect(u.statusCode, u.body).toBe(201);
+    dashId = u.json().id;
+    // sem o campo, recebe (como todo mundo)
+    expect(u.json()).toMatchObject({ recebeNovidades: true });
+    dash = new Session(app);
+    await dash.login('tv@gestor.local', 'SenhaDeTeste!123');
+    const n = await s.post('/release-notes', { version: '9.9.9', title: 'Uma atualização', items: [{ kind: 'novo', title: 'Algo novo', text: 'O texto.' }] });
+    expect(n.statusCode, n.body).toBe(201);
+    notaId = n.json().id;
+    expect((await s.post(`/release-notes/${notaId}/publish`, { publicar: true })).statusCode).toBe(200);
+  });
+
+  it('ligado, a nota abre no login; desligado em Administração › Usuários, não abre, o menu não marca e ele sai da conta de quem leu', async () => {
+    expect((await dash.get('/release-notes/pending')).json()).toMatchObject({ version: '9.9.9' });
+    expect((await dash.get('/release-notes')).json().naoLidas).toBe(1);
+    const antes = (await s.get('/release-notes')).json().items.find((x: { id: string }) => x.id === notaId) as { pessoas: number };
+
+    const m = await s.patch(`/admin/users/${dashId}`, { recebeNovidades: false });
+    expect(m.statusCode, m.body).toBe(200);
+    expect(m.json()).toMatchObject({ recebeNovidades: false });
+    expect(((await s.get('/admin/users')).json() as Array<{ id: string; recebeNovidades: boolean }>).find((x) => x.id === dashId)).toMatchObject({ recebeNovidades: false });
+    // a auditoria guarda o antes e o depois
+    const auditoria = (await s.get('/admin/audit?pageSize=20')).json().items as Array<{ entityId: string; before: { recebeNovidades?: boolean } | null; after: { recebeNovidades?: boolean } | null }>;
+    expect(auditoria.find((x) => x.entityId === dashId && x.after?.recebeNovidades === false)?.before?.recebeNovidades).toBe(true);
+
+    expect((await dash.get('/release-notes/pending')).json()).toBeNull();
+    const lista = (await dash.get('/release-notes')).json();
+    expect(lista.naoLidas).toBe(0);
+    // a página continua aberta para ele
+    expect(lista.items.some((x: { id: string }) => x.id === notaId)).toBe(true);
+    // a conta de quem leu é de quem recebe
+    const depois = (await s.get('/release-notes')).json().items.find((x: { id: string }) => x.id === notaId) as { pessoas: number };
+    expect(depois.pessoas).toBe(antes.pessoas - 1);
+    const quem = (await s.get(`/release-notes/${notaId}/reads`)).json() as { pessoas: Array<{ id: string }> };
+    expect(quem.pessoas.some((p) => p.id === dashId)).toBe(false);
+
+    // ligar de novo: volta a abrir
+    expect((await s.patch(`/admin/users/${dashId}`, { recebeNovidades: true })).statusCode).toBe(200);
+    expect((await dash.get('/release-notes/pending')).json()).toMatchObject({ version: '9.9.9' });
+  });
+
+  it('a migração 0038 desliga o usuário do papel Dashboard (ou chamado Dashboard), e mais ninguém', async () => {
+    const pasta = join(fileURLToPath(new URL('.', import.meta.url)), '../../../packages/db/drizzle');
+    const arquivo = readdirSync(pasta).find((x) => x.startsWith('0038_'))!;
+    const atualizar = readFileSync(join(pasta, arquivo), 'utf8').split('--> statement-breakpoint').map((x) => x.trim()).find((x) => /^update/im.test(x.replace(/^--.*$/gm, '').trim()))!;
+    expect(atualizar).toBeTruthy();
+    await app.db.update(users).set({ receivesReleaseNotes: true });
+    const outro = await s.post('/admin/users', { name: ' dashboard ', email: 'painel-da-recepcao@gestor.local', password: 'SenhaDeTeste!123', roleId: (await s.get('/admin/roles')).json().find((p: { key: string | null }) => p.key === 'leitor').id });
+    expect(outro.statusCode, outro.body).toBe(201);
+    await app.db.execute(sql.raw(atualizar));
+    const todos = await app.db.select({ id: users.id, email: users.email, recebe: users.receivesReleaseNotes }).from(users);
+    expect(todos.filter((x) => !x.recebe).map((x) => x.email).sort()).toEqual(['painel-da-recepcao@gestor.local', 'tv@gestor.local']);
   });
 });

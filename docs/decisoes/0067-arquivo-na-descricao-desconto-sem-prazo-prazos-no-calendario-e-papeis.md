@@ -1,10 +1,11 @@
-# 0067 — O arquivo no relato e na descrição, o desconto sem prazo na mensalidade, os prazos no calendário, os papéis, o filtro dos painéis do calendário e a ativação uma só
+# 0067 — O arquivo no relato e na descrição, o desconto sem prazo na mensalidade, os prazos no calendário, os papéis, o filtro dos painéis do calendário, a ativação uma só e quem recebe as Novidades
 
-**Data:** 01/12/2026 (o item 6, 02/12) · **Patch:** 2.4.12 · **Situação:** aceita · **Revê:** a 0058 (as condições não mudavam o
+**Data:** 01/12/2026 (os itens 6 e 7, 02/12) · **Patch:** 2.4.12 · **Situação:** aceita · **Revê:** a 0058 (as condições não mudavam o
 valor: agora o desconto sem prazo muda a mensalidade que conta), a 0066 (o relato e a descrição recebiam só imagens), a 0049 (o
 calendário: os painéis do filtro; os prazos dos chamados entram nele), a 0063 (os painéis pessoais: o administrador continua vendo
 os de todos na tela Painéis, mas o calendário dele não mostra os dos outros), a 0050 (o valor por produto: a ativação deixa de ser
-de cada produto) e a 0052 (o Levar do Simulador põe a ativação inteira na negociação)
+de cada produto), a 0052 (o Levar do Simulador põe a ativação inteira na negociação) e a 0026 (as Novidades: nem todo mundo
+recebe)
 
 ## O pedido
 
@@ -26,6 +27,10 @@ E em 02/12, com o print do cartão A negociação no "Por produto" (LineChat R$ 
 ativação R$ 3.000,00):
 
 6. *"aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos"*
+
+E, mais tarde no mesmo dia:
+
+7. *"quero que o usuário dashboard n receba as notas de atualização, nmão precisa"*
 
 ## O que fica decidido
 
@@ -86,6 +91,12 @@ ativação R$ 3.000,00):
      abrir com a ativação de cada produto fica com a soma; na ficha, ela não quebra (o servidor manda a ativação de cada produto
      vazia), e mudar ali a ativação de um produto não muda nada — a soma do que ela mandaria apagaria a ativação de verdade.
      Atualizar a página resolve.
+7. **Quem recebe as Novidades** (revê a 0026: a nota abria para todo mundo). Cada usuário tem o **Recebe as Novidades**, em
+   Administração › Usuários (no Editar e no Novo usuário; ligado por padrão). **Desligado**: a janela das notas de atualização
+   não abre no login, o menu Novidades não marca nota por ler, e a pessoa sai do "quem já leu" (e do "4 de 6" da página); a
+   página Novidades continua aberta para ela. Na lista dos usuários, ela aparece com **sem novidades** ao lado do papel. A
+   migração desliga o usuário do Dashboard: o do papel **Dashboard**, ou o usuário chamado **Dashboard** (sem diferença de
+   maiúscula ou de espaço nas pontas); os outros continuam recebendo. Mudar fica na auditoria (o antes e o depois do usuário).
 
 ## Por quê
 
@@ -99,6 +110,10 @@ ativação R$ 3.000,00):
   No calendário, o "todos" passa a ser o da lista do filtro, para o que aparece bater com o que dá para escolher.
 - A ativação é a instalação da negociação inteira, cobrada uma vez: dividi-la entre os produtos obrigava a inventar uma divisão (o
   print tinha R$ 0,00 no LineChat e os R$ 3.000,00 no LinePBX). A mensalidade continua por produto porque cada produto tem a sua.
+- O usuário do dashboard é uma tela aberta, sem ninguém lendo: a janela das Novidades, que é de leitura obrigatória, travava a
+  tela depois de cada atualização. A escolha é **de cada usuário**, como o "Receber os avisos dos chamados no WhatsApp" (que
+  também mora no Editar usuário), e não do papel: um papel com várias pessoas não perde as Novidades sem querer. Por isso a
+  migração só desliga quem já é do Dashboard; o próximo usuário de dashboard nasce ligado (é só desligar no Novo usuário).
 
 ## Para quem vem depois
 
@@ -137,5 +152,10 @@ ativação R$ 3.000,00):
   tinham a ativação por produto ficaram com a soma (a Padaria Estrela, R$ 1.900; o Bom Preço, R$ 2.900; a Farma Mais, R$ 6.000).
   Testes: o bloco "a ativação é uma só" do `patch2412.test.ts` (a negociação de antes com a `product_setup` guardada e a tela de
   antes), o do `atendimento-2412.test.ts`, e os de `vendas`, `simulador`, `helena` e `demo-atendimento`, refeitos.
+- Quem recebe as Novidades: a coluna `users.receives_release_notes` (migração **0038**, com o `UPDATE` do usuário do Dashboard;
+  o teste `patch2412` roda esse mesmo `UPDATE` do arquivo da migração); o `recebeNovidades` no `UsuarioCriarSchema` (e no
+  Atualizar) e na volta do criar, do editar e da lista (`admin.ts`); no `releaseNotes.ts`, o `pending` e o `unreadCount` olham o
+  `recebeNovidades` da pessoa, e o `list` (o "4 de 6") e o `reads` contam só as pessoas ativas que recebem. Na tela,
+  `pages/admin/Index.tsx` (o interruptor e a marca "sem novidades"); a prévia, igual (`demo.ts`: `recebemNovidades`, `euRecebo`).
 - Em aberto: se o Luan quiser o desconto da ativação também tirado do valor da ativação no relatório, é a mesma ideia
   (`ativacaoAPagar` já faz a conta). E a pergunta do Simulador (a ativação uma só também lá?).
