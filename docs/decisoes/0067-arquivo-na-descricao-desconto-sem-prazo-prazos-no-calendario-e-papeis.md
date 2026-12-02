@@ -26,7 +26,8 @@ O Luan, 01/12, num documento com cinco prints, *"veja essas melhorias por favor"
 E em 02/12, com o print do cartão A negociação no "Por produto" (LineChat R$ 662,50/mês e ativação R$ 0,00; LinePBX R$ 562,50/mês e
 ativação R$ 3.000,00):
 
-6. *"aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos"*
+6. *"aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos"*; e, perguntado se o Simulador também
+   (lá o "Por produto" tinha a ativação de cada produto): *"sim quero apenas uma ativação no simulador"*.
 
 E, mais tarde no mesmo dia:
 
@@ -78,11 +79,13 @@ E, mais tarde no mesmo dia:
      produto só para ler e deixa mudar a ativação ali mesmo), quem só lê a negociação (a lista dos produtos com a mensalidade, e a
      ativação embaixo) e a planilha do **Exportar** (a coluna Produtos leva a mensalidade de cada um; a ativação fica na coluna
      Ativação).
-   - O **Simulador** continua com o preço por produto dele (a mensalidade e a ativação de cada produto: é a proposta de cada um, a
-     0052). O que vai para a negociação (o Levar, a cada salvamento da principal) é a **ativação inteira** — a soma das de cada
-     produto, com os aparelhos vendidos; o **Simular** de uma negociação com a mensalidade por produto começa com a ativação dela
-     no primeiro produto (como o valor único ao passar para "por produto"). Se o Luan quiser a ativação uma só também no Simulador,
-     é a pergunta que ficou.
+   - No **Simulador**, igual: o preço **Por produto** tem só a mensalidade de cada produto (e o total); a **Ativação** do cenário
+     é o campo de sempre, embaixo, com *"uma só, para todos os produtos"*. O aluguel dos aparelhos continua no produto da linha
+     dele; os aparelhos vendidos entram na ativação. O que vai para a negociação (o Levar, a cada salvamento da principal) é a
+     ativação do cenário, com os aparelhos vendidos; o **Simular** de uma negociação com a mensalidade por produto começa com a
+     mensalidade de cada produto e a ativação dela. No **Excel**, a tabela ao lado tem só a mensalidade de cada produto, e a
+     ativação é a célula amarela de sempre. As simulações de antes ficam com a ativação do cenário (que era a soma das de cada
+     produto); a de cada produto sai ao serem lidas.
    - O **Trazer do Helena** soma as ativações de cada produto do card de lá numa só (a de cada produto já virava a soma na
      negociação).
    - **As negociações de antes**: a ativação delas já era a soma das de cada produto, e é ela que aparece; a de cada produto fica
@@ -157,5 +160,10 @@ E, mais tarde no mesmo dia:
   Atualizar) e na volta do criar, do editar e da lista (`admin.ts`); no `releaseNotes.ts`, o `pending` e o `unreadCount` olham o
   `recebeNovidades` da pessoa, e o `list` (o "4 de 6") e o `reads` contam só as pessoas ativas que recebem. Na tela,
   `pages/admin/Index.tsx` (o interruptor e a marca "sem novidades"); a prévia, igual (`demo.ts`: `recebemNovidades`, `euRecebo`).
+- A ativação uma só no Simulador: o `PrecoDoProduto` ficou só com a mensalidade; o `normalizarPorProduto` e o
+  `comPrecoPorProduto` não mexem mais na ativação; o `pagamentoPorProduto` dá a mensalidade e o aluguel de cada produto (a
+  venda dos aparelhos fica na `entradaTotal`); o `semOQueSaiu` tira a `ativacao` de cada produto das simulações de antes (o
+  servidor lê as guardadas por ele, e o esquema também) — sem migração. O Excel (`simulador-planilha.ts`) e a tela
+  (`PrecoPorProduto` e o campo Ativação, sempre, em `Simulacao.tsx`), refeitos; a prévia (`demo-simulador.ts`), igual.
 - Em aberto: se o Luan quiser o desconto da ativação também tirado do valor da ativação no relatório, é a mesma ideia
-  (`ativacaoAPagar` já faz a conta). E a pergunta do Simulador (a ativação uma só também lá?).
+  (`ativacaoAPagar` já faz a conta).

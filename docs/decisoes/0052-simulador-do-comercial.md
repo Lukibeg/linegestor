@@ -389,11 +389,19 @@ essas edições nas opções, como já tem lá: usuários, canais não oficiais,
   LineChat (Helena) do "Do modelo" também continua.
 - A conta, o Excel e o que está guardado não mudam: por baixo, continuam as mesmas linhas da tabela da Helena.
 
-## Revisto no 2.4.12 (02/12/2026): a ativação vai inteira para a negociação
+## Revisto no 2.4.12 (02/12/2026): a ativação é uma só, também no preço por produto
 
 Na negociação, a ativação passou a ser uma só, também no "Por produto" (o Luan: *"aqui a ativação eu n divido entre produtos, é
-uma ativação para todos os produtos"*; ver a **0067**, item 6). O Simulador **continua com o preço por produto dele** (a
-mensalidade e a ativação de cada produto: a proposta de cada um). O que a principal põe no card (`valoresParaANegociacao`) é a
-mensalidade de cada produto (com o aluguel) e **a ativação inteira** — a soma das de cada produto, com os aparelhos vendidos. O
-**Simular** de uma negociação com a mensalidade por produto começa com a mensalidade de cada produto dela e a ativação no
-primeiro (como o valor único ao passar para "por produto"). Ficou a pergunta ao Luan: a ativação uma só também no Simulador?
+uma ativação para todos os produtos"*); perguntado sobre o Simulador: *"sim quero apenas uma ativação no simulador"* (ver a
+**0067**, item 6). Revê a parte "vários produtos, cada um com o seu preço" acima:
+
+- O preço **Por produto** tem só a **mensalidade de cada produto** (e o total, que é a do cenário). A **Ativação** é a do
+  cenário, o campo de sempre (embaixo, com *"uma só, para todos os produtos"*). Passar para "por produto" põe a mensalidade no
+  primeiro produto; pôr ou tirar um produto não mexe na ativação.
+- O aluguel dos aparelhos continua no produto da linha dele; os vendidos entram na ativação.
+- O que a principal põe no card (`valoresParaANegociacao`) é a mensalidade de cada produto (com o aluguel) e a ativação do
+  cenário, com os aparelhos vendidos. O **Simular** de uma negociação com a mensalidade por produto começa com a mensalidade de
+  cada produto dela e a ativação dela.
+- No **Excel**, a tabela ao lado tem só a mensalidade de cada produto; a ativação é a célula amarela de sempre.
+- As simulações de antes ficam com a ativação do cenário (que era a soma das de cada produto); a de cada produto sai ao serem
+  lidas (`semOQueSaiu`). Sem migração.

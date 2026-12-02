@@ -200,6 +200,9 @@ describe('a principal da negociação preenche o card (2.3, como o servidor)', (
     expect(salva.levouParaANegociacao).toBe(true);
     const f = await demoApi.atendimento.chamado(neg);
     expect(f).toMatchObject({ valor: 169_000, valoresDosProdutos: { [idDo('linepbx')]: 119_000, [idDo('linechat')]: 50_000 } });
+    // a ativação é uma só, a do cenário (2.4.12): o preço por produto só tem a mensalidade, e a ativação vai inteira para o card
+    expect(s.cenarios[0]!.porProduto).toEqual([{ produto: 'linepbx', mensalidade: 119_000 }, { produto: 'linechat', mensalidade: 50_000 }]);
+    expect(f.ativacao).toBe(contasDoCenario(s.cenarios[0]!, AJUSTES_DO_SIMULADOR_DEMO).entradaTotal);
     expect(f.historico.length).toBe(antes.historico.length);
     // a cópia não é a principal: mudar nela não mexe no card
     const copia = await api.duplicar(s.id);

@@ -223,35 +223,44 @@ describe('a conta do cenário', () => {
     expect(contasDoCenario({ ...c, prazo: 6 }, FAIXAS).linhas.find((l) => l.id === 'tel')!.parcelas).toBe(6);
   });
 
-  it('o preço por produto ("uma proposta separada, porém uma negociação única"): um preço para cada produto, e o cenário soma', () => {
+  it('o preço por produto ("uma proposta separada, porém uma negociação única"): a mensalidade de cada produto, e o cenário soma; a ativação é uma só (2.4.12)', () => {
     const c = { ...exemplo(), produtos: ['linepbx', 'voicenet'] };
-    // passar para o preço por produto: o valor de agora fica no primeiro, os outros começam com zero
+    // passar para o preço por produto: a mensalidade de agora fica no primeiro, os outros começam com zero; a ativação fica
     const p = comPrecoPorProduto(c);
-    expect(p.porProduto).toEqual([{ produto: 'linepbx', mensalidade: 99_000, ativacao: 150_000 }, { produto: 'voicenet', mensalidade: 0, ativacao: 0 }]);
+    expect(p.porProduto).toEqual([{ produto: 'linepbx', mensalidade: 99_000 }, { produto: 'voicenet', mensalidade: 0 }]);
     expect([p.mensalidade, p.ativacao]).toEqual([99_000, 150_000]);
-    // a gravação refaz as somas, põe na ordem dos produtos e completa o que falta
+    // a gravação refaz a soma, põe na ordem dos produtos e completa o que falta; a ativação é a do cenário
     const s = SimulacaoGravarSchema.parse({ nome: 'Colégio', negociacaoId: null, principal: 'a', cenarios: [{
-      ...c, produtos: ['linepbx', 'voicenet', 'linechat'], mensalidade: 1, ativacao: 2,
-      porProduto: [{ produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }, { produto: 'linepbx', mensalidade: 125_000, ativacao: 190_000 }, { produto: 'saiu', mensalidade: 5_000, ativacao: 0 }],
+      ...c, produtos: ['linepbx', 'voicenet', 'linechat'], mensalidade: 1, ativacao: 190_000,
+      porProduto: [{ produto: 'voicenet', mensalidade: 42_000 }, { produto: 'linepbx', mensalidade: 125_000 }, { produto: 'saiu', mensalidade: 5_000 }],
     }] });
     expect(s.cenarios[0]!.porProduto).toEqual([
-      { produto: 'linepbx', mensalidade: 125_000, ativacao: 190_000 }, { produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }, { produto: 'linechat', mensalidade: 0, ativacao: 0 },
+      { produto: 'linepbx', mensalidade: 125_000 }, { produto: 'voicenet', mensalidade: 42_000 }, { produto: 'linechat', mensalidade: 0 },
     ]);
     expect([s.cenarios[0]!.mensalidade, s.cenarios[0]!.ativacao]).toEqual([167_000, 190_000]);
-    // com um produto só, volta a um valor só: o preço do produto que ficou (o que saiu leva o dele)
+    // com um produto só, volta a um valor só: a mensalidade do produto que ficou (o que saiu leva a dele); a ativação fica
     const um = normalizarPorProduto({ ...s.cenarios[0]!, produtos: ['linepbx'] });
     expect(um.porProduto).toBeNull();
     expect([um.mensalidade, um.ativacao]).toEqual([125_000, 190_000]);
+    // a simulação de antes do 2.4.12, com a ativação de cada produto: ela sai, e fica a do cenário (que já era a soma)
+    const antes = SimulacaoGravarSchema.parse({ nome: 'Colégio', negociacaoId: null, principal: 'a', cenarios: [{
+      ...c, mensalidade: 167_000, ativacao: 190_000,
+      porProduto: [{ produto: 'linepbx', mensalidade: 125_000, ativacao: 190_000 }, { produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }],
+    }] });
+    expect(antes.cenarios[0]!.porProduto).toEqual([{ produto: 'linepbx', mensalidade: 125_000 }, { produto: 'voicenet', mensalidade: 42_000 }]);
+    expect(antes.cenarios[0]!.ativacao).toBe(190_000);
+    expect(semOQueSaiu({ ...c, porProduto: [{ produto: 'linepbx', mensalidade: 1, ativacao: 2 }] })).toMatchObject({ porProduto: [{ produto: 'linepbx', mensalidade: 1 }] });
+    expect((semOQueSaiu({ ...c, porProduto: [{ produto: 'linepbx', mensalidade: 1, ativacao: 2 }] }) as CenarioDaSimulacao).porProduto![0]).not.toHaveProperty('ativacao');
     // um valor só, sem o preço por produto: nada muda
     expect(normalizarPorProduto({ ...exemplo(), porProduto: undefined })).toMatchObject({ porProduto: null, mensalidade: 99_000 });
     // a simulação de antes (sem o campo) grava com um valor só
     expect(SimulacaoGravarSchema.parse({ nome: 'X', negociacaoId: null, principal: 'a', cenarios: [exemplo()] }).cenarios[0]!.porProduto).toBeNull();
   });
 
-  it('o que o cliente paga em cada produto: o aparelho vendido ou alugado entra no produto da linha (a sem produto, no primeiro)', () => {
+  it('o que o cliente paga por mês em cada produto: o aparelho alugado entra no produto da linha (o sem produto, no primeiro); o vendido, na ativação', () => {
     const c: CenarioDaSimulacao = {
-      ...exemplo(), produtos: ['linepbx', 'linechat'],
-      porProduto: [{ produto: 'linepbx', mensalidade: 80_000, ativacao: 100_000 }, { produto: 'linechat', mensalidade: 19_000, ativacao: 50_000 }],
+      ...exemplo(), produtos: ['linepbx', 'linechat'], ativacao: 150_000,
+      porProduto: [{ produto: 'linepbx', mensalidade: 80_000 }, { produto: 'linechat', mensalidade: 19_000 }],
       linhas: [
         linha({ id: 'tel', tipo: 'aparelho', qtd: 10, valor: 39_000, modalidade: 'venda', preco: 45_000, produto: 'linepbx' }),
         linha({ id: 'fone', tipo: 'aparelho', qtd: 2, valor: 18_000, modalidade: 'locacao', preco: 1_500, produto: 'linechat' }),
@@ -261,15 +270,15 @@ describe('a conta do cenário', () => {
     const k = contasDoCenario(c, FAIXAS);
     const r = pagamentoPorProduto(c, k)!;
     expect(r).toEqual([
-      { produto: 'linepbx', mensalidade: 80_000, ativacao: 100_000, aluguel: 4_000, venda: 450_000 },
-      { produto: 'linechat', mensalidade: 19_000, ativacao: 50_000, aluguel: 3_000, venda: 0 },
+      { produto: 'linepbx', mensalidade: 80_000, aluguel: 4_000 },
+      { produto: 'linechat', mensalidade: 19_000, aluguel: 3_000 },
     ]);
-    // as somas são o que o cliente paga no cenário
+    // a soma é o que o cliente paga por mês no cenário; a ativação (uma só) com os aparelhos vendidos é a entrada
     expect(r.reduce((s, x) => s + x.mensalidade + x.aluguel, 0)).toBe(k.mensalTotal);
-    expect(r.reduce((s, x) => s + x.ativacao + x.venda, 0)).toBe(k.entradaTotal);
+    expect(k.entradaTotal).toBe(150_000 + 450_000);
     expect(pagamentoPorProduto({ ...c, porProduto: null }, k)).toBeNull();
-    // o que vai para o card da negociação (2.3): a mensalidade de cada produto pelo id do catálogo, a ativação inteira (uma só
-    // na negociação, 2.4.12: a soma das de cada produto, com os aparelhos vendidos) e os produtos
+    // o que vai para o card da negociação (2.3): a mensalidade de cada produto pelo id do catálogo, a ativação inteira (uma só,
+    // 2.4.12: a do cenário, com os aparelhos vendidos) e os produtos
     const catalogo = [{ id: 'p1', codigo: 'linepbx', nome: 'LinePBX' }, { id: 'p2', codigo: 'linechat', nome: 'LineChat' }];
     expect(valoresParaANegociacao(c, FAIXAS, catalogo)).toEqual({
       valor: k.mensalTotal, valoresDosProdutos: { p1: 84_000, p2: 22_000 }, ativacao: k.entradaTotal, produtos: ['p1', 'p2'],
@@ -446,7 +455,7 @@ describe('o que mudou (a auditoria)', () => {
     const porProduto = comPrecoPorProduto(dois);
     const s = (c: CenarioDaSimulacao) => ({ nome: 'Clínica', negociacaoId: null, cenarios: [c], principal: 'a' });
     expect(mudancasDaSimulacao(s(dois), s(porProduto))).toEqual(['no Cenário A, o preço passou a ser por produto']);
-    const mudou = normalizarPorProduto({ ...porProduto, porProduto: [{ produto: 'linepbx', mensalidade: 99_000, ativacao: 150_000 }, { produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }] });
+    const mudou = normalizarPorProduto({ ...porProduto, porProduto: [{ produto: 'linepbx', mensalidade: 99_000 }, { produto: 'voicenet', mensalidade: 42_000 }] });
     expect(mudancasDaSimulacao(s(porProduto), s(mudou)).map((x) => x.replace(/\u00a0/g, ' '))).toEqual(['no Cenário A, a mensalidade de R$ 990,00 para R$ 1.410,00, o preço de cada produto']);
     expect(mudancasDaSimulacao(s(mudou), s({ ...mudou, porProduto: null }))).toEqual(['no Cenário A, o preço voltou a ser um só']);
   });
