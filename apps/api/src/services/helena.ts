@@ -447,7 +447,8 @@ export async function trazer(app: FastifyInstance, ator: Ator, leituraId: string
         panelId: painel.id, stageId, title: n.titulo, description: n.descricao, kind: 'chamado',
         clientId: n.clienteId, prospect: n.empresa, origin: 'helena', assigneeId: n.responsavelId, watcherIds: n.observadores,
         productIds: n.produtos, tags: n.etiquetas.map((t) => etiquetas.get(chaveDaEtiqueta(t)) ?? t),
-        valueCents: n.valor, productValues: n.valoresDosProdutos, setupCents: n.ativacao, productSetup: n.ativacoesDosProdutos,
+        // a ativação: uma só (2.4.12)
+        valueCents: n.valor, productValues: n.valoresDosProdutos, setupCents: n.ativacao,
         lostReason: n.motivoPerda, resolvedAt: resolvido, closedAt: fechado, reopenCount: n.reaberturas,
         lastActivityAt: new Date(ultimo), createdAt: new Date(n.criadoEm), updatedAt: agora, externalRef: REF(n.helenaId),
       };

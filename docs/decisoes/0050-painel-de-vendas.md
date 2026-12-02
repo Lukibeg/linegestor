@@ -321,3 +321,13 @@ O Luan, com o print do alto da coluna: *"não só o valor dos contratos mais tbm
 das simulações nesse caso e somar, e colocar do lado do valor dos contratos"*. Cada coluna do quadro mostra, do lado da soma
 das mensalidades, o **lucro**: a sobra por mês da simulação principal de cada negociação dela (a sem simulação fica de fora, e
 a coluna diz quantas entraram). Ver a **0066** (seção 9).
+
+## Revisto no 2.4.12 (02/12/2026): a ativação é uma só, também no "Por produto"
+
+O Luan, com o print do cartão A negociação no "Por produto" (o LineChat com a ativação R$ 0,00 e o LinePBX com R$ 3.000,00):
+*"aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos"*. No **Por produto**, cada produto fica só
+com a **mensalidade** (o total é a da negociação, como antes); a **ativação é um campo só**, embaixo dos produtos, e muda direto
+(o servidor não recusa mais). O produto que sai leva a mensalidade dele e não mexe na ativação. A janela do **Ganho** deixa mudar
+a ativação também com a mensalidade por produto, e o **Exportar** leva só a mensalidade de cada produto na coluna Produtos. As
+negociações de antes ficam com a ativação delas (a soma das de cada produto); a de cada produto (`tickets.product_setup`) fica
+guardada, sem uso. Ver a **0067** (item 6).

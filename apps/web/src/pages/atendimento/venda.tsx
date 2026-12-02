@@ -1,6 +1,6 @@
 /**
  * As peças da negociação (o painel de Vendas, 2.0.1, decisão 0050): o campo do valor em reais, o valor
- * da negociação — a **mensalidade** e a **ativação**, cada uma única ou por produto, com os totais — e a
+ * da negociação — a **mensalidade**, única ou por produto, com o total, e a **ativação**, uma só (2.4.12) — e a
  * janela de marcar como Ganho ou Perdido (o quadro e a ficha usam a mesma).
  *
  * A mensalidade é o que conta (o quadro, o relatório, a meta); a ativação fica à parte (o pedido do Luan
@@ -52,10 +52,10 @@ export function CampoValor({ centavos, onChange, id, autoFocus, desativado, onEn
   );
 }
 
-/** Como é o valor da negociação: um só (a mensalidade e a ativação), ou o de cada produto (com os totais). */
+/** Como é a mensalidade da negociação: uma só, ou a de cada produto (com o total). A ativação é sempre uma só (2.4.12). */
 export type ModoDoValor = 'unico' | 'produto';
 
-/** Uma das duas partes do valor (a mensalidade ou a ativação): a única e a de cada produto. */
+/** A mensalidade: a única e a de cada produto. */
 export type ParteDoValor = {
   valor: number | null; onValor: (centavos: number | null, valido: boolean) => void; onSair?: () => void;
   /** a de cada produto (o que está escrito e vale); o total é a soma */
@@ -66,14 +66,25 @@ export type ParteDoValor = {
   gravados?: ValoresDosProdutos;
 };
 
+/**
+ * A ativação: uma só, para a negociação inteira, também no "Por produto" (2.4.12, o Luan: "aqui a ativação eu n divido entre
+ * produtos, é uma ativação para todos os produtos").
+ */
+export type AtivacaoDoValor = {
+  valor: number | null; onValor: (centavos: number | null, valido: boolean) => void; onSair?: () => void;
+  /** só a ficha: o que está gravado (refaz o campo quando muda no servidor) */
+  gravado?: number | null;
+};
+
 /** A nota de sempre: o que conta, e onde a ativação aparece. */
 export const SO_A_MENSALIDADE_CONTA = 'Só a mensalidade conta no quadro, na meta e no Ganho; a ativação tem as contas dela no relatório.';
 
 /**
  * O VALOR DA NEGOCIAÇÃO (os pedidos do Luan na prévia, em 17/10: "quero que tenha como dividir o valor por
  * produtos e no final tenha o total" e "aqui tem q ter mensalidade e ativação"): **Um valor só** — a
- * mensalidade e a ativação — ou **Por produto** — cada produto da negociação com a mensalidade e a ativação
- * dele e, no fim, os **totais**, que viram os da negociação. Os produtos entram e saem aqui mesmo.
+ * mensalidade e a ativação — ou **Por produto** — cada produto da negociação com a mensalidade dele e, no
+ * fim, o **total**, que vira a mensalidade da negociação; embaixo, a **ativação, uma só** para todos os
+ * produtos (2.4.12; até o 2.4.11 ela também era de cada produto). Os produtos entram e saem aqui mesmo.
  * Controlado: o formulário guarda até criar; a ficha grava ao sair de cada campo.
  */
 export function ValorDaNegociacao({
@@ -81,7 +92,7 @@ export function ValorDaNegociacao({
 }: {
   id: string;
   modo: ModoDoValor; onModo: (m: ModoDoValor) => void;
-  mensalidade: ParteDoValor; ativacao: ParteDoValor;
+  mensalidade: ParteDoValor; ativacao: AtivacaoDoValor;
   /** os produtos da negociação, na ordem */
   produtos: Array<{ id: string; nome: string }>;
   /** os produtos para incluir (os que ainda não estão) */
@@ -94,7 +105,6 @@ export function ValorDaNegociacao({
   desativado?: boolean;
 }) {
   const totalMensal = somaDosProdutos(mensalidade.valores);
-  const totalAtivacao = somaDosProdutos(ativacao.valores);
   const porProduto = podeDividir && modo === 'produto';
   return (
     <div className="flex flex-col gap-2 min-w-0" id={id} data-modo={porProduto ? 'produto' : 'unico'}>
@@ -120,50 +130,50 @@ export function ValorDaNegociacao({
           </label>
         </div>
       ) : (
-        <div className="rounded-lg border border-line bg-surface min-w-0 max-w-[560px]">
-          {produtos.length ? (
-            <>
-              <div className="grid grid-cols-2 gap-2 px-3 pt-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted" aria-hidden>
-                <span>Mensalidade</span><span>Ativação</span>
-              </div>
-              <ul className="divide-y divide-line" aria-label="O valor de cada produto">
-                {produtos.map((p) => (
-                  <li key={p.id} className="px-3 py-2" data-produto={p.nome}>
-                    <div className="flex items-center gap-2">
+        <>
+          <div className="rounded-lg border border-line bg-surface min-w-0 max-w-[560px]">
+            {produtos.length ? (
+              <>
+                <div className="px-3 pt-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted" aria-hidden>Mensalidade de cada produto</div>
+                <ul className="divide-y divide-line" aria-label="A mensalidade de cada produto">
+                  {produtos.map((p) => (
+                    <li key={p.id} className="flex items-center gap-2 px-3 py-2" data-produto={p.nome}>
                       <span className="flex-1 min-w-0 text-[13.5px] font-medium text-ink break-words">{p.nome}</span>
-                      <button type="button" className="btn-ghost btn-sm text-muted px-1.5 -my-1" disabled={desativado} onClick={() => onTirar(p.id)} aria-label={`Tirar ${p.nome} da negociação`} title={`Tirar ${p.nome}`}>
+                      <div className="w-[150px] sm:w-[180px] shrink-0">
+                        <CampoValor key={`m:${p.id}:${mensalidade.gravados?.[p.id] ?? ''}`} centavos={mensalidade.valores[p.id] ?? null} rotulo={`Mensalidade de ${p.nome}`} sufixo="/mês" desativado={desativado}
+                          onChange={(c, ok) => mensalidade.onValorDoProduto(p.id, c, ok)} onSair={() => mensalidade.onSairDoProduto?.(p.id)} onEnter={() => mensalidade.onSairDoProduto?.(p.id)} />
+                      </div>
+                      <button type="button" className="btn-ghost btn-sm text-muted px-1.5 -mr-1.5 shrink-0" disabled={desativado} onClick={() => onTirar(p.id)} aria-label={`Tirar ${p.nome} da negociação`} title={`Tirar ${p.nome}`}>
                         <X size={14} />
                       </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 mt-1.5">
-                      <CampoValor key={`m:${p.id}:${mensalidade.gravados?.[p.id] ?? ''}`} centavos={mensalidade.valores[p.id] ?? null} rotulo={`Mensalidade de ${p.nome}`} sufixo="/mês" desativado={desativado}
-                        onChange={(c, ok) => mensalidade.onValorDoProduto(p.id, c, ok)} onSair={() => mensalidade.onSairDoProduto?.(p.id)} onEnter={() => mensalidade.onSairDoProduto?.(p.id)} />
-                      <CampoValor key={`a:${p.id}:${ativacao.gravados?.[p.id] ?? ''}`} centavos={ativacao.valores[p.id] ?? null} rotulo={`Ativação de ${p.nome}`} desativado={desativado}
-                        onChange={(c, ok) => ativacao.onValorDoProduto(p.id, c, ok)} onSair={() => ativacao.onSairDoProduto?.(p.id)} onEnter={() => ativacao.onSairDoProduto?.(p.id)} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : <p className="px-3 py-2 text-[13px] text-muted">Inclua os produtos da negociação e escreva a mensalidade e a ativação de cada um.</p>}
-          {catalogo.length > 0 && (
-            <div className="px-1.5 py-1 border-t border-line">
-              <EscolherComBusca valor="" opcoes={catalogo} onChange={(v) => v && onIncluir(v)} procurar="Procurar produto…" rotulo="Incluir produto"
-                gatilho={(abrir) => (
-                  <button type="button" className="btn-ghost btn-sm text-ink-2" onClick={abrir} disabled={desativado}>
-                    <Plus size={13} /> Incluir produto <ChevronDown size={13} />
-                  </button>
-                )} />
-            </div>
-          )}
-          <div className="px-3 py-2 border-t border-line bg-surface-2 rounded-b-lg">
-            <span className="text-[12px] font-semibold text-ink-2">Total</span>
-            <div className="grid grid-cols-2 gap-2 items-baseline">
-              <b className="font-display text-[15px] sm:text-[17px] font-semibold tnum min-w-0" id={`${id}-total`}>{totalMensal === null ? '—' : <>{reais(totalMensal)}<span className="text-[12px] font-normal text-muted">/mês</span></>}</b>
-              <span className="text-[14px] tnum text-ink-2" id={`${id}-total-ativacao`}>{totalAtivacao === null ? '—' : reais(totalAtivacao)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : <p className="px-3 py-2 text-[13px] text-muted">Inclua os produtos da negociação e escreva a mensalidade de cada um.</p>}
+            {catalogo.length > 0 && (
+              <div className="px-1.5 py-1 border-t border-line">
+                <EscolherComBusca valor="" opcoes={catalogo} onChange={(v) => v && onIncluir(v)} procurar="Procurar produto…" rotulo="Incluir produto"
+                  gatilho={(abrir) => (
+                    <button type="button" className="btn-ghost btn-sm text-ink-2" onClick={abrir} disabled={desativado}>
+                      <Plus size={13} /> Incluir produto <ChevronDown size={13} />
+                    </button>
+                  )} />
+              </div>
+            )}
+            <div className="flex items-baseline gap-2 px-3 py-2 border-t border-line bg-surface-2 rounded-b-lg">
+              <span className="flex-1 text-[12px] font-semibold text-ink-2">Total</span>
+              <b className="font-display text-[15px] sm:text-[17px] font-semibold tnum" id={`${id}-total`}>{totalMensal === null ? '—' : <>{reais(totalMensal)}<span className="text-[12px] font-normal text-muted">/mês</span></>}</b>
             </div>
           </div>
-        </div>
+          {/* a ativação: uma só, para a negociação inteira (2.4.12) */}
+          <label className="flex flex-col gap-1 min-w-0 max-w-[420px]" htmlFor={`${id}-ativacao`} id={`${id}-ativacao-unica`}>
+            <span className="text-[12px] font-medium text-ink-2">Ativação <span className="font-normal text-muted">· uma só, para todos os produtos</span></span>
+            <div className="max-w-[206px]">
+              <CampoValor key={`u:${ativacao.gravado ?? ''}`} id={`${id}-ativacao`} centavos={ativacao.valor} onChange={ativacao.onValor} onSair={ativacao.onSair} onEnter={ativacao.onSair} desativado={desativado} />
+            </div>
+          </label>
+        </>
       )}
       <p className="text-[12px] text-muted">
         {porProduto && totalMensal === null && valorAntes != null
@@ -175,38 +185,40 @@ export function ValorDaNegociacao({
   );
 }
 
-/** Os produtos que têm a mensalidade ou a ativação escritas, na ordem da negociação. */
-export type LinhaDoValor = { id: string; nome: string; mensalidade: number | null; ativacao: number | null };
-export function linhasDoValor(produtos: Array<{ id: string; nome: string }>, mensalidades: ValoresDosProdutos | null | undefined, ativacoes: ValoresDosProdutos | null | undefined): LinhaDoValor[] {
+/** Os produtos que têm a mensalidade escrita, na ordem da negociação (a ativação é uma só, 2.4.12). */
+export type LinhaDoValor = { id: string; nome: string; mensalidade: number };
+export function linhasDoValor(produtos: Array<{ id: string; nome: string }>, mensalidades: ValoresDosProdutos | null | undefined): LinhaDoValor[] {
   return produtos
-    .filter((p) => mensalidades?.[p.id] !== undefined || ativacoes?.[p.id] !== undefined)
-    .map((p) => ({ id: p.id, nome: p.nome, mensalidade: mensalidades?.[p.id] ?? null, ativacao: ativacoes?.[p.id] ?? null }));
+    .filter((p) => mensalidades?.[p.id] !== undefined)
+    .map((p) => ({ id: p.id, nome: p.nome, mensalidade: mensalidades![p.id]! }));
 }
 
-/** O valor por produto só para ler (quem não mexe na negociação, a janela do Ganho): cada produto e os totais. */
-export function ValorPorProdutoLido({ linhas, className = '' }: { linhas: LinhaDoValor[]; className?: string }) {
-  const soma = (k: 'mensalidade' | 'ativacao') => (linhas.some((l) => l[k] !== null) ? linhas.reduce((t, l) => t + (l[k] ?? 0), 0) : null);
-  const total = soma('mensalidade');
-  const totalAtivacao = soma('ativacao');
+/**
+ * A mensalidade por produto só para ler (quem não mexe na negociação, a janela do Ganho): cada produto e o total; com
+ * `ativacao` (mesmo nula), a ativação da negociação embaixo — uma só (2.4.12).
+ */
+export function ValorPorProdutoLido({ linhas, ativacao, className = '' }: { linhas: LinhaDoValor[]; ativacao?: number | null; className?: string }) {
+  const total = linhas.length ? linhas.reduce((t, l) => t + l.mensalidade, 0) : null;
   return (
-    <div className={`rounded-lg border border-line min-w-0 ${className}`}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 px-3 pt-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted" aria-hidden>
-        <span>Produto</span><span className="text-right">Mensalidade</span><span className="text-right">Ativação</span>
+    <div className={`flex flex-col gap-1.5 min-w-0 ${className}`}>
+      <div className="rounded-lg border border-line min-w-0">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-3 pt-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted" aria-hidden>
+          <span>Produto</span><span className="text-right">Mensalidade</span>
+        </div>
+        <ul className="divide-y divide-line" aria-label="A mensalidade de cada produto">
+          {linhas.map((l) => (
+            <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-baseline px-3 py-1.5 text-[13.5px]">
+              <span className="min-w-0 break-words">{l.nome}</span>
+              <span className="tnum text-right">{reais(l.mensalidade)}/mês</span>
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-baseline px-3 py-2 border-t border-line bg-surface-2 rounded-b-lg">
+          <span className="text-[13px] font-semibold text-ink-2">Total</span>
+          <b className="font-display text-[16px] font-semibold tnum text-right">{total === null ? '—' : `${reais(total)}/mês`}</b>
+        </div>
       </div>
-      <ul className="divide-y divide-line" aria-label="O valor de cada produto">
-        {linhas.map((l) => (
-          <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 items-baseline px-3 py-1.5 text-[13.5px]">
-            <span className="min-w-0 break-words">{l.nome}</span>
-            <span className="tnum text-right">{l.mensalidade === null ? '—' : `${reais(l.mensalidade)}/mês`}</span>
-            <span className="tnum text-right text-ink-2">{l.ativacao === null ? '—' : reais(l.ativacao)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 items-baseline px-3 py-2 border-t border-line bg-surface-2 rounded-b-lg">
-        <span className="text-[13px] font-semibold text-ink-2">Total</span>
-        <b className="font-display text-[16px] font-semibold tnum text-right">{total === null ? '—' : `${reais(total)}/mês`}</b>
-        <span className="tnum text-right text-ink-2">{totalAtivacao === null ? '—' : reais(totalAtivacao)}</span>
-      </div>
+      {ativacao !== undefined && <p className="text-[13px] text-ink-2 tnum">Ativação: {ativacao === null ? '—' : reais(ativacao)} <span className="text-muted">(uma só, para todos os produtos)</span></p>}
     </div>
   );
 }
@@ -218,11 +230,12 @@ export type ResultadoEscolhido = { motivoPerda: string | null; concluidoEm: stri
  * Marcar a negociação como Ganho ou Perdido: no Ganho, a mensalidade e a ativação (que já vêm da
  * negociação) e o dia em que fechou; no Perdido, o motivo (um dos motivos do painel; "Outro" pede para
  * escrever) e o dia. O dia é hoje ou antes (quem lança uma venda antiga escolhe o dia em que ela fechou
- * de verdade). Com o valor por produto, a janela só mostra: muda-se na ficha, produto a produto.
+ * de verdade). Com a mensalidade por produto, a janela só mostra a mensalidade (muda-se na ficha, produto a
+ * produto); a ativação, uma só (2.4.12), muda aqui também.
  */
 export function JanelaResultado({ codigo, valor, ativacao = null, porProduto = [], para, painel, onFechar, onConfirmar }: {
   codigo: string; valor: number | null | undefined; ativacao?: number | null; para: EtapaPainel; painel: Painel | undefined;
-  /** o valor por produto da negociação: com ele, o valor fechado é o total (muda-se na ficha, produto a produto) */
+  /** a mensalidade por produto da negociação: com ela, a mensalidade fechada é o total (muda-se na ficha, produto a produto) */
   porProduto?: LinhaDoValor[];
   onFechar: () => void; onConfirmar: (r: ResultadoEscolhido) => Promise<void>;
 }) {
@@ -256,7 +269,8 @@ export function JanelaResultado({ codigo, valor, ativacao = null, porProduto = [
       await onConfirmar({
         motivoPerda: ganho ? null : motivoFinal, concluidoEm: dia === hoje ? null : dia,
         ...(ganho && !dividido && centavos !== (valor ?? null) ? { valor: centavos } : {}),
-        ...(ganho && !dividido && ativ !== (ativacao ?? null) ? { ativacao: ativ } : {}),
+        // a ativação é uma só (2.4.12): muda aqui também com a mensalidade por produto
+        ...(ganho && ativ !== (ativacao ?? null) ? { ativacao: ativ } : {}),
       });
     } finally { setIndo(false); }
   };
@@ -281,10 +295,17 @@ export function JanelaResultado({ codigo, valor, ativacao = null, porProduto = [
             : 'A negociação sai do funil. O motivo fica na negociação (e na planilha do Exportar).'}
         </p>
         {ganho && dividido ? (
-          <div>
-            <p className="text-[13px] font-medium text-ink-2 mb-1.5">Valor fechado (por produto)</p>
-            <ValorPorProdutoLido linhas={porProduto} />
-            <p className="text-[12px] text-muted mt-1.5">Os valores são os totais dos produtos. Se mudaram, mude os de cada produto na ficha antes de marcar.</p>
+          <div className="flex flex-col gap-3">
+            <div>
+              <p className="text-[13px] font-medium text-ink-2 mb-1.5">Mensalidade fechada (por produto)</p>
+              <ValorPorProdutoLido linhas={porProduto} />
+              <p className="text-[12px] text-muted mt-1.5">A mensalidade é o total dos produtos. Se mudou, mude a de cada produto na ficha antes de marcar.</p>
+            </div>
+            <Campo label="Ativação (uma só, para todos os produtos)" erro={!ativValida ? 'Escreva como 1.500,00' : undefined}>
+              <div className="max-w-[206px]">
+                <CampoValor id={idAtivacao} centavos={ativ} onChange={(v, ok) => { setAtiv(v); setAtivValida(ok); }} onEnter={confirmar} />
+              </div>
+            </Campo>
           </div>
         ) : ganho ? (
           <div className="grid grid-cols-2 gap-3 max-w-[440px]">
@@ -318,7 +339,7 @@ export function JanelaResultado({ codigo, valor, ativacao = null, porProduto = [
         <Campo label={ganho ? 'Fechou em' : 'Perdeu em'} erro={dia && dia > hoje ? 'O dia é hoje ou um dia que já passou' : undefined}>
           <input type="date" className="input w-[180px]" value={dia} max={hoje} onChange={(e) => setDia(e.target.value)} id="resultado-dia" required />
         </Campo>
-        {ganho && !dividido && mudancas && (
+        {ganho && mudancas && (
           <p className="text-[12.5px] text-muted">{mudancas.charAt(0).toUpperCase() + mudancas.slice(1)} (fica no histórico).</p>
         )}
       </div>

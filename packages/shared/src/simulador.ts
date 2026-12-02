@@ -941,9 +941,11 @@ export type ValoresParaANegociacao = {
   valor: number | null;
   /** o valor de cada produto (pelo id do produto do catálogo): vazio quando o cenário tem um preço só */
   valoresDosProdutos: Record<string, number>;
-  /** a ativação (com os aparelhos vendidos); nula quando é zero e não há valor por produto */
+  /**
+   * a ativação (com os aparelhos vendidos); nula quando é zero. Uma só na negociação (2.4.12): com o preço por produto, é a
+   * soma da ativação de cada produto (com os aparelhos vendidos de cada um)
+   */
   ativacao: number | null;
-  ativacoesDosProdutos: Record<string, number>;
   /** os produtos do cenário (os ids do catálogo); nulo: os da negociação ficam (o cenário sem produto, ou o painel sem produtos) */
   produtos: string[] | null;
 };
@@ -951,8 +953,8 @@ export type ValoresParaANegociacao = {
 /**
  * O que vai para a negociação (o que era o "Levar para a COM-x"; desde o 2.3, sozinho, a cada salvamento da
  * principal): o que o cliente paga no cenário principal — a mensalidade (com o aluguel), a ativação (com a venda
- * dos aparelhos) e, com o preço por produto, o de cada produto (o aparelho vendido ou alugado no produto dele);
- * os produtos do cenário entram no lugar dos da negociação. `usaProdutos`: o painel da negociação tem o campo
+ * dos aparelhos) e, com o preço por produto, a mensalidade de cada produto (o aparelho alugado no produto dele; a
+ * ativação vai inteira, uma só, desde o 2.4.12); os produtos do cenário entram no lugar dos da negociação. `usaProdutos`: o painel da negociação tem o campo
  * Produtos (sem ele, só o valor único). O cenário com um produto fora do catálogo leva um valor só.
  */
 export function valoresParaANegociacao(c: CenarioDaSimulacao, faixas: FaixasDoSinal, catalogo: readonly ProdutoDoSimulador[], usaProdutos = true): ValoresParaANegociacao {
@@ -961,10 +963,9 @@ export function valoresParaANegociacao(c: CenarioDaSimulacao, faixas: FaixasDoSi
   const ids = usaProdutos ? c.produtos.map(idDe).filter((x): x is string => !!x) : [];
   const pagamento = usaProdutos && ids.length && ids.length === c.produtos.length ? pagamentoPorProduto(c, k) : null;
   const valoresDosProdutos = pagamento ? Object.fromEntries(pagamento.map((x) => [idDe(x.produto)!, x.mensalidade + x.aluguel])) : {};
-  const ativacoesDosProdutos = pagamento && pagamento.some((x) => x.ativacao + x.venda > 0) ? Object.fromEntries(pagamento.map((x) => [idDe(x.produto)!, x.ativacao + x.venda])) : {};
   return {
     valor: pagamento ? k.mensalTotal : k.mensalTotal || null, valoresDosProdutos,
-    ativacao: Object.keys(ativacoesDosProdutos).length ? k.entradaTotal : k.entradaTotal || null, ativacoesDosProdutos,
+    ativacao: k.entradaTotal || null,
     produtos: ids.length ? ids : null,
   };
 }

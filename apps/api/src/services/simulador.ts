@@ -257,7 +257,7 @@ async function garantirPrincipal(db: Db, ticketId: string | null | undefined): P
 
 /**
  * Os valores do cenário principal da simulação principal vão para o card da negociação (o que era o "Levar para a
- * COM-x"): a mensalidade, a ativação, o valor de cada produto e os produtos. Sem a linha no histórico da negociação
+ * COM-x"): a mensalidade, a ativação (uma só, 2.4.12), a mensalidade de cada produto e os produtos. Sem a linha no histórico da negociação
  * (o Luan: "n precisa registrar as mudanças"); a simulação salva vai para a auditoria, como sempre. Não muda: a
  * simulação que não é a principal, a negociação ganha, perdida ou na lixeira, e a de um painel que a pessoa não vê.
  * Devolve se o card mudou.
@@ -267,7 +267,7 @@ async function levarParaANegociacao(db: Db, ator: Ator, simulacaoId: string): Pr
   if (!l || l.deletedAt || !l.ticketId || !l.isMain) return false;
   const [t] = await db.select({
     id: tickets.id, painelId: tickets.panelId, deletedAt: tickets.deletedAt, produtos: tickets.productIds,
-    valor: tickets.valueCents, valores: tickets.productValues, ativacao: tickets.setupCents, ativacoes: tickets.productSetup, resultado: ticketStages.outcome,
+    valor: tickets.valueCents, valores: tickets.productValues, ativacao: tickets.setupCents, resultado: ticketStages.outcome,
   }).from(tickets).leftJoin(ticketStages, eq(ticketStages.id, tickets.stageId)).where(eq(tickets.id, l.ticketId)).limit(1);
   if (!t || t.deletedAt || t.resultado === 'ganho' || t.resultado === 'perdido') return false;
   const { paineis } = await carregarPaineis(db);
@@ -277,10 +277,10 @@ async function levarParaANegociacao(db: Db, ator: Ator, simulacaoId: string): Pr
   const v = valoresParaANegociacao(cenarioPrincipal({ cenarios: cenariosDaLinha(l), principal: l.principal }), ajustes, catalogo, campoLigado(p.ajustes, 'produtos'));
   const produtos = v.produtos ?? t.produtos;
   const mesmosProdutos = produtos.length === t.produtos.length && produtos.every((x) => t.produtos.includes(x));
-  if (v.valor === t.valor && v.ativacao === t.ativacao && mesmosProdutos
-    && mesmoValorPorProduto(v.valoresDosProdutos, t.valores) && mesmoValorPorProduto(v.ativacoesDosProdutos, t.ativacoes)) return false;
+  // a ativação vai inteira, uma só (2.4.12); a por produto de antes (product_setup) fica sem uso
+  if (v.valor === t.valor && v.ativacao === t.ativacao && mesmosProdutos && mesmoValorPorProduto(v.valoresDosProdutos, t.valores)) return false;
   await db.update(tickets).set({
-    valueCents: v.valor, productValues: v.valoresDosProdutos, setupCents: v.ativacao, productSetup: v.ativacoesDosProdutos, productIds: produtos, updatedAt: new Date(),
+    valueCents: v.valor, productValues: v.valoresDosProdutos, setupCents: v.ativacao, productIds: produtos, updatedAt: new Date(),
   }).where(eq(tickets.id, t.id));
   return true;
 }

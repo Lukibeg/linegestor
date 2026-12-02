@@ -1,7 +1,8 @@
 /**
  * Patch 2.4.12 (decisão 0067), os pedidos do Luan de 01/12: a condição especial sem prazo muda a mensalidade que conta, os prazos dos
  * chamados no calendário (o botão Prazos dos chamados) e o filtro dos painéis do calendário sem os pessoais dos outros nem o
- * desativado. (Os anexos do relato e da descrição e os papéis com a contagem certa estão nos testes da API e da prévia.)
+ * desativado; e, em 02/12, a ativação uma só. (Os anexos do relato e da descrição e os papéis com a contagem certa estão nos testes
+ * da API e da prévia.)
  */
 import { describe, expect, it } from 'vitest';
 import { AJUSTES_PRAZOS_PADRAO, instanteLocal, type BaseDoPrazo } from './atendimento-prazos.js';
@@ -11,6 +12,7 @@ import {
   type ChamadoParaOsPrazos, type PrazoNoCalendario,
 } from './calendario-prazos.js';
 import { CondicoesDaNegociacaoSchema, descontoSemPrazo, mensalidadeNaTela, mensalidadeQueConta } from './negociacao.js';
+import { ativacaoDoPedido, ChamadoAlterarSchema, ChamadoCriarSchema, MAX_VALOR_EM_CENTAVOS, VALOR_E_A_SOMA, valorPorProduto } from './atendimento.js';
 
 const em = (dia: string, hora: string) => instanteLocal(dia, hora);
 
@@ -156,5 +158,31 @@ describe('os prazos dos chamados no calendário (o Luan: "quero que tenha uma op
     expect(PrazosDoCalendarioSchema.parse({ de: '2026-11-30', ate: '2026-12-06' }).paineis).toEqual([]);
     expect(PrazosDoCalendarioSchema.safeParse({ de: '2026-11-30', ate: '2027-03-06', paineis: 'sup' }).success).toBe(false);
     expect(PrazosDoCalendarioSchema.safeParse({ de: '2026-12-06', ate: '2026-11-30', paineis: 'sup' }).success).toBe(false);
+  });
+});
+
+describe('a ativação é uma só (o Luan, em 02/12: "aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos")', () => {
+  it('a do pedido de abrir: a única; a de cada produto (da tela de antes de atualizar) vira a soma; sem nada, nada', () => {
+    expect(ativacaoDoPedido({ ativacao: 300_000 })).toBe(300_000);
+    expect(ativacaoDoPedido({ ativacao: null })).toBeNull();
+    expect(ativacaoDoPedido({})).toBeUndefined();
+    // a tela de antes: a única nula e a de cada produto
+    expect(ativacaoDoPedido({ ativacao: null, ativacoesDosProdutos: { chat: 0, pbx: 300_000 } })).toBe(300_000);
+    expect(ativacaoDoPedido({ ativacoesDosProdutos: { chat: 100_000, pbx: 200_000 } })).toBe(300_000);
+    // a de cada produto vazia: vale a única (ou nada)
+    expect(ativacaoDoPedido({ ativacao: 50_000, ativacoesDosProdutos: {} })).toBe(50_000);
+    expect(ativacaoDoPedido({ ativacoesDosProdutos: {} })).toBeUndefined();
+    // a única manda quando vêm as duas
+    expect(ativacaoDoPedido({ ativacao: 250_000, ativacoesDosProdutos: { pbx: 1 } })).toBe(250_000);
+    // no Abrir, a de cada produto acima do máximo é recusada; no Alterar, ela fica de fora (a tela de antes mandaria só a do
+    // produto mexido, e a soma apagaria a ativação de verdade)
+    expect(ChamadoCriarSchema.safeParse({ painelId: 'p', ativacoesDosProdutos: { a: MAX_VALOR_EM_CENTAVOS, b: 1 } }).success).toBe(false);
+    expect(ChamadoAlterarSchema.parse({ ativacoesDosProdutos: { a: 1 } })).not.toHaveProperty('ativacoesDosProdutos');
+  });
+
+  it('a mensalidade por produto continua: o total, e um total diferente da soma é recusado', () => {
+    const r = valorPorProduto({ produtos: ['chat', 'pbx'], valores: {}, valor: null }, { valores: { chat: 66_250, pbx: 56_250 } });
+    expect(r).toEqual({ ok: true, produtos: ['chat', 'pbx'], valores: { chat: 66_250, pbx: 56_250 }, valor: 122_500 });
+    expect(valorPorProduto({ produtos: ['chat', 'pbx'], valores: { chat: 66_250, pbx: 56_250 }, valor: 122_500 }, { valor: 100_000 })).toEqual({ ok: false, erro: VALOR_E_A_SOMA });
   });
 });

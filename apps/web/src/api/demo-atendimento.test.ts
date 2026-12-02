@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checklistLigadoNaImplantacao, MENSAGEM_DO_TITULO, CARGOS_DE_FABRICA, caminhoDoAssunto, diaLocal, EXEMPLO_DO_LINECHAT, MAPA_DO_ROBO_PADRAO, mensagemDoQueFalta, mensagemPreenchida, prioridadeSugeridaDoPainel, reais, somarDias, TROCA_ENTRA_NO_FUNIL,
-  NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, VALOR_E_A_SOMA, ATIVACAO_E_A_SOMA, NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
+  NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, VALOR_E_A_SOMA, NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
   NIA_PADRAO, resumoDaNia, contaDoCampo, mensalidadeQueConta,
   type CartaoChamado,
 } from '@gestor/shared';
@@ -1068,15 +1068,13 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     expect(ganha.historico.map((e) => e.texto)).toContain(`marcou como ganho (${reais(100_000)}/mês), estava em Lead`);
   }, DEMORA);
 
-  it('a mensalidade e a ativação por produto: os totais; o produto que sai leva os valores dele (como no servidor)', async () => {
+  it('a mensalidade por produto: o total; o produto que sai leva a mensalidade dele; a ativação é uma só (2.4.12, como no servidor)', async () => {
     await entrar('camila');
     const estrela = await api.chamado((await chamadoPeloTitulo('PABX em nuvem — 40 ramais')).codigo);
     const pbx = estrela.produtos.find((p) => p.nome === 'LinePBX')!;
     const tronco = estrela.produtos.find((p) => p.nome === 'VoiceNet')!;
-    expect(estrela).toMatchObject({
-      valor: 125_000, valoresDosProdutos: { [pbx.id]: 98_000, [tronco.id]: 27_000 },
-      ativacao: 190_000, ativacoesDosProdutos: { [pbx.id]: 150_000, [tronco.id]: 40_000 },
-    });
+    // a de cada produto vai vazia, só para a tela de antes do 2.4.12 ainda aberta (como no servidor)
+    expect(estrela).toMatchObject({ valor: 125_000, valoresDosProdutos: { [pbx.id]: 98_000, [tronco.id]: 27_000 }, ativacao: 190_000, ativacoesDosProdutos: {} });
     // os campos do Comercial do Helena (menos a Área de atuação), com a origem da Padaria Estrela
     const op = await api.opcoes();
     const campos = op.campos.filter((c) => c.painelId === painel(op, 'COM').id);
@@ -1092,17 +1090,26 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     expect(estrela.campos[campos.find((c) => c.nome === 'Licenças Coorporativas Voz')!.id]).toBe(32);
     const origem = campos.find((c) => c.nome === 'Origem de lead')!;
     expect(estrela.campos[origem.id]).toBe(origem.opcoes.find((o) => o.nome === 'Instagram')!.id);
-    const mudou = await api.alterar(estrela.id, { valoresDosProdutos: { [pbx.id]: 90_000, [tronco.id]: 27_000 }, ativacoesDosProdutos: { [pbx.id]: 120_000, [tronco.id]: 40_000 } });
+    // a mensalidade de cada produto e a ativação (uma só, que muda direto também com a divisão)
+    const mudou = await api.alterar(estrela.id, { valoresDosProdutos: { [pbx.id]: 90_000, [tronco.id]: 27_000 }, ativacao: 160_000 });
     expect(mudou).toMatchObject({ valor: 117_000, ativacao: 160_000 });
     const historico = mudou.historico.map((e) => e.texto).join('\n');
     expect(historico).toContain(`LinePBX ${reais(90_000)} · VoiceNet ${reais(27_000)}`);
-    expect(historico).toContain(`LinePBX ${reais(120_000)} · VoiceNet ${reais(40_000)}`);
+    expect(historico).toContain(reais(160_000));
+    expect(historico).not.toContain('Ativação por produto');
     expect((await erroDe(api.alterar(estrela.id, { valor: 100_000 }))).message).toBe(VALOR_E_A_SOMA);
-    expect((await erroDe(api.alterar(estrela.id, { ativacao: 100_000 }))).message).toBe(ATIVACAO_E_A_SOMA);
+    expect(await api.alterar(estrela.id, { ativacao: 100_000 })).toMatchObject({ ativacao: 100_000 });
+    // a tela de antes do 2.4.12 (aberta antes de atualizar): a negociação nova com a ativação de cada produto fica com a soma
+    const antiga = await api.criar({
+      painelId: painel(await api.opcoes(), 'COM').id, titulo: 'Tela antiga', empresa: 'Grupo Ativação Única', produtos: [pbx.id, tronco.id],
+      valor: null, valoresDosProdutos: { [pbx.id]: 50_000, [tronco.id]: 40_000 }, ativacao: null, ativacoesDosProdutos: { [pbx.id]: 100_000, [tronco.id]: 200_000 },
+    });
+    expect(await api.chamado(antiga.codigo)).toMatchObject({ valor: 90_000, ativacao: 300_000, ativacoesDosProdutos: {} });
+    // o produto que sai leva só a mensalidade dele: a ativação é da negociação inteira
     const saiu = await api.alterar(estrela.id, { produtos: [pbx.id] });
-    expect(saiu).toMatchObject({ valor: 90_000, valoresDosProdutos: { [pbx.id]: 90_000 }, ativacao: 120_000, ativacoesDosProdutos: { [pbx.id]: 120_000 } });
-    const unico = await api.alterar(estrela.id, { valoresDosProdutos: {}, valor: 90_000, ativacoesDosProdutos: {}, ativacao: 120_000 });
-    expect(unico).toMatchObject({ valor: 90_000, valoresDosProdutos: {}, ativacao: 120_000, ativacoesDosProdutos: {} });
+    expect(saiu).toMatchObject({ valor: 90_000, valoresDosProdutos: { [pbx.id]: 90_000 }, ativacao: 100_000 });
+    const unico = await api.alterar(estrela.id, { valoresDosProdutos: {}, valor: 90_000 });
+    expect(unico).toMatchObject({ valor: 90_000, valoresDosProdutos: {}, ativacao: 100_000 });
     // a proposta anexada (o PDF que abre no leitor do Gestor): os bytes do arquivo, sem baixar
     const proposta = estrela.anotacoesLista.flatMap((n) => n.anexos).find((a) => a.nome.endsWith('.pdf'))!;
     expect(proposta).toMatchObject({ tipo: 'application/pdf', imagem: false });

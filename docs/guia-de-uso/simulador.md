@@ -139,8 +139,9 @@ A mesma venda em versões diferentes (comodato ou venda dos aparelhos, 12 ou 24 
 - **Simular a partir da negociação**: na ficha da negociação, a parte **Simulações** mostra as simulações
   ligadas a ela (o cenário principal, com a margem e o sinal) e tem o **Simular**: ele abre uma simulação
   nova já ligada, com o nome (a empresa e o título), os produtos da negociação, as linhas dos modelos
-  desses produtos e a mensalidade e a ativação que ela já tem (com o valor por produto, o preço de cada
-  produto). Ela é criada sozinha (já tem um nome); preencha o que falta.
+  desses produtos e a mensalidade e a ativação que ela já tem (com o valor por produto, a mensalidade de cada
+  produto; a ativação da negociação, que é uma só desde o 2.4.12, fica no primeiro produto). Ela é criada
+  sozinha (já tem um nome); preencha o que falta.
 - **Sem sair da ficha (2.1)**: a simulação (a que você clica em **Simulações** e a nova do **Simular**)
   abre numa janela por cima da ficha, com tudo o que a página do Simulador tem. Ela salva sozinha; feche a
   janela (o X, o Esc ou um clique fora) e você volta para a ficha, com a lista e a margem atualizadas.
@@ -153,8 +154,9 @@ A mesma venda em versões diferentes (comodato ou venda dos aparelhos, 12 ou 24 
   2 segundos depois que você para de digitar), o card da negociação fica com o que o cliente paga no cenário
   principal: a **mensalidade** (com o aluguel dos aparelhos), a **ativação** (com os aparelhos vendidos) e os
   **produtos** do cenário (sem produto no cenário, os da negociação ficam). Com o **Por produto**, o card
-  recebe o valor de cada produto (o aluguel e a venda dos aparelhos entram no produto deles); com **Um valor
-  só**, um valor só. O histórico da negociação não ganha linha por isso. O que alguém mudar à mão no card é
+  recebe a mensalidade de cada produto (o aluguel dos aparelhos entra no produto deles) e a ativação inteira,
+  uma só (a soma das de cada produto, com os aparelhos vendidos: no card, a ativação não é dividida desde o
+  2.4.12); com **Um valor só**, um valor só. O histórico da negociação não ganha linha por isso. O que alguém mudar à mão no card é
   trocado no próximo salvamento da simulação. O antigo botão **Levar para a COM-x** saiu.
 - **Mais de uma simulação na mesma negociação**: a primeira é a principal; as outras não mexem no card. Para
   trocar, **Tornar a principal da COM-12** (no alto da simulação) ou **Tornar a principal** (na ficha, em

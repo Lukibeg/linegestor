@@ -268,13 +268,15 @@ describe('a conta do cenário', () => {
     expect(r.reduce((s, x) => s + x.mensalidade + x.aluguel, 0)).toBe(k.mensalTotal);
     expect(r.reduce((s, x) => s + x.ativacao + x.venda, 0)).toBe(k.entradaTotal);
     expect(pagamentoPorProduto({ ...c, porProduto: null }, k)).toBeNull();
-    // o que vai para o card da negociação (2.3): o valor de cada produto pelo id do catálogo, e os produtos
+    // o que vai para o card da negociação (2.3): a mensalidade de cada produto pelo id do catálogo, a ativação inteira (uma só
+    // na negociação, 2.4.12: a soma das de cada produto, com os aparelhos vendidos) e os produtos
     const catalogo = [{ id: 'p1', codigo: 'linepbx', nome: 'LinePBX' }, { id: 'p2', codigo: 'linechat', nome: 'LineChat' }];
     expect(valoresParaANegociacao(c, FAIXAS, catalogo)).toEqual({
-      valor: k.mensalTotal, valoresDosProdutos: { p1: 84_000, p2: 22_000 }, ativacao: k.entradaTotal, ativacoesDosProdutos: { p1: 550_000, p2: 50_000 }, produtos: ['p1', 'p2'],
+      valor: k.mensalTotal, valoresDosProdutos: { p1: 84_000, p2: 22_000 }, ativacao: k.entradaTotal, produtos: ['p1', 'p2'],
     });
+    expect(k.entradaTotal).toBe(600_000);
     // o painel sem o campo Produtos, ou um produto fora do catálogo: um valor só (e, sem o campo, os produtos ficam)
-    expect(valoresParaANegociacao(c, FAIXAS, catalogo, false)).toEqual({ valor: k.mensalTotal, valoresDosProdutos: {}, ativacao: k.entradaTotal, ativacoesDosProdutos: {}, produtos: null });
+    expect(valoresParaANegociacao(c, FAIXAS, catalogo, false)).toEqual({ valor: k.mensalTotal, valoresDosProdutos: {}, ativacao: k.entradaTotal, produtos: null });
     expect(valoresParaANegociacao(c, FAIXAS, catalogo.slice(0, 1))).toMatchObject({ valoresDosProdutos: {}, produtos: ['p1'] });
     // um preço só, sem ativação: a ativação vazia
     expect(valoresParaANegociacao({ ...exemplo(), ativacao: 0 }, FAIXAS, catalogo)).toMatchObject({ valor: 99_000, ativacao: null, valoresDosProdutos: {} });

@@ -4,10 +4,13 @@
  *  - os papéis com "0 usuário(s)" ("Aqui ta aparecendo 0 usuários sendo que tem usuários com essas funções");
  *  - o arquivo na descrição ("Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado") — o resto está no patch2411;
  *  - a condição especial sem prazo muda a mensalidade que conta ("nesse caso 1290 em amarelo");
- *  - os prazos dos chamados no calendário ("quero que tenha uma opção 'prazos chamados'") e o tipo de cada painel nas opções.
+ *  - os prazos dos chamados no calendário ("quero que tenha uma opção 'prazos chamados'") e o tipo de cada painel nas opções;
+ *  - e, em 02/12, a ativação uma só ("aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos").
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { diaLocal, horaLocal, somarDias, type CalendarioOpcoes, type CartaoChamado, type FichaChamado, type Painel, type PrazoNoCalendario, type QuadroAtendimento, type RelatorioDeVendas } from '@gestor/shared';
+import { eq } from 'drizzle-orm';
+import { tickets } from '@gestor/db';
+import { diaLocal, horaLocal, MAX_VALOR_EM_CENTAVOS, reais, somarDias, type CalendarioOpcoes, type CartaoChamado, type FichaChamado, type Painel, type PrazoNoCalendario, type QuadroAtendimento, type RelatorioDeVendas } from '@gestor/shared';
 import { makeApp, Session, type App } from './helpers.js';
 import { esperarSegundoPlano } from '../src/services/atendimento/avisos.js';
 
@@ -113,6 +116,87 @@ describe('a condição especial sem prazo muda a mensalidade (o Luan: "nesse cas
     r = await rel();
     expect(r.numeros.ganhos.valor).toBe(145_000);
     expect((await coluna('Ganho')).valor).toBe(145_000);
+  });
+});
+
+describe('a ativação é uma só (o Luan, em 02/12: "aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos")', () => {
+  type Produto = { id: string; code: string; name: string };
+  let chat: Produto;
+  let pbx: Produto;
+  let painelId = '';
+  let neg = { id: '', codigo: '' };
+  const ficha = async () => (await s.get(`/atendimento/chamados/${neg.codigo}`)).json() as FichaChamado;
+  const linha = async () => (await app.db.select().from(tickets).where(eq(tickets.id, neg.id)))[0]!;
+
+  beforeAll(async () => {
+    const catalogo = (await s.get('/admin/products')).json() as Produto[];
+    chat = catalogo.find((p) => p.code === 'linechat')!;
+    pbx = catalogo.find((p) => p.code === 'linepbx')!;
+    const p = await s.post('/atendimento/paineis', { nome: 'Comercial das ativações', sigla: 'cat', descricao: '', cor: 'ok', tipo: 'vendas', ajustes: {} });
+    expect(p.statusCode, p.body).toBe(201);
+    painelId = p.json().id;
+  });
+
+  it('por produto: a mensalidade de cada um e uma ativação, que muda direto; o produto que sai não leva a ativação', async () => {
+    const r = await s.post('/atendimento/chamados', {
+      painelId, titulo: 'LineChat e LinePBX', empresa: 'Grupo Ativação Única', produtos: [chat.id, pbx.id],
+      valoresDosProdutos: { [chat.id]: 66_250, [pbx.id]: 56_250 }, ativacao: 300_000,
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    neg = r.json();
+    const f = await ficha();
+    // a de cada produto vai vazia, só para a tela de antes do 2.4.12 ainda aberta (sem ela, a tela quebrava)
+    expect(f).toMatchObject({ valor: 122_500, valoresDosProdutos: { [chat.id]: 66_250, [pbx.id]: 56_250 }, ativacao: 300_000, ativacoesDosProdutos: {} });
+    expect((await linha()).productSetup).toEqual({});
+    // a ativação muda direto, com a mensalidade dividida
+    const m = await s.patch(`/atendimento/chamados/${neg.id}`, { ativacao: 320_000 });
+    expect(m.statusCode, m.body).toBe(200);
+    expect(m.json()).toMatchObject({ valor: 122_500, ativacao: 320_000 });
+    // o produto que sai leva a mensalidade dele; a ativação é da negociação inteira
+    const saiu = (await s.patch(`/atendimento/chamados/${neg.id}`, { produtos: [pbx.id] })).json() as FichaChamado;
+    expect(saiu).toMatchObject({ valor: 56_250, valoresDosProdutos: { [pbx.id]: 56_250 }, ativacao: 320_000 });
+    expect(saiu.historico.map((e) => e.texto).join('\n')).not.toContain('Ativação por produto');
+    // na planilha, a coluna Produtos leva só a mensalidade de cada um; a ativação fica na coluna dela
+    const csv = (await s.get(`/atendimento/chamados/exportar?painel=${painelId}&situacao=todos`)).body as string;
+    const daqui = csv.split('\r\n').find((l) => l.includes('LineChat e LinePBX'))!;
+    expect(daqui).toContain(';562,50;3200,00;');
+    expect(daqui).toContain(`${pbx.name} (${reais(56_250)}/mês)`);
+    expect(daqui).not.toContain(`ativação ${reais(300_000).slice(0, 2)}`);
+  });
+
+  it('a negociação de antes, com a ativação por produto guardada: fica a soma, que muda direto; a de cada produto fica sem uso', async () => {
+    // como o 2.4.11 deixava: a de cada produto e a da negociação, a soma
+    await app.db.update(tickets).set({ productIds: [chat.id, pbx.id], productValues: { [chat.id]: 66_250, [pbx.id]: 56_250 }, valueCents: 122_500, setupCents: 300_000, productSetup: { [chat.id]: 0, [pbx.id]: 300_000 } })
+      .where(eq(tickets.id, neg.id));
+    expect(await ficha()).toMatchObject({ valor: 122_500, ativacao: 300_000, ativacoesDosProdutos: {} });
+    const m = await s.patch(`/atendimento/chamados/${neg.id}`, { ativacao: 280_000 });
+    expect(m.statusCode, m.body).toBe(200);
+    expect(m.json()).toMatchObject({ ativacao: 280_000 });
+    // tirar um produto não mexe na ativação, e a de antes fica guardada como estava (ninguém lê)
+    expect((await s.patch(`/atendimento/chamados/${neg.id}`, { produtos: [chat.id] })).json()).toMatchObject({ valor: 66_250, ativacao: 280_000 });
+    expect((await linha()).productSetup).toEqual({ [chat.id]: 0, [pbx.id]: 300_000 });
+  });
+
+  it('a tela de antes do 2.4.12 (aberta antes de atualizar): no Abrir, a ativação de cada produto vira a soma; no Alterar, fica de fora', async () => {
+    const r = await s.post('/atendimento/chamados', {
+      painelId, titulo: 'Tela antiga', empresa: 'Grupo Ativação Única', produtos: [chat.id, pbx.id],
+      valor: null, valoresDosProdutos: { [chat.id]: 50_000, [pbx.id]: 40_000 }, ativacao: null, ativacoesDosProdutos: { [chat.id]: 100_000, [pbx.id]: 200_000 },
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const id = r.json().id as string;
+    const [l] = await app.db.select().from(tickets).where(eq(tickets.id, id));
+    expect(l).toMatchObject({ valueCents: 90_000, setupCents: 300_000, productSetup: {} });
+    // no Alterar, só a única: a tela de antes mandaria só a do produto mexido, e a soma apagaria a ativação de verdade
+    const m = await s.patch(`/atendimento/chamados/${id}`, { ativacao: 250_000, ativacoesDosProdutos: { [pbx.id]: 1 } });
+    expect(m.json()).toMatchObject({ ativacao: 250_000 });
+    const so = await s.patch(`/atendimento/chamados/${id}`, { ativacoesDosProdutos: { [pbx.id]: 1_000 } });
+    expect(so.statusCode, so.body).toBe(200);
+    expect(so.json()).toMatchObject({ ativacao: 250_000, ativacoesDosProdutos: {} });
+    // no Abrir, a soma acima do máximo é recusada
+    const alto = await s.post('/atendimento/chamados', {
+      painelId, titulo: 'Alta demais', empresa: 'Grupo Ativação Única', produtos: [chat.id, pbx.id], ativacoesDosProdutos: { [chat.id]: MAX_VALOR_EM_CENTAVOS, [pbx.id]: 1 },
+    });
+    expect(alto.statusCode).toBe(400);
   });
 });
 

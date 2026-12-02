@@ -1,9 +1,10 @@
-# 0067 — O arquivo no relato e na descrição, o desconto sem prazo na mensalidade, os prazos no calendário, os papéis e o filtro dos painéis do calendário
+# 0067 — O arquivo no relato e na descrição, o desconto sem prazo na mensalidade, os prazos no calendário, os papéis, o filtro dos painéis do calendário e a ativação uma só
 
-**Data:** 01/12/2026 · **Patch:** 2.4.12 · **Situação:** aceita · **Revê:** a 0058 (as condições não mudavam o valor: agora o desconto
-sem prazo muda a mensalidade que conta), a 0066 (o relato e a descrição recebiam só imagens), a 0049 (o calendário: os painéis do
-filtro; os prazos dos chamados entram nele) e a 0063 (os painéis pessoais: o administrador continua vendo os de todos na tela
-Painéis, mas o calendário dele não mostra os dos outros)
+**Data:** 01/12/2026 (o item 6, 02/12) · **Patch:** 2.4.12 · **Situação:** aceita · **Revê:** a 0058 (as condições não mudavam o
+valor: agora o desconto sem prazo muda a mensalidade que conta), a 0066 (o relato e a descrição recebiam só imagens), a 0049 (o
+calendário: os painéis do filtro; os prazos dos chamados entram nele), a 0063 (os painéis pessoais: o administrador continua vendo
+os de todos na tela Painéis, mas o calendário dele não mostra os dos outros), a 0050 (o valor por produto: a ativação deixa de ser
+de cada produto) e a 0052 (o Levar do Simulador põe a ativação inteira na negociação)
 
 ## O pedido
 
@@ -20,6 +21,11 @@ O Luan, 01/12, num documento com cinco prints, *"veja essas melhorias por favor"
    apareçam."*
 4. Com o print de Administração › Papéis: *"Aqui ta aparecendo 0 usuários sendo que tem usuários com essas funções."*
 5. Com o print do botão Painéis do calendário: *"Aqui ta aparecendo os painéis pessoais e o 'comercial' que já foi excluido."*
+
+E em 02/12, com o print do cartão A negociação no "Por produto" (LineChat R$ 662,50/mês e ativação R$ 0,00; LinePBX R$ 562,50/mês e
+ativação R$ 3.000,00):
+
+6. *"aqui a ativação eu n divido entre produtos, é uma ativação para todos os produtos"*
 
 ## O que fica decidido
 
@@ -59,6 +65,27 @@ O Luan, 01/12, num documento com cinco prints, *"veja essas melhorias por favor"
    aparecem se já estiverem marcados (para dar para desmarcar). E o **evento que está só no pessoal de outra pessoa não entra no
    calendário** de quem administra (nem no "Hoje, fora do escritório"), a não ser que ele esteja no evento. O evento do painel
    desativado continua aparecendo no "todos": é a história da equipe.
+6. **A ativação é uma só** (revê a 0050: *"cada produto da negociação com a sua mensalidade e a sua ativação"*). No **Por produto**,
+   cada produto tem só a **mensalidade**, e o total vira a da negociação, como antes; a **ativação é um campo só**, embaixo da lista
+   dos produtos (*"Ativação · uma só, para todos os produtos"*), o mesmo do **Um valor só**. Ela muda direto, com a mensalidade
+   dividida ou não; o produto que sai leva a mensalidade dele e **não mexe na ativação**.
+   - Valem o mesmo: a **Nova negociação**, a **ficha**, a janela do **Ganho** (com a mensalidade por produto, ela mostra a de cada
+     produto só para ler e deixa mudar a ativação ali mesmo), quem só lê a negociação (a lista dos produtos com a mensalidade, e a
+     ativação embaixo) e a planilha do **Exportar** (a coluna Produtos leva a mensalidade de cada um; a ativação fica na coluna
+     Ativação).
+   - O **Simulador** continua com o preço por produto dele (a mensalidade e a ativação de cada produto: é a proposta de cada um, a
+     0052). O que vai para a negociação (o Levar, a cada salvamento da principal) é a **ativação inteira** — a soma das de cada
+     produto, com os aparelhos vendidos; o **Simular** de uma negociação com a mensalidade por produto começa com a ativação dela
+     no primeiro produto (como o valor único ao passar para "por produto"). Se o Luan quiser a ativação uma só também no Simulador,
+     é a pergunta que ficou.
+   - O **Trazer do Helena** soma as ativações de cada produto do card de lá numa só (a de cada produto já virava a soma na
+     negociação).
+   - **As negociações de antes**: a ativação delas já era a soma das de cada produto, e é ela que aparece; a de cada produto fica
+     guardada, sem uso (ninguém lê nem grava).
+   - **A tela aberta antes de atualizar a página** (o sistema atualizado com alguém com ele aberto): a negociação nova que ela
+     abrir com a ativação de cada produto fica com a soma; na ficha, ela não quebra (o servidor manda a ativação de cada produto
+     vazia), e mudar ali a ativação de um produto não muda nada — a soma do que ela mandaria apagaria a ativação de verdade.
+     Atualizar a página resolve.
 
 ## Por quê
 
@@ -70,6 +97,8 @@ O Luan, 01/12, num documento com cinco prints, *"veja essas melhorias por favor"
   conta é a do quadro, no servidor — o calendário e o quadro nunca dizem horas diferentes para o mesmo chamado.
 - Os painéis pessoais existem para cada um organizar o próprio trabalho (0063); o administrador os vê na tela Painéis, "à parte".
   No calendário, o "todos" passa a ser o da lista do filtro, para o que aparece bater com o que dá para escolher.
+- A ativação é a instalação da negociação inteira, cobrada uma vez: dividi-la entre os produtos obrigava a inventar uma divisão (o
+  print tinha R$ 0,00 no LineChat e os R$ 3.000,00 no LinePBX). A mensalidade continua por produto porque cada produto tem a sua.
 
 ## Para quem vem depois
 
@@ -93,5 +122,20 @@ O Luan, 01/12, num documento com cinco prints, *"veja essas melhorias por favor"
   `demo-atendimento`: a Construtora Horizonte da prévia foi ganha com R$ 90 de desconto sem prazo, e conta R$ 750). Os dois testes
   da prévia que dependiam do dia do mês (o Comercial e a margem das ganhas) quebravam no dia 1º (ainda não há ganha no mês): o da
   margem passou a olhar os últimos 28 dias, e o do Comercial só confere a ativação do mês quando já há ganha nele.
+- A ativação uma só: no Abrir, `ativacaoDoPedido` (`packages/shared/src/atendimento.ts`) é a do pedido — a única, ou a soma das
+  de cada produto que a tela de antes do 2.4.12 ainda manda (o `ativacoesDosProdutos` ficou no `ChamadoCriarSchema` só para isso,
+  com a soma até o máximo); no Alterar, só a única (o `ChamadoAlterarSchema` não tem mais o `ativacoesDosProdutos`: o zod tira).
+  O servidor (`chamados.ts`) e a prévia fazem igual. O cartão e a ficha levam o `ativacoesDosProdutos` **sempre vazio**, só para
+  a tela de antes não quebrar (ela fazia `Object.keys` nele). Os dois restos (o do Abrir e o vazio do cartão) **podem sair num
+  patch depois deste**. O `valorPorProduto` ficou só para a mensalidade (sem o `erroDaSoma`); saíram o `ATIVACAO_E_A_SOMA` e o
+  `NOME_ATIVACAO_POR_PRODUTO`. **Sem migração**: a coluna `tickets.product_setup` ficou, sem uso (o comentário da
+  coluna diz). O Levar (`valoresParaANegociacao`, no `simulador.ts` das regras, e o `levarParaANegociacao` do servidor) e o Trazer do
+  Helena (`valoresDoCard`) gravam só a `setup_cents`. Na tela: `venda.tsx` (o `ValorDaNegociacao` com o `AtivacaoDoValor`, o
+  `ValorPorProdutoLido` com a `ativacao` embaixo, o `linhasDoValor` só com a mensalidade e a janela do Ganho), a ficha
+  (`ficha/Negociacao.tsx`), a Nova negociação (`Novo.tsx`), o `mover.tsx`, a `Classificacao.tsx` e o `daFicha` do Simulador. A
+  proposta em PDF da prévia (`scripts/gerar-proposta-demo.py`) mostra a ativação numa linha só; as três negociações de exemplo que
+  tinham a ativação por produto ficaram com a soma (a Padaria Estrela, R$ 1.900; o Bom Preço, R$ 2.900; a Farma Mais, R$ 6.000).
+  Testes: o bloco "a ativação é uma só" do `patch2412.test.ts` (a negociação de antes com a `product_setup` guardada e a tela de
+  antes), o do `atendimento-2412.test.ts`, e os de `vendas`, `simulador`, `helena` e `demo-atendimento`, refeitos.
 - Em aberto: se o Luan quiser o desconto da ativação também tirado do valor da ativação no relatório, é a mesma ideia
-  (`ativacaoAPagar` já faz a conta).
+  (`ativacaoAPagar` já faz a conta). E a pergunta do Simulador (a ativação uma só também lá?).

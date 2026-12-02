@@ -119,11 +119,9 @@ type Form = {
   valores: ValoresDosProdutos;
   /** os produtos com a mensalidade escrita errado */
   valoresInvalidos: string[];
-  /** a ativação (à parte da mensalidade): a única e a de cada produto */
+  /** a ativação (à parte da mensalidade): uma só, também no por produto (2.4.12) */
   ativacao: number | null;
   ativacaoValida: boolean;
-  ativacoes: ValoresDosProdutos;
-  ativacoesInvalidas: string[];
   /** os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12), que vão junto com o chamado */
   imagens: Record<TextoComImagem, AnexoNovo[]>;
   /** o prazo escrito (2.4.11, no painel com o prazo escrito em cada chamado): o dia (AAAA-MM-DD) e a hora (HH:MM), em Brasília */
@@ -268,7 +266,7 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
       // a negociação nasce em "Ainda não é cliente" (o pedido do Luan, 2.0.3: "o padrão aqui tem q ser que ainda n
       // é cliente pq a maioria dos casos vão ser assim"); nos chamados a escolha não aparece
       jaECliente: false, empresa: '', valor: null, valorValido: true,
-      modoValor: 'unico', valores: {}, valoresInvalidos: [], ativacao: null, ativacaoValida: true, ativacoes: {}, ativacoesInvalidas: [],
+      modoValor: 'unico', valores: {}, valoresInvalidos: [], ativacao: null, ativacaoValida: true,
       imagens: { relato: [], descricao: [] }, prazoDia: '', prazoHora: '',
     };
   });
@@ -320,7 +318,6 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
     .sort((a, b) => Number(!!b.dica) - Number(!!a.dica));
   /** a mensalidade e a ativação de cada produto que ainda está na negociação */
   const valoresQueVao: ValoresDosProdutos = Object.fromEntries(Object.entries(f.valores).filter(([id]) => f.produtos.includes(id)));
-  const ativacoesQueVao: ValoresDosProdutos = Object.fromEntries(Object.entries(f.ativacoes).filter(([id]) => f.produtos.includes(id)));
 
   // ---------- os assuntos do painel (o caminho inteiro; os ativos) ----------
   const assuntosDoPainel = useMemo(() => opcoes.assuntos.filter((a) => a.painelId === painel.id), [opcoes.assuntos, painel.id]);
@@ -356,7 +353,7 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
 
   // não sair sem querer com o relato pela metade
   const escreveu = mexeu && !!(f.titulo.trim() || f.relato.trim() || f.descricao.trim() || f.empresa.trim() || f.valor !== null || f.ativacao !== null
-    || Object.keys(f.valores).length || Object.keys(f.ativacoes).length || f.imagens.relato.length || f.imagens.descricao.length || f.prazoDia);
+    || Object.keys(f.valores).length || f.imagens.relato.length || f.imagens.descricao.length || f.prazoDia);
   const avisarEscreveu = useRef(naJanela?.onEscreveu);
   avisarEscreveu.current = naJanela?.onEscreveu;
   useEffect(() => { avisarEscreveu.current?.(escreveu); }, [escreveu]);
@@ -434,10 +431,11 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
     if (conversa && !conversa.ok) { setErro(`A conversa no LineChat: ${conversa.erro}`); document.getElementById('novo-conversa')?.focus(); return; }
     if (prazoInvalido) { setErro('O prazo vai com o dia e a hora, como 28/11/2026 às 18:00.'); document.getElementById('novo-prazo-dia')?.focus(); return; }
     if (vendas && !porProduto && !f.valorValido) { setErro('Escreva a mensalidade como 1.200,00.'); document.getElementById('novo-valor-unico')?.focus(); return; }
-    if (vendas && !porProduto && !f.ativacaoValida) { setErro('Escreva a ativação como 1.500,00.'); document.getElementById('novo-valor-ativacao')?.focus(); return; }
-    const errado = porProduto ? f.produtos.find((id) => f.valoresInvalidos.includes(id) || f.ativacoesInvalidas.includes(id)) : undefined;
+    // a ativação é uma só, também no por produto (2.4.12)
+    if (vendas && !f.ativacaoValida) { setErro('Escreva a ativação como 1.500,00.'); document.getElementById('novo-valor-ativacao')?.focus(); return; }
+    const errado = porProduto ? f.produtos.find((id) => f.valoresInvalidos.includes(id)) : undefined;
     if (errado) {
-      setErro(`Escreva os valores de ${nomeDoProduto(errado)} como 1.200,00.`);
+      setErro(`Escreva a mensalidade de ${nomeDoProduto(errado)} como 1.200,00.`);
       document.querySelector<HTMLInputElement>(`#novo-valor [data-produto="${CSS.escape(nomeDoProduto(errado))}"] input`)?.focus();
       return;
     }
@@ -450,12 +448,11 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
       relato: vendas || !usa('relato') ? null : f.relato.trim() || null,
       descricao: f.descricao.trim() || null,
       clienteId: !vendas && !usa('cliente') ? null : clienteId || null,
-      // por produto (com algum valor escrito), a mensalidade e a ativação são os totais; sem nenhum, valem as únicas
+      // por produto (com alguma mensalidade escrita), a mensalidade é o total; sem nenhuma, vale a única. A ativação é uma só (2.4.12)
       ...(vendas ? {
         valor: porProduto && Object.keys(valoresQueVao).length ? null : f.valorValido ? f.valor : null,
         ...(porProduto ? { valoresDosProdutos: valoresQueVao } : {}),
-        ativacao: porProduto && Object.keys(ativacoesQueVao).length ? null : f.ativacaoValida ? f.ativacao : null,
-        ...(porProduto ? { ativacoesDosProdutos: ativacoesQueVao } : {}),
+        ativacao: f.ativacaoValida ? f.ativacao : null,
         empresa: !f.jaECliente ? f.empresa.trim() || null : null,
       } : {}),
       contatoNome: !vendas && !usa('cliente') ? null : f.contatoNome.trim() || null,
@@ -660,9 +657,9 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
             {vendas && (
               <Rotulado rotulo="Valor" id="novo-valor" grupo obrigatorio={pede('valor')} falta={falta('valor')}
                 erro={!porProduto && (!f.valorValido || !f.ativacaoValida) ? 'Escreva como 1.200,00'
-                  : porProduto && f.produtos.some((id) => f.valoresInvalidos.includes(id) || f.ativacoesInvalidas.includes(id)) ? 'Escreva cada valor como 1.200,00' : undefined}
-                dica={porProduto ? 'Cada produto com a mensalidade e a ativação dele; os totais viram os da negociação.'
-                  : 'A mensalidade e a ativação da proposta (podem vir depois: a Proposta enviada pede a mensalidade). Por produto, cada um tem os seus e os totais somam sozinhos.'}>
+                  : porProduto && (f.produtos.some((id) => f.valoresInvalidos.includes(id)) || !f.ativacaoValida) ? 'Escreva cada valor como 1.200,00' : undefined}
+                dica={porProduto ? 'Cada produto com a mensalidade dele; o total vira a da negociação. A ativação é uma só, para todos os produtos.'
+                  : 'A mensalidade e a ativação da proposta (podem vir depois: a Proposta enviada pede a mensalidade). Por produto, cada um tem a sua mensalidade, e o total soma sozinho; a ativação continua uma só.'}>
                 <ValorDaNegociacao id="novo-valor" modo={f.modoValor} onModo={(m) => mudar({ modoValor: m })} podeDividir={usa('produtos')}
                   valorAntes={f.valorValido ? f.valor : null}
                   mensalidade={{
@@ -676,26 +673,15 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
                     },
                   }}
                   ativacao={{
-                    // a ativação sozinha não satisfaz o que a etapa pede (não há venda só de ativação, 19/10)
+                    // a ativação sozinha não satisfaz o que a etapa pede (não há venda só de ativação, 19/10); uma só (2.4.12)
                     valor: f.ativacao, onValor: (v, ok) => { mudar({ ativacao: v, ativacaoValida: ok }); },
-                    valores: ativacoesQueVao,
-                    onValorDoProduto: (id, c, ok) => {
-                      const ativacoes = { ...f.ativacoes };
-                      if (ok && c !== null) ativacoes[id] = c; else delete ativacoes[id];
-                      mudar({ ativacoes, ativacoesInvalidas: ok ? f.ativacoesInvalidas.filter((x) => x !== id) : [...new Set([...f.ativacoesInvalidas, id])] });
-                    },
                   }}
                   produtos={f.produtos.map((id) => ({ id, nome: nomeDoProduto(id) }))} catalogo={catalogoDoValor}
                   onIncluir={(id) => { mudar({ produtos: [...f.produtos, id] }); tirarFalta('produto'); }}
                   onTirar={(id) => {
                     const valores = { ...f.valores };
-                    const ativacoes = { ...f.ativacoes };
                     delete valores[id];
-                    delete ativacoes[id];
-                    mudar({
-                      produtos: f.produtos.filter((x) => x !== id), valores, ativacoes,
-                      valoresInvalidos: f.valoresInvalidos.filter((x) => x !== id), ativacoesInvalidas: f.ativacoesInvalidas.filter((x) => x !== id),
-                    });
+                    mudar({ produtos: f.produtos.filter((x) => x !== id), valores, valoresInvalidos: f.valoresInvalidos.filter((x) => x !== id) });
                   }} />
               </Rotulado>
             )}

@@ -30,8 +30,8 @@ import {
   instanteLocal, NOME_ESPERA, NOME_GRAVIDADE, NOME_LIGACAO, numeroWhatsApp, paraBusca, prioridadeSugeridaDoPainel, reais, situacaoDaEtapa, textoDoValor,
   trocaEntreTiposDePainel, TROCA_ENTRA_NO_FUNIL, NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, negociacaoNaoEIncidente,
   NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
-  resumoDoQueAplicou, valorPorProduto, mesmoValorPorProduto, textoDoValorPorProduto, NOME_VALOR_POR_PRODUTO, NOME_ATIVACAO_POR_PRODUTO, NOME_MENSALIDADE, NOME_ATIVACAO,
-  VALOR_E_A_SOMA, ATIVACAO_E_A_SOMA, tituloQueFica, mensagemDoTitulo, acharCampo, compararNoQuadroDeGestao, compararNoQuadroDeVendas, ordemAMao, ordemDepoisDeArrastar, painelComOrdemAMao,
+  resumoDoQueAplicou, valorPorProduto, mesmoValorPorProduto, textoDoValorPorProduto, NOME_VALOR_POR_PRODUTO, NOME_MENSALIDADE, NOME_ATIVACAO, ativacaoDoPedido,
+  tituloQueFica, mensagemDoTitulo, acharCampo, compararNoQuadroDeGestao, compararNoQuadroDeVendas, ordemAMao, ordemDepoisDeArrastar, painelComOrdemAMao,
   CAMPO_DAS_ETIQUETAS, chaveDaEtiqueta, etiquetasAoPedirANia, horaLocal, NIA_PEDIR_DE_NOVO_MINUTOS, resumoDaNia, temAEtiqueta,
   NOME_CONVERSA, NOME_OUTRAS_CONVERSAS, NOME_OUTROS_CONTATOS, outrosContatosLimpos, sessaoDaConversa, textoDoOutroContato,
   type Alcance, type CampoDoSistema, type ChamadoAlterar, type ChamadoCriar, type DadosObrigatorios, type Espera, type EtapaPainel, type Gravidade,
@@ -332,19 +332,14 @@ export async function criarChamado(
   const prioridade = vendas || !usa('prioridade') ? null : d.prioridade ?? sugerida;
   const produtos = usa('produtos') ? unicos(d.produtos ?? []) : [];
   const operadoras = usa('operadoras') ? unicos(d.operadoras ?? []) : [];
-  // o valor (a mensalidade) e a ativação: cada um único, ou o total por produto (a soma de cada produto)
+  // o valor (a mensalidade): único, ou o total por produto (a soma de cada produto); a ativação, uma só (2.4.12)
   const conta = vendas
     ? valorPorProduto({ produtos, valores: {}, valor: null }, { valores: usa('produtos') ? d.valoresDosProdutos ?? {} : {}, ...(d.valor !== null ? { valor: d.valor } : {}) })
     : null;
   if (conta && !conta.ok) throw new BadRequest(conta.erro);
-  const contaAtivacao = vendas
-    ? valorPorProduto({ produtos, valores: {}, valor: null }, { valores: usa('produtos') ? d.ativacoesDosProdutos ?? {} : {}, ...(d.ativacao !== null ? { valor: d.ativacao } : {}) }, ATIVACAO_E_A_SOMA)
-    : null;
-  if (contaAtivacao && !contaAtivacao.ok) throw new BadRequest(contaAtivacao.erro);
   const valor = conta?.ok ? conta.valor : null;
   const valoresDosProdutos = conta?.ok ? conta.valores : {};
-  const ativacao = contaAtivacao?.ok ? contaAtivacao.valor : null;
-  const ativacoesDosProdutos = contaAtivacao?.ok ? contaAtivacao.valores : {};
+  const ativacao = vendas ? ativacaoDoPedido(d) ?? null : null;
   const empresa = vendas && !clienteId ? d.empresa ?? null : null;
   // o título: o chamado pede pelo menos 3 letras; a negociação sem título fica com o nome da empresa (2.0.3)
   const titulo = tituloQueFica(d.titulo ?? '', { vendas, empresa: vendas ? (clienteId ? ctx.clientes.get(clienteId) ?? null : empresa) : null });
@@ -412,7 +407,7 @@ export async function criarChamado(
       sessionId: sessaoId, origin: origem, assigneeId: d.responsavelId ?? null, subjectId: assunto?.id ?? null, type: tipo,
       severity: gravidade, reach: alcance, priority: prioridade, priorityReason: motivoPrioridade,
       productIds: produtos, carrierIds: operadoras, tags: etiquetas, customFields: campos,
-      valueCents: valor, productValues: valoresDosProdutos, setupCents: ativacao, productSetup: ativacoesDosProdutos, prospect: empresa,
+      valueCents: valor, productValues: valoresDosProdutos, setupCents: ativacao, prospect: empresa,
       parentId: pai?.id ?? null, problemId: problema?.id ?? null, checklist, watcherIds: observadores,
       // a pessoa que abre na tela já está falando com o cliente: a abertura é a primeira resposta
       firstResponseAt: ator.tipo === 'pessoa' && naTela ? agora : null,
@@ -669,32 +664,29 @@ export async function alterar(app: FastifyInstance, ator: Ator, ref: string, ped
       campo('produtos', NOME_CAMPO.produto, nomesProdutos(ctx, t.productIds), nomesProdutos(ctx, novos), t.productIds);
     }
   }
-  // o valor da negociação, depois dos produtos: a mensalidade (o que conta) e a ativação (à parte), cada
-  // uma única ou o total por produto (o produto que saiu leva os valores dele junto)
+  // o valor da negociação, depois dos produtos: a mensalidade (o que conta), única ou o total por produto (o produto
+  // que saiu leva a mensalidade dele junto), e a ativação (à parte), uma só para a negociação inteira (2.4.12: o
+  // produto que sai não muda a ativação; a por produto de antes fica guardada sem uso)
   if (painel.tipo === 'vendas') {
     const produtosAgora = set.productIds ?? t.productIds;
     const nomes = (ids: string[]) => ids.map((id) => ({ id, nome: ctx.produtos.get(id)?.nome ?? '?' }));
-    const partes = [
-      { valorAntes: t.valueCents, valoresAntes: t.productValues ?? {}, pedidoValor: d.valor, pedidoValores: d.valoresDosProdutos, erro: VALOR_E_A_SOMA,
-        nome: NOME_MENSALIDADE, nomePorProduto: NOME_VALOR_POR_PRODUTO, chave: 'valor', chavePorProduto: 'valoresDosProdutos', colunas: ['valueCents', 'productValues'] },
-      { valorAntes: t.setupCents, valoresAntes: t.productSetup ?? {}, pedidoValor: d.ativacao, pedidoValores: d.ativacoesDosProdutos, erro: ATIVACAO_E_A_SOMA,
-        nome: NOME_ATIVACAO, nomePorProduto: NOME_ATIVACAO_POR_PRODUTO, chave: 'ativacao', chavePorProduto: 'ativacoesDosProdutos', colunas: ['setupCents', 'productSetup'] },
-    ] as const;
-    for (const x of partes) {
-      const conta = valorPorProduto(
-        { produtos: t.productIds, valores: x.valoresAntes, valor: x.valorAntes },
-        { produtos: produtosAgora, ...(x.pedidoValores !== undefined && usa('produtos') ? { valores: x.pedidoValores } : {}), ...(x.pedidoValor !== undefined ? { valor: x.pedidoValor } : {}) },
-        x.erro,
-      );
-      if (!conta.ok) throw new BadRequest(conta.erro);
-      if (!mesmoValorPorProduto(conta.valores, x.valoresAntes)) {
-        set[x.colunas[1]] = conta.valores;
-        campo(x.chavePorProduto, x.nomePorProduto, textoDoValorPorProduto(nomes(t.productIds), x.valoresAntes), textoDoValorPorProduto(nomes(produtosAgora), conta.valores), x.valoresAntes);
-      }
-      if (conta.valor !== x.valorAntes) {
-        set[x.colunas[0]] = conta.valor;
-        campo(x.chave, x.nome, x.valorAntes === null ? null : reais(x.valorAntes), conta.valor === null ? null : reais(conta.valor), x.valorAntes);
-      }
+    const valoresAntes = t.productValues ?? {};
+    const conta = valorPorProduto(
+      { produtos: t.productIds, valores: valoresAntes, valor: t.valueCents },
+      { produtos: produtosAgora, ...(d.valoresDosProdutos !== undefined && usa('produtos') ? { valores: d.valoresDosProdutos } : {}), ...(d.valor !== undefined ? { valor: d.valor } : {}) },
+    );
+    if (!conta.ok) throw new BadRequest(conta.erro);
+    if (!mesmoValorPorProduto(conta.valores, valoresAntes)) {
+      set.productValues = conta.valores;
+      campo('valoresDosProdutos', NOME_VALOR_POR_PRODUTO, textoDoValorPorProduto(nomes(t.productIds), valoresAntes), textoDoValorPorProduto(nomes(produtosAgora), conta.valores), valoresAntes);
+    }
+    if (conta.valor !== t.valueCents) {
+      set.valueCents = conta.valor;
+      campo('valor', NOME_MENSALIDADE, t.valueCents === null ? null : reais(t.valueCents), conta.valor === null ? null : reais(conta.valor), t.valueCents);
+    }
+    if (d.ativacao !== undefined && d.ativacao !== t.setupCents) {
+      set.setupCents = d.ativacao;
+      campo('ativacao', NOME_ATIVACAO, t.setupCents === null ? null : reais(t.setupCents), d.ativacao === null ? null : reais(d.ativacao), t.setupCents);
     }
     // as condições especiais (2.4; 2.4.1: o desconto na mensalidade e na ativação, a ativação em vezes ou mais tarde): uma linha no histórico
     if (d.condicoes !== undefined) {

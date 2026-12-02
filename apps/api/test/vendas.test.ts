@@ -28,7 +28,7 @@ import {
   AJUSTES_DO_PAINEL_DE_VENDAS, diaLocal, instanteLocal, MOTIVOS_DE_PERDA_PADRAO, reais, somarDias, textoDoEvento, TROCA_ENTRA_NO_FUNIL,
   NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEIncidente, negociacaoNaoEPai, VALOR_E_A_SOMA, VALOR_SO_DOS_PRODUTOS, CAMPOS_DO_PAINEL_DE_VENDAS,
   NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
-  ATIVACAO_E_A_SOMA, MENSAGEM_DO_TITULO,
+  MENSAGEM_DO_TITULO,
   type CampoPersonalizado,
   type EtapaPainel, type Painel, type RelatorioDeVendas,
 } from '@gestor/shared';
@@ -535,22 +535,25 @@ describe('o valor por produto (o pedido do Luan: "dividir o valor por produtos e
     expect((await camila.patch(`/atendimento/chamados/${n.id}`, { valor: 950_000 })).json()).toMatchObject({ valor: 950_000 });
   });
 
-  it('a ativação: única ou por produto, à parte da mensalidade no relatório (o número e o mês a mês dela); a etapa que pede o valor pede a mensalidade', async () => {
+  it('a ativação: uma só (também no por produto, 2.4.12), à parte da mensalidade no relatório (o número e o mês a mês dela); a etapa que pede o valor pede a mensalidade', async () => {
     const catalogo = (await s.get('/admin/products')).json() as Array<{ id: string; code: string; name: string }>;
     const pbx = catalogo.find((p) => p.code === 'linepbx')!;
     const tronco = catalogo.find((p) => p.code === 'voicenet')!;
-    // por produto: a mensalidade e a ativação de cada um, e os dois totais
+    // por produto: a mensalidade de cada um e o total; a ativação, uma só para a negociação inteira (2.4.12)
     const n = await abrir(camila, {
       titulo: 'Central nova com tronco', empresa: 'Grupo Ativação', produtos: [pbx.id, tronco.id],
-      valoresDosProdutos: { [pbx.id]: 98_000, [tronco.id]: 27_000 }, ativacoesDosProdutos: { [pbx.id]: 150_000, [tronco.id]: 40_000 },
+      valoresDosProdutos: { [pbx.id]: 98_000, [tronco.id]: 27_000 }, ativacao: 190_000,
     });
-    expect(await ficha(n.codigo)).toMatchObject({ valor: 125_000, ativacao: 190_000, ativacoesDosProdutos: { [pbx.id]: 150_000, [tronco.id]: 40_000 } });
-    const direto = await camila.patch(`/atendimento/chamados/${n.id}`, { ativacao: 100_000 });
-    expect(direto.statusCode).toBe(400);
-    expect(direto.json().error).toBe(ATIVACAO_E_A_SOMA);
-    const mudou = (await camila.patch(`/atendimento/chamados/${n.id}`, { ativacoesDosProdutos: { [pbx.id]: 120_000 } })).json();
+    const f = await ficha(n.codigo);
+    expect(f).toMatchObject({ valor: 125_000, valoresDosProdutos: { [pbx.id]: 98_000, [tronco.id]: 27_000 }, ativacao: 190_000, ativacoesDosProdutos: {} });
+    // a ativação muda direto, mesmo com a mensalidade por produto
+    const mudou = (await camila.patch(`/atendimento/chamados/${n.id}`, { ativacao: 120_000 })).json();
     expect(mudou).toMatchObject({ valor: 125_000, ativacao: 120_000 });
-    expect(textos(mudou).join('\n')).toContain(`Ativação por produto`);
+    expect(textos(mudou).join('\n')).toContain(reais(120_000));
+    expect(textos(mudou).join('\n')).not.toContain('Ativação por produto');
+    // o produto que sai leva só a mensalidade dele: a ativação é da negociação inteira
+    expect((await camila.patch(`/atendimento/chamados/${n.id}`, { produtos: [pbx.id] })).json())
+      .toMatchObject({ valor: 98_000, valoresDosProdutos: { [pbx.id]: 98_000 }, ativacao: 120_000 });
     // não há venda só de ativação (o Luan, em 19/10): a Proposta enviada, que pede o valor, pede a mensalidade
     const so = await abrir(camila, { titulo: 'Instalação dos aparelhos', empresa: 'Grupo Ativação', ativacao: 80_000 });
     const semMensalidade = await mover(so.id, 'Proposta enviada');

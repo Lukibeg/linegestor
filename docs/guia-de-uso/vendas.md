@@ -1,8 +1,8 @@
 # Vendas: o painel do Comercial (Patch 2.0.1)
 
 O Comercial acompanha as negociações num painel igual ao dos chamados — o quadro, a lista, a ficha, as
-anotações, os avisos —, com o que é de venda: o **valor** — a **mensalidade** e a **ativação**, cada uma
-de um valor só ou por produto, com o total —, o **Ganho** e o **Perdido** (com o motivo), a **empresa que
+anotações, os avisos —, com o que é de venda: o **valor** — a **mensalidade**, de um valor só ou por
+produto, com o total, e a **ativação**, uma só —, o **Ganho** e o **Perdido** (com o motivo), a **empresa que
 ainda não é cliente** e a **meta do mês**. No menu, o grupo **Comercial** leva direto ao **Painel do
 Comercial** (até o 2.0.1, Negociações), aos **Relatórios** e ao **Simulador** (2.0.2: a conta de uma venda
 antes de fechar, no guia `simulador.md`); o painel também fica em **Painéis**, como
@@ -89,15 +89,18 @@ A negociação nasce no **Lead**.
 
 No **Valor** (na nova negociação e na ficha), escolha **Por produto**:
 
-- cada produto da negociação aparece com a sua **mensalidade** e a sua **ativação**; **Incluir produto**
-  põe outro, e o **×** tira (o produto sai da negociação com os valores dele);
-- embaixo ficam os dois **Totais**, que são a mensalidade e a ativação da negociação (o quadro, o
-  relatório, a meta e o Ganho usam o total das mensalidades);
-- o produto sem valor escrito fica de fora da soma;
-- para voltar a um valor só, **Um valor só**: os totais ficam como a mensalidade e a ativação.
+- cada produto da negociação aparece com a sua **mensalidade**; **Incluir produto** põe outro, e o **×**
+  tira (o produto sai da negociação com a mensalidade dele);
+- embaixo fica o **Total**, que é a mensalidade da negociação (o quadro, o relatório, a meta e o Ganho
+  usam ele);
+- o produto sem mensalidade escrita fica de fora da soma;
+- a **ativação é uma só**, para todos os produtos (desde o 2.4.12): o campo **Ativação** fica embaixo da
+  lista e muda direto; tirar um produto não mexe nela;
+- para voltar a um valor só, **Um valor só**: o total fica como a mensalidade.
 
-Com o valor por produto, a mensalidade e a ativação da negociação mudam pelos produtos (não dá para
-escrever outro total). No **Exportar**, a coluna Produtos leva os valores de cada um.
+Com o valor por produto, a mensalidade da negociação muda pelos produtos (não dá para escrever outro
+total). No **Exportar**, a coluna Produtos leva a mensalidade de cada um (a ativação fica na coluna
+Ativação).
 
 ## 4. A proposta (o PDF)
 
@@ -108,16 +111,18 @@ embaixo). A imagem também abre grande; Word e Excel continuam baixando.
 
 Para fazer a conta da venda antes de mandar a proposta (os custos, a margem, quando se paga), use o
 **Simulador** (Comercial › Simulador): na ficha, a parte **Simulações** tem o **Simular**, que abre uma
-simulação já ligada à negociação. Desde o 2.3, a simulação principal da negociação preenche sozinha a mensalidade,
-a ativação (e o valor de cada produto) e os produtos do card a cada salvamento. Veja o guia do [Simulador](simulador.md).
+simulação já ligada à negociação. Desde o 2.3, a simulação principal da negociação preenche sozinha a mensalidade
+(e a de cada produto), a ativação (inteira, uma só) e os produtos do card a cada salvamento. Veja o guia do
+[Simulador](simulador.md).
 
 ## 5. Ganhou ou perdeu
 
 Na ficha, **Ganhou** ou **Perdeu** (ou arraste o cartão para a coluna Ganho ou Perdido):
 
 - **Ganho**: confira a **mensalidade fechada** e a **ativação** (se mudaram, as da negociação mudam
-  junto e ficam no histórico) e o **dia em que fechou**. Com o valor por produto, a janela mostra cada
-  produto e os totais: se o valor fechado mudou, mude os valores de cada produto na ficha antes de marcar.
+  junto e ficam no histórico) e o **dia em que fechou**. Com o valor por produto, a janela mostra a
+  mensalidade de cada produto e o total, só para ler (se mudou, mude a de cada produto na ficha antes de
+  marcar); a ativação, uma só, dá para mudar ali mesmo.
 - **Perdido**: escolha **o motivo** (o **Outro** pede para escrever) e o dia.
 
 O dia é hoje ou um que já passou: quem lança uma venda antiga marca o dia em que ela acabou de verdade.

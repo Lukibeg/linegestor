@@ -357,7 +357,7 @@ describe('a principal da negociação preenche o card (2.3)', () => {
     a = r.json();
     expect(a).toMatchObject({ principalDaNegociacao: true, levouParaANegociacao: true });
     const f = await ficha();
-    expect(f).toMatchObject({ valor: 99_000, ativacao: 150_000, valoresDosProdutos: {}, ativacoesDosProdutos: {} });
+    expect(f).toMatchObject({ valor: 99_000, ativacao: 150_000, valoresDosProdutos: {} });
     expect(f.produtos.map((p: { id: string }) => p.id)).toEqual([idDo('linepbx')]);
     // "n precisa registrar as mudanças": o histórico da negociação não ganha linha
     expect(f.historico.length).toBe(antes);
@@ -370,15 +370,12 @@ describe('a principal da negociação preenche o card (2.3)', () => {
     expect((await ficha()).historico.length).toBe(antes);
   });
 
-  it('o preço por produto: cada produto com o seu valor no card (a mensalidade e a ativação), e os dois produtos', async () => {
+  it('o preço por produto: cada produto com a sua mensalidade no card, a ativação inteira (uma só, 2.4.12) e os dois produtos', async () => {
     const m = await camila.put(`/comercial/simulador/simulacoes/${a.id}`, corpo({ nome: a.nome, cenarios: [doisProdutos(80_000, 30_000)] }));
     expect(m.statusCode, m.body).toBe(200);
     a = m.json();
     const f = await ficha();
-    expect(f).toMatchObject({
-      valor: 110_000, valoresDosProdutos: { [idDo('linepbx')]: 80_000, [idDo('linechat')]: 30_000 },
-      ativacao: 100_000, ativacoesDosProdutos: { [idDo('linepbx')]: 100_000, [idDo('linechat')]: 0 },
-    });
+    expect(f).toMatchObject({ valor: 110_000, valoresDosProdutos: { [idDo('linepbx')]: 80_000, [idDo('linechat')]: 30_000 }, ativacao: 100_000, ativacoesDosProdutos: {} });
     expect(f.produtos.map((p: { id: string }) => p.id).sort()).toEqual([idDo('linepbx'), idDo('linechat')].sort());
   });
 

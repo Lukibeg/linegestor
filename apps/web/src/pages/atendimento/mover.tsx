@@ -29,10 +29,10 @@ import { Campo, EscolherComBusca, Modal, Spinner, mensagemErro, useToast } from 
 import { LinkDoChamado, ehDeVendas, painelDe, useDepoisDeMudar, useOpcoes } from './comum.js';
 import { JanelaResultado, linhasDoValor, type ResultadoEscolhido } from './venda.js';
 
-/** O que o mover precisa saber do chamado (a mensalidade, a ativação e o valor por produto: a janela do Ganho já vem com eles). */
+/** O que o mover precisa saber do chamado (a mensalidade, a por produto e a ativação, uma só: a janela do Ganho já vem com elas). */
 export type Movivel = {
   id: string; codigo: string; painelId: string; etapaId: string; responsavel: PessoaCurta | null; valor?: number | null;
-  ativacao?: number | null; produtos?: Array<{ id: string; nome: string }>; valoresDosProdutos?: ValoresDosProdutos; ativacoesDosProdutos?: ValoresDosProdutos;
+  ativacao?: number | null; produtos?: Array<{ id: string; nome: string }>; valoresDosProdutos?: ValoresDosProdutos;
 };
 
 type Escalonando = { c: Movivel; para: EtapaPainel; de: EtapaPainel | undefined; sentido: 'sobe' | 'desce' };
@@ -172,7 +172,7 @@ export function useMover(): { mover: (c: Movivel, etapaId: string, opcoes?: { de
       {etapando?.plano.cadastro && !etapando.plano.implantacao && !faturaAgora(etapando.plano) && <JanelaDoCadastro e={etapando} plano={etapando.plano.cadastro} negociacao={etapando.plano.negociacao} onFechar={() => setEtapando(null)}
         onConfirmar={async () => { const e = etapando; setEtapando(null); await executar(e.c, e.para, e.lugar); }} />}
       {marcando && <JanelaResultado codigo={marcando.c.codigo} valor={marcando.c.valor} para={marcando.para} painel={marcando.painel}
-        ativacao={marcando.c.ativacao ?? null} porProduto={linhasDoValor(marcando.c.produtos ?? [], marcando.c.valoresDosProdutos, marcando.c.ativacoesDosProdutos)}
+        ativacao={marcando.c.ativacao ?? null} porProduto={linhasDoValor(marcando.c.produtos ?? [], marcando.c.valoresDosProdutos)}
         onFechar={() => setMarcando(null)} onConfirmar={(r) => marcar(marcando, r)} />}
     </>
   );

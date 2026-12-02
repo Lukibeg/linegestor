@@ -388,3 +388,12 @@ essas edições nas opções, como já tem lá: usuários, canais não oficiais,
 - **A tabela de custos (Simulador › Ajustes) continua com os sete**: é lá que se muda o preço e as faixas da Helena. O modelo
   LineChat (Helena) do "Do modelo" também continua.
 - A conta, o Excel e o que está guardado não mudam: por baixo, continuam as mesmas linhas da tabela da Helena.
+
+## Revisto no 2.4.12 (02/12/2026): a ativação vai inteira para a negociação
+
+Na negociação, a ativação passou a ser uma só, também no "Por produto" (o Luan: *"aqui a ativação eu n divido entre produtos, é
+uma ativação para todos os produtos"*; ver a **0067**, item 6). O Simulador **continua com o preço por produto dele** (a
+mensalidade e a ativação de cada produto: a proposta de cada um). O que a principal põe no card (`valoresParaANegociacao`) é a
+mensalidade de cada produto (com o aluguel) e **a ativação inteira** — a soma das de cada produto, com os aparelhos vendidos. O
+**Simular** de uma negociação com a mensalidade por produto começa com a mensalidade de cada produto dela e a ativação no
+primeiro (como o valor único ao passar para "por produto"). Ficou a pergunta ao Luan: a ativação uma só também no Simulador?

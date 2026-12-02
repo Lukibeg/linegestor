@@ -242,11 +242,11 @@ describe('os valores: a mensalidade é o Valor atribuído', () => {
     expect(valorDoHelena(['LinePBX', 'VoiceNet'])).toEqual(['LinePBX', 'VoiceNet']);
   });
 
-  it('a soma bate: o valor fica dividido por produto; a ativação também', () => {
+  it('a soma bate: a mensalidade fica dividida por produto; a ativação, uma só (2.4.12: a soma das de lá)', () => {
     const v = valoresDoCard({ valor: 187_890, campos: { 'servi-os-ofertados': ['LinePBX', 'VoiceNet', 'LineChat'], 'valor-mensalidade-li-38': 'R$ 790,00', 'valor-mensalidade-li-13': 'R$ 639,90', 'valor-mensalidade-vo': 'R$ 449,00', 'valor-ativa-o-linepb': 'R$ 1.000,00' } }, CAMPOS_H, PRODUTOS);
     expect(v).toEqual({
       valor: 187_890, valoresDosProdutos: { 'p-pbx': 79_000, 'p-chat': 63_990, 'p-voz': 44_900 },
-      ativacao: 100_000, ativacoesDosProdutos: { 'p-pbx': 100_000 },
+      ativacao: 100_000,
       produtos: ['p-pbx', 'p-voz', 'p-chat'], semCadastro: [], nota: null,
     });
   });

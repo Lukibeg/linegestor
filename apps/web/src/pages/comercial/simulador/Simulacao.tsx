@@ -170,13 +170,14 @@ function daFicha(f: FichaChamado, ajustes: AjustesDoSimulador, produtos: Produto
   const codigos = f.produtos.map((p) => produtos.find((x) => x.id === p.id)?.codigo).filter((x): x is string => !!x);
   const modelos = ajustes.modelos.filter((m) => m.produto && codigos.includes(m.produto));
   const base = { ...cenarioNovo(ajustes, { id: idLocal(), nome: 'Cenário A', modelos, produtos: codigos }), mensalidade: f.valor ?? 0, ativacao: f.ativacao ?? 0 };
-  // a negociação com o valor por produto: o preço de cada produto vem dela (o valor único, no primeiro)
-  const porProduto = Object.keys(f.valoresDosProdutos ?? {}).length > 0 || Object.keys(f.ativacoesDosProdutos ?? {}).length > 0;
+  // a negociação com a mensalidade por produto: a de cada produto vem dela; a ativação, uma só na negociação (2.4.12), fica no
+  // primeiro (como o valor único ao passar para "por produto")
+  const porProduto = Object.keys(f.valoresDosProdutos ?? {}).length > 0;
   const idDe = (cod: string) => produtos.find((p) => p.codigo === cod)?.id ?? '';
   const doProduto = (v: Record<string, number> | null | undefined, unico: number | null, cod: string, i: number) =>
     (Object.keys(v ?? {}).length ? v?.[idDe(cod)] ?? 0 : i === 0 ? unico ?? 0 : 0);
   const a = base.produtos.length >= 2 && porProduto
-    ? normalizarPorProduto({ ...base, porProduto: base.produtos.map((cod, i) => ({ produto: cod, mensalidade: doProduto(f.valoresDosProdutos, f.valor, cod, i), ativacao: doProduto(f.ativacoesDosProdutos, f.ativacao, cod, i) })) })
+    ? normalizarPorProduto({ ...base, porProduto: base.produtos.map((cod, i) => ({ produto: cod, mensalidade: doProduto(f.valoresDosProdutos, f.valor, cod, i), ativacao: doProduto(null, f.ativacao, cod, i) })) })
     : base;
   const empresa = f.cliente?.nome ?? f.empresa ?? null;
   return {
