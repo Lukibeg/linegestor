@@ -169,13 +169,17 @@ describe('a planilha da simulação', () => {
     expect(l.get('D15')).toBeUndefined();
   });
 
-  it('o preço por produto: a tabela ao lado, e a mensalidade e a ativação são as somas', () => {
-    const c = { ...pbx(), produtos: ['linepbx', 'voicenet'], porProduto: [{ produto: 'linepbx', mensalidade: 125_000, ativacao: 190_000 }, { produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }], mensalidade: 167_000 };
+  it('o preço por produto: a mensalidade de cada um na tabela ao lado, e a do cenário é a soma; a ativação é uma só (2.4.12)', () => {
+    const c = { ...pbx(), produtos: ['linepbx', 'voicenet'], porProduto: [{ produto: 'linepbx', mensalidade: 125_000 }, { produto: 'voicenet', mensalidade: 42_000 }], mensalidade: 167_000 };
     const r = planilhaDaSimulacao({ simulacao: simulacao([c]), faixas: A, quem: null, quando: QUANDO, nomesDosProdutos: { linepbx: 'LinePBX', voicenet: 'VoiceNet' } });
     const cel = celulas(new TextDecoder().decode(lerZipSemCompressao(r.bytes).get('xl/worksheets/sheet1.xml')));
-    expect([cel.get('H6')!.v, cel.get('H7')!.v, cel.get('H8')!.v, cel.get('I8')!.v, cel.get('J8')!.v, cel.get('H9')!.v, cel.get('I9')!.v]).toEqual(['O preço de cada produto', 'Produto', 'LinePBX', '1250', '1900', 'VoiceNet', '420']);
+    expect([cel.get('H6')!.v, cel.get('H7')!.v, cel.get('I7')!.v, cel.get('H8')!.v, cel.get('I8')!.v, cel.get('H9')!.v, cel.get('I9')!.v]).toEqual(['A mensalidade de cada produto', 'Produto', 'Mensalidade', 'LinePBX', '1250', 'VoiceNet', '420']);
+    expect(cel.get('J7')).toBeUndefined();
+    expect(cel.get('J8')).toBeUndefined();
     expect(cel.get('B7')).toEqual({ f: 'SUM(I8:I9)', v: '1670' });
-    expect(cel.get('B8')).toEqual({ f: 'SUM(J8:J9)', v: '1900' });
+    // a ativação: a célula amarela de sempre, com o valor do cenário
+    expect(cel.get('B8')).toEqual({ f: null, v: '1900' });
+    expect(cel.get('C8')!.v).toBe('uma só, para todos os produtos');
   });
 
   it('um cenário só: sem a "Lado a lado"; a negociação de outro painel não aparece', () => {

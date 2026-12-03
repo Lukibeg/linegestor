@@ -226,7 +226,8 @@ export function criarSimuladorDemo(ctx: ContextoSimuladorDemo): SimuladorDemo {
         // os dois produtos, cada um com o seu preço (a proposta de cada um, numa negociação só): R$ 1.190 + R$ 500
         comContatos(cenario('a', 'Cenário A', ['linepbx', 'linechat-helena'], {
           mensalidade: 169_000, ativacao: 250_000, prazo: 36, parcelas: 3, produtos: ['linepbx', 'linechat'],
-          porProduto: [{ produto: 'linepbx', mensalidade: 119_000, ativacao: 200_000 }, { produto: 'linechat', mensalidade: 50_000, ativacao: 50_000 }],
+          // a ativação é uma só, a do cenário (2.4.12)
+          porProduto: [{ produto: 'linepbx', mensalidade: 119_000 }, { produto: 'linechat', mensalidade: 50_000 }],
         },
           (x2) => (x2.custoId === 't31p' ? { ...x2, qtd: 20, valor: 39_000, parcelas: 10 } : quantidade(x2, { nuvem: 30, 'helena-usuarios': 4, 'helena-canais': 2, 'helena-zapi': 1 }))), 8_000),
       ],

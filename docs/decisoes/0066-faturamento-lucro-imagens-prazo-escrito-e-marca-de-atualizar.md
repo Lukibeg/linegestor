@@ -228,3 +228,9 @@ feito", com uma marca no canto direito do cabeçalho:
   `temOpcoesEscritas` (ninguém escreve a opção). O evento do histórico leva `unica: true`.
 - Em aberto: se o Luan quiser as pastas de dentro das caixinhas também fechadas ao abrir o campo, é mudar o começo da
   `PastaNaFicha`.
+
+## Revisto no 2.4.12 (01/12/2026): o arquivo no relato e na descrição
+
+O Luan: *"Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"*. O botão Imagem virou **Anexar**: imagem ou qualquer
+arquivo, até 30 MB cada (a imagem ia até 10 MB), até 20 em cada texto; na ficha, um de cada vez. Sem migração (o `text_field` da
+0037). A decisão inteira está na **0067**.

@@ -28,3 +28,4 @@ export * from './negociacao.js';
 export * from './faturamento.js';
 export * from './circuitos-movimentacoes.js';
 export * from './nia-acoes.js';
+export * from './calendario-prazos.js';

@@ -15,7 +15,7 @@ import {
 import {
   ajustesDaNiaCompletos, condicoesGuardadas, ajustesDoPainelCompletos, ajustesPrazosCompletos, caminhoDoAssunto, campoLigado, painelContaPrazo, prazoEscritoNoChamado, estadoDosPrazos, prazoDoAssunto, progressoDasPartes, situacaoDaEtapa, textoDeBusca, textoDoEvento, textosDosCampos,
   valoresVisiveis,
-  type AjustesDaNia, type AjustesPrazos, type Assunto, type CampoPersonalizado, type CartaoChamado, type CartaoParaLista, type CorPainel, type Espera, type EtapaPainel,
+  type AjustesDaNia, type AjustesPrazos, type Assunto, type BaseDoPrazo, type CampoPersonalizado, type CartaoChamado, type CartaoParaLista, type CorPainel, type Espera, type EtapaPainel,
   type EventoChamado, type Nivel, type Obrigatorio, type OpcaoDoCampo, type Origem, type Painel, type PessoaCurta, type TipoCampo, type TipoEvento, type Gravidade, type Alcance,
   type Prioridade, type TipoChamado, type ValoresDosCampos, type ListasDosCampos,
 } from '@gestor/shared';
@@ -286,6 +286,24 @@ export async function camposComAnexoDe(db: Db, ids: string[] | null): Promise<Ma
 }
 
 /**
+ * O que a conta do prazo precisa do chamado: o cartão (o quadro, a lista, a ficha) e, desde o 2.4.12, os prazos no calendário
+ * usam a mesma — o prazo de solução do assunto (2.4.8) ou o escrito no chamado (2.4.11), com as esperas do cliente.
+ */
+export function baseDoPrazoDaLinha(t: LinhaChamado, ctx: Pick<Contexto, 'paineis' | 'assuntos'>): BaseDoPrazo {
+  const painel = ctx.paineis.find((p) => p.id === t.panelId);
+  const usaAssunto = !painel || campoLigado(painel.ajustes, 'assunto');
+  return {
+    criadoEm: t.createdAt.toISOString(), resolvidoEm: iso(t.resolvedAt ?? t.closedAt), esperas: (t.waits as Espera[]) ?? [],
+    // 2.4.8: o prazo de solução é o do assunto (o dele, ou o herdado do de cima); sem o assunto no painel, não há prazo
+    assuntoId: usaAssunto ? t.subjectId : null,
+    prazoSolucao: usaAssunto ? prazoDoAssunto(t.subjectId, ctx.assuntos)?.minutos ?? null : null,
+    contaPrazo: painel ? painelContaPrazo(painel.ajustes) : true,
+    // 2.4.11: no painel com o prazo escrito em cada chamado, vale o do chamado
+    prazoManual: painel ? prazoEscritoNoChamado(painel.ajustes) : false, prazoEscrito: iso(t.dueAt),
+  };
+}
+
+/**
  * O chamado no quadro e na lista. Os campos do sistema que o painel desligou não aparecem (o valor fica
  * guardado: volta se o campo for ligado de novo), e dos campos do painel só os ativos.
  */
@@ -298,15 +316,7 @@ export function cartaoDaLinha(t: LinhaChamado, ctx: Contexto, par: Parentes): Ca
   const aberta = esperaAberta(waits);
   const assunto = t.subjectId ? ctx.assuntos.find((a) => a.id === t.subjectId) : undefined;
   const filhos = par.filhos.get(t.id) ?? [];
-  const prazos = estadoDosPrazos({
-    criadoEm: t.createdAt.toISOString(), resolvidoEm: iso(t.resolvedAt ?? t.closedAt), esperas: waits,
-    // 2.4.8: o prazo de solução é o do assunto (o dele, ou o herdado do de cima); sem o assunto no painel, não há prazo
-    assuntoId: usa('assunto') ? t.subjectId : null,
-    prazoSolucao: usa('assunto') ? prazoDoAssunto(t.subjectId, ctx.assuntos)?.minutos ?? null : null,
-    contaPrazo: painel ? painelContaPrazo(painel.ajustes) : true,
-    // 2.4.11: no painel com o prazo escrito em cada chamado, vale o do chamado
-    prazoManual: painel ? prazoEscritoNoChamado(painel.ajustes) : false, prazoEscrito: iso(t.dueAt),
-  }, ctx.prazos, ctx.agora);
+  const prazos = estadoDosPrazos(baseDoPrazoDaLinha(t, ctx), ctx.prazos, ctx.agora);
   return {
     id: t.id, codigo: t.code, numero: t.number, tipoChamado: t.kind as TipoChamado, titulo: t.title,
     painelId: t.panelId, etapaId: t.stageId, situacao, nivel: e?.etapa.nivel ?? null,
@@ -336,9 +346,11 @@ export function cartaoDaLinha(t: LinhaChamado, ctx: Contexto, par: Parentes): Ca
     valor: t.valueCents ?? null, empresa: t.prospect ?? null,
     // o valor por produto: só dos produtos que o cartão mostra (o painel que desligou os produtos não mostra a divisão)
     valoresDosProdutos: usa('produtos') ? Object.fromEntries(Object.entries(t.productValues ?? {}).filter(([id]) => t.productIds.includes(id))) : {},
-    // a ativação (à parte: não soma no quadro nem na meta; o relatório tem as contas dela)
+    // a ativação (à parte: não soma no quadro nem na meta; o relatório tem as contas dela): uma só (2.4.12; a por produto
+    // de antes, em product_setup, fica sem uso — a ativação já era a soma dela). A de cada produto vai vazia, só para a tela
+    // de antes do 2.4.12 ainda aberta (sem ela, a tela quebrava ao abrir a negociação)
     ativacao: t.setupCents ?? null,
-    ativacoesDosProdutos: usa('produtos') ? Object.fromEntries(Object.entries(t.productSetup ?? {}).filter(([id]) => t.productIds.includes(id))) : {},
+    ativacoesDosProdutos: {},
     // o que foi combinado além do valor (2.4): só na negociação
     condicoes: painel?.tipo === 'vendas' ? condicoesGuardadas(t.negotiationTerms) : null,
     resultado: e?.etapa.resultado ?? null, motivoPerda: e?.etapa.resultado === 'perdido' ? t.lostReason ?? null : null,

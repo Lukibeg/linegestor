@@ -13,7 +13,8 @@
  * O que o Luan pediu e está aqui:
  *  - (até o 2.4.10, ao escolher o cliente, os chamados recentes dele apareciam com "Reabrir este em vez de abrir outro"; no
  *    2.4.11 o Luan: "não precisa disso na hora de abrir o chamado" — saiu; reabrir continua na ficha do chamado);
- *  - as imagens no relato e na descrição (2.4.11): o print com Ctrl+V na caixa, ou o botão Imagem; vão junto com o chamado;
+ *  - os anexos no relato e na descrição: as imagens (2.4.11) e, desde o 2.4.12, os arquivos — o print (ou o arquivo copiado) com
+ *    Ctrl+V na caixa, ou o botão Anexar (era o Imagem); vão junto com o chamado;
  *  - o prazo escrito (2.4.11): no painel que conta o prazo escrito em cada chamado, o dia e a hora do prazo;
  *  - a prioridade vem sugerida pela gravidade e pelo alcance (a matriz dos Ajustes › Prazos); trocar a
  *    sugerida grava sem pedir o motivo (2.2);
@@ -61,7 +62,7 @@ import {
   assuntosEmPastas, CabecalhoAtendimento, ChipSituacao, CodigoChamado, LinkDoChamado, TOM_DO_PAINEL,
   painelDe, telefoneLegivel, useAbrirChamado, useDepoisDeMudar, useFecharJanela, useFicha, useIncluirOpcao, useOpcoes, usePode,
 } from './comum.js';
-import { BotaoImagem, MiniaturasNovas, imagensColadas, lerImagens, type ImagemNova } from './ImagensDoTexto.js';
+import { AnexosNovos, BotaoAnexarNoTexto, anexosColados, lerAnexos, type AnexoNovo } from './ImagensDoTexto.js';
 import { ValorDaNegociacao, type ModoDoValor } from './venda.js';
 
 /** Os campos que o formulário tem; o resto (solução, causa, checklist, tempo) só existe depois de aberto. */
@@ -118,13 +119,11 @@ type Form = {
   valores: ValoresDosProdutos;
   /** os produtos com a mensalidade escrita errado */
   valoresInvalidos: string[];
-  /** a ativação (à parte da mensalidade): a única e a de cada produto */
+  /** a ativação (à parte da mensalidade): uma só, também no por produto (2.4.12) */
   ativacao: number | null;
   ativacaoValida: boolean;
-  ativacoes: ValoresDosProdutos;
-  ativacoesInvalidas: string[];
-  /** as imagens do relato e da descrição (2.4.11), que vão junto com o chamado */
-  imagens: Record<TextoComImagem, ImagemNova[]>;
+  /** os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12), que vão junto com o chamado */
+  imagens: Record<TextoComImagem, AnexoNovo[]>;
   /** o prazo escrito (2.4.11, no painel com o prazo escrito em cada chamado): o dia (AAAA-MM-DD) e a hora (HH:MM), em Brasília */
   prazoDia: string;
   prazoHora: string;
@@ -267,7 +266,7 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
       // a negociação nasce em "Ainda não é cliente" (o pedido do Luan, 2.0.3: "o padrão aqui tem q ser que ainda n
       // é cliente pq a maioria dos casos vão ser assim"); nos chamados a escolha não aparece
       jaECliente: false, empresa: '', valor: null, valorValido: true,
-      modoValor: 'unico', valores: {}, valoresInvalidos: [], ativacao: null, ativacaoValida: true, ativacoes: {}, ativacoesInvalidas: [],
+      modoValor: 'unico', valores: {}, valoresInvalidos: [], ativacao: null, ativacaoValida: true,
       imagens: { relato: [], descricao: [] }, prazoDia: '', prazoHora: '',
     };
   });
@@ -319,7 +318,6 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
     .sort((a, b) => Number(!!b.dica) - Number(!!a.dica));
   /** a mensalidade e a ativação de cada produto que ainda está na negociação */
   const valoresQueVao: ValoresDosProdutos = Object.fromEntries(Object.entries(f.valores).filter(([id]) => f.produtos.includes(id)));
-  const ativacoesQueVao: ValoresDosProdutos = Object.fromEntries(Object.entries(f.ativacoes).filter(([id]) => f.produtos.includes(id)));
 
   // ---------- os assuntos do painel (o caminho inteiro; os ativos) ----------
   const assuntosDoPainel = useMemo(() => opcoes.assuntos.filter((a) => a.painelId === painel.id), [opcoes.assuntos, painel.id]);
@@ -355,7 +353,7 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
 
   // não sair sem querer com o relato pela metade
   const escreveu = mexeu && !!(f.titulo.trim() || f.relato.trim() || f.descricao.trim() || f.empresa.trim() || f.valor !== null || f.ativacao !== null
-    || Object.keys(f.valores).length || Object.keys(f.ativacoes).length || f.imagens.relato.length || f.imagens.descricao.length || f.prazoDia);
+    || Object.keys(f.valores).length || f.imagens.relato.length || f.imagens.descricao.length || f.prazoDia);
   const avisarEscreveu = useRef(naJanela?.onEscreveu);
   avisarEscreveu.current = naJanela?.onEscreveu;
   useEffect(() => { avisarEscreveu.current?.(escreveu); }, [escreveu]);
@@ -366,30 +364,30 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
     return () => window.removeEventListener('beforeunload', aviso);
   }, [escreveu]);
 
-  // ---------- as imagens do relato e da descrição (2.4.11): esperam o Abrir; de uma vez, até 10 nos dois ----------
-  const [lendoImagem, setLendoImagem] = useState<TextoComImagem | null>(null);
-  const [avisoDaImagem, setAvisoDaImagem] = useState<{ campo: TextoComImagem; texto: string } | null>(null);
-  const todasAsImagens = [...f.imagens.relato, ...f.imagens.descricao];
-  const porImagens = async (campo: TextoComImagem, arquivos: File[]) => {
+  // ---------- os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12): esperam o Abrir; de uma vez, até 10 nos dois ----------
+  const [lendoAnexo, setLendoAnexo] = useState<TextoComImagem | null>(null);
+  const [avisoDoAnexo, setAvisoDoAnexo] = useState<{ campo: TextoComImagem; texto: string } | null>(null);
+  const todosOsAnexos = [...f.imagens.relato, ...f.imagens.descricao];
+  const porAnexos = async (campo: TextoComImagem, arquivos: File[]) => {
     if (!arquivos.length) return;
-    setAvisoDaImagem(null);
-    setLendoImagem(campo);
-    const lidas = await lerImagens(arquivos, MAX_IMAGENS_DE_UMA_VEZ - todasAsImagens.length, todasAsImagens.reduce((t, i) => t + i.tamanho, 0));
-    setLendoImagem(null);
-    if (lidas.imagens.length) setF((x) => ({ ...x, imagens: { ...x.imagens, [campo]: [...x.imagens[campo], ...lidas.imagens] } }));
-    if (lidas.imagens.length) setMexeu(true);
-    if (lidas.problemas.length) setAvisoDaImagem({ campo, texto: lidas.problemas.join(' ') });
+    setAvisoDoAnexo(null);
+    setLendoAnexo(campo);
+    const lidos = await lerAnexos(arquivos, MAX_IMAGENS_DE_UMA_VEZ - todosOsAnexos.length, todosOsAnexos.reduce((t, i) => t + i.tamanho, 0));
+    setLendoAnexo(null);
+    if (lidos.anexos.length) setF((x) => ({ ...x, imagens: { ...x.imagens, [campo]: [...x.imagens[campo], ...lidos.anexos] } }));
+    if (lidos.anexos.length) setMexeu(true);
+    if (lidos.problemas.length) setAvisoDoAnexo({ campo, texto: lidos.problemas.join(' ') });
   };
-  const tirarImagem = (campo: TextoComImagem, id: number) => setF((x) => ({ ...x, imagens: { ...x.imagens, [campo]: x.imagens[campo].filter((i) => i.id !== id) } }));
-  /** O Imagem e as miniaturas de um texto. */
-  const imagensDoCampo = (campo: TextoComImagem, nome: string) => (
+  const tirarAnexo = (campo: TextoComImagem, id: number) => setF((x) => ({ ...x, imagens: { ...x.imagens, [campo]: x.imagens[campo].filter((i) => i.id !== id) } }));
+  /** O Anexar e o que espera o Abrir de um texto (as miniaturas e os arquivos). */
+  const anexosDoCampo = (campo: TextoComImagem, nome: string) => (
     <>
-      <MiniaturasNovas lista={f.imagens[campo]} onTirar={(id) => tirarImagem(campo, id)} />
+      <AnexosNovos lista={f.imagens[campo]} onTirar={(id) => tirarAnexo(campo, id)} />
       <div className="flex flex-wrap items-center gap-2 mt-1.5">
-        <BotaoImagem rotulo={`Pôr imagem em ${nome}`} id={`novo-${campo}-imagem`} ocupado={lendoImagem === campo} desativado={todasAsImagens.length >= MAX_IMAGENS_DE_UMA_VEZ} onEscolher={(xs) => void porImagens(campo, xs)} />
-        <span className="text-[11.5px] text-muted">ou cole o print com Ctrl+V na caixa</span>
+        <BotaoAnexarNoTexto rotulo={`Anexar em ${nome}`} id={`novo-${campo}-anexar`} ocupado={lendoAnexo === campo} desativado={todosOsAnexos.length >= MAX_IMAGENS_DE_UMA_VEZ} onEscolher={(xs) => void porAnexos(campo, xs)} />
+        <span className="text-[11.5px] text-muted">uma imagem ou um arquivo; o print também vai com Ctrl+V na caixa</span>
       </div>
-      {avisoDaImagem?.campo === campo && <p className="text-signal text-[12.5px] mt-1" role="status">{avisoDaImagem.texto}</p>}
+      {avisoDoAnexo?.campo === campo && <p className="text-signal text-[12.5px] mt-1" role="status">{avisoDoAnexo.texto}</p>}
     </>
   );
 
@@ -433,10 +431,11 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
     if (conversa && !conversa.ok) { setErro(`A conversa no LineChat: ${conversa.erro}`); document.getElementById('novo-conversa')?.focus(); return; }
     if (prazoInvalido) { setErro('O prazo vai com o dia e a hora, como 28/11/2026 às 18:00.'); document.getElementById('novo-prazo-dia')?.focus(); return; }
     if (vendas && !porProduto && !f.valorValido) { setErro('Escreva a mensalidade como 1.200,00.'); document.getElementById('novo-valor-unico')?.focus(); return; }
-    if (vendas && !porProduto && !f.ativacaoValida) { setErro('Escreva a ativação como 1.500,00.'); document.getElementById('novo-valor-ativacao')?.focus(); return; }
-    const errado = porProduto ? f.produtos.find((id) => f.valoresInvalidos.includes(id) || f.ativacoesInvalidas.includes(id)) : undefined;
+    // a ativação é uma só, também no por produto (2.4.12)
+    if (vendas && !f.ativacaoValida) { setErro('Escreva a ativação como 1.500,00.'); document.getElementById('novo-valor-ativacao')?.focus(); return; }
+    const errado = porProduto ? f.produtos.find((id) => f.valoresInvalidos.includes(id)) : undefined;
     if (errado) {
-      setErro(`Escreva os valores de ${nomeDoProduto(errado)} como 1.200,00.`);
+      setErro(`Escreva a mensalidade de ${nomeDoProduto(errado)} como 1.200,00.`);
       document.querySelector<HTMLInputElement>(`#novo-valor [data-produto="${CSS.escape(nomeDoProduto(errado))}"] input`)?.focus();
       return;
     }
@@ -449,12 +448,11 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
       relato: vendas || !usa('relato') ? null : f.relato.trim() || null,
       descricao: f.descricao.trim() || null,
       clienteId: !vendas && !usa('cliente') ? null : clienteId || null,
-      // por produto (com algum valor escrito), a mensalidade e a ativação são os totais; sem nenhum, valem as únicas
+      // por produto (com alguma mensalidade escrita), a mensalidade é o total; sem nenhuma, vale a única. A ativação é uma só (2.4.12)
       ...(vendas ? {
         valor: porProduto && Object.keys(valoresQueVao).length ? null : f.valorValido ? f.valor : null,
         ...(porProduto ? { valoresDosProdutos: valoresQueVao } : {}),
-        ativacao: porProduto && Object.keys(ativacoesQueVao).length ? null : f.ativacaoValida ? f.ativacao : null,
-        ...(porProduto ? { ativacoesDosProdutos: ativacoesQueVao } : {}),
+        ativacao: f.ativacaoValida ? f.ativacao : null,
         empresa: !f.jaECliente ? f.empresa.trim() || null : null,
       } : {}),
       contatoNome: !vendas && !usa('cliente') ? null : f.contatoNome.trim() || null,
@@ -659,9 +657,9 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
             {vendas && (
               <Rotulado rotulo="Valor" id="novo-valor" grupo obrigatorio={pede('valor')} falta={falta('valor')}
                 erro={!porProduto && (!f.valorValido || !f.ativacaoValida) ? 'Escreva como 1.200,00'
-                  : porProduto && f.produtos.some((id) => f.valoresInvalidos.includes(id) || f.ativacoesInvalidas.includes(id)) ? 'Escreva cada valor como 1.200,00' : undefined}
-                dica={porProduto ? 'Cada produto com a mensalidade e a ativação dele; os totais viram os da negociação.'
-                  : 'A mensalidade e a ativação da proposta (podem vir depois: a Proposta enviada pede a mensalidade). Por produto, cada um tem os seus e os totais somam sozinhos.'}>
+                  : porProduto && (f.produtos.some((id) => f.valoresInvalidos.includes(id)) || !f.ativacaoValida) ? 'Escreva cada valor como 1.200,00' : undefined}
+                dica={porProduto ? 'Cada produto com a mensalidade dele; o total vira a da negociação. A ativação é uma só, para todos os produtos.'
+                  : 'A mensalidade e a ativação da proposta (podem vir depois: a Proposta enviada pede a mensalidade). Por produto, cada um tem a sua mensalidade, e o total soma sozinho; a ativação continua uma só.'}>
                 <ValorDaNegociacao id="novo-valor" modo={f.modoValor} onModo={(m) => mudar({ modoValor: m })} podeDividir={usa('produtos')}
                   valorAntes={f.valorValido ? f.valor : null}
                   mensalidade={{
@@ -675,42 +673,31 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
                     },
                   }}
                   ativacao={{
-                    // a ativação sozinha não satisfaz o que a etapa pede (não há venda só de ativação, 19/10)
+                    // a ativação sozinha não satisfaz o que a etapa pede (não há venda só de ativação, 19/10); uma só (2.4.12)
                     valor: f.ativacao, onValor: (v, ok) => { mudar({ ativacao: v, ativacaoValida: ok }); },
-                    valores: ativacoesQueVao,
-                    onValorDoProduto: (id, c, ok) => {
-                      const ativacoes = { ...f.ativacoes };
-                      if (ok && c !== null) ativacoes[id] = c; else delete ativacoes[id];
-                      mudar({ ativacoes, ativacoesInvalidas: ok ? f.ativacoesInvalidas.filter((x) => x !== id) : [...new Set([...f.ativacoesInvalidas, id])] });
-                    },
                   }}
                   produtos={f.produtos.map((id) => ({ id, nome: nomeDoProduto(id) }))} catalogo={catalogoDoValor}
                   onIncluir={(id) => { mudar({ produtos: [...f.produtos, id] }); tirarFalta('produto'); }}
                   onTirar={(id) => {
                     const valores = { ...f.valores };
-                    const ativacoes = { ...f.ativacoes };
                     delete valores[id];
-                    delete ativacoes[id];
-                    mudar({
-                      produtos: f.produtos.filter((x) => x !== id), valores, ativacoes,
-                      valoresInvalidos: f.valoresInvalidos.filter((x) => x !== id), ativacoesInvalidas: f.ativacoesInvalidas.filter((x) => x !== id),
-                    });
+                    mudar({ produtos: f.produtos.filter((x) => x !== id), valores, valoresInvalidos: f.valoresInvalidos.filter((x) => x !== id) });
                   }} />
               </Rotulado>
             )}
             {!vendas && usa('relato') && <Rotulado rotulo="Relato do cliente" id="novo-relato" obrigatorio={pede('relato')} falta={falta('relato')} dica="O que o cliente disse, nas palavras dele.">
               <textarea className="input min-h-[96px]" id="novo-relato" value={f.relato} maxLength={20_000}
                 onChange={(e) => { mudar({ relato: e.target.value }); tirarFalta('relato'); }}
-                onPaste={(e) => { const xs = imagensColadas(e); if (xs.length) void porImagens('relato', xs); }} />
-              {imagensDoCampo('relato', 'Relato do cliente')}
+                onPaste={(e) => { const xs = anexosColados(e); if (xs.length) void porAnexos('relato', xs); }} />
+              {anexosDoCampo('relato', 'Relato do cliente')}
             </Rotulado>}
             {/* a descrição está sempre aqui (o pedido do Luan na prévia: "sempre vai ter a descrição") */}
             <Rotulado rotulo={vendas ? 'Sobre a negociação' : 'Descrição'} id="novo-descricao" obrigatorio={pede('descricao')} falta={falta('descricao')}
               dica={vendas ? 'O que o cliente precisa, quem decide, a concorrência, o que já foi conversado.' : 'O que já foi feito e os dados técnicos (ramal, número, IP, horário).'}>
               <textarea className="input min-h-[84px]" id="novo-descricao" value={f.descricao} maxLength={20_000}
                 onChange={(e) => { mudar({ descricao: e.target.value }); tirarFalta('descricao'); }}
-                onPaste={(e) => { const xs = imagensColadas(e); if (xs.length) void porImagens('descricao', xs); }} />
-              {imagensDoCampo('descricao', vendas ? 'Sobre a negociação' : 'Descrição')}
+                onPaste={(e) => { const xs = anexosColados(e); if (xs.length) void porAnexos('descricao', xs); }} />
+              {anexosDoCampo('descricao', vendas ? 'Sobre a negociação' : 'Descrição')}
             </Rotulado>
             {/* o prazo escrito (2.4.11, o Luan: "tem q ter a opção do painel dos prazos serem manuais e serem preenchidos em cada chamado") */}
             {prazoEscrito && (

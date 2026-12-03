@@ -662,6 +662,12 @@ export const users = pgTable('users', {
   whatsapp: text('whatsapp'),
   /** Recebe os avisos dos chamados no WhatsApp. Desligado (pausado), o número fica guardado e nada sai. */
   whatsappAvisos: boolean('whatsapp_avisos').notNull().default(true),
+  /**
+   * Recebe as Novidades (as notas de atualização, 2.4.12, decisão 0067; o Luan: "quero que o usuário dashboard n receba as
+   * notas de atualização"). Desligado, a janela não abre no login, o menu não marca nota por ler e a pessoa não entra na conta
+   * de quem já leu; a página Novidades continua aberta. A migração 0038 desligou o do papel Dashboard.
+   */
+  receivesReleaseNotes: boolean('receives_release_notes').notNull().default(true),
   /** Última vez que entrou */
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   /**
@@ -1801,16 +1807,24 @@ export const tickets = pgTable(
     valueCents: bigint('value_cents', { mode: 'number' }),
     /** A negociação: a mensalidade de cada produto ({id do produto: centavos}); com ela, value_cents é a soma */
     productValues: jsonb('product_values').$type<Record<string, number>>().notNull().default({}),
-    /** A negociação: a ATIVAÇÃO (paga uma vez), em centavos — à parte: não soma no quadro nem na meta; o relatório tem as contas dela */
+    /**
+     * A negociação: a ATIVAÇÃO (paga uma vez), em centavos — à parte: não soma no quadro nem na meta; o relatório tem as contas
+     * dela. Uma só, para a negociação inteira, também com a mensalidade por produto (2.4.12, decisão 0067)
+     */
     setupCents: bigint('setup_cents', { mode: 'number' }),
-    /** A negociação: a ativação de cada produto ({id do produto: centavos}); com ela, setup_cents é a soma */
+    /**
+     * SEM USO desde o 2.4.12 (decisão 0067: a ativação é uma só). Era a ativação de cada produto ({id do produto: centavos}),
+     * com setup_cents como a soma; a de antes fica guardada, e ninguém lê nem grava mais.
+     */
     productSetup: jsonb('product_setup').$type<Record<string, number>>().notNull().default({}),
     /**
      * A negociação: as CONDIÇÕES ESPECIAIS (2.4, o Luan: "concedi um desconto de 200 reais até março do ano que vem, além disso a
      * ativação só vai ser paga a partir de março tbm e dividida em 6 vezes"; refeitas no 2.4.1) — {descontos: [{valor, ate}],
      * ativacao: {desconto, vezes, aPartirDe}, observacao}. Os descontos vêm em sequência, do 1º mês de faturamento (o do Ganho);
      * ate nulo: sem prazo (só o último); aPartirDe nulo: no 1º mês. As do 2.4 (com o "de") são lidas sem ele. Dizem como a
-     * mensalidade e a ativação vão ser cobradas; não mudam o valor. Nulo: nada combinado.
+     * mensalidade e a ativação vão ser cobradas; não mudam o valor guardado (value_cents). Desde o 2.4.12, o desconto sem
+     * prazo muda a mensalidade que CONTA no quadro e no relatório (`mensalidadeQueConta`: value_cents menos ele). Nulo: nada
+     * combinado.
      */
     negotiationTerms: jsonb('negotiation_terms'),
     /** A empresa da negociação que ainda não é cliente (o lead; o cliente do cadastro fica em client_id) */

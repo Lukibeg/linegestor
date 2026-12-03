@@ -234,14 +234,16 @@ export type CenarioDaSimulacao = {
   produtos: string[];
   /**
    * O preço de cada produto (o Luan, 20/10: "uma proposta separada, porém uma negociação única"): com dois
-   * produtos ou mais, a mensalidade e a ativação de cada um, na ordem dos produtos; a mensalidade e a ativação
-   * do cenário são as somas. Nulo (ou ausente, nas simulações de antes) = um valor só para tudo.
+   * produtos ou mais, a mensalidade de cada um, na ordem dos produtos; a mensalidade do cenário é a soma. A
+   * ativação é uma só, a do cenário (2.4.12, decisão 0067; o Luan: "sim quero apenas uma ativação no simulador" —
+   * até o 2.4.11 ela também era de cada produto, e a do cenário era a soma). Nulo (ou ausente, nas simulações de
+   * antes) = um valor só para tudo.
    */
   porProduto?: PrecoDoProduto[] | null;
 };
 
-/** O preço de um produto no cenário: a mensalidade e a ativação do serviço dele, em centavos. */
-export type PrecoDoProduto = { produto: string; mensalidade: number; ativacao: number };
+/** O preço de um produto no cenário: a mensalidade do serviço dele, em centavos (a ativação é uma só, a do cenário: 2.4.12). */
+export type PrecoDoProduto = { produto: string; mensalidade: number };
 
 /** Um custo da tabela (os Ajustes do Simulador). */
 export type CustoDaTabela = {
@@ -688,18 +690,32 @@ export const LinhaDoCenarioSchema = z.object({
 const PrecoDoProdutoSchema = z.object({
   produto: z.string().trim().min(1).max(40),
   mensalidade: Centavos('A mensalidade do produto'),
-  ativacao: Centavos('A ativação do produto'),
 });
+
+/**
+ * A ativação de cada produto saiu no 2.4.12 (é uma só, a do cenário, que já era a soma delas): o preço por produto de antes
+ * fica só com a mensalidade. O que não é o preço de um produto fica como veio.
+ */
+function semAAtivacaoDeCadaProduto(v: unknown): unknown {
+  if (!Array.isArray(v)) return v;
+  return v.map((x) => {
+    if (!x || typeof x !== 'object' || !('ativacao' in x)) return x;
+    const { ativacao: _deAntes, ...preco } = x as Record<string, unknown>;
+    return preco;
+  });
+}
 
 /**
  * O cenário guardado antes do que saiu em 21/10, do jeito de hoje: a linha "por ramal" fica com a quantidade
  * dos ramais do cenário (a conta não muda), e saem os ramais, o "por ramal" e a margem que se queria (a do
- * quadro "O preço").
+ * quadro "O preço"). E, desde o 2.4.12, sai a ativação de cada produto do preço por produto (a do cenário fica).
  */
 export function semOQueSaiu(v: unknown): unknown {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
-  const { ramais, margemAlvo, ...c } = v as Record<string, unknown>;
-  if (!Array.isArray(c.linhas)) return ramais === undefined && margemAlvo === undefined ? v : c;
+  const { ramais, margemAlvo, ...resto } = v as Record<string, unknown>;
+  const antigo = Array.isArray(resto.porProduto) && resto.porProduto.some((x) => !!x && typeof x === 'object' && 'ativacao' in x);
+  const c = antigo ? { ...resto, porProduto: semAAtivacaoDeCadaProduto(resto.porProduto) } : resto;
+  if (!Array.isArray(c.linhas)) return ramais === undefined && margemAlvo === undefined && !antigo ? v : c;
   const n = typeof ramais === 'number' && Number.isFinite(ramais) ? Math.max(0, Math.floor(ramais)) : null;
   return {
     ...c,
@@ -734,7 +750,7 @@ export const CenarioDaSimulacaoSchema = z.preprocess(semOQueSaiu, z.object({
   }
   if (c.porProduto) {
     const n = normalizarPorProduto(c);
-    if (n.mensalidade > MAX_CENTAVOS || n.ativacao > MAX_CENTAVOS) ctx.addIssue({ code: 'custom', path: ['porProduto'], message: `${c.nome}: a soma dos produtos passa do máximo.` });
+    if (n.mensalidade > MAX_CENTAVOS) ctx.addIssue({ code: 'custom', path: ['porProduto'], message: `${c.nome}: a soma dos produtos passa do máximo.` });
   }
 }).transform((c): CenarioDaSimulacao => normalizarPorProduto(c)));
 
@@ -887,50 +903,47 @@ export function linhasDoModelo(a: Pick<AjustesDoSimulador, 'custos'>, m: ModeloD
 }
 
 /**
- * O preço por produto em ordem: um preço para cada produto do cenário, na ordem deles (o produto que entrou
- * começa com zero; o que saiu leva o preço dele), e a mensalidade e a ativação do cenário passam a ser as
- * somas. Com menos de dois produtos, o cenário volta a um valor só: o preço do produto que ficou.
+ * O preço por produto em ordem: uma mensalidade para cada produto do cenário, na ordem deles (o produto que entrou
+ * começa com zero; o que saiu leva a mensalidade dele), e a mensalidade do cenário passa a ser a soma. Com menos de
+ * dois produtos, o cenário volta a um valor só: a mensalidade do produto que ficou. A ativação é a do cenário, uma
+ * só (2.4.12): nada aqui mexe nela.
  */
 export function normalizarPorProduto<C extends Pick<CenarioDaSimulacao, 'produtos' | 'porProduto' | 'mensalidade' | 'ativacao'>>(c: C): C {
   if (!c.porProduto) return { ...c, porProduto: null };
   if (c.produtos.length < 2) {
-    // de volta a um valor só: fica o preço do produto que ficou (o que saiu leva o dele)
+    // de volta a um valor só: fica a mensalidade do produto que ficou (o que saiu leva a dele)
     const ficou = c.porProduto.filter((x) => c.produtos.includes(x.produto));
     return ficou.length
-      ? { ...c, porProduto: null, mensalidade: ficou.reduce((s, x) => s + x.mensalidade, 0), ativacao: ficou.reduce((s, x) => s + x.ativacao, 0) }
+      ? { ...c, porProduto: null, mensalidade: ficou.reduce((s, x) => s + x.mensalidade, 0) }
       : { ...c, porProduto: null };
   }
   const precos = c.produtos.map((produto) => {
     const x = c.porProduto!.find((y) => y.produto === produto);
-    return { produto, mensalidade: x?.mensalidade ?? 0, ativacao: x?.ativacao ?? 0 };
+    return { produto, mensalidade: x?.mensalidade ?? 0 };
   });
-  return {
-    ...c, porProduto: precos,
-    mensalidade: precos.reduce((s, x) => s + x.mensalidade, 0),
-    ativacao: precos.reduce((s, x) => s + x.ativacao, 0),
-  };
+  return { ...c, porProduto: precos, mensalidade: precos.reduce((s, x) => s + x.mensalidade, 0) };
 }
 
-/** Passar para o preço por produto: o valor de agora fica no primeiro produto, e os outros começam com zero. */
+/** Passar para o preço por produto: a mensalidade de agora fica no primeiro produto, e os outros começam com zero. */
 export function comPrecoPorProduto<C extends Pick<CenarioDaSimulacao, 'produtos' | 'porProduto' | 'mensalidade' | 'ativacao'>>(c: C): C {
   if (c.produtos.length < 2) return { ...c, porProduto: null };
-  return normalizarPorProduto({ ...c, porProduto: [{ produto: c.produtos[0]!, mensalidade: c.mensalidade, ativacao: c.ativacao }] });
+  return normalizarPorProduto({ ...c, porProduto: [{ produto: c.produtos[0]!, mensalidade: c.mensalidade }] });
 }
 
 /**
- * O que o cliente paga em cada produto (o preço por produto e o que vai para o card da negociação): o preço do produto e,
- * dos aparelhos vendidos ou alugados, o que entra no produto deles — o do modelo de onde a linha veio; a linha
- * sem produto (ou de um produto que saiu), no primeiro. As somas são o que o cliente paga no cenário.
+ * O que o cliente paga por mês em cada produto (o preço por produto e o que vai para o card da negociação): a
+ * mensalidade do produto e o aluguel dos aparelhos dele — os do modelo de onde a linha veio; a linha sem produto (ou de
+ * um produto que saiu), no primeiro. As somas são o que o cliente paga por mês no cenário. Os aparelhos vendidos entram
+ * na ativação, que é uma só (2.4.12).
  */
-export function pagamentoPorProduto(c: CenarioDaSimulacao, k: Pick<ContasDoCenario, 'linhas'>): Array<PrecoDoProduto & { aluguel: number; venda: number }> | null {
+export function pagamentoPorProduto(c: CenarioDaSimulacao, k: Pick<ContasDoCenario, 'linhas'>): Array<PrecoDoProduto & { aluguel: number }> | null {
   if (!c.porProduto?.length) return null;
-  const r = c.porProduto.map((x) => ({ ...x, aluguel: 0, venda: 0 }));
+  const r = c.porProduto.map((x) => ({ ...x, aluguel: 0 }));
   c.linhas.forEach((l, i) => {
-    if (l.tipo !== 'aparelho' || (l.modalidade !== 'venda' && l.modalidade !== 'locacao')) return;
+    if (l.tipo !== 'aparelho' || l.modalidade !== 'locacao') return;
     const receita = k.linhas[i]?.receita ?? 0;
     if (!receita) return;
-    const alvo = r.find((x) => x.produto === l.produto) ?? r[0]!;
-    if (l.modalidade === 'venda') alvo.venda += receita; else alvo.aluguel += receita;
+    (r.find((x) => x.produto === l.produto) ?? r[0]!).aluguel += receita;
   });
   return r;
 }
@@ -941,9 +954,11 @@ export type ValoresParaANegociacao = {
   valor: number | null;
   /** o valor de cada produto (pelo id do produto do catálogo): vazio quando o cenário tem um preço só */
   valoresDosProdutos: Record<string, number>;
-  /** a ativação (com os aparelhos vendidos); nula quando é zero e não há valor por produto */
+  /**
+   * a ativação (com os aparelhos vendidos); nula quando é zero. Uma só na negociação (2.4.12): com o preço por produto, é a
+   * soma da ativação de cada produto (com os aparelhos vendidos de cada um)
+   */
   ativacao: number | null;
-  ativacoesDosProdutos: Record<string, number>;
   /** os produtos do cenário (os ids do catálogo); nulo: os da negociação ficam (o cenário sem produto, ou o painel sem produtos) */
   produtos: string[] | null;
 };
@@ -951,8 +966,8 @@ export type ValoresParaANegociacao = {
 /**
  * O que vai para a negociação (o que era o "Levar para a COM-x"; desde o 2.3, sozinho, a cada salvamento da
  * principal): o que o cliente paga no cenário principal — a mensalidade (com o aluguel), a ativação (com a venda
- * dos aparelhos) e, com o preço por produto, o de cada produto (o aparelho vendido ou alugado no produto dele);
- * os produtos do cenário entram no lugar dos da negociação. `usaProdutos`: o painel da negociação tem o campo
+ * dos aparelhos) e, com o preço por produto, a mensalidade de cada produto (o aparelho alugado no produto dele; a
+ * ativação vai inteira, uma só, desde o 2.4.12); os produtos do cenário entram no lugar dos da negociação. `usaProdutos`: o painel da negociação tem o campo
  * Produtos (sem ele, só o valor único). O cenário com um produto fora do catálogo leva um valor só.
  */
 export function valoresParaANegociacao(c: CenarioDaSimulacao, faixas: FaixasDoSinal, catalogo: readonly ProdutoDoSimulador[], usaProdutos = true): ValoresParaANegociacao {
@@ -961,10 +976,9 @@ export function valoresParaANegociacao(c: CenarioDaSimulacao, faixas: FaixasDoSi
   const ids = usaProdutos ? c.produtos.map(idDe).filter((x): x is string => !!x) : [];
   const pagamento = usaProdutos && ids.length && ids.length === c.produtos.length ? pagamentoPorProduto(c, k) : null;
   const valoresDosProdutos = pagamento ? Object.fromEntries(pagamento.map((x) => [idDe(x.produto)!, x.mensalidade + x.aluguel])) : {};
-  const ativacoesDosProdutos = pagamento && pagamento.some((x) => x.ativacao + x.venda > 0) ? Object.fromEntries(pagamento.map((x) => [idDe(x.produto)!, x.ativacao + x.venda])) : {};
   return {
     valor: pagamento ? k.mensalTotal : k.mensalTotal || null, valoresDosProdutos,
-    ativacao: Object.keys(ativacoesDosProdutos).length ? k.entradaTotal : k.entradaTotal || null, ativacoesDosProdutos,
+    ativacao: k.entradaTotal || null,
     produtos: ids.length ? ids : null,
   };
 }

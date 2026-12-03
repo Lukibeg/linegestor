@@ -75,8 +75,9 @@ tela**, que fica como estava (o quadro com os filtros, a lista na mesma página)
 painel** (no quadro ou na lista), o chamado já nasce nele, sem escolher outro; fora (Painéis, Meu
 dia), escolha o painel. Depois: o cliente, o contato (nome, WhatsApp e e-mail), o título, o **relato do
 cliente** — o que ele disse, nas palavras dele — e a **descrição** (o andamento e os dados técnicos). No relato e na
-descrição vão também **imagens** (2.4.11): cole o print com **Ctrl+V** na caixa, ou use o botão **Imagem** embaixo dela. Elas
-aparecem em miniatura (o X tira) e entram com o chamado: PNG, JPG, WEBP ou GIF, de até 10 MB cada, até 10 de uma vez.
+descrição vão também **imagens** (2.4.11) e, desde o 2.4.12, **arquivos** (PDF, Word, Excel…): cole o print com **Ctrl+V** na
+caixa, ou use o botão **Anexar** embaixo dela. A imagem aparece em miniatura e o arquivo com o nome (o X tira); entram com o
+chamado: até 30 MB cada, até 10 de uma vez (e 30 MB juntos — o que passar vai depois, na ficha).
 Aberto, a janela vira a **ficha do chamado novo**; fechar volta para a tela. Com algo escrito, fechar
 a janela (o X, o Esc, o clique fora ou **Cancelar**) pergunta antes de descartar. O Voltar do
 navegador também fecha a janela.
@@ -145,9 +146,11 @@ setor**. Quem cuida do cadastro e quem trabalha nos chamados inclui e edita; que
 
 - **Relato do cliente**, **Descrição** (o andamento e os dados técnicos), **Solução** e **Causa**. O
   que a próxima etapa pede e está vazio fica marcado ("falta para ir para Resolvido").
-- **As imagens do relato e da descrição** (2.4.11): o botão **Imagem**, ao lado do Editar, põe na hora (sem esperar o Salvar
-  do texto); escrevendo, o print colado com **Ctrl+V** também vai. Aparecem em miniatura embaixo do texto e abrem grandes com um
-  clique; sai quem pôs ou quem cuida dos chamados (o histórico guarda). Até 20 em cada texto.
+- **Os anexos do relato e da descrição** (as imagens, 2.4.11; os arquivos, 2.4.12): o botão **Anexar** (era o **Imagem**), ao lado
+  do Editar, põe na hora, um de cada vez (sem esperar o Salvar do texto); escrevendo, o print (ou o arquivo copiado) colado com
+  **Ctrl+V** também vai. A imagem aparece em miniatura embaixo do texto e abre grande com um clique; o arquivo aparece com o nome —
+  o PDF abre sem baixar, o resto baixa. Até 30 MB cada e até 20 em cada texto; sai quem pôs ou quem cuida dos chamados (o
+  histórico guarda).
 - Um código citado no texto (SUP-12, ou um card antigo do LineChat como IS-4280) vira link.
 - Do lado: a **empresa** e o **contato** (o e-mail, desde o 2.3, com o link para escrever; em **Editar**, o nome, o
   WhatsApp e o e-mail, e os contatos do cliente: um clique troca; o contato escrito à mão ganha **Salvar nos contatos**) com a **conversa no LineChat** — o link e a sessão;

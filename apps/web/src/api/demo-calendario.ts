@@ -21,7 +21,7 @@ import {
   chaveDoLembrete, comecoDoEvento, EventoGravarSchema, EventosDoPeriodoSchema, lembretesAoGravar, lembretesDevidos, momentoDoLembrete,
   NOME_SITUACAO_DO_EVENTO, quemRecebeOLembrete, SituacaoDoEventoSchema, TiposDoCalendarioSchema, diaDaSemana, diaEmBrasilia, eventoVisivel,
   hojeNoCalendario, paineisDepoisDaEdicao, somarDias, textoDoLembrete, textoDoPeriodo, textoDosLembretes, tipoDoEvento, tiposDeFabrica,
-  NOME_QUEM_RECEBE_O_LEMBRETE, quemRecebeAInclusao, textoDaInclusao,
+  NOME_QUEM_RECEBE_O_LEMBRETE, quemRecebeAInclusao, textoDaInclusao, painelContaPrazo, PrazosDoCalendarioSchema,
   datasDaRepeticao, diasEntre, diasParaGuardar, limiteDaRepeticao, lixeiraDoCalendario, planoDosProximos, RemoverEventoSchema, textoDaRepeticao, HORIZONTE_DA_REPETICAO,
   type EscopoDaSerie, type FrequenciaDaRepeticao, type Repeticao,
   type CalendarioOpcoes, type EventoDoCalendario, type EventoGravar, type Painel, type QuemRecebeOLembrete, type SituacaoDoEvento, type TipoDeEvento,
@@ -421,10 +421,18 @@ export function criarCalendarioDemo(ctx: ContextoCalendarioDemo): CalendarioDemo
       const { visiveis } = paineisDe(a);
       return {
         tipos: C.tipos.map((t) => ({ ...t, lembretes: [...t.lembretes] })),
-        paineis: visiveis.map((p) => ({ id: p.id, nome: p.nome, sigla: p.sigla, cor: p.cor, ativo: p.ativo, pessoas: quemVe(p), donoId: p.donoId ?? null })),
+        // o tipo e se conta prazo (2.4.12, como o servidor): o botão Prazos dos chamados oferece os de Gestão
+        paineis: visiveis.map((p) => ({ id: p.id, nome: p.nome, sigla: p.sigla, cor: p.cor, ativo: p.ativo, pessoas: quemVe(p), donoId: p.donoId ?? null, tipo: p.tipo, contaPrazo: painelContaPrazo(p.ajustes) })),
         pessoas: pessoasAtivas().map((u) => ({ id: u.id, nome: u.name })),
         podeEditar: podeTrabalhar(a), podeCuidar: podeCuidar(a), hoje: hojeNoCalendario(agora()),
       } satisfies CalendarioOpcoes;
+    },
+    // 2.4.12: os prazos dos chamados dos painéis marcados (como o servidor: a ponte lê os chamados da prévia)
+    async prazos(de, ate, paineis) {
+      await ctx.wait(60);
+      const p = ler(PrazosDoCalendarioSchema, { de, ate, paineis });
+      ctx.requireAnyPerm('support.read', 'sales.read'); preparar();
+      return x().prazos(eu(), p.paineis, p.de, p.ate);
     },
     async eventos(de, ate) {
       await ctx.wait();

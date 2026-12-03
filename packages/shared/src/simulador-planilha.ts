@@ -142,21 +142,20 @@ function folhaDoCenario(p: PedidoDaPlanilha, c: CenarioDaSimulacao, k: ContasDoC
     });
   }
 
-  // o que o cliente paga; com o preço por produto, a mensalidade e a ativação são as somas da tabela ao lado
-  // (H a J: as notas da coluna C cabem até a G)
+  // o que o cliente paga; com o preço por produto, a mensalidade é a soma da tabela ao lado (H e I: as notas da coluna C
+  // cabem até a G). A ativação é uma só, também com o preço por produto (2.4.12): a célula amarela de sempre
   g.por(6, 0, { v: 'O QUE O CLIENTE PAGA', s: 'secao' });
   const precos = c.porProduto && c.porProduto.length >= 2 && c.porProduto.length <= MAX_PRODUTOS_NA_PLANILHA ? c.porProduto : null;
   if (precos) {
     const fim = 7 + precos.length;
-    g.por(6, 7, { v: 'O preço de cada produto', s: 'forte' });
-    ['Produto', 'Mensalidade', 'Ativação'].forEach((x, i) => g.por(7, 7 + i, { v: x, s: 'cabecalho' }));
+    g.por(6, 7, { v: 'A mensalidade de cada produto', s: 'forte' });
+    ['Produto', 'Mensalidade'].forEach((x, i) => g.por(7, 7 + i, { v: x, s: 'cabecalho' }));
     precos.forEach((x, i) => {
       g.por(8 + i, 7, { v: p.nomesDosProdutos?.[x.produto] ?? x.produto });
       g.por(8 + i, 8, { v: reais(x.mensalidade), s: 'reaisEntrada' });
-      g.por(8 + i, 9, { v: reais(x.ativacao), s: 'reaisEntrada' });
     });
     g.item(L_MENSALIDADE, 'Mensalidade', { f: `SUM(I8:I${fim})`, v: reais(c.mensalidade), s: 'reais' }, 'a soma dos produtos (ao lado)');
-    g.item(L_ATIVACAO, 'Ativação', { f: `SUM(J8:J${fim})`, v: reais(c.ativacao), s: 'reais' }, 'a soma dos produtos (ao lado)');
+    g.item(L_ATIVACAO, 'Ativação', { v: reais(c.ativacao), s: 'reaisEntrada' }, 'uma só, para todos os produtos');
   } else {
     g.item(L_MENSALIDADE, 'Mensalidade', { v: reais(c.mensalidade), s: 'reaisEntrada' });
     g.item(L_ATIVACAO, 'Ativação', { v: reais(c.ativacao), s: 'reaisEntrada' });

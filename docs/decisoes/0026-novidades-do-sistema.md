@@ -61,3 +61,9 @@ importação passou a comparar número a número (`compararVersoes`), senão "1.
 dos cartões, e que os textos fiquem na página Novidades. A obrigação continua, pelo vídeo: o
 "Assisti e entendi" só liga depois de ver até o fim (pular para o fim não vale); se o vídeo não abrir,
 a janela mostra os cartões, com a leitura obrigatória daqui. Patch sem vídeo continua como acima.
+
+**Depois (Patch 2.4.12, decisão 0067, item 7).** O Luan: *"quero que o usuário dashboard n receba as notas de atualização,
+não precisa"*. Cada usuário tem o **Recebe as Novidades** (Administração › Usuários, no Editar e no Novo; ligado por
+padrão). Desligado, a janela não abre no login, o menu não marca nota por ler e a pessoa não entra no "quem já leu" (nem no
+"4 de 6"); a página Novidades continua aberta para ela. A migração 0038 desligou o usuário do papel Dashboard (ou chamado
+Dashboard).

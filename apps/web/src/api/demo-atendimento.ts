@@ -39,13 +39,14 @@ import {
   itensDoChecklist, listasEfetivas, TIPOS_QUE_GERAM_ITENS, ChecklistNaImplantacaoSchema, checklistLigadoNaImplantacao, GRUPO_DA_IMPLANTACAO,
   nomeDoChecklistDaImplantacao, podeLigarNaImplantacao,
   mesmasCondicoes, semCondicoes, textoDasCondicoes, NOME_CONDICOES, CondicoesDaNegociacaoSchema, mesDeHoje, type CondicoesDaNegociacao,
-  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, ImagensDoTextoSchema, type TextoComImagem,
-  cnpjFormatado, condicoesGuardadas, descricaoDoFaturamento, emailValido, informacoesDoFaturamento, pedidoDoPlano, produtosDoFaturamento, tituloDoFaturamento,
+  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, MAX_BYTES_ANEXO_DO_TEXTO, ImagensDoTextoSchema, type TextoComImagem,
+  prazosDoCalendario, type BaseDoPrazo, type ChamadoParaOsPrazos, type PrazoNoCalendario,
+  cnpjFormatado, condicoesGuardadas, descricaoDoFaturamento, emailValido, informacoesDoFaturamento, mensalidadeQueConta, pedidoDoPlano, produtosDoFaturamento, tituloDoFaturamento,
   type PedidoDoFaturamento, type PlanoDoFaturamento,
   type AssinaturaNoCadastro, type MarcasDosCampos, type NegociacaoNoFim, type OQueAEtapaFaz, type PlanoDaImplantacao, type PlanoDoCadastro, type PedidoDoCliente,
   duracaoDoPrazo, emOrdemDeArvore, estadoDosPrazos, etapaAoAssumir, etapaAoReabrir, etapaDeEntrada, etiquetasUnicas, faltaParaAbrir, faltaParaEtapa, trocaEntreTiposDePainel, TROCA_ENTRA_NO_FUNIL, NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, negociacaoNaoEIncidente, NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
-  valorPorProduto, mesmoValorPorProduto, textoDoValorPorProduto, NOME_VALOR_POR_PRODUTO, NOME_ATIVACAO_POR_PRODUTO, NOME_MENSALIDADE, NOME_ATIVACAO,
-  VALOR_E_A_SOMA, ATIVACAO_E_A_SOMA, type ValoresDosProdutos, type ValoresParaANegociacao, tituloQueFica, mensagemDoTitulo, acharCampo, OpcaoIncluirSchema, MAX_OPCOES_DO_CAMPO,
+  valorPorProduto, mesmoValorPorProduto, textoDoValorPorProduto, NOME_VALOR_POR_PRODUTO, NOME_MENSALIDADE, NOME_ATIVACAO, ativacaoDoPedido,
+  type ValoresDosProdutos, type ValoresParaANegociacao, tituloQueFica, mensagemDoTitulo, acharCampo, OpcaoIncluirSchema, MAX_OPCOES_DO_CAMPO,
   filhosQueTravam, filtrarCartoes, grafoDeLigacoes, horaLocal, hostDoEndereco, instanteLocal, lerListaDeAssuntos, lerSugestaoDaIa, linkDaConversa, macFormatado,
   mensagemDoQueFalta, minutosUteisEntre, movimentoDeNivel, nivelDoAssunto, numeroWhatsApp, ordenarCartoes, paraBusca,
   preencherModelo, prioridadeSugeridaDoPainel, proximaExecucao, referenciasNoTexto, resumoDosPaineis, situacaoDaEtapa, somarDiasUteis, somarMinutosUteis, textoDaRegra,
@@ -205,9 +206,8 @@ type ChamadoRow = {
   valor: number | null; empresa: string | null; motivoPerda: string | null;
   /** a negociação: a mensalidade de cada produto ({id do produto: centavos}); com ela, o valor é a soma */
   valoresDosProdutos: ValoresDosProdutos;
-  /** a negociação: a ativação (paga uma vez, à parte da mensalidade), única ou por produto */
+  /** a negociação: a ativação (paga uma vez, à parte da mensalidade): uma só, também no por produto (2.4.12) */
   ativacao: number | null;
-  ativacoesDosProdutos: ValoresDosProdutos;
   /** de onde veio (2.0.3): "helena:<id do card>" — o Trazer do Helena atualiza em vez de criar outra */
   externalRef?: string | null;
   /** o lugar na coluna do quadro que a equipe escolheu arrastando (2.1); mudar de etapa apaga */
@@ -410,6 +410,11 @@ export type AcessoDoCalendarioDemo = {
   chamado: (id: string) => { id: string; codigo: string; titulo: string; painelId: string; clienteId: string | null } | null;
   /** os chamados de exemplo (para ligar os eventos de exemplo a eles) */
   chamados: () => Array<{ id: string; codigo: string; titulo: string; painelId: string; clienteId: string | null }>;
+  /**
+   * Os prazos dos chamados no calendário (2.4.12, como o servidor): dos painéis de Gestão marcados que a pessoa vê, os chamados em
+   * aberto com o prazo de solução vencendo (ou vencido) no período.
+   */
+  prazos: (a: Ator, paineisIds: readonly string[], de: string, ate: string) => PrazoNoCalendario[];
   /**
    * A negociação (o Simulador do Comercial, 2.0.2): o chamado fora da lixeira, pelo id ou pelo código, com a
    * empresa (o cliente ou a que ainda não é cliente) e o resultado da etapa (ganho, perdido).
@@ -653,10 +658,11 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
 
   const esperaAberta = (esperas: Espera[]) => [...esperas].reverse().find((w) => !w.fim) ?? null;
 
-  function prazosDe(t: ChamadoRow, agora: Date) {
+  /** O que a conta do prazo precisa do chamado (o `baseDoPrazoDaLinha` do servidor): o cartão e, desde o 2.4.12, o calendário. */
+  function baseDoPrazoDe(t: ChamadoRow): BaseDoPrazo {
     const painel = A.paineis.find((p) => p.id === t.painelId);
     const usaAssunto = !painel || campoLigado(painel.ajustes, 'assunto');
-    return estadoDosPrazos({
+    return {
       criadoEm: t.criadoEm, resolvidoEm: t.resolvidoEm ?? t.fechadoEm, esperas: t.esperas,
       // 2.4.8: o prazo de solução é o do assunto (o dele, ou o herdado do de cima), como o servidor
       assuntoId: usaAssunto ? t.assuntoId : null,
@@ -664,7 +670,10 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       contaPrazo: painel ? painelContaPrazo(painel.ajustes) : true,
       // 2.4.11: no painel com o prazo escrito em cada chamado, vale o do chamado
       prazoManual: painel ? prazoEscritoNoChamado(painel.ajustes) : false, prazoEscrito: t.prazoEscrito ?? null,
-    }, A.prazos, agora);
+    };
+  }
+  function prazosDe(t: ChamadoRow, agora: Date) {
+    return estadoDosPrazos(baseDoPrazoDe(t), A.prazos, agora);
   }
 
   type Parentes = { filhos: Map<string, SituacaoDoChamado[]>; incidentes: Map<string, number>; anotacoes: Map<string, number>; codigos: Map<string, string> };
@@ -728,8 +737,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       valor: t.valor, empresa: t.empresa,
       // o valor por produto: só dos produtos que o cartão mostra (como no servidor)
       valoresDosProdutos: usa('produtos') ? Object.fromEntries(Object.entries(t.valoresDosProdutos).filter(([id]) => t.produtos.includes(id))) : {},
-      ativacao: t.ativacao,
-      ativacoesDosProdutos: usa('produtos') ? Object.fromEntries(Object.entries(t.ativacoesDosProdutos).filter(([id]) => t.produtos.includes(id))) : {},
+      // a ativação: uma só (2.4.12); a de cada produto vai vazia, só para a tela de antes (como no servidor)
+      ativacao: t.ativacao, ativacoesDosProdutos: {},
       // o que foi combinado além do valor (2.4): só na negociação
       condicoes: p?.tipo === 'vendas' ? t.condicoes ?? null : null,
       resultado: e?.resultado ?? null, motivoPerda: e?.resultado === 'perdido' ? t.motivoPerda : null,
@@ -1037,19 +1046,14 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const prioridade = vendas || !usa('prioridade') ? null : d.prioridade ?? sugerida;
     const produtos = usa('produtos') ? unicos(d.produtos ?? []) : [];
     const operadoras = usa('operadoras') ? unicos(d.operadoras ?? []) : [];
-    // o valor: um só, ou o total do valor por produto (como no servidor)
+    // a mensalidade: uma só, ou o total por produto; a ativação, uma só (2.4.12) — como no servidor
     const conta = vendas
       ? valorPorProduto({ produtos, valores: {}, valor: null }, { valores: usa('produtos') ? d.valoresDosProdutos ?? {} : {}, ...(d.valor !== null ? { valor: d.valor } : {}) })
       : null;
     if (conta && !conta.ok) throw bad(conta.erro);
-    const contaAtivacao = vendas
-      ? valorPorProduto({ produtos, valores: {}, valor: null }, { valores: usa('produtos') ? d.ativacoesDosProdutos ?? {} : {}, ...(d.ativacao !== null ? { valor: d.ativacao } : {}) }, ATIVACAO_E_A_SOMA)
-      : null;
-    if (contaAtivacao && !contaAtivacao.ok) throw bad(contaAtivacao.erro);
     const valor = conta?.ok ? conta.valor : null;
     const valoresDosProdutos = conta?.ok ? conta.valores : {};
-    const ativacao = contaAtivacao?.ok ? contaAtivacao.valor : null;
-    const ativacoesDosProdutos = contaAtivacao?.ok ? contaAtivacao.valores : {};
+    const ativacao = vendas ? ativacaoDoPedido(d) ?? null : null;
     const empresa = vendas && !clienteId ? d.empresa ?? null : null;
     // o título: o chamado pede pelo menos 3 letras; a negociação sem título fica com o nome da empresa (2.0.3)
     const titulo = tituloQueFica(d.titulo ?? '', { vendas, empresa: vendas ? (clienteId ? nomeCliente(clienteId) : empresa) : null });
@@ -1099,7 +1103,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const motivoPrioridade = prioridade && sugerida && prioridade !== sugerida ? d.motivoPrioridade ?? null : null;
     // o prazo escrito à mão e as imagens do relato e da descrição (2.4.11, como o servidor)
     const prazoEscrito = prazoEscritoNoChamado(painel.ajustes) && d.prazo ? iso(new Date(d.prazo)) : null;
-    const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...imagemParaGuardar(i) }));
+    const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...anexoDoTextoParaGuardar(i) }));
 
     // o número sai do painel: nunca repete, nem depois da lixeira
     const linha = A.paineis.find((p) => p.id === painel.id)!;
@@ -1118,7 +1122,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       respondidoEm: ator.tipo === 'pessoa' && naTela ? iso(agora) : null,
       resolvidoEm: null, fechadoEm: null, reaberto: 0, alertas: {}, agendadoId: opts.agendadoId ?? null, criadoPorId: pessoa,
       criadoEm: iso(agora), atualizadoEm: iso(agora), ultimaAtividadeEm: iso(agora), deletedAt: null,
-      valor, empresa, motivoPerda: null, valoresDosProdutos, ativacao, ativacoesDosProdutos, prazoEscrito,
+      valor, empresa, motivoPerda: null, valoresDosProdutos, ativacao, prazoEscrito,
     };
     A.chamados.push(t);
     registrarEvento(id, 'criado', ator, { origem, etapa: etapa.nome, etapaId: etapa.id, painel: painel.nome, ...(vendas ? { venda: true } : {}) }, quando());
@@ -1320,32 +1324,27 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       const novos = unicos(d.produtos);
       if (!mesmoConjunto(novos, t.produtos)) { conferirProdutos(novos); set.produtos = novos; campo('produtos', NOME_CAMPO.produto, nomesProdutos(t.produtos), nomesProdutos(novos), t.produtos); }
     }
-    // o valor da negociação, depois dos produtos: um só, ou o total do valor por produto (o produto que saiu
-    // leva o valor dele junto) — como no servidor
+    // o valor da negociação, depois dos produtos: a mensalidade, uma só ou o total por produto (o produto que saiu
+    // leva a mensalidade dele junto), e a ativação, uma só (2.4.12: o produto que sai não muda a ativação) — como no servidor
     if (painel.tipo === 'vendas') {
       const produtosAgora = set.produtos ?? t.produtos;
       const nomes = (ids: string[]) => ids.map((id) => ({ id, nome: S.products.find((x) => x.id === id)?.name ?? '?' }));
-      const partes = [
-        { valorAntes: t.valor, valoresAntes: t.valoresDosProdutos, pedidoValor: d.valor, pedidoValores: d.valoresDosProdutos, erro: VALOR_E_A_SOMA,
-          nome: NOME_MENSALIDADE, nomePorProduto: NOME_VALOR_POR_PRODUTO, chave: 'valor', chavePorProduto: 'valoresDosProdutos' },
-        { valorAntes: t.ativacao, valoresAntes: t.ativacoesDosProdutos, pedidoValor: d.ativacao, pedidoValores: d.ativacoesDosProdutos, erro: ATIVACAO_E_A_SOMA,
-          nome: NOME_ATIVACAO, nomePorProduto: NOME_ATIVACAO_POR_PRODUTO, chave: 'ativacao', chavePorProduto: 'ativacoesDosProdutos' },
-      ] as const;
-      for (const x of partes) {
-        const conta = valorPorProduto(
-          { produtos: t.produtos, valores: x.valoresAntes, valor: x.valorAntes },
-          { produtos: produtosAgora, ...(x.pedidoValores !== undefined && usa('produtos') ? { valores: x.pedidoValores } : {}), ...(x.pedidoValor !== undefined ? { valor: x.pedidoValor } : {}) },
-          x.erro,
-        );
-        if (!conta.ok) throw bad(conta.erro);
-        if (!mesmoValorPorProduto(conta.valores, x.valoresAntes)) {
-          set[x.chavePorProduto] = conta.valores;
-          campo(x.chavePorProduto, x.nomePorProduto, textoDoValorPorProduto(nomes(t.produtos), x.valoresAntes), textoDoValorPorProduto(nomes(produtosAgora), conta.valores), x.valoresAntes);
-        }
-        if (conta.valor !== x.valorAntes) {
-          set[x.chave] = conta.valor;
-          campo(x.chave, x.nome, x.valorAntes === null ? null : reais(x.valorAntes), conta.valor === null ? null : reais(conta.valor), x.valorAntes);
-        }
+      const conta = valorPorProduto(
+        { produtos: t.produtos, valores: t.valoresDosProdutos, valor: t.valor },
+        { produtos: produtosAgora, ...(d.valoresDosProdutos !== undefined && usa('produtos') ? { valores: d.valoresDosProdutos } : {}), ...(d.valor !== undefined ? { valor: d.valor } : {}) },
+      );
+      if (!conta.ok) throw bad(conta.erro);
+      if (!mesmoValorPorProduto(conta.valores, t.valoresDosProdutos)) {
+        set.valoresDosProdutos = conta.valores;
+        campo('valoresDosProdutos', NOME_VALOR_POR_PRODUTO, textoDoValorPorProduto(nomes(t.produtos), t.valoresDosProdutos), textoDoValorPorProduto(nomes(produtosAgora), conta.valores), t.valoresDosProdutos);
+      }
+      if (conta.valor !== t.valor) {
+        set.valor = conta.valor;
+        campo('valor', NOME_MENSALIDADE, t.valor === null ? null : reais(t.valor), conta.valor === null ? null : reais(conta.valor), t.valor);
+      }
+      if (d.ativacao !== undefined && d.ativacao !== t.ativacao) {
+        set.ativacao = d.ativacao;
+        campo('ativacao', NOME_ATIVACAO, t.ativacao === null ? null : reais(t.ativacao), d.ativacao === null ? null : reais(d.ativacao), t.ativacao);
       }
       // as condições especiais (2.4; 2.4.1), como o servidor: uma linha no histórico
       if (d.condicoes !== undefined) {
@@ -1754,7 +1753,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       solucao: null, causa: null, contorno: null, validacao: null, esperas: [], observadores: pessoa ? [pessoa] : [],
       respondidoEm: null, resolvidoEm: null, fechadoEm: null, reaberto: 0, alertas: {}, agendadoId: null, criadoPorId: pessoa,
       criadoEm: iso(agora), atualizadoEm: iso(agora), ultimaAtividadeEm: iso(agora), deletedAt: null,
-      valor: null, empresa: null, motivoPerda: null, valoresDosProdutos: {}, ativacao: null, ativacoesDosProdutos: {},
+      valor: null, empresa: null, motivoPerda: null, valoresDosProdutos: {}, ativacao: null,
       marcas: {}, daNegociacaoId: t.id,
     });
     registrarEvento(id, 'criado', ator, { origem: 'implantacao', etapa: entrada.nome, etapaId: entrada.id, painel: destino.nome }, e.quando());
@@ -1845,7 +1844,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       solucao: null, causa: null, contorno: null, validacao: null, esperas: [], observadores: unicos([t.responsavelId, ...t.observadores].filter((x): x is string => !!x)),
       respondidoEm: null, resolvidoEm: null, fechadoEm: null, reaberto: 0, alertas: {}, agendadoId: null, criadoPorId: pessoaDoAtor(ator),
       criadoEm: iso(agora), atualizadoEm: iso(agora), ultimaAtividadeEm: iso(agora), deletedAt: null,
-      valor: null, empresa: null, motivoPerda: null, valoresDosProdutos: {}, ativacao: null, ativacoesDosProdutos: {},
+      valor: null, empresa: null, motivoPerda: null, valoresDosProdutos: {}, ativacao: null,
       marcas: {}, daNegociacaoId: t.id,
     });
     registrarEvento(id, 'criado', ator, { origem: 'comercial', etapa: entrada.nome, etapaId: entrada.id, painel: destino.nome }, e.quando());
@@ -2221,24 +2220,22 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       depois: { campo: nome, opcao: opcao?.nome ?? null, anexos: guardar.map((a) => a.nome) },
     };
   }
-  /** A imagem do relato ou da descrição (2.4.11): só imagem de verdade (como o servidor). */
-  function imagemParaGuardar(a: { fileName: string; conteudo: string }) {
-    const g = anexoParaGuardar(a);
-    if (!IMAGENS_NA_TELA.includes(g.tipo)) throw bad(`${g.nome} não é uma imagem: no relato e na descrição vão só imagens (PNG, JPG, WEBP ou GIF).`);
-    return g;
+  /** O anexo do relato ou da descrição: a imagem (2.4.11) ou, desde o 2.4.12, qualquer arquivo de até 30 MB (como o servidor). */
+  function anexoDoTextoParaGuardar(a: { fileName: string; conteudo: string }) {
+    return anexoParaGuardar(a, MAX_BYTES_ANEXO_DO_TEXTO);
   }
-  /** Pôr imagens no relato ou na descrição (2.4.11, como o servidor): até 20 em cada texto. */
+  /** Anexar no relato ou na descrição (as imagens, 2.4.11; os arquivos, 2.4.12 — como o servidor): até 20 em cada texto. */
   function anexarNoTexto(ator: Ator, ref: string, campo: TextoComImagem, d: { imagens: Array<{ fileName: string; conteudo: string }> }, agora: Date = agoraReal()): Feito {
     exigirTrabalhar(ator);
-    if (!d.imagens.length) throw bad('Escolha a imagem.');
-    const guardar = d.imagens.map((a) => imagemParaGuardar(a));
+    if (!d.imagens.length) throw bad('Escolha o arquivo.');
+    const guardar = d.imagens.map((a) => anexoDoTextoParaGuardar(a));
     const e = carregar(ator, ref, agora);
     const { t } = e;
     if (campo === 'relato' && !campoLigado(e.painel.ajustes, 'relato')) throw bad(`O painel ${e.painel.nome} não usa o relato do cliente.`);
     const nome = NOME_TEXTO_COM_IMAGEM[campo];
     const n = A.anexos.filter((a) => a.chamadoId === t.id && a.campoDoTexto === campo && !a.deletedAt).length;
     if (n + guardar.length > MAX_IMAGENS_DO_TEXTO) {
-      throw bad(`${campo === 'descricao' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'imagem', 'imagens')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire uma antes de pôr outra.`);
+      throw bad(`${campo === 'descricao' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'anexo', 'anexos')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire um antes de pôr outro.`);
     }
     const pessoa = pessoaDoAtor(ator);
     guardar.forEach((a, i) => A.anexos.push({ id: novoId(), chamadoId: t.id, notaId: null, campoId: null, opcaoId: null, campoDoTexto: campo, ...a, porId: pessoa, em: iso(new Date(agora.getTime() + i)), deletedAt: null }));
@@ -2247,7 +2244,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     camposAosObservadores(ator, t, [nome], agora);
     return {
       ...nada(t),
-      resumo: `Pôs ${guardar.length === 1 ? `a imagem ${guardar[0]!.nome}` : plural(guardar.length, 'imagem', 'imagens')} em ${nome} (${t.codigo})`,
+      resumo: `Anexou ${guardar.length === 1 ? guardar[0]!.nome : plural(guardar.length, 'arquivo', 'arquivos')} em ${nome} (${t.codigo})`,
       depois: { campo: nome, imagens: guardar.map((a) => a.nome) },
     };
   }
@@ -2879,7 +2876,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
           // onde a ordem é à mão (Vendas e, desde o 2.1.3, Gestão sem prazo): a que a equipe deixou; senão, o mais urgente
           : [...daqui].sort(compararNoQuadro(painel));
       const mostrados = etapa.tipo === 'fechado' ? ordenados.slice(0, FECHADOS_NO_QUADRO) : ordenados;
-      const coluna = { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (c.valor ?? 0), 0) };
+      // a soma da coluna é a da mensalidade que conta (2.4.12, como o servidor: menos o desconto sem prazo)
+      const coluna = { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0) };
       // o lucro de cada coluna do quadro de Vendas (2.4.11, como o servidor): a sobra por mês da simulação principal de cada negociação
       if (painel.tipo !== 'vendas' || !margens) return coluna;
       const com = daqui.map((c) => margens.get(c.id)).filter((m): m is MargemDaNegociacao => !!m);
@@ -2909,7 +2907,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         id: t.id, codigo: t.codigo, titulo: t.titulo,
         empresa: t.clienteId ? nomeCliente(t.clienteId) : t.empresa,
         responsavel: t.responsavelId ? S.users.find((u) => u.id === t.responsavelId)?.name ?? null : null,
-        valor: t.valor, ativacao: t.ativacao, etapaId: t.etapaId,
+        // a mensalidade que conta (2.4.12, como o servidor): menos o desconto sem prazo das Condições especiais
+        valor: mensalidadeQueConta(t.valor, t.condicoes ?? null), ativacao: t.ativacao, etapaId: t.etapaId,
         // a que veio de outro painel conta de quando entrou neste
         criadoEm: passagens[0]?.desde ?? t.criadoEm, fechadoEm: t.fechadoEm,
         resultado: etapaPorId(t.etapaId)?.resultado ?? null, motivoPerda: t.motivoPerda, passagens,
@@ -4613,7 +4612,6 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
           valor: n.valor !== undefined ? Math.round(n.valor * 100) : null,
           ...(n.porProduto ? { valoresDosProdutos: Object.fromEntries(Object.entries(n.porProduto).map(([codigo, v]) => [produtoDo(codigo), Math.round(v * 100)])) } : {}),
           ativacao: n.ativacao !== undefined ? Math.round(n.ativacao * 100) : null,
-          ...(n.ativacaoPorProduto ? { ativacoesDosProdutos: Object.fromEntries(Object.entries(n.ativacaoPorProduto).map(([codigo, v]) => [produtoDo(codigo), Math.round(v * 100)])) } : {}),
           // os campos do painel, pelo nome (como o robô e o n8n mandam)
           ...(n.campos ? { campos: n.campos } : {}),
           ...(n.etiquetas ? { etiquetas: n.etiquetas } : {}),
@@ -4648,6 +4646,14 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         try {
           alterar(atorDaPessoa(idDa('camila')), beira, { condicoes: CondicoesDaNegociacaoSchema.parse({ descontos: [{ valor: 20_000, ate: marco }], ativacao: { aPartirDe: marco, vezes: 6 } }) }, noDia(1, '18:00'));
         } catch (err) { A.erros.push(`comercial beira-mar (as condições): ${err instanceof Error ? err.message : String(err)}`); }
+      }
+      // 2.4.12, o exemplo do Luan ("condição especial sem prazo ... 1290 em amarelo"): a renovação da Construtora Horizonte, ganha
+      // com R$ 90 de desconto sem prazo — a mensalidade que conta fica R$ 750 (R$ 840 − R$ 90), em amarelo no quadro
+      const horizonte = negociacaoDoExemplo.get('horizonte-renova');
+      if (horizonte) {
+        try {
+          alterar(atorDaPessoa(idDa('camila')), horizonte, { condicoes: CondicoesDaNegociacaoSchema.parse({ descontos: [{ valor: 9_000, ate: null }] }) }, noDia(2, '17:00'));
+        } catch (err) { A.erros.push(`comercial horizonte-renova (as condições): ${err instanceof Error ? err.message : String(err)}`); }
       }
     }
 
@@ -4887,7 +4893,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     // 2.4.11: as imagens do relato e da descrição
     async imagensNoTexto(id, campo, d) {
       await ctx.wait(250); const dados = ler(ImagensDoTextoSchema, d); ctx.requirePerm('tickets.work'); preparar();
-      if (!TEXTOS_COM_IMAGEM.includes(campo)) throw bad('Só o relato e a descrição recebem imagens.');
+      if (!TEXTOS_COM_IMAGEM.includes(campo)) throw bad('Só o relato e a descrição recebem anexos.');
       return fichaDepois(anexarNoTexto(eu(), id, campo, dados));
     },
     async apagarAnotacao(id, notaId) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(apagarAnotacao(eu(), id, notaId), 'delete'); },
@@ -5668,7 +5674,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       const dados = {
         painelId, etapaId, titulo: n.titulo, descricao: n.descricao, clienteId: n.clienteId, empresa: n.empresa, origem: 'helena' as Origem,
         responsavelId: n.responsavelId, observadores: [...n.observadores], produtos: [...n.produtos], etiquetas: n.etiquetas.map(etiquetaDe),
-        valor: n.valor, valoresDosProdutos: { ...n.valoresDosProdutos }, ativacao: n.ativacao, ativacoesDosProdutos: { ...n.ativacoesDosProdutos },
+        valor: n.valor, valoresDosProdutos: { ...n.valoresDosProdutos }, ativacao: n.ativacao,
         motivoPerda: n.motivoPerda, resolvidoEm: n.resolvidoEm ?? n.fechadoEm, fechadoEm: n.fechadoEm, reaberto: n.reaberturas,
         ultimaAtividadeEm: n.eventos.reduce((m, e) => (e.em > m ? e.em : m), n.alteradoEm), criadoEm: n.criadoEm, atualizadoEm: iso(agora),
         externalRef: `helena:${n.helenaId}`,
@@ -5756,6 +5762,21 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         semear();
         return A.chamados.filter((t) => !t.deletedAt).map((t) => ({ id: t.id, codigo: t.codigo, titulo: t.titulo, painelId: t.painelId, clienteId: t.clienteId }));
       },
+      prazos: (a, paineisIds, de, ate) => {
+        semear();
+        if (!paineisIds.length) return [];
+        const escolhidos = new Set(paineis().filter((p) => paineisIds.includes(p.id) && p.tipo !== 'vendas' && podeVerPainel(p, a)).map((p) => p.id));
+        const agora = agoraReal();
+        const chamados: ChamadoParaOsPrazos[] = A.chamados
+          .filter((t) => !t.deletedAt && escolhidos.has(t.painelId) && ['entrada', 'andamento'].includes(etapaPorId(t.etapaId)?.tipo ?? ''))
+          .map((t) => ({
+            id: t.id, codigo: t.codigo, titulo: t.titulo, painelId: t.painelId,
+            responsavelId: t.responsavelId, responsavel: t.responsavelId ? S.users.find((u) => u.id === t.responsavelId)?.name ?? null : null,
+            cliente: t.clienteId ? nomeCliente(t.clienteId) : t.empresa ?? null,
+            base: baseDoPrazoDe(t),
+          }));
+        return prazosDoCalendario(chamados, A.prazos, de, ate, agora);
+      },
       negociacao: (ref) => {
         semear();
         const codigo = ref.trim().toUpperCase();
@@ -5777,10 +5798,10 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         const v = calcular(campoLigado(painel.ajustes, 'produtos'));
         const produtos = v.produtos ?? t.produtos;
         const mesmos = produtos.length === t.produtos.length && produtos.every((x) => t.produtos.includes(x));
-        if (v.valor === t.valor && v.ativacao === t.ativacao && mesmos
-          && mesmoValorPorProduto(v.valoresDosProdutos, t.valoresDosProdutos) && mesmoValorPorProduto(v.ativacoesDosProdutos, t.ativacoesDosProdutos)) return false;
+        // a ativação vai inteira, uma só (2.4.12) — como no servidor
+        if (v.valor === t.valor && v.ativacao === t.ativacao && mesmos && mesmoValorPorProduto(v.valoresDosProdutos, t.valoresDosProdutos)) return false;
         Object.assign(t, {
-          valor: v.valor, valoresDosProdutos: { ...v.valoresDosProdutos }, ativacao: v.ativacao, ativacoesDosProdutos: { ...v.ativacoesDosProdutos },
+          valor: v.valor, valoresDosProdutos: { ...v.valoresDosProdutos }, ativacao: v.ativacao,
           produtos: [...produtos], atualizadoEm: iso(agoraReal()),
         });
         return true;

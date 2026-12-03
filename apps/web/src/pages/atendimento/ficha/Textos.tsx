@@ -8,19 +8,23 @@
  * está vazio fica destacado, e o aviso em cima diz tudo o que falta. Os campos de texto longo que o
  * painel criou (Ajustes › Campos) entram aqui, depois dos do chamado.
  *
- * O relato e a descrição recebem imagens (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e descrição"):
- * o botão Imagem, ou o print colado com Ctrl+V na caixa enquanto se escreve; a imagem vai na hora (não espera o Salvar do
- * texto) e aparece em miniatura embaixo do texto, abrindo grande com um clique.
+ * O relato e a descrição recebem imagens (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e descrição") e,
+ * desde o 2.4.12, arquivos ("Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"): o botão Anexar (era o
+ * Imagem), ou o print (ou o arquivo copiado) colado com Ctrl+V na caixa enquanto se escreve. Vai na hora (não espera o Salvar
+ * do texto), um de cada vez; a imagem aparece em miniatura embaixo do texto, abrindo grande com um clique, e o arquivo com o
+ * nome (o PDF abre sem baixar; o resto baixa).
  */
 import { useRef, useState } from 'react';
 import { CircleAlert, Pencil } from 'lucide-react';
 import { campoAparece, campoLigado, chaveDoCampo, idDaChave, MAX_IMAGENS_DO_TEXTO, MAX_LETRAS_DO_CAMPO, nomeDoObrigatorio, type CampoPersonalizado, type ChamadoAlterarEntrada, type TextoComImagem } from '@gestor/shared';
 import { api } from '../../../api/index.js';
-import { Spinner } from '../../../components/ui/index.js';
+import { mensagemErro, Spinner } from '../../../components/ui/index.js';
 import { BolinhaDoQueFalta, ErroPerto, MarcaFalta, TextoComReferencias, useAberta, useAcao } from './base.js';
+import { useDepoisDeMudar } from '../comum.js';
 import { BotaoAnexar, ListaDeAnexos, useAnexosDe } from './AnexosDoCampo.js';
 import { DicaDoCriarChamado, useNiaNoCampo } from './NiaNoCampo.js';
-import { BotaoImagem, imagensColadas, lerImagens } from '../ImagensDoTexto.js';
+import { BotaoAnexarNoTexto, anexosColados, nomeDoAnexo, problemaDoAnexo } from '../ImagensDoTexto.js';
+import { lerComoDataUrl } from '../../../lib/arquivos.js';
 
 type CampoTexto = 'relato' | 'descricao' | 'solucao' | 'causa' | 'contorno' | 'validacao';
 type Bloco = { campo: CampoTexto; titulo: string; dica: string; max: number; exemplo: string };
@@ -155,7 +159,7 @@ function TextoEditavel({ id, chave, titulo, dica, max, exemplo, valor, dados, ca
   id: string;
   /** o campo do painel (2.3): com ele, o Anexar e as miniaturas */
   campoId?: string;
-  /** o relato e a descrição (2.4.11): o botão Imagem, o print colado e as miniaturas */
+  /** o relato e a descrição (2.4.11; os arquivos, 2.4.12): o botão Anexar, o print colado e as miniaturas */
   comImagem?: TextoComImagem;
   /** a chave do que falta ("solucao", "campo:<id>") */
   chave: string;
@@ -175,22 +179,40 @@ function TextoEditavel({ id, chave, titulo, dica, max, exemplo, valor, dados, ca
   // o card sem relato (o card novo, a ligação): a dica do /nia criar-chamado
   const dicaDaNia = nia.disponivel && nia.temComando('criar-chamado') && chave === 'relato' && !valor.trim();
 
-  // ---------- as imagens do texto (2.4.11): vão na hora, cada lote num pedido ----------
+  // ---------- os anexos do texto (as imagens, 2.4.11; os arquivos, 2.4.12): vão na hora, um de cada vez ----------
   const imagens = comImagem ? (f.imagensDosTextos ?? []).filter((i) => i.campo === comImagem) : [];
-  const acaoDaImagem = useAcao();
+  const depois = useDepoisDeMudar();
   const [avisoDaImagem, setAvisoDaImagem] = useState<string | null>(null);
-  const porImagens = async (arquivos: File[]) => {
-    if (!comImagem || !arquivos.length) return;
-    setAvisoDaImagem(null); acaoDaImagem.limpar();
-    const lidas = await lerImagens(arquivos, MAX_IMAGENS_DO_TEXTO - imagens.length);
-    if (lidas.imagens.length) {
-      await acaoDaImagem.rodar(() => api.atendimento.imagensNoTexto(f.id, comImagem, { imagens: lidas.imagens.map((i) => ({ fileName: i.nome, conteudo: i.conteudo })) }),
-        lidas.imagens.length === 1 ? `${titulo}: imagem posta` : `${titulo}: ${lidas.imagens.length} imagens postas`);
+  const [indo, setIndo] = useState<{ feitos: number; total: number } | null>(null);
+  const porAnexos = async (arquivos: File[]) => {
+    if (!comImagem || !arquivos.length || indo) return;
+    setAvisoDaImagem(null);
+    const problemas: string[] = [];
+    // os que cabem (até 20 em cada texto); cada um sozinho no pedido: um de 30 MB passa, e um que falha não derruba os outros
+    const lugar = MAX_IMAGENS_DO_TEXTO - imagens.length;
+    const vao = arquivos.filter((a) => { const p = problemaDoAnexo(a); if (p) problemas.push(p); return !p; });
+    if (vao.length > lugar) problemas.push(`Cabem até ${MAX_IMAGENS_DO_TEXTO} anexos em ${titulo}: ${vao.length - lugar === 1 ? 'um ficou' : `${vao.length - lugar} ficaram`} de fora.`);
+    const lista = vao.slice(0, Math.max(0, lugar));
+    let feitos = 0;
+    for (const [i, a] of lista.entries()) {
+      setIndo({ feitos: i, total: lista.length });
+      try {
+        const conteudo = await lerComoDataUrl(a);
+        // o último leva o aviso verde (um só, com quantos foram)
+        const ultimo = i === lista.length - 1;
+        await depois(api.atendimento.imagensNoTexto(f.id, comImagem, { imagens: [{ fileName: nomeDoAnexo(a), conteudo }] }),
+          ultimo && !problemas.length ? (feitos + 1 === 1 ? `${titulo}: anexo posto` : `${titulo}: ${feitos + 1} anexos postos`) : undefined);
+        feitos++;
+      } catch (e) {
+        problemas.push(`"${a.name}": ${mensagemErro(e)}`);
+      }
     }
-    if (lidas.problemas.length) setAvisoDaImagem(lidas.problemas.join(' '));
+    setIndo(null);
+    if (problemas.length) setAvisoDaImagem(`${feitos ? `${feitos === 1 ? '1 anexo foi' : `${feitos} anexos foram`}. ` : ''}${problemas.join(' ')}`);
   };
   const botaoDaImagem = comImagem && pode ? (
-    <BotaoImagem rotulo={`Pôr imagem em ${titulo}`} id={`${id}-imagem`} ocupado={acaoDaImagem.ocupado} desativado={imagens.length >= MAX_IMAGENS_DO_TEXTO} onEscolher={(xs) => void porImagens(xs)} />
+    <BotaoAnexarNoTexto rotulo={`Anexar em ${titulo}`} id={`${id}-anexar`} ocupado={!!indo} progresso={indo && indo.total > 1 ? `Anexando ${indo.feitos + 1} de ${indo.total}…` : null}
+      desativado={imagens.length >= MAX_IMAGENS_DO_TEXTO} onEscolher={(xs) => void porAnexos(xs)} />
   ) : null;
 
   const abrir = () => { setTexto(valor); acao.limpar(); setEditando(true); };
@@ -224,7 +246,7 @@ function TextoEditavel({ id, chave, titulo, dica, max, exemplo, valor, dados, ca
           <textarea ref={caixa} className="input text-[14px] leading-relaxed" rows={linhas} autoFocus maxLength={max} value={texto} disabled={nia.lendo}
             placeholder={dicaDaNia ? 'Digite /nia criar-chamado e descreva o que aconteceu' : exemplo || undefined}
             aria-label={titulo} onChange={(e) => setTexto(e.target.value)}
-            onPaste={comImagem ? (e) => { const xs = imagensColadas(e); if (xs.length) void porImagens(xs); } : undefined}
+            onPaste={comImagem ? (e) => { const xs = anexosColados(e); if (xs.length) void porAnexos(xs); } : undefined}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void salvar(); }
               // Esc só desiste quando nada mudou: não se perde um texto escrito por engano
@@ -235,7 +257,7 @@ function TextoEditavel({ id, chave, titulo, dica, max, exemplo, valor, dados, ca
             <button type="button" className="btn-primary btn-sm" disabled={acao.ocupado || nia.lendo} onClick={() => void salvar()}>{acao.ocupado ? <Spinner className="text-white" /> : 'Salvar'}</button>
             <button type="button" className="btn-secondary btn-sm" disabled={nia.lendo} onClick={desistir}>Cancelar</button>
             {botaoDaImagem}
-            <span className="text-[11.5px] text-muted ml-auto">Ctrl+Enter salva · os códigos (SUP-12) viram link{comImagem ? ' · o print vai com Ctrl+V' : ''}{nia.disponivel ? ' · /nia chama a NIA' : ''}</span>
+            <span className="text-[11.5px] text-muted ml-auto">Ctrl+Enter salva · os códigos (SUP-12) viram link{comImagem ? ' · o print (ou o arquivo) vai com Ctrl+V' : ''}{nia.disponivel ? ' · /nia chama a NIA' : ''}</span>
           </div>
           <ErroPerto erro={acao.erro} />
         </div>
@@ -256,7 +278,6 @@ function TextoEditavel({ id, chave, titulo, dica, max, exemplo, valor, dados, ca
       {campoId && <AnexosDoTexto campoId={campoId} />}
       {imagens.length > 0 && <ListaDeAnexos anexos={imagens} />}
       {avisoDaImagem && <p className="text-signal text-[12.5px] mt-1.5" role="status">{avisoDaImagem}</p>}
-      <ErroPerto erro={acaoDaImagem.erro} />
       {nia.janelas}
     </div>
   );

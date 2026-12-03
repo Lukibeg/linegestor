@@ -137,8 +137,11 @@ type AcessoRow = {
   ultimoAcesso: string | null; acessos: number; criadoPorId: string | null; criadoEm: string;
 };
 
-/** `whatsapp`/`whatsappAvisos`: o número dos avisos dos chamados (2.0.1, Administração › Usuários); sem `whatsappAvisos` = recebe */
-type UserRow = { id: string; name: string; email: string; password: string; roleId: string; active: boolean; lastLoginAt: string | null; totpSecret?: string | null; totpOn?: boolean; recovery?: string[]; sshUser?: string | null; whatsapp?: string | null; whatsappAvisos?: boolean };
+/**
+ * `whatsapp`/`whatsappAvisos`: o número dos avisos dos chamados (2.0.1, Administração › Usuários); sem `whatsappAvisos` = recebe.
+ * `recebeNovidades` (2.4.12): falso, as notas de atualização não abrem no login (o usuário do Dashboard); sem ele = recebe.
+ */
+type UserRow = { id: string; name: string; email: string; password: string; roleId: string; active: boolean; lastLoginAt: string | null; totpSecret?: string | null; totpOn?: boolean; recovery?: string[]; sshUser?: string | null; whatsapp?: string | null; whatsappAvisos?: boolean; recebeNovidades?: boolean };
 type RoleRow = { id: string; key: string | null; name: string; description: string | null; permissions: string[]; isSystem: boolean };
 
 const S = {
@@ -1317,9 +1320,10 @@ function ordenar<T>(itens: T[], q: Record<string, unknown>, padrao: string, valo
 }
 
 const paginate = <T,>(items: T[], q: Record<string, unknown>) => { const page = Number(q.page ?? 1), pageSize = Number(q.pageSize ?? 50); return { items: items.slice((page - 1) * pageSize, page * pageSize), total: items.length, page, pageSize }; };
-/** O WhatsApp do usuário (2.0.1), conferido pelo mesmo esquema do servidor: ausente não mexe, vazio tira. */
-function whatsappDoUsuario(d: Record<string, unknown>): { whatsapp?: string | null; whatsappAvisos?: boolean } {
-  const r = UsuarioAtualizarSchema.pick({ whatsapp: true, whatsappAvisos: true }).safeParse({ whatsapp: d.whatsapp, whatsappAvisos: d.whatsappAvisos });
+/** O WhatsApp do usuário (2.0.1) e o Recebe as Novidades (2.4.12), conferidos pelo mesmo esquema do servidor: ausente não mexe, vazio tira. */
+function whatsappDoUsuario(d: Record<string, unknown>): { whatsapp?: string | null; whatsappAvisos?: boolean; recebeNovidades?: boolean } {
+  const r = UsuarioAtualizarSchema.pick({ whatsapp: true, whatsappAvisos: true, recebeNovidades: true })
+    .safeParse({ whatsapp: d.whatsapp, whatsappAvisos: d.whatsappAvisos, recebeNovidades: d.recebeNovidades });
   if (!r.success) throw new ApiError(400, 'Dados inválidos', r.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })));
   return r.data;
 }
@@ -1433,14 +1437,21 @@ function novidadesLidasAntes() {
     }
   }
 }
-const shapeNota = (n: NotaRow): Novidade => ({
-  id: n.id, version: n.version, title: n.title, summary: n.summary, publishedAt: n.publishedAt, createdAt: n.createdAt, updatedAt: n.updatedAt,
-  lida: S.leituras.some((l) => l.noteId === n.id && l.userId === S.me?.id),
-  leituras: S.leituras.filter((l) => l.noteId === n.id).length,
-  pessoas: S.users.filter((u) => u.active).length,
-  items: n.items.map((i, ordem) => ({ id: i.id, kind: i.kind, title: i.title, text: i.text, sortOrder: ordem, imageUrl: i.imagem })),
-  video: videoDaNota(n.id),
-});
+/** Quem conta em "quem já leu" (2.4.12, como o servidor): as pessoas ativas que recebem as Novidades. */
+const recebemNovidades = () => S.users.filter((u) => u.active && u.recebeNovidades !== false);
+/** A pessoa de agora recebe as Novidades? (2.4.12: o usuário do Dashboard, não) */
+const euRecebo = () => S.users.find((u) => u.id === S.me?.id)?.recebeNovidades !== false;
+const shapeNota = (n: NotaRow): Novidade => {
+  const recebem = new Set(recebemNovidades().map((u) => u.id));
+  return {
+    id: n.id, version: n.version, title: n.title, summary: n.summary, publishedAt: n.publishedAt, createdAt: n.createdAt, updatedAt: n.updatedAt,
+    lida: S.leituras.some((l) => l.noteId === n.id && l.userId === S.me?.id),
+    leituras: S.leituras.filter((l) => l.noteId === n.id && recebem.has(l.userId)).length,
+    pessoas: recebem.size,
+    items: n.items.map((i, ordem) => ({ id: i.id, kind: i.kind, title: i.title, text: i.text, sortOrder: ordem, imageUrl: i.imagem })),
+    video: videoDaNota(n.id),
+  };
+};
 
 // ---------------- a API ----------------
 /** Envio automático (1.7): o que está marcado no Legado, com o nome e na ordem das telas (como o servidor). */
@@ -3154,6 +3165,8 @@ export const demoApi: Api = {
     async pendente(): Promise<NovidadePendente | null> {
       await wait(60);
       if (!S.me) return null;
+      // quem não recebe as Novidades (2.4.12): a janela não abre
+      if (!euRecebo()) return null;
       novidadesLidasAntes();
       // só a MAIS RECENTE publicada abre no login, e só enquanto não for marcada como lida
       const nota = notasVivas().filter((n) => n.publishedAt).sort((a, b) => b.publishedAt!.localeCompare(a.publishedAt!))[0];
@@ -3167,7 +3180,7 @@ export const demoApi: Api = {
       const podeEditar = podeEditarNovidades();
       const items = notasVivas().filter((n) => podeEditar || n.publishedAt)
         .sort((a, b) => (b.publishedAt ?? b.createdAt).localeCompare(a.publishedAt ?? a.createdAt)).map(shapeNota);
-      return { items, podeEditar, naoLidas: items.filter((n) => n.publishedAt && !n.lida).length };
+      return { items, podeEditar, naoLidas: euRecebo() ? items.filter((n) => n.publishedAt && !n.lida).length : 0 };
     },
     async marcarLida(idn, assistiu) {
       await wait(120);
@@ -3195,7 +3208,7 @@ export const demoApi: Api = {
       const n = notasVivas().find((x) => x.id === idn); if (!n) throw notFound('Nota');
       return {
         version: n.version, title: n.title, publishedAt: n.publishedAt,
-        pessoas: S.users.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+        pessoas: recebemNovidades().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
           .map((u) => ({ id: u.id, name: u.name, email: u.email, readAt: S.leituras.find((l) => l.noteId === idn && l.userId === u.id)?.readAt ?? null })),
       };
     },
@@ -4061,13 +4074,13 @@ export const demoApi: Api = {
   // o Trazer do Helena (2.0.3): o módulo inteiro mora em demo-helena.ts
   helena: helenaDemo,
   admin: {
-    async users() { await wait(); requirePerm('admin.manage'); return S.users.map((u) => ({ id: u.id, name: u.name, email: u.email, active: u.active, roleId: u.roleId, roleName: S.roles.find((r) => r.id === u.roleId)?.name ?? '?', lastLoginAt: u.lastLoginAt, whatsapp: u.whatsapp ?? null, whatsappAvisos: u.whatsappAvisos !== false })); },
-    async createUser(d) { await wait(); requirePerm('admin.manage'); if (S.users.some((u) => u.email === String(d.email).toLowerCase())) throw bad('Já existe um usuário com este e-mail'); const w = whatsappDoUsuario(d); const u: UserRow = { id: id(), name: String(d.name), email: String(d.email).toLowerCase(), password: String(d.password), roleId: String(d.roleId), active: d.active !== false, lastLoginAt: null, whatsapp: w.whatsapp ?? null, whatsappAvisos: w.whatsappAvisos ?? true }; S.users.push(u); audit('create', 'user', `Criou o usuário ${u.name} (${u.email})`, u.id); return (await demoApi.admin.users()).find((x) => x.id === u.id)!; },
-    async updateUser(idu, d) { await wait(); requirePerm('admin.manage'); const u = S.users.find((x) => x.id === idu); if (!u) throw notFound('Usuário'); if ((d.active === false || (d.roleId && d.roleId !== u.roleId)) && u.roleId === 'radministrador' && !S.users.some((o) => o.id !== idu && o.roleId === 'radministrador' && o.active)) throw bad('Este é o único administrador ativo. Crie outro antes de rebaixar ou desativar.'); const w = whatsappDoUsuario(d); for (const k of ['name', 'email', 'roleId', 'active'] as const) if (d[k] !== undefined) (u as any)[k] = d[k]; if (w.whatsapp !== undefined) u.whatsapp = w.whatsapp; if (w.whatsappAvisos !== undefined) u.whatsappAvisos = w.whatsappAvisos; if (d.password) u.password = String(d.password); if (d.password || d.active === false) derrubarPortalDaEquipeDemo(u.id); audit('update', 'user', `Editou o usuário ${u.name}`, u.id); return (await demoApi.admin.users()).find((x) => x.id === u.id)!; },
-    async roles() { await wait(); requirePerm('admin.manage'); return S.roles.map((r) => ({ ...r, userCount: S.users.filter((u) => u.roleId === r.id).length })); },
+    async users() { await wait(); requirePerm('admin.manage'); return S.users.map((u) => ({ id: u.id, name: u.name, email: u.email, active: u.active, roleId: u.roleId, roleName: S.roles.find((r) => r.id === u.roleId)?.name ?? '?', lastLoginAt: u.lastLoginAt, whatsapp: u.whatsapp ?? null, whatsappAvisos: u.whatsappAvisos !== false, recebeNovidades: u.recebeNovidades !== false })); },
+    async createUser(d) { await wait(); requirePerm('admin.manage'); if (S.users.some((u) => u.email === String(d.email).toLowerCase())) throw bad('Já existe um usuário com este e-mail'); const w = whatsappDoUsuario(d); const u: UserRow = { id: id(), name: String(d.name), email: String(d.email).toLowerCase(), password: String(d.password), roleId: String(d.roleId), active: d.active !== false, lastLoginAt: null, whatsapp: w.whatsapp ?? null, whatsappAvisos: w.whatsappAvisos ?? true, recebeNovidades: w.recebeNovidades ?? true }; S.users.push(u); audit('create', 'user', `Criou o usuário ${u.name} (${u.email})`, u.id); return (await demoApi.admin.users()).find((x) => x.id === u.id)!; },
+    async updateUser(idu, d) { await wait(); requirePerm('admin.manage'); const u = S.users.find((x) => x.id === idu); if (!u) throw notFound('Usuário'); if ((d.active === false || (d.roleId && d.roleId !== u.roleId)) && u.roleId === 'radministrador' && !S.users.some((o) => o.id !== idu && o.roleId === 'radministrador' && o.active)) throw bad('Este é o único administrador ativo. Crie outro antes de rebaixar ou desativar.'); const w = whatsappDoUsuario(d); for (const k of ['name', 'email', 'roleId', 'active'] as const) if (d[k] !== undefined) (u as any)[k] = d[k]; if (w.whatsapp !== undefined) u.whatsapp = w.whatsapp; if (w.whatsappAvisos !== undefined) u.whatsappAvisos = w.whatsappAvisos; if (w.recebeNovidades !== undefined) u.recebeNovidades = w.recebeNovidades; if (d.password) u.password = String(d.password); if (d.password || d.active === false) derrubarPortalDaEquipeDemo(u.id); audit('update', 'user', `Editou o usuário ${u.name}`, u.id); return (await demoApi.admin.users()).find((x) => x.id === u.id)!; },
+    async roles() { await wait(); requirePerm('admin.manage'); return S.roles.map((r) => ({ ...r, userCount: S.users.filter((u) => u.roleId === r.id && u.active).length, inactiveCount: S.users.filter((u) => u.roleId === r.id && !u.active).length })); },
     async permissions() { await wait(30); return ALL_PERMISSIONS.map((key) => ({ key, label: PERMISSIONS[key] })); },
     async createRole(d) { await wait(); requirePerm('admin.manage'); const r: RoleRow = { id: id(), key: null, name: String(d.name), description: (d.description as string) ?? null, permissions: (d.permissions as string[]) ?? [], isSystem: false }; S.roles.push(r); audit('create', 'role', `Criou o papel ${r.name}`, r.id); return { ...r, userCount: 0 }; },
-    async updateRole(idr, d) { await wait(); requirePerm('admin.manage'); const r = S.roles.find((x) => x.id === idr); if (!r) throw notFound('Papel'); if (r.key === 'administrador' && d.permissions && (d.permissions as string[]).length !== ALL_PERMISSIONS.length) throw bad('O papel Administrador sempre tem todas as permissões'); if (d.name && !r.isSystem) r.name = String(d.name); if (d.description !== undefined) r.description = d.description as string; if (d.permissions) r.permissions = d.permissions as string[]; audit('update', 'role', `Editou o papel ${r.name}`, r.id); return { ...r, userCount: S.users.filter((u) => u.roleId === r.id).length }; },
+    async updateRole(idr, d) { await wait(); requirePerm('admin.manage'); const r = S.roles.find((x) => x.id === idr); if (!r) throw notFound('Papel'); if (r.key === 'administrador' && d.permissions && (d.permissions as string[]).length !== ALL_PERMISSIONS.length) throw bad('O papel Administrador sempre tem todas as permissões'); if (d.name && !r.isSystem) r.name = String(d.name); if (d.description !== undefined) r.description = d.description as string; if (d.permissions) r.permissions = d.permissions as string[]; audit('update', 'role', `Editou o papel ${r.name}`, r.id); return { ...r, userCount: S.users.filter((u) => u.roleId === r.id && u.active).length, inactiveCount: S.users.filter((u) => u.roleId === r.id && !u.active).length }; },
     async removeRole(idr) { await wait(); requirePerm('admin.manage'); const r = S.roles.find((x) => x.id === idr); if (!r) throw notFound('Papel'); if (r.isSystem) throw bad('Papéis do sistema não podem ser apagados'); if (S.users.some((u) => u.roleId === idr)) throw bad('Há usuários com este papel. Mude o papel deles antes.'); S.roles = S.roles.filter((x) => x.id !== idr); return { ok: true }; },
     async catalog(type) { await wait(40); return listaDoCatalogo(type).slice().sort((a, b) => a.name.localeCompare(b.name)); },
     async createCatalogItem(type, name) { await wait(); requirePerm('admin.manage'); const list = listaDoCatalogo(type); if (list.some((x) => x.name.toLowerCase() === name.toLowerCase())) throw bad(`Já existe "${name}" neste catálogo`); const it = { id: id(), name, active: true }; list.push(it); audit('create', `catalog:${type}`, `Adicionou "${name}" ao catálogo ${NOME_DO_CATALOGO[type] ?? type}`, it.id); return it; },

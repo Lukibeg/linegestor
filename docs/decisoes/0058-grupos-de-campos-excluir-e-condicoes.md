@@ -121,3 +121,14 @@ se dar um desconto na aticvação? e o nome tem q ser condições especiais"*. M
 - **O que foi guardado no 2.4 continua valendo**, sem migração: o "de" fica de fora (o desconto começa no 1º mês), os descontos
   vão na ordem do mês em que acabam e a ativação de antes é a mesma, sem desconto.
 
+
+## Revisto no 2.4.12 (01/12/2026): o desconto sem prazo muda a mensalidade que conta
+
+O Luan, com o print do CIG-42 (−R$ 160,00/mês, sem prazo) e o do cartão no quadro (R$ 1.450/mês): *"Quando eu colocar uma condição
+especial sem prezo como foi, vc tem q alterar na mensalidade tbm, pode colocar até uma cor diferente como um amarelo indicando tipo
+nesse caso 1290 em amarelo ou algum outro formato que vc achar melhor só pra indicar que houve um desconto."*
+
+O item 8 dizia que as condições **não mudam o valor**. Agora o **desconto sem prazo** muda a mensalidade que conta — no quadro (o
+cartão e a soma da coluna), na lista e no relatório do Comercial —, mostrada em amarelo com a cheia riscada ao lado
+(`mensalidadeQueConta`, em `negociacao.ts`). A mensalidade guardada continua a cheia (é dela que o desconto sai); o desconto com prazo
+e o da ativação não mudam o que conta. A decisão inteira está na **0067**.

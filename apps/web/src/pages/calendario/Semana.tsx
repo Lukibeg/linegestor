@@ -3,14 +3,16 @@
  * outlook"). Como no Outlook: os sete dias lado a lado, de segunda a domingo; em cima, a faixa do dia inteiro (a folga, o home
  * office, a virada que entra na madrugada); embaixo, as horas, com cada evento na altura da hora dele (os que se encontram
  * ficam lado a lado) e a linha da hora de agora no dia de hoje. Dois cliques numa hora vazia abrem um evento novo naquela hora.
+ * Desde o 2.4.12, os prazos dos chamados dos painéis marcados entram na hora em que vencem, ao lado dos eventos (Prazos.tsx).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Repeat } from 'lucide-react';
 import {
-  arrumarNoDia, cobreODia, diaCurto, diaPorExtenso, minutosAgoraEmBrasilia, naFaixaDoDiaInteiro, ordemDoDia, textoDoHorario, textoDoPeriodo,
-  tipoDoEvento, type CalendarioOpcoes, type EventoDoCalendario, type EventoNaHora,
+  arrumarNoDiaComPrazos, cobreODia, diaCurto, diaPorExtenso, minutosAgoraEmBrasilia, naFaixaDoDiaInteiro, ordemDoDia, textoDoHorario, textoDoPeriodo,
+  tipoDoEvento, type CalendarioOpcoes, type EventoDoCalendario, type ItemNaHora, type PrazoNoCalendario,
 } from '@gestor/shared';
 import { BORDA_DO_TIPO, FUNDO_DO_TIPO } from './comum.js';
+import { BlocoDoPrazo } from './Prazos.js';
 
 /** A altura de uma hora na grade (a meia hora é a metade). */
 const ALTURA_DA_HORA = 48;
@@ -36,16 +38,19 @@ function useAgora() {
   return agora;
 }
 
-export function GradeDaSemana({ dias, eventos, op, hoje, carregando, onAbrir, onNovo }: {
+export function GradeDaSemana({ dias, eventos, prazos = [], op, hoje, carregando, onAbrir, onAbrirPrazo, onNovo }: {
   dias: string[]; eventos: EventoDoCalendario[]; op: CalendarioOpcoes; hoje: string; carregando: boolean;
+  /** os prazos dos chamados dos painéis marcados (2.4.12) */
+  prazos?: readonly PrazoNoCalendario[];
   onAbrir: (e: EventoDoCalendario) => void;
+  onAbrirPrazo?: (p: PrazoNoCalendario) => void;
   onNovo: (dia: string, horario?: { horaInicio: string; horaFim: string }) => void;
 }) {
   const rolagem = useRef<HTMLDivElement>(null);
   const agora = useAgora();
   const temHoje = dias.includes(hoje);
   const faixa = useMemo(() => new Map(dias.map((d) => [d, eventos.filter((e) => cobreODia(e, d) && naFaixaDoDiaInteiro(e)).sort(ordemDoDia)])), [dias, eventos]);
-  const naHora = useMemo(() => new Map(dias.map((d) => [d, arrumarNoDia(eventos, d)])), [dias, eventos]);
+  const naHora = useMemo(() => new Map(dias.map((d) => [d, arrumarNoDiaComPrazos(eventos, prazos, d)])), [dias, eventos, prazos]);
 
   // ao abrir (e ao trocar de semana): a hora de agora, na semana de hoje; senão o primeiro evento da semana, ou as 7h
   const primeiro = Math.min(7 * 60, ...[...naHora.values()].flat().map((x) => x.inicio));
@@ -108,11 +113,17 @@ export function GradeDaSemana({ dias, eventos, op, hoje, carregando, onAbrir, on
               </div>
               {dias.map((dia, i) => (
                 <div key={dia} data-dia={dia} className="relative min-w-0 border-l border-line bg-surface-2"
-                  onDoubleClick={(ev) => { if ((ev.target as HTMLElement).closest('[data-evento]')) return; novoNaHora(dia, ev.clientY - ev.currentTarget.getBoundingClientRect().top); }}
+                  onDoubleClick={(ev) => { if ((ev.target as HTMLElement).closest('[data-evento],[data-prazo]')) return; novoNaHora(dia, ev.clientY - ev.currentTarget.getBoundingClientRect().top); }}
                   title={op.podeEditar ? 'Dois cliques numa hora vazia: um evento novo nessa hora' : undefined}>
                   {/* o expediente, mais claro (no fim de semana, não) */}
                   {i < 5 && <div className="absolute inset-x-0 bg-surface pointer-events-none" style={{ top: px(EXPEDIENTE.de), height: px(EXPEDIENTE.ate - EXPEDIENTE.de) }} aria-hidden />}
-                  {(naHora.get(dia) ?? []).map((x) => <BlocoDaHora key={x.evento.id} x={x} op={op} onAbrir={onAbrir} />)}
+                  {(naHora.get(dia) ?? []).map((x) => (x.item.evento
+                    ? <BlocoDaHora key={x.item.evento.id} x={{ ...x, item: x.item.evento }} op={op} onAbrir={onAbrir} />
+                    : x.item.prazo && (
+                      <BlocoDoPrazo key={`prazo-${x.item.prazo.chamadoId}`} p={x.item.prazo} onAbrir={(p) => onAbrirPrazo?.(p)}
+                        top={px(x.inicio) + 1} altura={Math.max(px(x.fim - x.inicio) - 2, 20)}
+                        left={`calc(${(x.coluna / x.colunas) * 100}% + 2px)`} width={`calc(${100 / x.colunas}% - 4px)`} />
+                    )))}
                   {dia === hoje && (
                     <div className="absolute inset-x-0 z-[2] pointer-events-none" style={{ top: px(agora) }} id="calendario-semana-agora" aria-hidden>
                       <div className="border-t-2 border-accent" />
@@ -154,8 +165,8 @@ function BarraDoDiaInteiro({ e, dia, op, onAbrir }: { e: EventoDoCalendario; dia
 }
 
 /** O evento com hora, na altura dele: a hora, o título e, se couber, o cliente e o local. */
-function BlocoDaHora({ x, op, onAbrir }: { x: EventoNaHora; op: CalendarioOpcoes; onAbrir: (e: EventoDoCalendario) => void }) {
-  const e = x.evento;
+function BlocoDaHora({ x, op, onAbrir }: { x: ItemNaHora<EventoDoCalendario>; op: CalendarioOpcoes; onAbrir: (e: EventoDoCalendario) => void }) {
+  const e = x.item;
   const tipo = tipoDoEvento(op.tipos, e.tipoId);
   const altura = Math.max(px(x.fim - x.inicio) - 2, 20);
   const curto = altura < 40;

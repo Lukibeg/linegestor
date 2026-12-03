@@ -1334,9 +1334,8 @@ export type NegociacaoDeExemplo = {
   contato?: Contato; valor?: number; produtos?: string[];
   /** a mensalidade por produto, em reais, pelo código do produto (a soma é o valor) */
   porProduto?: Record<string, number>;
-  /** a ativação (paga uma vez, à parte da mensalidade), em reais: a única ou a de cada produto */
+  /** a ativação (paga uma vez, à parte da mensalidade), em reais: uma só, também com a mensalidade por produto (2.4.12) */
   ativacao?: number;
-  ativacaoPorProduto?: Record<string, number>;
   /** os campos do painel (os do Comercial do Helena), pelo nome do campo */
   campos?: Record<string, string>;
   /** as etiquetas (as do Comercial: cada painel tem as suas, 2.0.3) */
@@ -1401,7 +1400,7 @@ export const NEGOCIACOES_DE_EXEMPLO: NegociacaoDeExemplo[] = [
     por: 'camila', responsavel: 'camila', abriu: 226, passos: [{ para: 'Qualificação', dias: 223 }, { para: 'Proposta enviada', dias: 218 }],
     fim: { resultado: 'ganho', dias: 210 } },
   { chave: 'bompreco-filiais', titulo: 'Telefonia das 3 filiais', cliente: 'Supermercado Bom Preço', contato: ['Anderson', '5571999990206'], valor: 1_550, produtos: ['linepbx', 'voicenet'],
-    porProduto: { linepbx: 970, voicenet: 580 }, ativacaoPorProduto: { linepbx: 2_000, voicenet: 900 },
+    porProduto: { linepbx: 970, voicenet: 580 }, ativacao: 2_900,
     por: 'diego', responsavel: 'diego', abriu: 198, passos: [{ para: 'Qualificação', dias: 196 }, { para: 'Proposta enviada', dias: 191 }, { para: 'Negociação', dias: 186 }],
     fim: { resultado: 'ganho', dias: 180 } },
   // ---- as que acabaram nos últimos meses ----
@@ -1470,7 +1469,7 @@ export const NEGOCIACOES_DE_EXEMPLO: NegociacaoDeExemplo[] = [
     passos: [{ para: 'Qualificação', dias: 31 }, { para: 'Proposta enviada', dias: 23 }, { para: 'Negociação', dias: 14 }, { para: ETAPA_QUE_ABRE_A_IMPLANTACAO, dias: 2 }],
     descricao: 'Hotel com 60 apartamentos, recepção 24h e central de reservas. Hoje usam uma central analógica alugada.' },
   { chave: 'estrela', etiquetas: ['quente'], titulo: 'PABX em nuvem — 40 ramais', empresa: 'Padaria Estrela', contato: ['Rosa', '5571999990214', 'rosa@padariaestrela.exemplo.com.br'], valor: 1_250, produtos: ['linepbx', 'voicenet'],
-    porProduto: { linepbx: 980, voicenet: 270 }, ativacaoPorProduto: { linepbx: 1_500, voicenet: 400 },
+    porProduto: { linepbx: 980, voicenet: 270 }, ativacao: 1_900,
     campos: {
       'Origem de lead': 'Instagram',
       'Licenças Coorporativas Voz': '32', 'Licenças Callcenter Voz': '8', 'Canais Simultâneos': '10', 'Faixa Numérica': '(71) 3022-4000 a 4049',
@@ -1485,7 +1484,7 @@ export const NEGOCIACOES_DE_EXEMPLO: NegociacaoDeExemplo[] = [
     campos: { 'Origem de lead': 'Cliente da base' },
     por: 'camila', responsavel: 'diego', abriu: 9, passos: [{ para: 'Qualificação', dias: 8 }, { para: 'Proposta enviada', dias: 4 }] },
   { chave: 'farma-mais', titulo: 'Migração das filiais para a nuvem', empresa: 'Rede Farma Mais', contato: ['Gustavo', '5571999990215', 'gustavo@farmamais.exemplo.com.br'], valor: 3_000, produtos: ['linepbx', 'voicenet', 'linechat'],
-    porProduto: { linepbx: 1_600, voicenet: 850, linechat: 550 }, ativacaoPorProduto: { linepbx: 4_200, voicenet: 1_800 },
+    porProduto: { linepbx: 1_600, voicenet: 850, linechat: 550 }, ativacao: 6_000,
     campos: {
       'Origem de lead': 'Indicação', 'Indicação': 'Anderson, do Supermercado Bom Preço',
       'Licenças Coorporativas Voz': '84', 'Licenças Callcenter Voz': '14', 'Canais Simultâneos': '30', 'Licenças Callcenter WhatsApp': '14', 'Licenças Números Oficiais': '14 (um por loja)',

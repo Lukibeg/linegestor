@@ -757,8 +757,8 @@ export type ValoresDoCard = {
   /** a mensalidade (o Valor atribuído) e, quando a soma bate, a de cada produto (pelo id do produto) */
   valor: number | null;
   valoresDosProdutos: Record<string, number>;
+  /** a ativação: uma só (2.4.12) — a soma das ativações do card do Helena, mesmo as de cada produto */
   ativacao: number | null;
-  ativacoesDosProdutos: Record<string, number>;
   /** os produtos da negociação (os ids do Gestor) */
   produtos: string[];
   /** os nomes de produto do Helena que não estão no cadastro do Gestor */
@@ -809,7 +809,7 @@ export function valoresDoCard(card: Pick<CardDoHelena, 'valor' | 'campos'>, camp
     : null;
   return {
     valor, valoresDosProdutos: mensalPorProduto ?? {},
-    ativacao, ativacoesDosProdutos: (ativ.length ? porProduto(ativ) : null) ?? {},
+    ativacao,
     produtos: ids, semCadastro, nota,
   };
 }
@@ -1184,8 +1184,8 @@ export type NegociacaoNoPlano = {
   produtos: string[];
   valor: number | null;
   valoresDosProdutos: Record<string, number>;
+  /** uma só (2.4.12) */
   ativacao: number | null;
-  ativacoesDosProdutos: Record<string, number>;
   etiquetas: string[];
   /** os campos: a chave do campo no Helena → o valor já no jeito do campo do Gestor (a conferir com o campo de verdade) */
   campos: Record<string, unknown>;
@@ -1413,7 +1413,7 @@ export function planoDaImportacao(leitura: LeituraDoHelena, estado: EstadoDoGest
       responsavelId: pessoaDoUsuario(card.responsavelId), criadoPorId: pessoaDoUsuario(card.criadoPorId),
       observadores,
       clienteId: emp.clienteId, empresa: emp.clienteId ? null : emp.empresa || null,
-      produtos: v.produtos, valor: v.valor, valoresDosProdutos: v.valoresDosProdutos, ativacao: v.ativacao, ativacoesDosProdutos: v.ativacoesDosProdutos,
+      produtos: v.produtos, valor: v.valor, valoresDosProdutos: v.valoresDosProdutos, ativacao: v.ativacao,
       etiquetas, campos: valores,
       motivoPerda: h.resultado === 'perdido' ? card.motivo?.trim() || 'Sem motivo no Helena' : null,
       reaberturas: h.reaberturas,
@@ -1868,7 +1868,7 @@ function planoDeGestao(leitura: LeituraDoHelena, estado: EstadoDoGestorParaHelen
       responsavelId: pessoaDoUsuario(card.responsavelId), criadoPorId: pessoaDoUsuario(card.criadoPorId),
       observadores,
       clienteId: emp.clienteId, empresa: null,
-      produtos: pr.ids, valor: null, valoresDosProdutos: {}, ativacao: null, ativacoesDosProdutos: {},
+      produtos: pr.ids, valor: null, valoresDosProdutos: {}, ativacao: null,
       etiquetas, campos: valores, motivoPerda: null,
       reaberturas: h.reaberturas,
       eventos: h.eventos,

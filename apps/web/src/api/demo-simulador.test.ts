@@ -5,7 +5,7 @@
  * não veem o Comercial.
  */
 import { describe, expect, it } from 'vitest';
-import { contasDoCenario, duplicarCenario, lerZipSemCompressao, linhaDaTabela, quadroDoLineChat, textoDoSePagaEm, textoDosInclusos, type CenarioDaSimulacao } from '@gestor/shared';
+import { contasDoCenario, duplicarCenario, lerZipSemCompressao, linhaDaTabela, quadroDoLineChat, somarDias, textoDoSePagaEm, textoDosInclusos, type CenarioDaSimulacao } from '@gestor/shared';
 import { demoApi } from './demo.js';
 import { ApiError } from './types.js';
 import { AJUSTES_DO_SIMULADOR_DEMO } from './demo-simulador.js';
@@ -200,6 +200,9 @@ describe('a principal da negociação preenche o card (2.3, como o servidor)', (
     expect(salva.levouParaANegociacao).toBe(true);
     const f = await demoApi.atendimento.chamado(neg);
     expect(f).toMatchObject({ valor: 169_000, valoresDosProdutos: { [idDo('linepbx')]: 119_000, [idDo('linechat')]: 50_000 } });
+    // a ativação é uma só, a do cenário (2.4.12): o preço por produto só tem a mensalidade, e a ativação vai inteira para o card
+    expect(s.cenarios[0]!.porProduto).toEqual([{ produto: 'linepbx', mensalidade: 119_000 }, { produto: 'linechat', mensalidade: 50_000 }]);
+    expect(f.ativacao).toBe(contasDoCenario(s.cenarios[0]!, AJUSTES_DO_SIMULADOR_DEMO).entradaTotal);
     expect(f.historico.length).toBe(antes.historico.length);
     // a cópia não é a principal: mudar nela não mexe no card
     const copia = await api.duplicar(s.id);
@@ -222,10 +225,11 @@ describe('a principal da negociação preenche o card (2.3, como o servidor)', (
 });
 
 describe('a margem no relatório do Comercial (a prévia)', () => {
-  it('as ganhas do mês com simulação: no total e por produto', async () => {
+  it('as ganhas do período com simulação: no total e por produto', async () => {
     await entrar('camila');
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-    const r = await demoApi.atendimento.relatorioDeVendas({ painel: 'COM', de: `${hoje.slice(0, 7)}-01`, ate: hoje });
+    // os últimos 28 dias (e não o mês: no primeiro dia do mês ainda não há ganha nele — as de exemplo acabaram de 1 a 27 dias atrás)
+    const r = await demoApi.atendimento.relatorioDeVendas({ painel: 'COM', de: somarDias(hoje, -28), ate: hoje });
     expect(r.margem).not.toBeNull();
     const m = r.margem!;
     expect(m.comSimulacao).toBeGreaterThanOrEqual(1);

@@ -628,6 +628,10 @@ export type CalendarioOpcoes = {
     id: string; nome: string; sigla: string; cor: string; ativo: boolean; pessoas: string[];
     /** o painel pessoal (2.4.7): de quem é; nulo, um painel da equipe. A janela do evento só oferece o pessoal da própria pessoa (2.4.8) */
     donoId?: string | null;
+    /** os prazos no calendário (2.4.12): o de Gestão mostra os prazos dos chamados (o de Vendas não tem prazo) */
+    tipo?: 'gestao' | 'vendas';
+    /** o painel conta prazo (Configurar › As regras); o que não conta não tem prazo para mostrar */
+    contaPrazo?: boolean;
   }>;
   /** as pessoas ativas (os nomes), em ordem */
   pessoas: Array<{ id: string; nome: string }>;
@@ -750,22 +754,34 @@ export const DURACAO_SEM_FIM = 60;
  * todos do grupo com a mesma largura. O que termina antes de começar (ou na mesma hora) ocupa meia hora, para dar para clicar.
  */
 export function arrumarNoDia(eventos: readonly EventoDoCalendario[], dia: string): EventoNaHora[] {
-  const doDia = eventos
-    .filter((e) => cobreODia(e, dia) && !naFaixaDoDiaInteiro(e))
-    .map((e) => {
-      const inicio = minutosDaHora(e.horaInicio)!;
-      const fimEscrito = minutosDaHora(e.horaFim);
-      const fim = fimEscrito === null ? Math.min(inicio + DURACAO_SEM_FIM, 1440) : Math.max(fimEscrito, inicio + 30);
-      return { evento: e, inicio, fim: Math.min(fim, 1440), coluna: 0, colunas: 1 };
-    })
-    .sort((a, b) => a.inicio - b.inicio || b.fim - a.fim || ordemDoDia(a.evento, b.evento));
-  // os grupos de eventos que se encontram (um grupo acaba quando o próximo começa depois de todos terminarem)
-  let grupo: EventoNaHora[] = [];
+  const itens = eventos.filter((e) => cobreODia(e, dia) && !naFaixaDoDiaInteiro(e)).map((e) => ({ item: e, ...minutosDoEvento(e) }));
+  return arrumarLadoALado(itens, ordemDoDia).map((x) => ({ evento: x.item, inicio: x.inicio, fim: x.fim, coluna: x.coluna, colunas: x.colunas }));
+}
+
+/** Onde o evento com hora fica no dia, em minutos (sem a hora de terminar, uma hora; o que termina antes de começar, meia hora). */
+export function minutosDoEvento(e: Pick<EventoDoCalendario, 'horaInicio' | 'horaFim'>): { inicio: number; fim: number } {
+  const inicio = minutosDaHora(e.horaInicio) ?? 0;
+  const fimEscrito = minutosDaHora(e.horaFim);
+  const fim = fimEscrito === null ? Math.min(inicio + DURACAO_SEM_FIM, 1440) : Math.max(fimEscrito, inicio + 30);
+  return { inicio, fim: Math.min(fim, 1440) };
+}
+
+/** Um item com hora no dia, arrumado: a coluna dele e quantas colunas o grupo tem. */
+export type ItemNaHora<T> = { item: T; inicio: number; fim: number; coluna: number; colunas: number };
+/**
+ * Arruma itens com hora (o começo e o fim, em minutos do dia) como no Outlook: os que se encontram ficam lado a lado, cada um com a
+ * sua coluna, e todos do grupo com a mesma largura. Os eventos da Semana e, desde o 2.4.12, os prazos dos chamados junto com eles.
+ */
+export function arrumarLadoALado<T>(itens: ReadonlyArray<{ item: T; inicio: number; fim: number }>, ordem: (a: T, b: T) => number = () => 0): Array<ItemNaHora<T>> {
+  const doDia: Array<ItemNaHora<T>> = itens.map((x) => ({ item: x.item, inicio: x.inicio, fim: x.fim, coluna: 0, colunas: 1 }))
+    .sort((a, b) => a.inicio - b.inicio || b.fim - a.fim || ordem(a.item, b.item));
+  // os grupos de itens que se encontram (um grupo acaba quando o próximo começa depois de todos terminarem)
+  let grupo: Array<ItemNaHora<T>> = [];
   let fimDoGrupo = -1;
   const fechar = () => { const n = Math.max(...grupo.map((x) => x.coluna)) + 1; for (const x of grupo) x.colunas = n; grupo = []; };
   for (const x of doDia) {
     if (grupo.length && x.inicio >= fimDoGrupo) fechar();
-    // a primeira coluna livre (a que o último evento dela já terminou)
+    // a primeira coluna livre (a que o último item dela já terminou)
     const ocupadas = grupo.filter((y) => y.fim > x.inicio).map((y) => y.coluna);
     let c = 0; while (ocupadas.includes(c)) c++;
     x.coluna = c;
@@ -829,7 +845,10 @@ export function textoDoPeriodo(e: Pick<EventoDoCalendario, 'inicio' | 'fim'>): s
  * cliente"): a busca acha o evento pelo nome do cliente.
  */
 export type FiltroDoCalendario = {
-  /** os painéis escolhidos (vazio = todos os que a pessoa vê) */
+  /**
+   * os painéis escolhidos (vazio = todos os da lista do filtro — `paineisDoFiltro`: os da equipe e o pessoal de quem olha —, e os
+   * desativados que ainda têm evento)
+   */
   paineis: string[];
   /** os tipos escolhidos (vazio = todos) */
   tipos: string[];
@@ -841,14 +860,40 @@ export type FiltroDoCalendario = {
    */
   cancelados: boolean;
   busca: string;
+  /**
+   * Os painéis pessoais das outras pessoas (2.4.12): o administrador os vê, mas eles não entram no calendário dele — o Luan, com o
+   * print do filtro: "Aqui ta aparecendo os painéis pessoais" (a mesma regra do Trocar, 2.4.11: "n quero que apareça os dos outros").
+   * O evento que está só neles não aparece, a não ser que `eu` esteja no evento.
+   */
+  pessoaisDosOutros?: readonly string[];
+  /** quem está olhando (o evento do pessoal de outra pessoa com ela aparece) */
+  eu?: string | null;
 };
 export const FILTRO_DO_CALENDARIO_VAZIO: FiltroDoCalendario = { paineis: [], tipos: [], pessoa: null, cancelados: false, busca: '' };
+
+/**
+ * Os painéis do filtro do calendário (2.4.12, o Luan: "Aqui ta aparecendo os painéis pessoais e o 'comercial' que já foi
+ * excluido"): os ativos da equipe e o pessoal de quem olha — a regra da janela do evento (`paineisParaOEvento`, 2.4.8) e do Trocar
+ * (2.4.11). O desativado e o pessoal de outra pessoa só aparecem se já estão marcados (para dar para desmarcar).
+ */
+export function paineisDoFiltro<P extends { id: string; ativo: boolean; donoId?: string | null }>(
+  paineis: readonly P[], marcados: readonly string[], eu: string | null | undefined,
+): P[] {
+  return paineisParaOEvento(paineis, marcados, eu);
+}
+
+/** Os painéis pessoais das outras pessoas (2.4.12): os que o filtro não oferece e cujos eventos não entram no "todos". */
+export const pessoaisDosOutros = (paineis: ReadonlyArray<{ id: string; donoId?: string | null }>, eu: string | null | undefined) =>
+  paineis.filter((p) => !!p.donoId && p.donoId !== eu).map((p) => p.id);
 
 /** Os eventos que passam no filtro (a busca acha o título, o cliente, o local, a observação e o chamado). */
 export function filtrarEventos(eventos: readonly EventoDoCalendario[], f: FiltroDoCalendario, nomesDasPessoas?: ReadonlyMap<string, string>): EventoDoCalendario[] {
   const termo = paraBusca(f.busca.trim());
   return eventos.filter((e) => {
     if (f.paineis.length && !e.paineis.some((p) => f.paineis.includes(p))) return false;
+    // nada marcado (2.4.12): o evento que está só nos pessoais dos outros fica de fora, a não ser o que tem quem olha
+    if (!f.paineis.length && f.pessoaisDosOutros?.length && e.paineis.length && e.paineis.every((p) => f.pessoaisDosOutros!.includes(p))
+      && !(f.eu && e.pessoas.includes(f.eu))) return false;
     if (f.tipos.length && !f.tipos.includes(e.tipoId)) return false;
     if (f.pessoa && !e.pessoas.includes(f.pessoa)) return false;
     if (!f.cancelados && e.situacao === 'cancelado') return false;

@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   checklistLigadoNaImplantacao, MENSAGEM_DO_TITULO, CARGOS_DE_FABRICA, caminhoDoAssunto, diaLocal, EXEMPLO_DO_LINECHAT, MAPA_DO_ROBO_PADRAO, mensagemDoQueFalta, mensagemPreenchida, prioridadeSugeridaDoPainel, reais, somarDias, TROCA_ENTRA_NO_FUNIL,
-  NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, VALOR_E_A_SOMA, ATIVACAO_E_A_SOMA, NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
-  NIA_PADRAO, resumoDaNia, contaDoCampo,
+  NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, VALOR_E_A_SOMA, NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
+  NIA_PADRAO, resumoDaNia, contaDoCampo, mensalidadeQueConta,
   type CartaoChamado,
 } from '@gestor/shared';
 import { demoApi } from './demo.js';
@@ -990,15 +990,16 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     // o histórico: a negociação é criada
     const estrela = await chamadoPeloTitulo('PABX em nuvem — 40 ramais');
     expect(estrela.historico.find((e) => e.tipo === 'criado')?.texto).toMatch(/^criou a negociação/);
-    // o quadro soma o valor de cada coluna (o das abertas em cada etapa)
+    // o quadro soma o valor de cada coluna (o das abertas em cada etapa): a mensalidade que conta (2.4.12: com o desconto sem prazo)
     const q = await api.quadro({ painel: com.id });
-    for (const col of q.colunas.filter((c) => !c.etapa.resultado)) expect(col.valor).toBe(col.chamados.reduce((t, c) => t + (c.valor ?? 0), 0));
-    // os últimos 28 dias: 12 entraram; 4 ganhas e 2 perdidas acabaram
+    for (const col of q.colunas.filter((c) => !c.etapa.resultado)) expect(col.valor).toBe(col.chamados.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0));
+    // os últimos 28 dias: 12 entraram; 4 ganhas e 2 perdidas acabaram (a renovação da Construtora Horizonte, ganha com R$ 90 de
+    // desconto sem prazo, conta R$ 750 — e não R$ 840 — nas que entraram e nas ganhas, 2.4.12)
     const hoje = diaLocal(new Date());
     const r = await api.relatorioDeVendas({ painel: 'COM', de: somarDias(hoje, -28), ate: hoje });
     expect(r.numeros).toMatchObject({
-      novos: { qtd: 12, valor: 1_008_000 }, ganhos: { qtd: 4, valor: 298_000 }, perdidos: { qtd: 2, valor: 99_000 },
-      conversao: 66.7, ticketMedio: 74_500,
+      novos: { qtd: 12, valor: 999_000 }, ganhos: { qtd: 4, valor: 289_000 }, perdidos: { qtd: 2, valor: 99_000 },
+      conversao: 66.7, ticketMedio: 72_250,
     });
     expect(r.funil.map((f) => [f.nome, f.chegaram.length, f.perdidas.length])).toEqual([
       ['Lead', 12, 0], ['Qualificação', 10, 0], ['Proposta enviada', 8, 1], ['Negociação', 6, 1],
@@ -1026,10 +1027,29 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     // a ativação, à parte (19/10): a das ganhas do mês, e o mês a mês dela com os mesmos meses
     const comAtivacao = doMes.numeros.ganhos.ids.map((id) => doMes.negociacoes.find((n) => n.id === id)!).filter((n) => (n.ativacao ?? 0) > 0);
     expect(doMes.numeros.ativacoes).toMatchObject({ qtd: comAtivacao.length, valor: comAtivacao.reduce((t, n) => t + n.ativacao!, 0) });
-    expect(doMes.numeros.ativacoes.qtd).toBeGreaterThan(0);
+    // no primeiro dia do mês ainda não há ganha no mês (as de exemplo acabaram de 1 a 9 dias atrás): a conta acima vale igual
+    if (doMes.numeros.ganhos.qtd) expect(doMes.numeros.ativacoes.qtd).toBeGreaterThan(0);
     expect(doMes.mesesDaAtivacao.map((m) => m.mes)).toEqual(doMes.meses.map((m) => m.mes));
     expect(doMes.mesesDaAtivacao.at(-1)).toMatchObject({ ganho: doMes.numeros.ativacoes.valor, qtd: doMes.numeros.ativacoes.qtd });
     expect(doMes.mesesDaAtivacao.filter((m) => m.ganho > 0).length).toBeGreaterThanOrEqual(9);
+  }, DEMORA);
+
+  it('a condição especial sem prazo (2.4.12): a Construtora Horizonte conta R$ 750 no quadro; tirar a condição volta a cheia', async () => {
+    await entrar('camila');
+    const op = await api.opcoes();
+    const com = painel(op, 'COM');
+    const ganhas = () => api.quadro({ painel: com.id }).then((q) => q.colunas.find((c) => c.etapa.resultado === 'ganho')!);
+    const coluna = await ganhas();
+    const horizonte = coluna.chamados.find((c) => c.titulo === 'Renovação do contrato de telefonia')!;
+    expect(horizonte).toMatchObject({ valor: 84_000, condicoes: { descontos: [{ valor: 9_000, ate: null }] } });
+    expect(mensalidadeQueConta(horizonte.valor, horizonte.condicoes)).toBe(75_000);
+    expect(coluna.valor).toBe(coluna.chamados.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0));
+    const antes = coluna.valor;
+    await api.alterar(horizonte.id, { condicoes: null });
+    expect((await ganhas()).valor).toBe(antes + 9_000);
+    // de volta, como o exemplo (os outros testes contam com ele)
+    await api.alterar(horizonte.id, { condicoes: { descontos: [{ valor: 9_000, ate: null }], ativacao: null, observacao: null } });
+    expect((await ganhas()).valor).toBe(antes);
   }, DEMORA);
 
   it('a negociação: nasce no Lead sem prioridade; o Perdido pede o motivo; o Ganho fecha', async () => {
@@ -1048,15 +1068,13 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     expect(ganha.historico.map((e) => e.texto)).toContain(`marcou como ganho (${reais(100_000)}/mês), estava em Lead`);
   }, DEMORA);
 
-  it('a mensalidade e a ativação por produto: os totais; o produto que sai leva os valores dele (como no servidor)', async () => {
+  it('a mensalidade por produto: o total; o produto que sai leva a mensalidade dele; a ativação é uma só (2.4.12, como no servidor)', async () => {
     await entrar('camila');
     const estrela = await api.chamado((await chamadoPeloTitulo('PABX em nuvem — 40 ramais')).codigo);
     const pbx = estrela.produtos.find((p) => p.nome === 'LinePBX')!;
     const tronco = estrela.produtos.find((p) => p.nome === 'VoiceNet')!;
-    expect(estrela).toMatchObject({
-      valor: 125_000, valoresDosProdutos: { [pbx.id]: 98_000, [tronco.id]: 27_000 },
-      ativacao: 190_000, ativacoesDosProdutos: { [pbx.id]: 150_000, [tronco.id]: 40_000 },
-    });
+    // a de cada produto vai vazia, só para a tela de antes do 2.4.12 ainda aberta (como no servidor)
+    expect(estrela).toMatchObject({ valor: 125_000, valoresDosProdutos: { [pbx.id]: 98_000, [tronco.id]: 27_000 }, ativacao: 190_000, ativacoesDosProdutos: {} });
     // os campos do Comercial do Helena (menos a Área de atuação), com a origem da Padaria Estrela
     const op = await api.opcoes();
     const campos = op.campos.filter((c) => c.painelId === painel(op, 'COM').id);
@@ -1072,17 +1090,26 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
     expect(estrela.campos[campos.find((c) => c.nome === 'Licenças Coorporativas Voz')!.id]).toBe(32);
     const origem = campos.find((c) => c.nome === 'Origem de lead')!;
     expect(estrela.campos[origem.id]).toBe(origem.opcoes.find((o) => o.nome === 'Instagram')!.id);
-    const mudou = await api.alterar(estrela.id, { valoresDosProdutos: { [pbx.id]: 90_000, [tronco.id]: 27_000 }, ativacoesDosProdutos: { [pbx.id]: 120_000, [tronco.id]: 40_000 } });
+    // a mensalidade de cada produto e a ativação (uma só, que muda direto também com a divisão)
+    const mudou = await api.alterar(estrela.id, { valoresDosProdutos: { [pbx.id]: 90_000, [tronco.id]: 27_000 }, ativacao: 160_000 });
     expect(mudou).toMatchObject({ valor: 117_000, ativacao: 160_000 });
     const historico = mudou.historico.map((e) => e.texto).join('\n');
     expect(historico).toContain(`LinePBX ${reais(90_000)} · VoiceNet ${reais(27_000)}`);
-    expect(historico).toContain(`LinePBX ${reais(120_000)} · VoiceNet ${reais(40_000)}`);
+    expect(historico).toContain(reais(160_000));
+    expect(historico).not.toContain('Ativação por produto');
     expect((await erroDe(api.alterar(estrela.id, { valor: 100_000 }))).message).toBe(VALOR_E_A_SOMA);
-    expect((await erroDe(api.alterar(estrela.id, { ativacao: 100_000 }))).message).toBe(ATIVACAO_E_A_SOMA);
+    expect(await api.alterar(estrela.id, { ativacao: 100_000 })).toMatchObject({ ativacao: 100_000 });
+    // a tela de antes do 2.4.12 (aberta antes de atualizar): a negociação nova com a ativação de cada produto fica com a soma
+    const antiga = await api.criar({
+      painelId: painel(await api.opcoes(), 'COM').id, titulo: 'Tela antiga', empresa: 'Grupo Ativação Única', produtos: [pbx.id, tronco.id],
+      valor: null, valoresDosProdutos: { [pbx.id]: 50_000, [tronco.id]: 40_000 }, ativacao: null, ativacoesDosProdutos: { [pbx.id]: 100_000, [tronco.id]: 200_000 },
+    });
+    expect(await api.chamado(antiga.codigo)).toMatchObject({ valor: 90_000, ativacao: 300_000, ativacoesDosProdutos: {} });
+    // o produto que sai leva só a mensalidade dele: a ativação é da negociação inteira
     const saiu = await api.alterar(estrela.id, { produtos: [pbx.id] });
-    expect(saiu).toMatchObject({ valor: 90_000, valoresDosProdutos: { [pbx.id]: 90_000 }, ativacao: 120_000, ativacoesDosProdutos: { [pbx.id]: 120_000 } });
-    const unico = await api.alterar(estrela.id, { valoresDosProdutos: {}, valor: 90_000, ativacoesDosProdutos: {}, ativacao: 120_000 });
-    expect(unico).toMatchObject({ valor: 90_000, valoresDosProdutos: {}, ativacao: 120_000, ativacoesDosProdutos: {} });
+    expect(saiu).toMatchObject({ valor: 90_000, valoresDosProdutos: { [pbx.id]: 90_000 }, ativacao: 100_000 });
+    const unico = await api.alterar(estrela.id, { valoresDosProdutos: {}, valor: 90_000 });
+    expect(unico).toMatchObject({ valor: 90_000, valoresDosProdutos: {}, ativacao: 100_000 });
     // a proposta anexada (o PDF que abre no leitor do Gestor): os bytes do arquivo, sem baixar
     const proposta = estrela.anotacoesLista.flatMap((n) => n.anexos).find((a) => a.nome.endsWith('.pdf'))!;
     expect(proposta).toMatchObject({ tipo: 'application/pdf', imagem: false });
@@ -1716,7 +1743,7 @@ describe('o 2.4.11 na prévia (como o servidor)', () => {
     expect((await api.quadro({ painel: painel(op, 'SUP').id })).colunas.every((c) => c.lucro === undefined)).toBe(true);
   });
 
-  it('as imagens do relato e da descrição: no abrir e na ficha; só imagem; saem', async () => {
+  it('os anexos do relato e da descrição: no abrir e na ficha; a imagem e (2.4.12) o arquivo; saem', async () => {
     await entrar('admin');
     const op = await api.opcoes();
     const r = await api.criar({ ...(await baseDoSuporte(op, 'Imagens no relato (teste)')), descricao: 'O registro', imagens: [{ campo: 'relato', fileName: 'print.png', conteudo: PNG }, { campo: 'descricao', fileName: 'registro.png', conteudo: PNG }] });
@@ -1725,7 +1752,10 @@ describe('o 2.4.11 na prévia (como o servidor)', () => {
     expect(f.historico.some((ev) => ev.texto === 'anexou print.png em Relato do cliente')).toBe(true);
     f = await api.imagensNoTexto(r.id, 'descricao', { imagens: [{ fileName: 'mais.png', conteudo: PNG }] });
     expect(f.imagensDosTextos.filter((i) => i.campo === 'descricao')).toHaveLength(2);
-    expect((await erroDe(api.imagensNoTexto(r.id, 'descricao', { imagens: [{ fileName: 'contrato.pdf', conteudo: PDF }] }))).message).toMatch(/não é uma imagem/);
+    // 2.4.12 (o Luan: "Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"): o PDF entra, como arquivo (não abre como imagem)
+    f = await api.imagensNoTexto(r.id, 'descricao', { imagens: [{ fileName: 'contrato.pdf', conteudo: PDF }] });
+    expect(f.imagensDosTextos.find((i) => i.nome === 'contrato.pdf')).toMatchObject({ campo: 'descricao', imagem: false, tipo: 'application/pdf' });
+    expect(f.historico.some((ev) => ev.texto === 'anexou contrato.pdf em Descrição')).toBe(true);
     const mais = f.imagensDosTextos.find((i) => i.nome === 'mais.png')!;
     f = await api.tirarAnexoDoCampo(r.id, mais.id);
     expect(f.imagensDosTextos.some((i) => i.id === mais.id)).toBe(false);
@@ -1788,4 +1818,31 @@ describe('o 2.4.11 na prévia (como o servidor)', () => {
     expect(f.historico.map((e) => e.texto)).toContain('desmarcou Backup conferido (não está mais feito)');
     expect((await erroDe(api.alterar(t.id, { campos: { [c.id]: 'talvez' } }))).message).toBe('Backup conferido: marque como feito (sim) ou desmarque (não)');
   });
+});
+
+describe('quem não recebe as Novidades na prévia (2.4.12, como o servidor)', () => {
+  it('desligado em Administração › Usuários: a nota não abre no login, o menu não marca e a pessoa sai da conta de quem leu', async () => {
+    await entrar('admin');
+    const leitor = (await demoApi.admin.users()).find((u) => u.email === 'leitor@gestor.local')!;
+    expect(leitor.recebeNovidades).toBe(true);
+    await entrar('leitor');
+    const nota = await demoApi.novidades.pendente();
+    expect(nota).not.toBeNull();
+    await entrar('admin');
+    const antes = (await demoApi.novidades.lista()).items.find((n) => n.id === nota!.id)!;
+    expect((await demoApi.admin.updateUser(leitor.id, { recebeNovidades: false })).recebeNovidades).toBe(false);
+    expect((await demoApi.novidades.lista()).items.find((n) => n.id === nota!.id)!.pessoas).toBe(antes.pessoas - 1);
+    expect((await demoApi.novidades.leituras(nota!.id)).pessoas.some((p) => p.id === leitor.id)).toBe(false);
+    await entrar('leitor');
+    expect(await demoApi.novidades.pendente()).toBeNull();
+    const lista = await demoApi.novidades.lista();
+    expect(lista.naoLidas).toBe(0);
+    // a página continua aberta para ele
+    expect(lista.items.some((n) => n.id === nota!.id)).toBe(true);
+    // ligado de novo, volta a abrir
+    await entrar('admin');
+    await demoApi.admin.updateUser(leitor.id, { recebeNovidades: true });
+    await entrar('leitor');
+    expect(await demoApi.novidades.pendente()).not.toBeNull();
+  }, DEMORA);
 });

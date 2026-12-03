@@ -18,6 +18,8 @@
  *    principal"; a principal na lixeira passa o lugar; a negociação perdida não muda
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { salesSimulations } from '@gestor/db';
 import {
   AJUSTES_DO_SIMULADOR_PADRAO, CUSTOS_DA_HELENA, MODELO_DA_HELENA, TIPO_DO_XLSX, cenarioNovo, contasDoCenario, diaLocal, lerZipSemCompressao, resumoDoCenario,
   type AjustesDoSimulador, type CenarioDaSimulacao, type Painel, type Simulacao, type SimulacaoNaLista,
@@ -307,18 +309,25 @@ describe('a simulação', () => {
 });
 
 describe('o preço por produto ("uma proposta separada, porém uma negociação única")', () => {
-  it('cada produto com o seu preço, na ordem dos produtos; o cenário soma; a auditoria diz quando muda', async () => {
+  it('cada produto com a sua mensalidade, na ordem dos produtos; o cenário soma; a ativação é uma só (2.4.12); a auditoria diz quando muda', async () => {
     const c = {
-      ...cenarioDaAurora(), id: 'p', produtos: ['linepbx', 'voicenet'], mensalidade: 1,
-      porProduto: [{ produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }, { produto: 'linepbx', mensalidade: 99_000, ativacao: 150_000 }],
+      ...cenarioDaAurora(), id: 'p', produtos: ['linepbx', 'voicenet'], mensalidade: 1, ativacao: 150_000,
+      porProduto: [{ produto: 'voicenet', mensalidade: 42_000 }, { produto: 'linepbx', mensalidade: 99_000 }],
     };
     const r = await camila.post('/comercial/simulador/simulacoes', { nome: 'Colégio Saber', negociacaoId: null, cenarios: [c], principal: 'p' });
     expect(r.statusCode, r.body).toBe(201);
     const s: Simulacao = r.json();
     expect(s.cenarios[0]).toMatchObject({
       mensalidade: 141_000, ativacao: 150_000,
-      porProduto: [{ produto: 'linepbx', mensalidade: 99_000, ativacao: 150_000 }, { produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }],
+      porProduto: [{ produto: 'linepbx', mensalidade: 99_000 }, { produto: 'voicenet', mensalidade: 42_000 }],
     });
+    // a simulação guardada antes do 2.4.12, com a ativação de cada produto: lida sem ela, com a do cenário (que era a soma)
+    await app.db.update(salesSimulations).set({
+      scenarios: [{ ...s.cenarios[0]!, porProduto: [{ produto: 'linepbx', mensalidade: 99_000, ativacao: 150_000 }, { produto: 'voicenet', mensalidade: 42_000, ativacao: 0 }] }],
+    }).where(eq(salesSimulations.id, s.id));
+    const antiga = (await camila.get(`/comercial/simulador/simulacoes/${s.id}`)).json() as Simulacao;
+    expect(antiga.cenarios[0]).toMatchObject({ ativacao: 150_000, porProduto: [{ produto: 'linepbx', mensalidade: 99_000 }, { produto: 'voicenet', mensalidade: 42_000 }] });
+    expect(antiga.cenarios[0]!.porProduto![0]).not.toHaveProperty('ativacao');
     // as linhas do modelo guardam o produto dele
     expect(s.cenarios[0]!.linhas.every((l) => l.produto === 'linepbx')).toBe(true);
     const u = await camila.put(`/comercial/simulador/simulacoes/${s.id}`, { nome: 'Colégio Saber', negociacaoId: null, cenarios: [{ ...s.cenarios[0]!, porProduto: null }], principal: 'p' });
@@ -337,9 +346,10 @@ describe('a principal da negociação preenche o card (2.3)', () => {
   let catalogo: Array<{ id: string; codigo: string }> = [];
   const idDo = (codigo: string) => catalogo.find((x) => x.codigo === codigo)!.id;
   const ficha = async (id = sol.id) => (await camila.get(`/atendimento/chamados/${id}`)).json();
+  // a ativação é uma só, a do cenário (2.4.12)
   const doisProdutos = (mensalPbx: number, mensalChat: number): CenarioDaSimulacao => ({
-    ...cenarioDaAurora(), produtos: ['linepbx', 'linechat'],
-    porProduto: [{ produto: 'linepbx', mensalidade: mensalPbx, ativacao: 100_000 }, { produto: 'linechat', mensalidade: mensalChat, ativacao: 0 }],
+    ...cenarioDaAurora(), produtos: ['linepbx', 'linechat'], ativacao: 100_000,
+    porProduto: [{ produto: 'linepbx', mensalidade: mensalPbx }, { produto: 'linechat', mensalidade: mensalChat }],
   });
   const corpo = (sim: { nome: string; cenarios: CenarioDaSimulacao[] }, negociacaoId: string | null = sol.id) => ({ nome: sim.nome, negociacaoId, cenarios: sim.cenarios, principal: sim.cenarios[0]!.id });
 
@@ -357,7 +367,7 @@ describe('a principal da negociação preenche o card (2.3)', () => {
     a = r.json();
     expect(a).toMatchObject({ principalDaNegociacao: true, levouParaANegociacao: true });
     const f = await ficha();
-    expect(f).toMatchObject({ valor: 99_000, ativacao: 150_000, valoresDosProdutos: {}, ativacoesDosProdutos: {} });
+    expect(f).toMatchObject({ valor: 99_000, ativacao: 150_000, valoresDosProdutos: {} });
     expect(f.produtos.map((p: { id: string }) => p.id)).toEqual([idDo('linepbx')]);
     // "n precisa registrar as mudanças": o histórico da negociação não ganha linha
     expect(f.historico.length).toBe(antes);
@@ -370,15 +380,12 @@ describe('a principal da negociação preenche o card (2.3)', () => {
     expect((await ficha()).historico.length).toBe(antes);
   });
 
-  it('o preço por produto: cada produto com o seu valor no card (a mensalidade e a ativação), e os dois produtos', async () => {
+  it('o preço por produto: cada produto com a sua mensalidade no card, a ativação inteira (uma só, 2.4.12) e os dois produtos', async () => {
     const m = await camila.put(`/comercial/simulador/simulacoes/${a.id}`, corpo({ nome: a.nome, cenarios: [doisProdutos(80_000, 30_000)] }));
     expect(m.statusCode, m.body).toBe(200);
     a = m.json();
     const f = await ficha();
-    expect(f).toMatchObject({
-      valor: 110_000, valoresDosProdutos: { [idDo('linepbx')]: 80_000, [idDo('linechat')]: 30_000 },
-      ativacao: 100_000, ativacoesDosProdutos: { [idDo('linepbx')]: 100_000, [idDo('linechat')]: 0 },
-    });
+    expect(f).toMatchObject({ valor: 110_000, valoresDosProdutos: { [idDo('linepbx')]: 80_000, [idDo('linechat')]: 30_000 }, ativacao: 100_000, ativacoesDosProdutos: {} });
     expect(f.produtos.map((p: { id: string }) => p.id).sort()).toEqual([idDo('linepbx'), idDo('linechat')].sort());
   });
 

@@ -7,7 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { ticketEvents, tickets } from '@gestor/db';
 import {
-  passagensDosEventos, passagensNoPainel, relatorioDeVendas,
+  condicoesGuardadas, mensalidadeQueConta, passagensDosEventos, passagensNoPainel, relatorioDeVendas,
   type FiltroDoRelatorioDeVendas, type NegociacaoParaRelatorio, type RelatorioDeVendas,
 } from '@gestor/shared';
 import { BadRequest, NotFound } from '../../plugins/errors.js';
@@ -42,7 +42,8 @@ export async function relatorioDoPainelDeVendas(app: FastifyInstance, ator: Ator
       id: t.id, codigo: t.code, titulo: t.title,
       empresa: t.clientId ? ctx.clientes.get(t.clientId) ?? null : t.prospect ?? null,
       responsavel: t.assigneeId ? ctx.pessoas.get(t.assigneeId)?.nome ?? null : null,
-      valor: t.valueCents ?? null, ativacao: t.setupCents ?? null, etapaId: t.stageId,
+      // a mensalidade que conta (2.4.12): a da negociação menos o desconto sem prazo das Condições especiais
+      valor: mensalidadeQueConta(t.valueCents ?? null, condicoesGuardadas(t.negotiationTerms)), ativacao: t.setupCents ?? null, etapaId: t.stageId,
       // a que veio de outro painel conta de quando entrou neste
       criadoEm: passagens[0]?.desde ?? t.createdAt.toISOString(),
       fechadoEm: t.closedAt?.toISOString() ?? null,

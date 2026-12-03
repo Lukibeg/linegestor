@@ -5,7 +5,7 @@
 import type * as T from './types.js';
 import type {
   PaginaDeMovimentacoes,
-  AjustesDoSimulador, AjustesDoSimuladorEntrada, CalendarioOpcoes, ContatoDoCliente, EscopoDaSerie, ContatoGravarEntrada, EventoAviso, EventoDoCalendario, EventoGravarEntrada,
+  AjustesDoSimulador, AjustesDoSimuladorEntrada, CalendarioOpcoes, ContatoDoCliente, EscopoDaSerie, ContatoGravarEntrada, EventoAviso, EventoDoCalendario, EventoGravarEntrada, PrazoNoCalendario,
   AoMoverEntrada, LeituraDoHelenaNaTela, OQueAEtapaFaz, OpcoesDoTrazerDoHelena, PlanilhaParaALeitura, PreviaDoHelena, ResultadoDoTrazerDoHelena,
   Simulacao, SimulacaoDaNegociacao, SimulacaoGravarEntrada, SimulacaoNaLista, SimuladorOpcoes, SituacaoDoEvento, TipoDeEvento,
   AjustesDaNiaAcoesEntrada, CatalogoDaNia, NiaAcoesTela, NiaAplicarEntrada, NiaProporEntrada, PropostaDaNia, TesteDaNia,
@@ -472,6 +472,8 @@ export type Api = {
     eventos(de: string, ate: string): Promise<EventoDoCalendario[]>;
     /** os eventos ligados a um chamado (a ficha do chamado) */
     doChamado(chamadoId: string): Promise<EventoDoCalendario[]>;
+    /** os prazos dos chamados em aberto dos painéis marcados (2.4.12), que vencem ou venceram no período */
+    prazos(de: string, ate: string, paineis: string[]): Promise<PrazoNoCalendario[]>;
     criar(d: EventoGravarEntrada): Promise<EventoDoCalendario>;
     /** os painéis que a pessoa não vê ficam como estavam */
     alterar(id: string, d: EventoGravarEntrada): Promise<EventoDoCalendario>;

@@ -17,7 +17,7 @@ import { Link } from 'react-router-dom';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Clock, Download, Filter, Hourglass, Layers, RotateCcw, TriangleAlert, User, UserX, type LucideIcon } from 'lucide-react';
 import {
-  NOME_ESPERA, NOME_PRIORIDADE, PRIORIDADES, csvDosChamados, diaLocal, etiquetasDoPainel, etiquetasUnicas, reaisInteiros,
+  NOME_ESPERA, NOME_PRIORIDADE, PRIORIDADES, csvDosChamados, diaLocal, etiquetasDoPainel, etiquetasUnicas,
   type CartaoChamado, type OpcoesAtendimento, type Painel, type TipoEspera,
 } from '@gestor/shared';
 import { api } from '../../api/index.js';
@@ -26,7 +26,7 @@ import { ThN, TdN, contarDe } from '../../lib/contagem.js';
 import { Th, type Dir, type Ordenacao } from '../../lib/ordenacao.js';
 import { useLembrarFiltros } from '../../lib/voltar.js';
 import {
-  Avatar, CabecalhoAtendimento, ChipEspera, ChipPrioridade, ChipResultado, ChipSemAtualizacao, CodigoChamado, LinkDoChamado, SeloPrazo, dataHoraCurta, haQuanto, painelDe, telefoneLegivel,
+  Avatar, CabecalhoAtendimento, ChipEspera, ChipPrioridade, ChipResultado, ChipSemAtualizacao, CodigoChamado, LinkDoChamado, MensalidadeNaTela, SeloPrazo, dataHoraCurta, haQuanto, painelDe, telefoneLegivel,
   useAbrirChamado, useLerAFichaAntes, useOpcoes,
 } from './comum.js';
 import { cliqueAbreAFicha } from './quadro/cartao.js';
@@ -384,7 +384,7 @@ function Tabela({ itens, total, opcoes, ordem, mostrarPainel, vendas = false, pa
                     {mostrarPainel && painel && <div className="text-[12px] text-muted inline-flex items-center gap-1.5"><PontoDoPainel cor={painel.cor} /> {painel.nome}</div>}
                   </td>
                   {vendas ? (
-                    <td className="whitespace-nowrap tnum font-semibold text-right">{c.valor === null ? <span className="text-muted font-normal">—</span> : reaisInteiros(c.valor)}</td>
+                    <td className="whitespace-nowrap tnum font-semibold text-right">{/* a mensalidade que conta (2.4.12: com o desconto sem prazo, em amarelo, com a cheia riscada) */}{c.valor === null ? <span className="text-muted font-normal">—</span> : <MensalidadeNaTela valor={c.valor} condicoes={c.condicoes} porMes={false} />}</td>
                   ) : (
                     <>
                       <td className="whitespace-nowrap">{c.prioridade ? <ChipPrioridade p={c.prioridade} /> : <span className="text-muted">—</span>}</td>

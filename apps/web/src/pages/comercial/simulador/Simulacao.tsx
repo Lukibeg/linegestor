@@ -170,13 +170,13 @@ function daFicha(f: FichaChamado, ajustes: AjustesDoSimulador, produtos: Produto
   const codigos = f.produtos.map((p) => produtos.find((x) => x.id === p.id)?.codigo).filter((x): x is string => !!x);
   const modelos = ajustes.modelos.filter((m) => m.produto && codigos.includes(m.produto));
   const base = { ...cenarioNovo(ajustes, { id: idLocal(), nome: 'Cenário A', modelos, produtos: codigos }), mensalidade: f.valor ?? 0, ativacao: f.ativacao ?? 0 };
-  // a negociação com o valor por produto: o preço de cada produto vem dela (o valor único, no primeiro)
-  const porProduto = Object.keys(f.valoresDosProdutos ?? {}).length > 0 || Object.keys(f.ativacoesDosProdutos ?? {}).length > 0;
+  // a negociação com a mensalidade por produto: a de cada produto vem dela; a ativação é uma só, nas duas (2.4.12)
+  const porProduto = Object.keys(f.valoresDosProdutos ?? {}).length > 0;
   const idDe = (cod: string) => produtos.find((p) => p.codigo === cod)?.id ?? '';
   const doProduto = (v: Record<string, number> | null | undefined, unico: number | null, cod: string, i: number) =>
     (Object.keys(v ?? {}).length ? v?.[idDe(cod)] ?? 0 : i === 0 ? unico ?? 0 : 0);
   const a = base.produtos.length >= 2 && porProduto
-    ? normalizarPorProduto({ ...base, porProduto: base.produtos.map((cod, i) => ({ produto: cod, mensalidade: doProduto(f.valoresDosProdutos, f.valor, cod, i), ativacao: doProduto(f.ativacoesDosProdutos, f.ativacao, cod, i) })) })
+    ? normalizarPorProduto({ ...base, porProduto: base.produtos.map((cod, i) => ({ produto: cod, mensalidade: doProduto(f.valoresDosProdutos, f.valor, cod, i) })) })
     : base;
   const empresa = f.cliente?.nome ?? f.empresa ?? null;
   return {
@@ -441,17 +441,17 @@ function Editor({ chave, id, inicial, simulacao, ajustes, produtos, podeEditar, 
             {c.porProduto && <PrecoPorProduto c={c} k={k} produtos={produtos} mudar={mudarCenario} podeEditar={podeEditar} />}
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
               {!c.porProduto && (
-                <>
-                  <label className="min-w-0">
-                    <span className="label">Mensalidade</span>
-                    <CampoDeReais valor={c.mensalidade} onChange={(v) => mudarCenario({ mensalidade: v ?? 0 })} disabled={!podeEditar} id="simulador-mensalidade" />
-                  </label>
-                  <label className="min-w-0">
-                    <span className="label">Ativação</span>
-                    <CampoDeReais valor={c.ativacao} onChange={(v) => mudarCenario({ ativacao: v ?? 0 })} disabled={!podeEditar} id="simulador-ativacao" />
-                  </label>
-                </>
+                <label className="min-w-0">
+                  <span className="label">Mensalidade</span>
+                  <CampoDeReais valor={c.mensalidade} onChange={(v) => mudarCenario({ mensalidade: v ?? 0 })} disabled={!podeEditar} id="simulador-mensalidade" />
+                </label>
               )}
+              {/* a ativação é uma só, também no preço por produto (2.4.12: "sim quero apenas uma ativação no simulador") */}
+              <label className="min-w-0">
+                <span className="label">Ativação</span>
+                <CampoDeReais valor={c.ativacao} onChange={(v) => mudarCenario({ ativacao: v ?? 0 })} disabled={!podeEditar} id="simulador-ativacao" />
+                {c.porProduto && <span className="text-[11.5px] text-muted" id="simulador-ativacao-unica">uma só, para todos os produtos</span>}
+              </label>
               {k.condicoes?.ativacao ? (
                 // a ativação combinada nas Condições especiais (2.4.4) manda: as vezes e o mês da 1ª parcela vêm de lá
                 <div className="min-w-0" id="simulador-parcelas-das-condicoes">
@@ -720,45 +720,37 @@ function ProdutosDoCenario({ c, produtos, ajustes, mudar, podeEditar }: {
 }
 
 /**
- * O preço de cada produto (a proposta de cada um, numa negociação só): a mensalidade e a ativação de cada
- * produto, e o total, que é o do cenário. O aparelho vendido ou alugado entra no produto da linha dele.
+ * A mensalidade de cada produto (a proposta de cada um, numa negociação só) e o total, que é a do cenário. O aparelho
+ * alugado entra no produto da linha dele. A ativação é uma só, a do cenário, no campo de sempre embaixo (2.4.12).
  */
 function PrecoPorProduto({ c, k, produtos, mudar, podeEditar }: {
   c: CenarioDaSimulacao; k: ContasDoCenario; produtos: ProdutoDoSimulador[]; mudar: (m: Partial<CenarioDaSimulacao>) => void; podeEditar: boolean;
 }) {
   const nome = (codigo: string) => produtos.find((p) => p.codigo === codigo)?.nome ?? codigo;
   const pagamento = pagamentoPorProduto(c, k) ?? [];
-  const mudarPreco = (produto: string, m: { mensalidade?: number; ativacao?: number }) => {
-    const n = normalizarPorProduto({ ...c, porProduto: (c.porProduto ?? []).map((x) => (x.produto === produto ? { ...x, ...m } : x)) });
-    mudar({ porProduto: n.porProduto, mensalidade: n.mensalidade, ativacao: n.ativacao });
+  const mudarPreco = (produto: string, mensalidade: number) => {
+    const n = normalizarPorProduto({ ...c, porProduto: (c.porProduto ?? []).map((x) => (x.produto === produto ? { ...x, mensalidade } : x)) });
+    mudar({ porProduto: n.porProduto, mensalidade: n.mensalidade });
   };
   return (
-    <div className="mb-3 rounded-lg border border-line p-3" id="simulador-por-produto">
-      {/* no celular, o nome do produto fica numa linha e os dois campos embaixo */}
-      <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,132px)_minmax(0,132px)] gap-x-2 gap-y-1.5 items-center">
-        <span className="hidden sm:block text-[11.5px] font-semibold text-muted">Produto</span>
+    <div className="mb-3 rounded-lg border border-line p-3 max-w-[460px]" id="simulador-por-produto">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,150px)] gap-x-2 gap-y-1.5 items-center">
+        <span className="text-[11.5px] font-semibold text-muted">Produto</span>
         <span className="text-[11.5px] font-semibold text-muted">Mensalidade</span>
-        <span className="text-[11.5px] font-semibold text-muted">Ativação</span>
         {(c.porProduto ?? []).map((x) => {
           const pg = pagamento.find((y) => y.produto === x.produto);
           return (
             <div key={x.produto} className="contents" data-produto-preco={x.produto}>
-              <span className="min-w-0 col-span-2 sm:col-span-1 pt-1 sm:pt-0 text-[13px] font-semibold text-ink-2">
+              <span className="min-w-0 text-[13px] font-semibold text-ink-2">
                 <span className="block truncate">{nome(x.produto)}</span>
-                {pg && (pg.aluguel > 0 || pg.venda > 0) && (
-                  <span className="block text-[11.5px] font-normal text-muted">
-                    + {[pg.aluguel > 0 ? `${reaisLimpo(pg.aluguel)}/mês de aluguel` : '', pg.venda > 0 ? `${reaisLimpo(pg.venda)} de aparelhos vendidos` : ''].filter(Boolean).join(' e ')}
-                  </span>
-                )}
+                {pg && pg.aluguel > 0 && <span className="block text-[11.5px] font-normal text-muted">+ {reaisLimpo(pg.aluguel)}/mês de aluguel</span>}
               </span>
-              <CampoDeReais valor={x.mensalidade} onChange={(v) => mudarPreco(x.produto, { mensalidade: v ?? 0 })} disabled={!podeEditar} aria-label={`A mensalidade do ${nome(x.produto)}`} data-campo="mensalidade-do-produto" />
-              <CampoDeReais valor={x.ativacao} onChange={(v) => mudarPreco(x.produto, { ativacao: v ?? 0 })} disabled={!podeEditar} aria-label={`A ativação do ${nome(x.produto)}`} data-campo="ativacao-do-produto" />
+              <CampoDeReais valor={x.mensalidade} onChange={(v) => mudarPreco(x.produto, v ?? 0)} disabled={!podeEditar} aria-label={`A mensalidade do ${nome(x.produto)}`} data-campo="mensalidade-do-produto" />
             </div>
           );
         })}
-        <span className="col-span-2 sm:col-span-1 text-[13px] font-semibold pt-1.5 border-t border-line">Total</span>
-        <span className="text-[13.5px] font-semibold tabular-nums text-right pt-1.5 sm:border-t border-line pr-3" id="simulador-mensalidade-total">{reaisLimpo(c.mensalidade)}</span>
-        <span className="text-[13.5px] font-semibold tabular-nums text-right pt-1.5 sm:border-t border-line pr-3" id="simulador-ativacao-total">{reaisLimpo(c.ativacao)}</span>
+        <span className="text-[13px] font-semibold pt-1.5 border-t border-line">Total</span>
+        <span className="text-[13.5px] font-semibold tabular-nums text-right pt-1.5 border-t border-line pr-3" id="simulador-mensalidade-total">{reaisLimpo(c.mensalidade)}</span>
       </div>
     </div>
   );

@@ -23,7 +23,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArrowDown, ArrowLeft, ArrowRightLeft, ArrowUp, CircleCheck, Clock, Filter, Inbox, Moon, ThumbsDown, Trophy } from 'lucide-react';
 import {
-  DICA_TIPO_ETAPA, NOME_ESPERA, NOME_PRIORIDADE, PRIORIDADES, compararNoQuadro, movimentoDeNivel, ordemAMao, reaisInteiros, rotuloDoNivel,
+  DICA_TIPO_ETAPA, NOME_ESPERA, NOME_PRIORIDADE, PRIORIDADES, compararNoQuadro, mensalidadeQueConta, movimentoDeNivel, ordemAMao, reaisInteiros, rotuloDoNivel,
   type CartaoChamado, type ColunaQuadro, type EtapaPainel, type FichaChamado, type OpcoesAtendimento, type Painel, type QuadroAtendimento, type TipoEspera,
 } from '@gestor/shared';
 import { api } from '../../api/index.js';
@@ -87,7 +87,8 @@ function ErroComTentar({ erro, tentar }: { erro: unknown; tentar: () => void }) 
 function comCartaoNovo(q: QuadroAtendimento, f: FichaChamado, painel: Painel): QuadroAtendimento {
   const fica = f.painelId === q.painelId;
   // o valor da coluna acompanha o cartão que entra e o que sai (a releitura acerta o resto)
-  const valorDe = (c: CartaoChamado | undefined) => c?.valor ?? 0;
+  // a mensalidade que conta (2.4.12: menos o desconto sem prazo), a mesma da soma do servidor
+  const valorDe = (c: CartaoChamado | undefined) => mensalidadeQueConta(c?.valor, c?.condicoes) ?? 0;
   return {
     ...q,
     colunas: q.colunas.map((col): ColunaQuadro => {
@@ -123,7 +124,7 @@ function mesmoCartao(x: CartaoChamado, f: FichaChamado): boolean {
  * (contado sem ele). Se o servidor não aceitar, o quadro relê e ele volta.
  */
 function comCartaoNoLugar(q: QuadroAtendimento, c: CartaoChamado, etapaId: string, indice: number): QuadroAtendimento {
-  const valorDe = (x: CartaoChamado | undefined) => x?.valor ?? 0;
+  const valorDe = (x: CartaoChamado | undefined) => mensalidadeQueConta(x?.valor, x?.condicoes) ?? 0;
   return {
     ...q,
     colunas: q.colunas.map((col): ColunaQuadro => {
@@ -461,7 +462,7 @@ function Coluna({ col, painel, filtros, arrastando, sobre, linha, arrastado, onP
           lucro (2.4.11): a soma da sobra por mês da simulação principal de cada negociação */}
       {vendas && (
         <div className="px-1 -mt-1 text-[12.5px] tnum font-semibold text-ink-2 flex flex-wrap items-baseline gap-x-1.5">
-          <span data-valor-da-coluna title={`A soma das mensalidades das ${total} ${nome(total)} desta etapa (a ativação não soma)`}>
+          <span data-valor-da-coluna title={`A soma das mensalidades das ${total} ${nome(total)} desta etapa (a ativação não soma; com o desconto sem prazo, a mensalidade com o desconto)`}>
             {reaisInteiros(col.valor)}<span className="font-normal text-muted">/mês</span>
           </span>
           {col.lucro && total > 0 && <LucroDaColuna lucro={col.lucro} total={total} />}

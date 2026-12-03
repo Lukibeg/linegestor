@@ -1295,10 +1295,14 @@ export const ValorEmCentavosSchema = z.number().int('O valor vai em centavos').m
  * O valor que conta (o quadro, o relatório, a meta) é a **mensalidade** (`valor`); a **ativação** (paga uma
  * vez) fica registrada na negociação, no Ganho e na planilha, e não soma em lugar nenhum.
  *
- * As duas podem ser **por produto** (o pedido do mesmo dia: "dividir o valor por produtos e no final tenha
+ * A mensalidade pode ser **por produto** (o pedido do mesmo dia: "dividir o valor por produtos e no final tenha
  * o total"): a de cada produto da negociação, em centavos, pelo id do produto. Com pelo menos um produto
  * com valor, a da negociação é o **total** (a soma); sem nenhum, vale a única. O produto que sai da
- * negociação leva os valores dele junto. Sem quantidade.
+ * negociação leva a mensalidade dele junto. Sem quantidade.
+ *
+ * A **ativação é uma só**, para a negociação inteira, também no "Por produto" (2.4.12, decisão 0067; o Luan: "aqui a
+ * ativação eu n divido entre produtos, é uma ativação para todos os produtos"). Até o 2.4.11 ela também era por produto;
+ * a de antes ficou guardada sem uso (`tickets.product_setup`), e a da negociação já era a soma.
  */
 export type ValoresDosProdutos = Record<string, number>;
 export const ValoresDosProdutosSchema = z.record(z.string().trim().min(1).max(60), ValorEmCentavosSchema)
@@ -1306,10 +1310,19 @@ export const ValoresDosProdutosSchema = z.record(z.string().trim().min(1).max(60
 export const NOME_MENSALIDADE = 'Mensalidade';
 export const NOME_ATIVACAO = 'Ativação';
 export const NOME_VALOR_POR_PRODUTO = 'Mensalidade por produto';
-export const NOME_ATIVACAO_POR_PRODUTO = 'Ativação por produto';
 export const VALOR_E_A_SOMA = 'A mensalidade desta negociação é o total dos produtos: mude a de cada produto (ou volte para Um valor só).';
-export const ATIVACAO_E_A_SOMA = 'A ativação desta negociação é o total dos produtos: mude a de cada produto (ou volte para Um valor só).';
 export const VALOR_SO_DOS_PRODUTOS = 'O valor por produto é só dos produtos da negociação.';
+
+/**
+ * A ativação do pedido de abrir a negociação (2.4.12: uma só). A tela de antes do 2.4.12 (aberta antes de atualizar a página)
+ * ainda pode mandar a ativação de cada produto (`ativacoesDosProdutos`): sem a única no pedido, vale a soma delas — é o que a
+ * negociação guardava. `undefined`: o pedido não diz a ativação. (No Alterar, só vale a única: ver o `ChamadoAlterarSchema`.)
+ */
+export function ativacaoDoPedido(d: { ativacao?: number | null; ativacoesDosProdutos?: ValoresDosProdutos | null }): number | null | undefined {
+  if (d.ativacao !== undefined && d.ativacao !== null) return d.ativacao;
+  const soma = somaDosProdutos(d.ativacoesDosProdutos);
+  return soma !== null ? soma : d.ativacao;
+}
 
 /** O total do valor por produto (nulo: a negociação não está dividida por produto). */
 export function somaDosProdutos(v: ValoresDosProdutos | null | undefined): number | null {
@@ -1325,17 +1338,15 @@ export function linhasDoValorPorProduto<P extends { id: string }>(produtos: P[],
 export type ValorDaNegociacao = { produtos: string[]; valores: ValoresDosProdutos; valor: number | null };
 
 /**
- * O que fica gravado depois de criar ou mudar a negociação: os produtos, o valor por produto e o valor.
- * `pedido.valores` troca o valor por produto inteiro (vazio ou nulo: volta para o valor único); sem ele,
- * o valor por produto fica como estava, menos o dos produtos que saíram. Com valor por produto, o valor
+ * O que fica gravado depois de criar ou mudar a negociação: os produtos, a mensalidade por produto e a mensalidade.
+ * `pedido.valores` troca a mensalidade por produto inteira (vazio ou nulo: volta para o valor único); sem ele,
+ * a por produto fica como estava, menos a dos produtos que saíram. Com a mensalidade por produto, a mensalidade
  * é a soma (um valor diferente no pedido é recusado); a divisão que acabou porque os produtos saíram leva
- * o valor junto. O servidor e a prévia usam esta mesma conta.
+ * o valor junto. O servidor e a prévia usam esta mesma conta. (Até o 2.4.11, a ativação também passava por aqui.)
  */
 export function valorPorProduto(
   atual: ValorDaNegociacao,
   pedido: { produtos?: string[]; valores?: ValoresDosProdutos | null; valor?: number | null },
-  /** a mensagem quando o pedido traz um total diferente da soma (a mensalidade ou a ativação) */
-  erroDaSoma: string = VALOR_E_A_SOMA,
 ): ({ ok: true } & ValorDaNegociacao) | { ok: false; erro: string } {
   const produtos = pedido.produtos ?? atual.produtos;
   if (pedido.valores && Object.keys(pedido.valores).some((id) => !produtos.includes(id))) return { ok: false, erro: VALOR_SO_DOS_PRODUTOS };
@@ -1345,7 +1356,7 @@ export function valorPorProduto(
   const soma = somaDosProdutos(valores);
   if (soma !== null) {
     if (soma > MAX_VALOR_EM_CENTAVOS) return { ok: false, erro: 'Valor alto demais' };
-    if (pedido.valor !== undefined && pedido.valor !== soma) return { ok: false, erro: erroDaSoma };
+    if (pedido.valor !== undefined && pedido.valor !== soma) return { ok: false, erro: VALOR_E_A_SOMA };
     return { ok: true, produtos, valores, valor: soma };
   }
   const dividida = somaDosProdutos(atual.valores) !== null;
@@ -1651,23 +1662,30 @@ const ValorEntradaSchema = z.union([z.string().max(MAX_LETRAS_DO_CAMPO.texto_lon
 const ValoresEntradaSchema = z.record(z.string().trim().min(1).max(60), ValorEntradaSchema.nullable())
   .refine((r) => Object.keys(r).length <= 60, 'Campos demais no pedido');
 
-/** Os textos do chamado que recebem imagem (2.4.11): o relato do cliente e a descrição. */
+/**
+ * Os textos do chamado que recebem anexo: o relato do cliente e a descrição — as imagens desde o 2.4.11 e, desde o 2.4.12, também
+ * os arquivos (o Luan: "Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"). Os nomes continuam os do 2.4.11
+ * (`TEXTOS_COM_IMAGEM`, `imagensDosTextos`): mudar a palavra mexeria na tela, no servidor e nos testes sem mudar o que fazem.
+ */
 export const TEXTOS_COM_IMAGEM = ['relato', 'descricao'] as const;
 export type TextoComImagem = (typeof TEXTOS_COM_IMAGEM)[number];
 export const NOME_TEXTO_COM_IMAGEM: Record<TextoComImagem, string> = { relato: 'Relato do cliente', descricao: 'Descrição' };
-/** Até quantas imagens cabem em cada texto, e de quantas em quantas sobem (o Abrir chamado manda as dos dois juntas). */
+/** Até quantos anexos (as imagens e os arquivos) cabem em cada texto, e de quantos em quantos sobem (o Abrir chamado manda os dos dois juntos). */
 export const MAX_IMAGENS_DO_TEXTO = 20;
 export const MAX_IMAGENS_DE_UMA_VEZ = 10;
-/** Uma imagem que chega para um texto (o nome e o conteúdo em data URL ou base64; até 10 MB, conferida no servidor). */
+/** O tamanho de cada anexo do texto (2.4.12): até 30 MB, como o dos campos do card (a imagem do 2.4.11 ia até 10 MB). */
+export const MAX_MB_ANEXO_DO_TEXTO = 30;
+export const MAX_BYTES_ANEXO_DO_TEXTO = MAX_MB_ANEXO_DO_TEXTO * 1024 * 1024;
+/** Um anexo que chega para um texto (o nome e o conteúdo em data URL; até 30 MB — o base64 tem uns 42 milhões de letras —, conferido no servidor). */
 export const ImagemDoTextoSchema = z.object({
   campo: z.enum(TEXTOS_COM_IMAGEM),
   fileName: z.string().trim().min(1).max(200),
-  conteudo: z.string().min(1).max(15_000_000),
+  conteudo: z.string().min(1).max(42_000_000),
 });
 export type ImagemDoTextoEntrada = z.input<typeof ImagemDoTextoSchema>;
-/** Anexar imagens num texto do chamado, na ficha (o campo vem no endereço). */
+/** Anexar imagens ou arquivos num texto do chamado, na ficha (o campo vem no endereço; a tela manda um de cada vez). */
 export const ImagensDoTextoSchema = z.object({
-  imagens: z.array(ImagemDoTextoSchema.omit({ campo: true })).min(1, 'Escolha a imagem.').max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} imagens de uma vez.`),
+  imagens: z.array(ImagemDoTextoSchema.omit({ campo: true })).min(1, 'Escolha o arquivo.').max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} arquivos de uma vez.`),
 });
 
 /**
@@ -1727,14 +1745,15 @@ export const ChamadoCriarSchema = z.object({
   valor: ValorEmCentavosSchema.nullish().transform((v) => v ?? null),
   /** a negociação: a mensalidade de cada produto (com ela, o valor é o total) */
   valoresDosProdutos: ValoresDosProdutosSchema.optional(),
-  /** a negociação: a ativação (paga uma vez; à parte da mensalidade), única ou por produto */
+  /** a negociação: a ativação (paga uma vez; à parte da mensalidade) — uma só, também no por produto (2.4.12) */
   ativacao: ValorEmCentavosSchema.nullish().transform((v) => v ?? null),
-  ativacoesDosProdutos: ValoresDosProdutosSchema.optional(),
+  /** só a tela de antes do 2.4.12 (aberta antes de atualizar) manda: vira a soma (`ativacaoDoPedido`) */
+  ativacoesDosProdutos: ValoresDosProdutosSchema.refine((r) => (somaDosProdutos(r) ?? 0) <= MAX_VALOR_EM_CENTAVOS, 'Valor alto demais').optional(),
   empresa: TextoOpcional(120),
   /** o prazo escrito à mão (2.4.11, no painel com o prazo manual): o dia e a hora; nulo, sem prazo */
   prazo: PrazoEscritoSchema.nullish().transform((v) => v ?? null),
-  /** as imagens do relato e da descrição (2.4.11), coladas ou anexadas no Abrir chamado: gravadas junto com o chamado */
-  imagens: z.array(ImagemDoTextoSchema).max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} imagens ao abrir o chamado.`).default([]),
+  /** os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12), colados ou anexados no Abrir chamado: gravados junto com o chamado */
+  imagens: z.array(ImagemDoTextoSchema).max(MAX_IMAGENS_DE_UMA_VEZ, `Até ${MAX_IMAGENS_DE_UMA_VEZ} anexos ao abrir o chamado.`).default([]),
 });
 export type ChamadoCriar = z.infer<typeof ChamadoCriarSchema>;
 
@@ -1778,11 +1797,14 @@ export const ChamadoAlterarSchema = z.object({
   responsavelId: z.string().nullish().transform((v) => v || null).optional(),
   /** só os campos do painel que vierem (nulo ou vazio tira o valor) */
   campos: ValoresEntradaSchema.optional(),
-  /** a negociação (painel de Vendas); o valor por produto vem inteiro (vazio ou nulo: volta para o valor único) */
+  /** a negociação (painel de Vendas); a mensalidade por produto vem inteira (vazio ou nulo: volta para o valor único) */
   valor: ValorEmCentavosSchema.nullable().optional(),
   valoresDosProdutos: ValoresDosProdutosSchema.nullable().optional(),
+  /**
+   * a ativação: uma só, também no por produto (2.4.12). A de cada produto que a tela de antes do 2.4.12 ainda mande fica de fora:
+   * ela mandaria só a do produto mexido, e a soma apagaria a ativação de verdade
+   */
   ativacao: ValorEmCentavosSchema.nullable().optional(),
-  ativacoesDosProdutos: ValoresDosProdutosSchema.nullable().optional(),
   /** as condições especiais da negociação (2.4; 2.4.1: o desconto na mensalidade, com prazo ou sem, e na ativação, a ativação em vezes ou mais tarde); nulo tira */
   condicoes: CondicoesDaNegociacaoSchema.nullable().optional(),
   empresa: TextoOpcional(120).optional(),
@@ -2305,9 +2327,15 @@ export type CartaoChamado = {
   valor: number | null;
   /** a negociação: a mensalidade de cada produto, pelo id (vazio: o valor é um só; com ela, o valor é o total) */
   valoresDosProdutos: ValoresDosProdutos;
-  /** a negociação: a ativação (paga uma vez: não soma no quadro nem na meta; o relatório tem as contas dela) */
+  /**
+   * a negociação: a ativação (paga uma vez: não soma no quadro nem na meta; o relatório tem as contas dela) — uma só, para a
+   * negociação inteira, também com a mensalidade por produto (2.4.12)
+   */
   ativacao: number | null;
-  /** a ativação de cada produto, pelo id */
+  /**
+   * SEMPRE VAZIO desde o 2.4.12 (a ativação é uma só). Fica só para a tela de antes do 2.4.12, ainda aberta em algum navegador
+   * depois de atualizar o sistema: sem ele, ela quebrava ao abrir a negociação. Pode sair num patch depois deste.
+   */
   ativacoesDosProdutos: ValoresDosProdutos;
   /** a negociação: o que foi combinado além do valor (as Condições especiais: o desconto na mensalidade e na ativação, a ativação em vezes ou mais tarde) */
   condicoes: CondicoesDaNegociacao | null;
@@ -2360,7 +2388,10 @@ export function textoSemAtualizacao(horas: number): string {
 //  AS IMAGENS DO RELATO E DA DESCRIÇÃO (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e descrição")
 // =====================================================================
 
-/** Uma imagem de um texto, na ficha: abre grande na tela; sai quem anexou ou quem cuida dos chamados (os schemas ficam junto do Abrir chamado). */
+/**
+ * Um anexo de um texto, na ficha (a imagem, 2.4.11, abre grande na tela; o arquivo, 2.4.12, aparece com o nome e baixa — o PDF abre
+ * no leitor); sai quem anexou ou quem cuida dos chamados (os schemas ficam junto do Abrir chamado).
+ */
 export type ImagemDoTexto = AnexoChamado & { campo: TextoComImagem; por: PessoaCurta | null; em: string; podeTirar: boolean };
 /** Uma parte da ficha e quanto já foi feito: os campos preenchidos e as caixinhas marcadas (os módulos não contam). */
 export type ProgressoDaParte = { parte: string; feitos: number; total: number };
@@ -2464,7 +2495,7 @@ export type FichaChamado = CartaoChamado & {
   marcas: MarcasDosCampos;
   /** os anexos dos campos e das caixinhas (2.3), na ordem em que chegaram */
   anexosDosCampos: AnexoDoCampo[];
-  /** as imagens do relato e da descrição (2.4.11), na ordem em que chegaram */
+  /** os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12), na ordem em que chegaram */
   imagensDosTextos: ImagemDoTexto[];
   /**
    * De onde o card veio (2.3): no card da implantação, a negociação; no card de faturamento (2.4.11), o card da implantação
@@ -3385,12 +3416,10 @@ export function csvDosChamados(
     valorNaPlanilha(c.valor), valorNaPlanilha(c.ativacao), c.resultado ? NOME_RESULTADO_DA_VENDA[c.resultado] : '', c.motivoPerda,
   ];
   const cabVenda = ['Mensalidade (R$)', 'Ativação (R$)', 'Resultado', 'Motivo da perda'];
-  // na negociação por produto, a coluna dos produtos leva a mensalidade e a ativação de cada um
+  // na negociação por produto, a coluna dos produtos leva a mensalidade de cada um (a ativação é uma só, 2.4.12: a coluna Ativação)
   const produtosDaVenda = (c: CartaoChamado) => c.produtos.map((p) => {
     const m = c.valoresDosProdutos?.[p.id];
-    const a = c.ativacoesDosProdutos?.[p.id];
-    const partes = [m !== undefined ? `${reais(m)}/mês` : '', a !== undefined ? `ativação ${reais(a)}` : ''].filter(Boolean);
-    return partes.length ? `${p.nome} (${partes.join(', ')})` : p.nome;
+    return m !== undefined ? `${p.nome} (${reais(m)}/mês)` : p.nome;
   }).join(', ');
   const cabExtras = extras.map((c) => (noArquivo.size > 1 ? `${c.nome} (${nomes.painel(c.painelId)})` : c.nome));
   const valoresExtras = (c: CartaoChamado) => extras.map((x) => (x.painelId === c.painelId ? textoDoValor(x, c.campos?.[x.id]) : ''));

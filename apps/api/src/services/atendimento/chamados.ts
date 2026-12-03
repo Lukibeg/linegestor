@@ -30,8 +30,8 @@ import {
   instanteLocal, NOME_ESPERA, NOME_GRAVIDADE, NOME_LIGACAO, numeroWhatsApp, paraBusca, prioridadeSugeridaDoPainel, reais, situacaoDaEtapa, textoDoValor,
   trocaEntreTiposDePainel, TROCA_ENTRA_NO_FUNIL, NEGOCIACAO_SEM_PAI, NEGOCIACAO_SEM_PROBLEMA, negociacaoNaoEPai, negociacaoNaoEIncidente,
   NEGOCIACAO_SEM_LIGACAO, negociacaoNaoSeLiga,
-  resumoDoQueAplicou, valorPorProduto, mesmoValorPorProduto, textoDoValorPorProduto, NOME_VALOR_POR_PRODUTO, NOME_ATIVACAO_POR_PRODUTO, NOME_MENSALIDADE, NOME_ATIVACAO,
-  VALOR_E_A_SOMA, ATIVACAO_E_A_SOMA, tituloQueFica, mensagemDoTitulo, acharCampo, compararNoQuadroDeGestao, compararNoQuadroDeVendas, ordemAMao, ordemDepoisDeArrastar, painelComOrdemAMao,
+  resumoDoQueAplicou, valorPorProduto, mesmoValorPorProduto, textoDoValorPorProduto, NOME_VALOR_POR_PRODUTO, NOME_MENSALIDADE, NOME_ATIVACAO, ativacaoDoPedido,
+  tituloQueFica, mensagemDoTitulo, acharCampo, compararNoQuadroDeGestao, compararNoQuadroDeVendas, ordemAMao, ordemDepoisDeArrastar, painelComOrdemAMao,
   CAMPO_DAS_ETIQUETAS, chaveDaEtiqueta, etiquetasAoPedirANia, horaLocal, NIA_PEDIR_DE_NOVO_MINUTOS, resumoDaNia, temAEtiqueta,
   NOME_CONVERSA, NOME_OUTRAS_CONVERSAS, NOME_OUTROS_CONTATOS, outrosContatosLimpos, sessaoDaConversa, textoDoOutroContato,
   type Alcance, type CampoDoSistema, type ChamadoAlterar, type ChamadoCriar, type DadosObrigatorios, type Espera, type EtapaPainel, type Gravidade,
@@ -39,7 +39,7 @@ import {
   type ValoresDosCampos, type MarcasDosCampos, ehCaixinhas, marcasDepois, nomeCompletoDoCampo, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO,
   type CampoPersonalizado, condicoesGuardadas, mesmasCondicoes, semCondicoes, textoDasCondicoes, NOME_CONDICOES,
   listaDepois, itensDoChecklist, type AcaoNaLista, type ListasDosCampos, type PedidoDoFaturamento,
-  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, type TextoComImagem,
+  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, MAX_BYTES_ANEXO_DO_TEXTO, type TextoComImagem,
 } from '@gestor/shared';
 import type { Tx } from './ajustes.js';
 import { BadRequest, Conflict, Forbidden, NotFound } from '../../plugins/errors.js';
@@ -332,19 +332,14 @@ export async function criarChamado(
   const prioridade = vendas || !usa('prioridade') ? null : d.prioridade ?? sugerida;
   const produtos = usa('produtos') ? unicos(d.produtos ?? []) : [];
   const operadoras = usa('operadoras') ? unicos(d.operadoras ?? []) : [];
-  // o valor (a mensalidade) e a ativação: cada um único, ou o total por produto (a soma de cada produto)
+  // o valor (a mensalidade): único, ou o total por produto (a soma de cada produto); a ativação, uma só (2.4.12)
   const conta = vendas
     ? valorPorProduto({ produtos, valores: {}, valor: null }, { valores: usa('produtos') ? d.valoresDosProdutos ?? {} : {}, ...(d.valor !== null ? { valor: d.valor } : {}) })
     : null;
   if (conta && !conta.ok) throw new BadRequest(conta.erro);
-  const contaAtivacao = vendas
-    ? valorPorProduto({ produtos, valores: {}, valor: null }, { valores: usa('produtos') ? d.ativacoesDosProdutos ?? {} : {}, ...(d.ativacao !== null ? { valor: d.ativacao } : {}) }, ATIVACAO_E_A_SOMA)
-    : null;
-  if (contaAtivacao && !contaAtivacao.ok) throw new BadRequest(contaAtivacao.erro);
   const valor = conta?.ok ? conta.valor : null;
   const valoresDosProdutos = conta?.ok ? conta.valores : {};
-  const ativacao = contaAtivacao?.ok ? contaAtivacao.valor : null;
-  const ativacoesDosProdutos = contaAtivacao?.ok ? contaAtivacao.valores : {};
+  const ativacao = vendas ? ativacaoDoPedido(d) ?? null : null;
   const empresa = vendas && !clienteId ? d.empresa ?? null : null;
   // o título: o chamado pede pelo menos 3 letras; a negociação sem título fica com o nome da empresa (2.0.3)
   const titulo = tituloQueFica(d.titulo ?? '', { vendas, empresa: vendas ? (clienteId ? ctx.clientes.get(clienteId) ?? null : empresa) : null });
@@ -392,8 +387,8 @@ export async function criarChamado(
   const motivoPrioridade = prioridade && sugerida && prioridade !== sugerida ? d.motivoPrioridade ?? null : null;
   // o prazo escrito à mão (2.4.11): só no painel que escreve o prazo em cada chamado
   const prazoEscrito = prazoEscritoNoChamado(painel.ajustes) && d.prazo ? new Date(d.prazo) : null;
-  // as imagens do relato e da descrição (2.4.11): só imagem; a do relato, só no painel que usa o relato
-  const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...imagemParaGuardar(i) }));
+  // os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12): o do relato, só no painel que usa o relato
+  const imagens = (d.imagens ?? []).filter((i) => i.campo === 'descricao' || usa('relato')).map((i) => ({ campo: i.campo, ...anexoDoTextoParaGuardar(i) }));
 
   // 6 a 10: o número, o chamado e o histórico, juntos
   const criado = await db.transaction(async (tx) => {
@@ -412,7 +407,7 @@ export async function criarChamado(
       sessionId: sessaoId, origin: origem, assigneeId: d.responsavelId ?? null, subjectId: assunto?.id ?? null, type: tipo,
       severity: gravidade, reach: alcance, priority: prioridade, priorityReason: motivoPrioridade,
       productIds: produtos, carrierIds: operadoras, tags: etiquetas, customFields: campos,
-      valueCents: valor, productValues: valoresDosProdutos, setupCents: ativacao, productSetup: ativacoesDosProdutos, prospect: empresa,
+      valueCents: valor, productValues: valoresDosProdutos, setupCents: ativacao, prospect: empresa,
       parentId: pai?.id ?? null, problemId: problema?.id ?? null, checklist, watcherIds: observadores,
       // a pessoa que abre na tela já está falando com o cliente: a abertura é a primeira resposta
       firstResponseAt: ator.tipo === 'pessoa' && naTela ? agora : null,
@@ -420,7 +415,7 @@ export async function criarChamado(
       dueAt: prazoEscrito,
     });
     await registrarEvento(tx, id, 'criado', ator, { origem, etapa: etapa.nome, etapaId: etapa.id, painel: painel.nome, ...(vendas ? { venda: true } : {}) }, quando());
-    // as imagens do relato e da descrição (2.4.11), na ordem em que foram escolhidas
+    // os anexos do relato e da descrição (2.4.11; os arquivos, 2.4.12), na ordem em que foram escolhidos
     if (imagens.length) {
       await tx.insert(ticketAttachments).values(imagens.map((a, i) => ({
         id: newId(), ticketId: id, noteId: null, fieldId: null, optionId: null, textField: a.campo, fileName: a.fileName, mimeType: a.mimeType, sizeBytes: a.sizeBytes,
@@ -669,32 +664,29 @@ export async function alterar(app: FastifyInstance, ator: Ator, ref: string, ped
       campo('produtos', NOME_CAMPO.produto, nomesProdutos(ctx, t.productIds), nomesProdutos(ctx, novos), t.productIds);
     }
   }
-  // o valor da negociação, depois dos produtos: a mensalidade (o que conta) e a ativação (à parte), cada
-  // uma única ou o total por produto (o produto que saiu leva os valores dele junto)
+  // o valor da negociação, depois dos produtos: a mensalidade (o que conta), única ou o total por produto (o produto
+  // que saiu leva a mensalidade dele junto), e a ativação (à parte), uma só para a negociação inteira (2.4.12: o
+  // produto que sai não muda a ativação; a por produto de antes fica guardada sem uso)
   if (painel.tipo === 'vendas') {
     const produtosAgora = set.productIds ?? t.productIds;
     const nomes = (ids: string[]) => ids.map((id) => ({ id, nome: ctx.produtos.get(id)?.nome ?? '?' }));
-    const partes = [
-      { valorAntes: t.valueCents, valoresAntes: t.productValues ?? {}, pedidoValor: d.valor, pedidoValores: d.valoresDosProdutos, erro: VALOR_E_A_SOMA,
-        nome: NOME_MENSALIDADE, nomePorProduto: NOME_VALOR_POR_PRODUTO, chave: 'valor', chavePorProduto: 'valoresDosProdutos', colunas: ['valueCents', 'productValues'] },
-      { valorAntes: t.setupCents, valoresAntes: t.productSetup ?? {}, pedidoValor: d.ativacao, pedidoValores: d.ativacoesDosProdutos, erro: ATIVACAO_E_A_SOMA,
-        nome: NOME_ATIVACAO, nomePorProduto: NOME_ATIVACAO_POR_PRODUTO, chave: 'ativacao', chavePorProduto: 'ativacoesDosProdutos', colunas: ['setupCents', 'productSetup'] },
-    ] as const;
-    for (const x of partes) {
-      const conta = valorPorProduto(
-        { produtos: t.productIds, valores: x.valoresAntes, valor: x.valorAntes },
-        { produtos: produtosAgora, ...(x.pedidoValores !== undefined && usa('produtos') ? { valores: x.pedidoValores } : {}), ...(x.pedidoValor !== undefined ? { valor: x.pedidoValor } : {}) },
-        x.erro,
-      );
-      if (!conta.ok) throw new BadRequest(conta.erro);
-      if (!mesmoValorPorProduto(conta.valores, x.valoresAntes)) {
-        set[x.colunas[1]] = conta.valores;
-        campo(x.chavePorProduto, x.nomePorProduto, textoDoValorPorProduto(nomes(t.productIds), x.valoresAntes), textoDoValorPorProduto(nomes(produtosAgora), conta.valores), x.valoresAntes);
-      }
-      if (conta.valor !== x.valorAntes) {
-        set[x.colunas[0]] = conta.valor;
-        campo(x.chave, x.nome, x.valorAntes === null ? null : reais(x.valorAntes), conta.valor === null ? null : reais(conta.valor), x.valorAntes);
-      }
+    const valoresAntes = t.productValues ?? {};
+    const conta = valorPorProduto(
+      { produtos: t.productIds, valores: valoresAntes, valor: t.valueCents },
+      { produtos: produtosAgora, ...(d.valoresDosProdutos !== undefined && usa('produtos') ? { valores: d.valoresDosProdutos } : {}), ...(d.valor !== undefined ? { valor: d.valor } : {}) },
+    );
+    if (!conta.ok) throw new BadRequest(conta.erro);
+    if (!mesmoValorPorProduto(conta.valores, valoresAntes)) {
+      set.productValues = conta.valores;
+      campo('valoresDosProdutos', NOME_VALOR_POR_PRODUTO, textoDoValorPorProduto(nomes(t.productIds), valoresAntes), textoDoValorPorProduto(nomes(produtosAgora), conta.valores), valoresAntes);
+    }
+    if (conta.valor !== t.valueCents) {
+      set.valueCents = conta.valor;
+      campo('valor', NOME_MENSALIDADE, t.valueCents === null ? null : reais(t.valueCents), conta.valor === null ? null : reais(conta.valor), t.valueCents);
+    }
+    if (d.ativacao !== undefined && d.ativacao !== t.setupCents) {
+      set.setupCents = d.ativacao;
+      campo('ativacao', NOME_ATIVACAO, t.setupCents === null ? null : reais(t.setupCents), d.ativacao === null ? null : reais(d.ativacao), t.setupCents);
     }
     // as condições especiais (2.4; 2.4.1: o desconto na mensalidade e na ativação, a ativação em vezes ou mais tarde): uma linha no histórico
     if (d.condicoes !== undefined) {
@@ -1317,13 +1309,12 @@ export async function trocarPainel(app: FastifyInstance, ator: Ator, ref: string
 const NOME_PRAZO_ESCRITO = 'Prazo';
 
 /**
- * A imagem do relato ou da descrição (2.4.11) como fica guardada: só imagem de verdade (PNG, JPG, WEBP ou GIF, conferida pelos
- * bytes), até 10 MB (a tela reduz o print antes de mandar).
+ * O anexo do relato ou da descrição como fica guardado: a imagem (2.4.11) ou, desde o 2.4.12, qualquer arquivo (o Luan: "Em
+ * descrição tem q ter a opção de eu colocar um arquivo tbm anexado"), de até 30 MB, como o anexo dos campos. A imagem é conferida
+ * pelos bytes e abre na tela; o resto (e a "imagem" que não é imagem) baixa como arquivo.
  */
-function imagemParaGuardar(a: { fileName: string; conteudo: string }) {
-  const g = anexoParaGuardar(a);
-  if (!IMAGENS_NA_TELA.includes(g.mimeType)) throw new BadRequest(`${g.fileName} não é uma imagem: no relato e na descrição vão só imagens (PNG, JPG, WEBP ou GIF).`);
-  return g;
+function anexoDoTextoParaGuardar(a: { fileName: string; conteudo: string }) {
+  return anexoParaGuardar(a, MAX_BYTES_ANEXO_DO_TEXTO);
 }
 
 /** O anexo como fica guardado: o tipo de verdade da imagem (pelos bytes); a imagem que não é imagem baixa como arquivo. */
@@ -1494,13 +1485,14 @@ export async function anexarNoCampo(app: FastifyInstance, ator: Ator, ref: strin
 // =====================================================================
 
 /**
- * Anexar imagens no relato ou na descrição (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e
- * descrição"): só imagens, até 10 de uma vez e até 20 em cada texto. O histórico conta, como o anexo de um campo.
+ * Anexar no relato ou na descrição: as imagens (2.4.11, o Luan: "quero poder colocar uma imagem aqui tbm nos relatos e
+ * descrição") e, desde o 2.4.12, os arquivos ("Em descrição tem q ter a opção de eu colocar um arquivo tbm anexado"); até 10 de
+ * uma vez, de até 30 MB cada, e até 20 em cada texto. O histórico conta, como o anexo de um campo.
  */
 export async function anexarNoTexto(app: FastifyInstance, ator: Ator, ref: string, campo: TextoComImagem, d: { imagens: Array<{ fileName: string; conteudo: string }> }): Promise<Feito> {
   exigirTrabalhar(ator);
-  if (!d.imagens.length) throw new BadRequest('Escolha a imagem.');
-  const guardar = d.imagens.map((a) => imagemParaGuardar(a));
+  if (!d.imagens.length) throw new BadRequest('Escolha o arquivo.');
+  const guardar = d.imagens.map((a) => anexoDoTextoParaGuardar(a));
   const e = await carregar(app, ator, ref);
   const { t, agora } = e;
   if (campo === 'relato' && !campoLigado(e.painel.ajustes, 'relato')) throw new BadRequest(`O painel ${e.painel.nome} não usa o relato do cliente.`);
@@ -1513,7 +1505,7 @@ export async function anexarNoTexto(app: FastifyInstance, ator: Ator, ref: strin
       .where(and(eq(ticketAttachments.ticketId, t.id), eq(ticketAttachments.textField, campo), isNull(ticketAttachments.deletedAt)));
     const n = Number(ja?.n ?? 0);
     if (n + guardar.length > MAX_IMAGENS_DO_TEXTO) {
-      throw new BadRequest(`${nome === 'Descrição' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'imagem', 'imagens')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire uma antes de pôr outra.`);
+      throw new BadRequest(`${nome === 'Descrição' ? 'A descrição' : 'O relato do cliente'} já tem ${plural(n, 'anexo', 'anexos')}: cabem até ${MAX_IMAGENS_DO_TEXTO}. Tire um antes de pôr outro.`);
     }
     await tx.insert(ticketAttachments).values(guardar.map((a, i) => ({
       id: newId(), ticketId: t.id, noteId: null, fieldId: null, optionId: null, textField: campo, ...a, uploadedById: pessoa, createdAt: new Date(agora.getTime() + i),
@@ -1524,7 +1516,7 @@ export async function anexarNoTexto(app: FastifyInstance, ator: Ator, ref: strin
   await camposAosObservadores(app, ator, t, [nome]);
   return {
     ...nada(t),
-    resumo: `Pôs ${guardar.length === 1 ? `a imagem ${guardar[0]!.fileName}` : plural(guardar.length, 'imagem', 'imagens')} em ${nome} (${t.code})`,
+    resumo: `Anexou ${guardar.length === 1 ? guardar[0]!.fileName : plural(guardar.length, 'arquivo', 'arquivos')} em ${nome} (${t.code})`,
     depois: { campo: nome, imagens: guardar.map((a) => a.fileName) },
   };
 }
@@ -1536,7 +1528,7 @@ export async function tirarAnexoDoCampo(app: FastifyInstance, ator: Ator, ref: s
   const { t, agora } = e;
   const [a] = await app.db.select({ id: ticketAttachments.id, fileName: ticketAttachments.fileName, fieldId: ticketAttachments.fieldId, optionId: ticketAttachments.optionId, textField: ticketAttachments.textField, uploadedById: ticketAttachments.uploadedById, createdAt: ticketAttachments.createdAt })
     .from(ticketAttachments)
-    // o anexo de um campo ou (2.4.11) a imagem do relato e da descrição; o da anotação sai com a anotação
+    // o anexo de um campo ou (2.4.11) o do relato e da descrição; o da anotação sai com a anotação
     .where(and(eq(ticketAttachments.id, anexoId), eq(ticketAttachments.ticketId, t.id), or(isNotNull(ticketAttachments.fieldId), isNotNull(ticketAttachments.textField)), isNull(ticketAttachments.deletedAt))).limit(1);
   if (!a) throw new NotFound('Anexo');
   const meu = ator.tipo === 'pessoa' && a.uploadedById === ator.id;
