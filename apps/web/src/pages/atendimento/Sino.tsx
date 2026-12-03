@@ -128,7 +128,7 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
         {naoLidos > 0 && <span className="absolute -top-0.5 -right-0.5 tnum text-[10px] font-semibold rounded-full bg-bad text-white min-w-4 h-4 px-1 flex items-center justify-center">{naoLidos > 99 ? '99+' : naoLidos}</span>}
       </button>
       {aberto && (
-        <div className={`absolute ${LUGAR_DA_LISTA[lado]} z-40 card shadow-lg w-[min(380px,calc(100vw-24px))] max-h-[70vh] flex flex-col`} style={{ boxShadow: '0 10px 30px rgba(0,0,0,.18)' }}>
+        <div className={`absolute ${LUGAR_DA_LISTA[lado]} z-40 card shadow-lg w-[min(460px,calc(100vw-24px))] max-h-[80vh] flex flex-col`} style={{ boxShadow: '0 10px 30px rgba(0,0,0,.18)' }}>
           <div className="flex items-center justify-between px-3 py-2 border-b border-line">
             {/* "Avisos" (até o 2.0.1, "Avisos dos chamados"): desde o 2.0.2 chegam também os lembretes do calendário */}
             <span className="font-display font-semibold text-[14px]">Avisos</span>
