@@ -13,7 +13,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, CheckCheck } from 'lucide-react';
+import { AtSign, Bell, BellRing, CalendarClock, CheckCheck, Inbox, Ticket } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { AvisoNaTela } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import { enderecoDoEvento } from '../calendario/comum.js';
@@ -29,8 +30,30 @@ const LUGAR_DA_LISTA = {
   baixo: 'right-0 top-full mt-1',
 } as const;
 
+/**
+ * As abas do sininho (o pedido do Luan, 03/12): separar os avisos por tipo — os do calendário
+ * (lembrete e evento novo), os dos chamados (movido de etapa, observado, prazo, recebeu...) e as
+ * citações com @. "Todos" continua sendo a lista inteira. Um tipo novo, sem aba, cai em Chamados.
+ */
+type Aba = 'todos' | 'chamados' | 'citacoes' | 'calendario';
+const ABAS: { id: Aba; rotulo: string; Icone: LucideIcon }[] = [
+  { id: 'todos', rotulo: 'Todos', Icone: Inbox },
+  { id: 'chamados', rotulo: 'Chamados', Icone: Ticket },
+  { id: 'citacoes', rotulo: 'Citações', Icone: AtSign },
+  { id: 'calendario', rotulo: 'Calendário', Icone: CalendarClock },
+];
+const abaDoAviso = (a: AvisoNaTela): Exclude<Aba, 'todos'> =>
+  a.tipo === 'citado' ? 'citacoes' : a.tipo === 'lembrete' || a.tipo === 'evento_novo' ? 'calendario' : 'chamados';
+const VAZIO_DA_ABA: Record<Aba, string> = {
+  todos: 'Nenhum aviso por enquanto.',
+  chamados: 'Nada de novo nos seus chamados.',
+  citacoes: 'Ninguém citou você por enquanto.',
+  calendario: 'Nenhum lembrete do calendário.',
+};
+
 export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_LISTA }) {
   const [aberto, setAberto] = useState(false);
+  const [aba, setAba] = useState<Aba>('todos');
   const caixa = useRef<HTMLDivElement>(null);
   const abrirChamado = useAbrirChamado();
   const navegar = useNavigate();
@@ -38,6 +61,10 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
   // quem relê a cada 30 segundos é o vigia dos avisos que chegam (um só para os dois sininhos)
   const q = useQuery(consultaDosAvisos);
   const naoLidos = q.data?.naoLidos ?? 0;
+  const todos = q.data?.itens ?? [];
+  const daAba = aba === 'todos' ? todos : todos.filter((a) => abaDoAviso(a) === aba);
+  const naoLidosDa = (x: Aba) => todos.filter((a) => !a.lido && (x === 'todos' || abaDoAviso(a) === x)).length;
+  const naoLidosDaAba = naoLidosDa(aba);
 
   useEffect(() => {
     if (!aberto) return;
@@ -48,8 +75,9 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
   }, [aberto]);
 
+  // na aba "Todos" marca tudo; nas outras, só os daquela aba
   const marcarTodos = async () => {
-    await api.atendimento.marcarAvisosLidos();
+    await api.atendimento.marcarAvisosLidos(aba === 'todos' ? undefined : daAba.filter((a) => !a.lido).map((a) => a.id));
     await qc.invalidateQueries({ queryKey: ['atendimento', 'avisos'] });
   };
   const abrir = async (a: AvisoNaTela) => {
@@ -71,10 +99,24 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
           <div className="flex items-center justify-between px-3 py-2 border-b border-line">
             {/* "Avisos" (até o 2.0.1, "Avisos dos chamados"): desde o 2.0.2 chegam também os lembretes do calendário */}
             <span className="font-display font-semibold text-[14px]">Avisos</span>
-            {naoLidos > 0 && <button className="btn-ghost btn-sm text-[12px]" onClick={marcarTodos}><CheckCheck size={14} /> Marcar todos como lidos</button>}
+            {naoLidosDaAba > 0 && <button className="btn-ghost btn-sm text-[12px]" onClick={marcarTodos}><CheckCheck size={14} /> Marcar {aba === 'todos' ? 'todos' : 'estes'} como lidos</button>}
           </div>
-          <ul className="overflow-y-auto">
-            {(q.data?.itens ?? []).map((a) => (
+          <div className="flex px-1 pt-1.5 border-b border-line" role="tablist" aria-label="Tipos de aviso">
+            {ABAS.map(({ id, rotulo, Icone }) => {
+              const n = naoLidosDa(id);
+              const ativa = aba === id;
+              return (
+                <button key={id} type="button" role="tab" aria-selected={ativa} onClick={() => setAba(id)}
+                  className={`flex-1 flex items-center justify-center gap-1 px-1 pb-1.5 pt-1 text-[12.5px] whitespace-nowrap border-b-2 -mb-px transition-colors ${ativa ? 'border-accent text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}>
+                  <Icone size={13} aria-hidden />
+                  {rotulo}
+                  {n > 0 && <span className={`tnum text-[10.5px] font-semibold rounded-full min-w-4 h-4 px-1 flex items-center justify-center ${ativa ? 'bg-accent text-white' : 'bg-surface-2 text-ink-2'}`}>{n > 99 ? '99+' : n}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <ul className="overflow-y-auto" role="tabpanel">
+            {daAba.map((a) => (
               <li key={a.id}>
                 <button className={`w-full text-left px-3 py-2 flex gap-2 hover:bg-surface-2 border-b border-line ${a.lido ? 'opacity-70' : ''}`} onClick={() => abrir(a)}>
                   {(() => { const i = ICONE_DO_AVISO[a.tipo] ?? ICONE_DO_AVISO.recebeu; return <i.Icone size={15} className={`shrink-0 mt-0.5 ${i.cor}`} aria-hidden />; })()}
@@ -88,7 +130,7 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
                 </button>
               </li>
             ))}
-            {!q.data?.itens.length && <li className="px-3 py-6 text-center text-muted text-[13px]">Nenhum aviso por enquanto.</li>}
+            {!daAba.length && <li className="px-3 py-6 text-center text-muted text-[13px]">{VAZIO_DA_ABA[aba]}</li>}
           </ul>
           <AlemDoSininho onTestar={() => setAberto(false)} />
         </div>
