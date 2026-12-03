@@ -3083,7 +3083,10 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   function avisosNaTela(userId: string): AvisosNaTela {
     const meus = A.avisos.filter((a) => a.userId === userId);
     const ordem = new Map(meus.map((a, i) => [a.id, i]));
-    const itens = [...meus].sort((a, b) => b.em.localeCompare(a.em) || ordem.get(b.id)! - ordem.get(a.id)!).slice(0, 30);
+    const ordenados = [...meus].sort((a, b) => b.em.localeCompare(a.em) || ordem.get(b.id)! - ordem.get(a.id)!);
+    // como no servidor (03/12): todos os não lidos (até 200) e os 30 lidos mais recentes
+    const itens = [...ordenados.filter((a) => !a.lidoEm).slice(0, 200), ...ordenados.filter((a) => a.lidoEm).slice(0, 30)]
+      .sort((a, b) => b.em.localeCompare(a.em) || ordem.get(b.id)! - ordem.get(a.id)!);
     return {
       naoLidos: meus.filter((a) => !a.lidoEm).length,
       itens: itens.map((a) => {

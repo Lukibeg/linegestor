@@ -21,7 +21,7 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, AtSign, Bell, CalendarClock, CalendarPlus, GitBranch, Hourglass, Inbox, MessageSquare, Eye, Siren, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react';
 import { diaCurto, type AvisoNaTela, type TipoAviso } from '@gestor/shared';
 import { api } from '../../api/index.js';
@@ -167,7 +167,6 @@ export function oQueChegou(ja: Set<string>, itens: AvisoNaTela[]): AvisoNaTela[]
 /** `esquerda`: onde começa o conteúdo no computador (o cartão sai do lado do menu, perto do sininho). */
 export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
   const { user } = useAuth();
-  const qc = useQueryClient();
   const abrirChamado = useAbrirChamado();
   const navegar = useNavigate();
   const fila = useSyncExternalStore(assinarCartoes, () => cartoes);
@@ -178,10 +177,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
   const abrirOAviso = (a: AvisoNaTela) => { if (a.chamado) abrirChamado(a.chamado.codigo); else if (a.evento) navegar(enderecoDoEvento(a.evento)); };
   const abrir = useRef(abrirOAviso);
   abrir.current = abrirOAviso;
-  const marcarLido = async (id: string) => {
-    await api.atendimento.marcarAvisosLidos([id]).catch(() => undefined);
-    void qc.invalidateQueries({ queryKey: consultaDosAvisos.queryKey });
-  };
+  // 03/12: abrir o aviso (cartão ou notificação) não marca como lido — só o ✓ do sininho tira do feed
 
   // o que já foi visto, de quem está no Gestor (a primeira leitura só anota: o que já estava lá não pula)
   const vistos = useRef<{ dono: string; chaves: Set<string> } | null>(null);
@@ -203,7 +199,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
         for (const a of novos) {
           notificar(doTipo(a.tipo).titulo, corpoDoAviso(a), a.id, () => {
             tirarCartao(a.id);
-            if (a.chamado || a.evento) { void marcarLido(a.id); abrir.current(a); }
+            if (a.chamado || a.evento) abrir.current(a);
           });
         }
       }
@@ -221,7 +217,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
       {fila.slice(0, NA_TELA).map((c) => (
         // o aviso que voltou a chegar (o do observador, com mais mudanças) entra de novo
         <CartaoDoAviso key={`${c.id}@${c.em}`} c={c} fechar={() => tirarCartao(c.id)}
-          abrir={c.chamado || c.evento ? () => { tirarCartao(c.id); void marcarLido(c.id); abrir.current(c); } : undefined} />
+          abrir={c.chamado || c.evento ? () => { tirarCartao(c.id); abrir.current(c); } : undefined} />
       ))}
       {esperando > 0 && (
         <div className="pointer-events-auto self-start card shadow px-3 py-1.5 text-[12px] text-ink-2 flex items-center gap-2" id="avisos-esperando">

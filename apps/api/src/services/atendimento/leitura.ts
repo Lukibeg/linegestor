@@ -11,7 +11,7 @@
  * chamado na forma que a regra dos obrigatórios entende, o tempo gasto e os filhos.
  */
 import type { FastifyInstance } from 'fastify';
-import { and, arrayContains, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
   calendarEvents, carriers, circuits, clientUnits, clients, deviceModels, devices, dids, linechatCards, products, subscriptions, ticketAttachments,
   ticketCarrierCases, ticketEvents, ticketLinks, ticketNotes, ticketNotifications, ticketSchedules, ticketTimeEntries, tickets, users,
@@ -278,17 +278,23 @@ export async function meuDia(app: FastifyInstance, ator: Ator): Promise<MeuDia> 
 // =====================================================================
 
 export async function avisosNaTela(db: Db, userId: string): Promise<AvisosNaTela> {
-  const [linhas, [n]] = await Promise.all([
+  // 03/12: o aviso só sai do feed quando a pessoa marca o ✓ — então vêm todos os não lidos (até 200,
+  // para nenhum pendente sumir debaixo dos novos) e os 30 lidos mais recentes, para a parte "Lidos"
+  const consulta = (lidos: boolean, limite: number) =>
     db.select({ a: ticketNotifications, codigo: tickets.code, titulo: tickets.title, eventoTitulo: calendarEvents.title, eventoInicio: calendarEvents.startsOn })
       .from(ticketNotifications)
       .leftJoin(tickets, eq(tickets.id, ticketNotifications.ticketId))
       // o lembrete do calendário (2.0.2): o aviso é do evento
       .leftJoin(calendarEvents, eq(calendarEvents.id, ticketNotifications.calendarEventId))
-      .where(eq(ticketNotifications.userId, userId))
+      .where(and(eq(ticketNotifications.userId, userId), lidos ? isNotNull(ticketNotifications.readAt) : isNull(ticketNotifications.readAt)))
       .orderBy(desc(ticketNotifications.createdAt), desc(ticketNotifications.id))
-      .limit(30),
+      .limit(limite);
+  const [naoLidas, lidas, [n]] = await Promise.all([
+    consulta(false, 200),
+    consulta(true, 30),
     db.select({ n: sql<number>`count(*)::int` }).from(ticketNotifications).where(and(eq(ticketNotifications.userId, userId), isNull(ticketNotifications.readAt))),
   ]);
+  const linhas = [...naoLidas, ...lidas].sort((x, y) => y.a.createdAt.getTime() - x.a.createdAt.getTime());
   return {
     naoLidos: Number(n?.n ?? 0),
     itens: linhas.map(({ a, codigo, titulo, eventoTitulo, eventoInicio }) => ({
