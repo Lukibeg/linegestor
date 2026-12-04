@@ -1364,8 +1364,9 @@ export async function anotar(app: FastifyInstance, ator: Ator, ref: string, d: {
     });
   }
   const anexou = `${plural(guardar.length, 'arquivo', 'arquivos')}`;
+  // no sininho, a anotação tem tipo próprio (04/12): fica na aba Citações, e não na dos Chamados
   await avisarObservadores(app, {
-    chamado: curto(t), observadores: t.watcherIds, menos: pessoa, jaAvisados: citados.map((c) => c.id),
+    chamado: curto(t), observadores: t.watcherIds, menos: pessoa, jaAvisados: citados.map((c) => c.id), tipo: 'anotacao',
     texto: texto ? `${ator.nome} anotou no ${t.code}${comAnexo}: "${oQueDisse}"` : `${ator.nome} anexou ${anexou} no ${t.code}`,
     // a anotação é a própria novidade (vai na {nota}); o anexo, não
     quem: ator.nome, nota: texto, novidade: guardar.length ? `Anexou ${anexou}` : '',

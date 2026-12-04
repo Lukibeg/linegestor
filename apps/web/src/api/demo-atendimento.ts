@@ -854,13 +854,15 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     a: {
       chamado: { id: string; codigo: string; titulo: string }; observadores: string[]; texto?: string; menos?: string | null;
       jaAvisados?: Array<string | null | undefined>; campos?: { quem: string; nomes: string[] };
+      /** o tipo gravado no sininho, quando não é o `observador` (a anotação, 04/12) */
+      tipo?: TipoAviso;
     },
     em: Date,
   ) {
     const fora = new Set([a.menos, ...(a.jaAvisados ?? [])].filter((x): x is string => !!x));
     const para = [...new Set(a.observadores)].filter((x) => !fora.has(x));
     if (!para.length) return;
-    if (!a.campos) { if (a.texto) avisarEquipe({ evento: 'observador', para, chamado: a.chamado, texto: a.texto }, em); return; }
+    if (!a.campos) { if (a.texto) avisarEquipe({ evento: 'observador', tipo: a.tipo, para, chamado: a.chamado, texto: a.texto }, em); return; }
     const nomes = [...new Set(a.campos.nomes.filter(Boolean))];
     if (!nomes.length || !(A.whats.eventos.observador ?? { tela: true }).tela) return;
     const inicio = `${a.campos.quem} mudou no ${a.chamado.codigo}: `;
@@ -2146,8 +2148,9 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const comAnexo = guardar.length ? ` (com ${plural(guardar.length, 'anexo', 'anexos')})` : '';
     const oQueDisse = trechoDoAviso(texto.replace(/\s+/g, ' '), 140);
     if (citados.length) avisarEquipe({ evento: 'citado', para: citados.map((c) => c.id), menos: pessoa, chamado: curto(t), texto: `${ator.nome} citou você no ${t.codigo}: "${oQueDisse}"` }, agora);
+    // no sininho, a anotação tem tipo próprio (04/12, como o servidor): fica na aba Citações
     avisarObservadores({
-      chamado: curto(t), observadores: t.observadores, menos: pessoa, jaAvisados: citados.map((c) => c.id),
+      chamado: curto(t), observadores: t.observadores, menos: pessoa, jaAvisados: citados.map((c) => c.id), tipo: 'anotacao',
       texto: texto ? `${ator.nome} anotou no ${t.codigo}${comAnexo}: "${oQueDisse}"` : `${ator.nome} anexou ${plural(guardar.length, 'arquivo', 'arquivos')} no ${t.codigo}`,
     }, agora);
     return {
@@ -4740,14 +4743,15 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     // ---- o sininho: o que é antigo já foi lido ----
     // O Luan vê os 5 de que mais precisa (o Crítico que chegou, o prazo perto, o chamado que recebeu, o
     // que está sem dono e a novidade de um chamado que ele observa); os outros, os 3 mais recentes.
-    // Desde as abas do sininho (03/12), também a citação mais recente: a aba Citações não abre vazia.
+    // Desde as abas do sininho (03/12), também a citação e a anotação (num chamado que ele observa) mais recentes:
+    // a aba Citações não abre vazia.
     const porPessoa = new Map<string, AvisoRow[]>();
     for (const a of A.avisos) porPessoa.set(a.userId, [...(porPessoa.get(a.userId) ?? []), a]);
     for (const [userId, avisos] of porPessoa) {
       const novos = [...avisos].sort((a, b) => b.em.localeCompare(a.em));
       const manter = new Set<string>();
       if (userId === luan) {
-        for (const tipo of ['critico', 'prazo_perto', 'sem_dono', 'observador', 'citado'] as TipoAviso[]) { const a = novos.find((x) => x.tipo === tipo); if (a) manter.add(a.id); }
+        for (const tipo of ['critico', 'prazo_perto', 'sem_dono', 'observador', 'citado', 'anotacao'] as TipoAviso[]) { const a = novos.find((x) => x.tipo === tipo); if (a) manter.add(a.id); }
         const recebeu = novos.find((x) => x.tipo === 'recebeu' && x.texto.startsWith('Você recebeu')) ?? novos.find((x) => x.tipo === 'recebeu');
         if (recebeu) manter.add(recebeu.id);
       } else novos.slice(0, 3).forEach((a) => manter.add(a.id));

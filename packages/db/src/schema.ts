@@ -2108,7 +2108,7 @@ export const ticketNotifications = pgTable(
     ticketId: text('ticket_id').references(() => tickets.id, { onDelete: 'cascade' }),
     /** O evento do calendário do lembrete (2.0.2): o aviso é do calendário, e não de um chamado */
     calendarEventId: text('calendar_event_id').references(() => calendarEvents.id, { onDelete: 'cascade' }),
-    /** recebeu | etapa | prazo_perto | prazo_vencido | sem_dono | critico | cliente_respondeu | pai | observador | lembrete (o do calendário, 2.0.2) */
+    /** recebeu | citado | etapa | prazo_perto | prazo_vencido | sem_dono | critico | cliente_respondeu | pai | observador | anotacao (a anotação num chamado observado, 04/12) | lembrete (o do calendário, 2.0.2) | evento_novo */
     kind: text('kind').notNull(),
     body: text('body').notNull(),
     createdAt: createdAt(),

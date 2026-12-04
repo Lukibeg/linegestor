@@ -2575,7 +2575,11 @@ export type ColunaQuadro = {
 };
 export type QuadroAtendimento = { painelId: string; colunas: ColunaQuadro[]; foraDoHorario: boolean; agora: string };
 
-export const TIPOS_AVISO = ['recebeu', 'citado', 'etapa', 'prazo_perto', 'prazo_vencido', 'sem_dono', 'critico', 'cliente_respondeu', 'pai', 'observador', 'lembrete', 'evento_novo'] as const;
+/**
+ * `anotacao` (04/12): a anotação num chamado que a pessoa observa. O evento é o do observador (os Ajustes e o WhatsApp são
+ * os dele); o tipo próprio é para o sininho, que a mostra na aba Citações, junto das citações com @.
+ */
+export const TIPOS_AVISO = ['recebeu', 'citado', 'etapa', 'prazo_perto', 'prazo_vencido', 'sem_dono', 'critico', 'cliente_respondeu', 'pai', 'observador', 'anotacao', 'lembrete', 'evento_novo'] as const;
 export type TipoAviso = (typeof TIPOS_AVISO)[number];
 /** Um aviso do sininho: de um chamado, ou (2.0.2) o lembrete de um evento do calendário. */
 export type AvisoNaTela = {

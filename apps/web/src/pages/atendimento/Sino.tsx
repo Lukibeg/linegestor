@@ -32,22 +32,23 @@ const LUGAR_DA_LISTA = {
 
 /**
  * As abas do sininho (o pedido do Luan, 03/12): separar os avisos por tipo — os do calendário
- * (lembrete e evento novo), os dos chamados (movido de etapa, observado, prazo, recebeu...) e as
- * citações com @. "Todos" continua sendo a lista inteira. Um tipo novo, sem aba, cai em Chamados.
+ * (lembrete e evento novo), os dos chamados (movido de etapa, mudou, prazo, recebeu...) e as
+ * citações com @. Desde 04/12 (o Luan, na prévia), a anotação num chamado que a pessoa observa
+ * também fica em Citações. "Todos" continua sendo a lista inteira. Um tipo novo, sem aba, cai em Chamados.
  */
 type Aba = 'todos' | 'chamados' | 'citacoes' | 'calendario';
-const ABAS: { id: Aba; rotulo: string; Icone: LucideIcon }[] = [
-  { id: 'todos', rotulo: 'Todos', Icone: Inbox },
-  { id: 'chamados', rotulo: 'Chamados', Icone: Ticket },
-  { id: 'citacoes', rotulo: 'Citações', Icone: AtSign },
-  { id: 'calendario', rotulo: 'Calendário', Icone: CalendarClock },
+const ABAS: { id: Aba; rotulo: string; Icone: LucideIcon; dica: string }[] = [
+  { id: 'todos', rotulo: 'Todos', Icone: Inbox, dica: 'Todos os avisos' },
+  { id: 'chamados', rotulo: 'Chamados', Icone: Ticket, dica: 'Chamado recebido, movido, alterado, prazo, sem responsável, Crítico' },
+  { id: 'citacoes', rotulo: 'Citações', Icone: AtSign, dica: 'Quem citou você com @ e as anotações nos chamados que você observa' },
+  { id: 'calendario', rotulo: 'Calendário', Icone: CalendarClock, dica: 'Lembretes e eventos novos do calendário' },
 ];
 const abaDoAviso = (a: AvisoNaTela): Exclude<Aba, 'todos'> =>
-  a.tipo === 'citado' ? 'citacoes' : a.tipo === 'lembrete' || a.tipo === 'evento_novo' ? 'calendario' : 'chamados';
+  a.tipo === 'citado' || a.tipo === 'anotacao' ? 'citacoes' : a.tipo === 'lembrete' || a.tipo === 'evento_novo' ? 'calendario' : 'chamados';
 const VAZIO_DA_ABA: Record<Aba, string> = {
   todos: 'Nenhum aviso por enquanto.',
   chamados: 'Nada de novo nos seus chamados.',
-  citacoes: 'Ninguém citou você por enquanto.',
+  citacoes: 'Nenhuma citação nem anotação por enquanto.',
   calendario: 'Nenhum lembrete do calendário.',
 };
 
@@ -135,11 +136,11 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
             {naoLidosDaAba > 0 && <button className="btn-ghost btn-sm text-[12px]" onClick={marcarTodos}><CheckCheck size={14} /> Marcar {aba === 'todos' ? 'todos' : 'estes'} como lidos</button>}
           </div>
           <div className="flex px-1 pt-1.5 border-b border-line" role="tablist" aria-label="Tipos de aviso">
-            {ABAS.map(({ id, rotulo, Icone }) => {
+            {ABAS.map(({ id, rotulo, Icone, dica }) => {
               const n = naoLidosDa(id);
               const ativa = aba === id;
               return (
-                <button key={id} type="button" role="tab" aria-selected={ativa} onClick={() => setAba(id)}
+                <button key={id} type="button" role="tab" aria-selected={ativa} onClick={() => setAba(id)} title={dica}
                   className={`flex-1 flex items-center justify-center gap-1 px-1 pb-1.5 pt-1 text-[12.5px] whitespace-nowrap border-b-2 -mb-px transition-colors ${ativa ? 'border-accent text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}>
                   <Icone size={13} aria-hidden />
                   {rotulo}

@@ -239,14 +239,15 @@ describe('os exemplos da prévia', () => {
     expect(md.vencendo.length).toBeGreaterThan(0);
 
     // o sininho do Luan: os cinco dos chamados que ele precisa ver (um é a novidade de um chamado que ele
-    // observa) e, desde o 2.0.2, o lembrete do calendário (o retorno da Clínica Aurora, daqui a pouco). Os
+    // observa), desde as abas do sininho (03/12 e 04/12) a citação e a anotação mais recentes (a aba Citações não
+    // abre vazia) e, desde o 2.0.2, o lembrete do calendário (o retorno da Clínica Aurora, daqui a pouco). Os
     // lembretes dos outros exemplos dependem da hora em que o teste roda: contam à parte.
     const av = await api.avisos();
     const naoLidos = av.itens.filter((a) => !a.lido);
     expect(av.naoLidos).toBe(naoLidos.length);
     const dosChamados = naoLidos.filter((a) => !a.evento);
-    expect(dosChamados).toHaveLength(5);
-    expect(new Set(dosChamados.map((a) => a.tipo))).toEqual(new Set(['critico', 'prazo_perto', 'recebeu', 'sem_dono', 'observador']));
+    expect(dosChamados).toHaveLength(7);
+    expect(new Set(dosChamados.map((a) => a.tipo))).toEqual(new Set(['critico', 'prazo_perto', 'recebeu', 'sem_dono', 'observador', 'citado', 'anotacao']));
     expect(naoLidos.some((a) => a.tipo === 'lembrete' && !!a.evento && a.texto.includes('Retorno — Clínica Aurora'))).toBe(true);
     // quem fez a ação não é avisado: nenhum aviso do Luan sobre o que ele mesmo fez
     for (const a of av.itens.filter((x) => x.tipo === 'recebeu' && x.texto.startsWith('Você recebeu'))) {
@@ -784,7 +785,10 @@ describe('as regras do servidor valem na prévia', () => {
     // um observador que não existe é recusado, como no servidor
     expect((await erroDe(api.criar({ ...(await baseDoSuporte(op, 'Teste dos observadores 2')), observadores: ['nao-existe'] }))).message).toMatch(/^Um dos observadores escolhidos/);
     await entrar('tecnico');
-    const textos = (await api.avisos()).itens.filter((a) => a.tipo === 'observador' && a.chamado?.codigo === r.codigo).map((a) => a.texto);
+    const doChamado = (await api.avisos()).itens.filter((a) => (a.tipo === 'observador' || a.tipo === 'anotacao') && a.chamado?.codigo === r.codigo);
+    const textos = doChamado.map((a) => a.texto);
+    // a anotação tem o tipo próprio (04/12: no sininho, fica na aba Citações); o resto é `observador`
+    expect(doChamado.filter((a) => a.tipo === 'anotacao').map((a) => a.texto)).toEqual([`Luan França anotou no ${r.codigo}: "Conferi o cabo: está bom"`]);
     expect(textos).toHaveLength(4);
     expect(textos).toEqual(expect.arrayContaining([
       `Luan França pôs você como observador do ${r.codigo}`,
@@ -794,7 +798,7 @@ describe('as regras do servidor valem na prévia', () => {
     ]));
     // quem fez não é avisado do que fez
     await entrar('admin');
-    expect((await api.avisos()).itens.some((a) => a.tipo === 'observador' && a.chamado?.codigo === r.codigo)).toBe(false);
+    expect((await api.avisos()).itens.some((a) => (a.tipo === 'observador' || a.tipo === 'anotacao') && a.chamado?.codigo === r.codigo)).toBe(false);
   }, DEMORA);
 
   it('as citações nas anotações (como o servidor): quem é citado recebe o aviso, mesmo sem observar; o observador citado, um aviso só', async () => {

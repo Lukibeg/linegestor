@@ -978,7 +978,8 @@ describe('os avisos na tela (o sininho)', () => {
 // =====================================================================
 
 describe('os observadores (como no Helena: recebem toda atualização do chamado)', () => {
-  const avisos = async (sess: Session) => (await sess.get('/atendimento/avisos')).json().itens.filter((i: any) => i.tipo === 'observador');
+  // a anotação chega com o tipo próprio (04/12: no sininho, fica na aba Citações); as outras novidades, como `observador`
+  const avisos = async (sess: Session) => (await sess.get('/atendimento/avisos')).json().itens.filter((i: any) => i.tipo === 'observador' || i.tipo === 'anotacao');
   // os chamados destes testes ficam sem observador, sem responsável e sem espera no fim (o Meu dia, mais
   // adiante, conta os que a Marina observa e os que ela espera do cliente)
   const criados: string[] = [];
@@ -1005,7 +1006,7 @@ describe('os observadores (como no Helena: recebem toda atualização do chamado
     criados.push(id);
     await comResponsavel(id);
     await operador.post(`/atendimento/chamados/${id}/anotacoes`, { texto: 'Liguei para o cliente:\n o cabo estava solto' });
-    expect((await avisos(tecnico))[0].texto).toBe(`Marina Costa anotou no ${codigo}: "Liguei para o cliente: o cabo estava solto"`);
+    expect((await avisos(tecnico))[0]).toMatchObject({ tipo: 'anotacao', texto: `Marina Costa anotou no ${codigo}: "Liguei para o cliente: o cabo estava solto"` });
     expect((await avisos(operador)).some((a: any) => a.texto.startsWith('Marina Costa anotou'))).toBe(false);
     await mover(s, id, E.n1);
     expect((await avisos(operador))[0].texto).toBe(`Administrador moveu o ${codigo} para N1`);
@@ -1047,7 +1048,7 @@ describe('os observadores (como no Helena: recebem toda atualização do chamado
     expect(eventos(f, 'observador').at(-1).texto).toBe('passou a observar');
     // a Marina anota: o Bruno recebe; o administrador (que não observa) não
     await operador.post(`/atendimento/chamados/${id}/anotacoes`, { texto: 'Conferi o disco do servidor' });
-    expect((await avisos(tecnico))[0].texto).toBe(`Marina Costa anotou no ${codigo}: "Conferi o disco do servidor"`);
+    expect((await avisos(tecnico))[0]).toMatchObject({ tipo: 'anotacao', texto: `Marina Costa anotou no ${codigo}: "Conferi o disco do servidor"` });
     expect((await avisos(s)).some((a: any) => a.chamado?.codigo === codigo)).toBe(false);
   });
 });
@@ -1617,7 +1618,7 @@ describe('as citações nas anotações (@: o pedido do Luan na prévia, avisa n
     // o e-mail (bruno@…) não cita ninguém: o observador recebe o aviso de sempre
     const f = (await operador.post(`/atendimento/chamados/${id}/anotacoes`, { texto: 'Mandei para bruno@gestor.local' })).json();
     expect(f.anotacoesLista.at(-1).citados).toEqual([]);
-    expect((await avisos(tecnico))[0]).toMatchObject({ tipo: 'observador', texto: `Marina Costa anotou no ${codigo}: "Mandei para bruno@gestor.local"` });
+    expect((await avisos(tecnico))[0]).toMatchObject({ tipo: 'anotacao', texto: `Marina Costa anotou no ${codigo}: "Mandei para bruno@gestor.local"` });
     await s.patch(`/atendimento/chamados/${id}`, { observadores: [] });
   });
 
