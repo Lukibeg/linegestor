@@ -72,6 +72,8 @@ export type Feito = {
   erro?: string;
   /** as outras linhas da auditoria (2.3, a implantação: o cliente criado, o card aberto, o que ligou no cadastro) */
   auditoriaExtra?: AuditoriaExtra[];
+  /** o `alterar` conta os campos que mudaram, pelo nome da tela (2.5: o aviso do que o cliente preencheu pelo portal) */
+  mudou?: string[];
   /** o Aplicar do /nia (2.4.2): a frase do Histórico e os campos gravados */
   nia?: { resumo: string; campos: string[] };
 };
@@ -254,7 +256,7 @@ async function mandarAoCliente(
  */
 export async function criarChamado(
   app: FastifyInstance, ator: Ator, d: ChamadoCriar,
-  opts: { origem?: Origem; agendadoId?: string | null; checklistExtra?: string[] } = {},
+  opts: { origem?: Origem; agendadoId?: string | null; checklistExtra?: string[]; /** quem do cliente abriu pelo portal (2.5) */ portalUserId?: string | null } = {},
 ): Promise<{ id: string; codigo: string; titulo: string; aviso?: { ok: boolean; mensagem: string } }> {
   exigirTrabalhar(ator);
   const db = app.db;
@@ -411,7 +413,7 @@ export async function criarChamado(
       parentId: pai?.id ?? null, problemId: problema?.id ?? null, checklist, watcherIds: observadores,
       // a pessoa que abre na tela já está falando com o cliente: a abertura é a primeira resposta
       firstResponseAt: ator.tipo === 'pessoa' && naTela ? agora : null,
-      lastActivityAt: agora, scheduleId: opts.agendadoId ?? null, createdById: pessoa, createdAt: agora, updatedAt: agora,
+      lastActivityAt: agora, scheduleId: opts.agendadoId ?? null, createdById: pessoa, portalUserId: opts.portalUserId ?? null, createdAt: agora, updatedAt: agora,
       dueAt: prazoEscrito,
     });
     await registrarEvento(tx, id, 'criado', ator, { origem, etapa: etapa.nome, etapaId: etapa.id, painel: painel.nome, ...(vendas ? { venda: true } : {}) }, quando());
@@ -477,7 +479,8 @@ export async function criarChamado(
  * Muda só os campos que vieram. Cada campo que mudou vira uma linha do histórico com os nomes que a
  * pessoa vê na tela (o texto longo diz só "editou a Solução": o texto está no chamado).
  */
-export async function alterar(app: FastifyInstance, ator: Ator, ref: string, pedido: ChamadoAlterar, opts: { nia?: AplicarDaNia } = {}): Promise<Feito> {
+/** `portal` (2.5): o cliente preencheu pelo portal — quem chama avisa a equipe com o aviso do portal, e não com o "mudou no card". */
+export async function alterar(app: FastifyInstance, ator: Ator, ref: string, pedido: ChamadoAlterar, opts: { nia?: AplicarDaNia; portal?: boolean } = {}): Promise<Feito> {
   exigirTrabalhar(ator);
   const db = app.db;
   const e = await carregar(app, ator, ref);
@@ -827,11 +830,11 @@ export async function alterar(app: FastifyInstance, ator: Ator, ref: string, ped
     await avisarObservadores(app, { chamado, observadores, texto, menos, jaAvisados: [recebeu], quem: ator.nome, novidade: novo ? `Passou para ${novo}` : 'Deixou sem responsável' });
   }
   const camposMudados = nomes.filter((n) => n !== NOME_OBSERVADORES && n !== NOME_CAMPO.responsavel);
-  if (camposMudados.length) await avisarObservadores(app, { chamado, observadores, menos, campos: { quem: ator.nome, nomes: camposMudados } });
+  if (camposMudados.length && !opts.portal) await avisarObservadores(app, { chamado, observadores, menos, campos: { quem: ator.nome, nomes: camposMudados } });
   emitir(app, 'chamado.alterado', t.id, { mudancas });
   const { updatedAt: _u, lastActivityAt: _l, ...depois } = set;
   const resumo = resumoDaNia ? `Aplicou a proposta da NIA em ${t.code} "${titulo}": ${resumoDaNia}` : `Alterou ${t.code} "${titulo}": ${nomes.join(', ')}`;
-  return { id: t.id, codigo: t.code, titulo, resumo, antes, depois, ...(resumoDaNia ? { nia: { resumo: resumoDaNia, campos: [...nomes] } } : {}) };
+  return { id: t.id, codigo: t.code, titulo, resumo, antes, depois, mudou: [...nomes], ...(resumoDaNia ? { nia: { resumo: resumoDaNia, campos: [...nomes] } } : {}) };
 }
 
 /** O que o Aplicar do /nia (2.4.2) passa ao `alterar`: o comando e o nome dele (a frase do Histórico). */

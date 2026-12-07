@@ -1,5 +1,5 @@
 {
-  "id": "36743a00-c00c-43a7-b36d-6bed99d6c638",
+  "id": "68d0e582-9d43-4fdd-9ced-fda1e88417ce",
   "prevId": "a71b0223-01b8-4eb7-a792-97a8aec63c57",
   "version": "7",
   "dialect": "postgresql",
@@ -9975,6 +9975,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "portal_user_id": {
+          "name": "portal_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by_id": {
           "name": "created_by_id",
           "type": "text",
@@ -10264,6 +10270,19 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "tickets_portal_user_id_portal_users_id_fk": {
+          "name": "tickets_portal_user_id_portal_users_id_fk",
+          "tableFrom": "tickets",
+          "tableTo": "portal_users",
+          "columnsFrom": [
+            "portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "tickets_created_by_id_users_id_fk": {

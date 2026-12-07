@@ -29,6 +29,7 @@ import {
 import { NotFound } from '../../plugins/errors.js';
 import { etiquetasParaAPessoa } from './etiquetas.js';
 import * as integ from '../integracoes.js';
+import { portalDaFicha } from '../portalNaFicha.js';
 import { foraDeLinkCancelado } from '../dids.js';
 import { situacaoIa } from '../baseIa.js';
 import { lerAjustes as lerAjustesLineChat } from '../linechat.js';
@@ -602,7 +603,7 @@ export async function fichaDoChamado(app: FastifyInstance, ator: Ator, ref: stri
       };
     }),
     // o portal do cliente (2.5): se o cliente acompanha este chamado por lá, e as mensagens trocadas
-    portal: null,
+    portal: await portalDaFicha(db, ctx, t, ator),
     observando: ator.tipo === 'pessoa' && t.watcherIds.includes(ator.id),
     pode: { trabalhar: podeTrabalhar(ator), cuidar: cuida },
   };

@@ -106,6 +106,16 @@ describe('a implantação no portal', () => {
     // a etapa que saiu do painel: nada marcado
     expect(fasesNoPortal(etapas, 'nao-existe').every((f) => f.momento === 'adiante')).toBe(true);
   });
+  it('a etapa antes da entrada (o "Stand By" do painel da implantação) não é um passo: só aparece com o card nela', () => {
+    const comEspera = [{ id: 'e0', nome: 'Stand By', tipo: 'andamento' as const }, ...etapas];
+    expect(fasesNoPortal(comEspera, 'e2').map((f) => [f.nome, f.momento])).toEqual([
+      ['Curadoria', 'feita'], ['Configuração', 'atual'], ['Testes', 'adiante'], ['Implantado', 'adiante'], ['Cancelado', 'adiante'],
+    ]);
+    expect(fasesNoPortal(comEspera, 'e0').slice(0, 2)).toEqual([{ nome: 'Stand By', momento: 'atual' }, { nome: 'Curadoria', momento: 'adiante' }]);
+    // o painel sem etapa de entrada começa da primeira
+    const semEntrada = comEspera.filter((e) => e.tipo !== 'entrada');
+    expect(fasesNoPortal(semEntrada, 'e2')[0]).toEqual({ nome: 'Stand By', momento: 'feita' });
+  });
   const campo = (o: Partial<CampoPersonalizado>): CampoPersonalizado => ({
     id: 'c', painelId: 'p', nome: 'Campo', tipo: 'texto', dica: null, opcoes: [], ativo: true, ordem: 0, incluirNaHora: false, parte: 'Curadoria', produtoId: null, noPortal: true, ...o,
   });

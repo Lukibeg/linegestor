@@ -14,6 +14,7 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  PortalComentarioSchema,
   AnexosDoCampoSchema, AnotacaoSchema, ArrumacaoDosRelatoriosSchema, AvisarClienteSchema, ChamadoAlterarSchema, ChamadoCriarSchema, ChecklistSchema, ListaDoCampoSchema, EsperarSchema, FiltroDoRelatorioDeVendasSchema,
   FiltroDaVisaoSchema, FiltroDosRelatoriosSchema, LigarChamadoSchema,
   AoMoverSchema, ListarChamadosSchema, MoverSchema, ObservarSchema, OpcaoIncluirSchema, OperadoraAndamentoSchema, OperadoraCasoSchema, PaiSchema, PosicaoNoQuadroSchema, PRIORIDADES, ProblemaSchema, ReabrirSchema,
@@ -25,6 +26,7 @@ import { atorDaPessoa, carregarContexto, podeVerPainel } from '../services/atend
 import { garantirPainelPessoal } from '../services/atendimento/ajustes.js';
 import * as svc from '../services/atendimento/chamados.js';
 import * as leitura from '../services/atendimento/leitura.js';
+import * as portalChamados from '../services/portalChamados.js';
 import { relatorioDoPainelDeVendas } from '../services/atendimento/vendas.js';
 import * as relatorios from '../services/atendimento/relatorios.js';
 
@@ -230,6 +232,17 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.post('/chamados/:id/anotacoes', { ...trabalhar, schema: { tags, summary: 'Anotar (até 5 anexos de até 10 MB cada)', params: Id, body: AnotacaoSchema } },
     async (req) => fichaDepois(req, await svc.anotar(app, ator(req), req.params.id, req.body)));
+
+  // o portal do cliente (2.5): a equipe responde ao cliente pela ficha — a mensagem aparece para ele (a anotação, nunca)
+  app.post('/chamados/:id/portal/comentarios', {
+    ...trabalhar,
+    schema: { tags, summary: 'Responder ao cliente pelo portal (só no chamado que ele acompanha por lá); conta como primeira resposta', params: Id, body: PortalComentarioSchema },
+  }, async (req) => fichaDepois(req, await portalChamados.responder(app, ator(req), req.params.id, req.body.texto)));
+
+  app.delete('/chamados/:id/portal/comentarios/:cid', {
+    ...trabalhar,
+    schema: { tags, summary: 'Apagar uma mensagem do portal (a sua, ou qualquer uma se você cuida dos chamados); a auditoria guarda o texto', params: Id.extend({ cid: z.string().min(1) }) },
+  }, async (req) => fichaDepois(req, await portalChamados.apagarComentario(app, ator(req), req.params.id, req.params.cid), 'delete'));
 
   app.delete('/chamados/:id/anotacoes/:notaId', { ...trabalhar, schema: { tags, summary: 'Apagar uma anotação (a sua, ou qualquer uma se você cuida dos chamados)', params: Id.extend({ notaId: z.string().min(1) }) } },
     async (req) => fichaDepois(req, await svc.apagarAnotacao(app, ator(req), req.params.id, req.params.notaId), 'delete'));

@@ -365,12 +365,14 @@ export const PortalComentarioSchema = z.object({
 export type FaseNoPortal = { nome: string; momento: 'feita' | 'atual' | 'adiante' };
 /**
  * As fases: o que já passou, onde o card está e o que vem. Com o card numa etapa final (fechado), o que vem depois dela
- * no painel não aparece (um "Cancelado" depois do "Implantado" não é um próximo passo).
+ * no painel não aparece (um "Cancelado" depois do "Implantado" não é um próximo passo). A etapa que fica antes da entrada
+ * do painel (o "Stand By" da implantação, onde o card espera) não é um passo do caminho: só aparece quando o card está nela.
  */
 export function fasesNoPortal(etapas: ReadonlyArray<Pick<EtapaPainel, 'id' | 'nome' | 'tipo'>>, etapaId: string | null | undefined): FaseNoPortal[] {
   const i = etapas.findIndex((e) => e.id === etapaId);
+  const entrada = Math.max(0, etapas.findIndex((e) => e.tipo === 'entrada'));
   const ate = i >= 0 && etapas[i]!.tipo === 'fechado' ? i + 1 : etapas.length;
-  return etapas.slice(0, ate).map((e, n) => ({ nome: e.nome, momento: i < 0 || n > i ? 'adiante' : n === i ? 'atual' : 'feita' }));
+  return etapas.slice(0, ate).flatMap((e, n): FaseNoPortal[] => (n < entrada && n !== i ? [] : [{ nome: e.nome, momento: i < 0 || n > i ? 'adiante' : n === i ? 'atual' : 'feita' }]));
 }
 
 /**

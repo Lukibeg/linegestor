@@ -1946,6 +1946,11 @@ export const tickets = pgTable(
      * negociação abre um card só (fora da lixeira).
      */
     sourceTicketId: text('source_ticket_id').references((): AnyPgColumn => tickets.id),
+    /**
+     * Quem do cliente abriu o chamado pelo portal (2.5, a origem `portal`): o portal mostra "aberto por Maria", e só o
+     * chamado aberto por lá mostra o relato (são as palavras do próprio cliente). Nulo nos outros.
+     */
+    portalUserId: text('portal_user_id').references(() => portalUsers.id, { onDelete: 'set null' }),
     createdById: text('created_by_id').references(() => users.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

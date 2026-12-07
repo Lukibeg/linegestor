@@ -1,0 +1,461 @@
+/**
+ * O portal do cliente novo (Patch 2.5): os Meus chamados, o Abrir chamado, a conversa com a equipe, a Implantação e a
+ * Minha empresa.
+ *
+ * As regras que vivem aqui (as contas estão em `@gestor/shared/portal.ts`, as mesmas da prévia):
+ *  - **o cliente só vê o que é dele**: todo pedido confere `ticket.clientId === sessão.cliente.id`; o chamado de outro
+ *    cliente, o de um painel fora dos ajustes, o problema e o da lixeira respondem 404 — nem dizem que existem;
+ *  - **o que ele vê de um chamado**: o código, o título, a situação (recebido, em atendimento, aguardando você, resolvido,
+ *    encerrado — nunca o nome da etapa), as datas, os produtos e as mensagens do portal. O relato, só do chamado que ele mesmo
+ *    abriu pelo portal. As anotações, a descrição, a solução, a causa, os anexos e o motivo da espera ficam com a equipe;
+ *  - **o chamado aberto pelo portal** nasce pelo `criarChamado` de sempre, na entrada do primeiro painel dos ajustes, com a
+ *    origem `portal`; quem age é a pessoa do cliente (uma "integração" com o nome dela: o histórico diz "Maria Souza (portal)");
+ *  - **a Implantação**: os cards do cliente no painel da implantação; o formulário são os campos marcados "O cliente preenche
+ *    no portal", e gravar passa pelo `alterar` de sempre — o valor é o mesmo da ficha (o pedido do Luan: "isso já deve
+ *    refletir no campo de curadoria");
+ *  - **a equipe fica sabendo** pelo aviso `portal` (Painéis › Ajustes › Avisos decide a tela e o WhatsApp): o responsável e
+ *    os observadores; sem ninguém, os supervisores do painel;
+ *  - **a equipe (o login do Gestor) não é cliente**: nada daqui abre para ela (403).
+ */
+import type { FastifyInstance } from 'fastify';
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  clientContacts, clients, deviceModels, devices, dids, newId, portalUsers, productModules, products, subscriptionModules, subscriptions,
+  ticketAttachments, ticketPortalComments, tickets, type Db,
+} from '@gestor/db';
+import {
+  camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
+  situacaoNoPortal, valorPreenchido,
+  type CampoNoPortal, type CampoPersonalizado, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type EmpresaNoPortal, type Espera, type ImplantacaoNoPortal, type Painel,
+  type PortalAbrirChamado, type PortalAjustes, type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal, type ValoresDosCampos,
+} from '@gestor/shared';
+import { BadRequest, Forbidden, NotFound } from '../plugins/errors.js';
+import { avisarEquipe, avisarObservadores, trecho } from './atendimento/avisos.js';
+import { alterar, criarChamado, esperar, type Feito } from './atendimento/chamados.js';
+import {
+  camposDoPainel, carregarContexto, chamadoVisivel, esperaAberta, exigirTrabalhar, pessoaDoAtor, podeCuidar, registrarEvento, tocar,
+  type Ator, type Contexto, type LinhaChamado,
+} from './atendimento/contexto.js';
+import { lerAjustes, tipoDaImagem, type SessaoPortal } from './portal.js';
+import { comentarioParaOCliente, comentariosDe, deQuem, ondeDoPainel, ondeNoPortal, type LinhaComentario, type OndeNoPortal } from './portalNaFicha.js';
+import { lerConteudo } from './projects.js';
+
+type App = FastifyInstance;
+
+// =====================================================================
+//  QUEM PEDE
+// =====================================================================
+
+const SO_PARA_O_CLIENTE = 'Você entrou com o login da equipe: os chamados, a implantação e a empresa aparecem só para o cliente.';
+
+/** A sessão é de um cliente (a equipe, com o login do Gestor, só vê os tutoriais). */
+function exigirCliente(s: SessaoPortal) {
+  if (s.equipe) throw new Forbidden(SO_PARA_O_CLIENTE);
+}
+
+/** A sessão é de um cliente e os ajustes do portal ligam esta parte. */
+async function exigir(db: Db, s: SessaoPortal, secao: SecaoDoPortal): Promise<PortalAjustes> {
+  exigirCliente(s);
+  const ajustes = await lerAjustes(db);
+  if (!mostraDoPortal(ajustes, false)[secao]) throw new Forbidden('Esta parte do portal não está disponível. Fale com o suporte da Ingline.');
+  return ajustes;
+}
+
+/**
+ * A pessoa do cliente agindo num chamado: para as regras dos chamados, uma integração com o nome dela (não tem usuário no
+ * Gestor). O histórico e a auditoria guardam "Maria Souza (portal)".
+ */
+const atorDoPortal = (s: SessaoPortal): Ator => ({ tipo: 'integracao', id: `portal:${s.usuario.id}`, nome: `${s.usuario.nome} (portal)` });
+/** "Maria Souza (Clínica Aurora)": quem é, nos avisos da equipe e na auditoria. */
+const quemE = (s: SessaoPortal) => `${s.usuario.nome} (${s.cliente.nome})`;
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+
+// =====================================================================
+//  LER OS CHAMADOS DO CLIENTE
+// =====================================================================
+
+/** Os chamados deste cliente que aparecem no portal por `onde` (os Meus chamados ou a Implantação), do mais novo para o mais antigo. */
+async function linhasDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes: PortalAjustes, onde: OndeNoPortal): Promise<LinhaChamado[]> {
+  const paineis = ctx.paineis.filter((p) => ondeDoPainel(p, ctx.paineis, ajustes) === onde).map((p) => p.id);
+  if (!paineis.length) return [];
+  return db.select().from(tickets)
+    .where(and(eq(tickets.clientId, s.cliente.id), inArray(tickets.panelId, paineis), eq(tickets.kind, 'chamado'), isNull(tickets.deletedAt)))
+    .orderBy(desc(tickets.createdAt)).limit(300);
+}
+
+/** Um chamado deste cliente, pelo código, se ele o acompanha por um dos `ondes`. O que não é dele não existe (404). */
+async function umDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes: PortalAjustes, codigo: string, ondes: OndeNoPortal[]): Promise<{ t: LinhaChamado; onde: OndeNoPortal; painel: Painel }> {
+  const lido = lerCodigo(codigo);
+  const [t] = lido ? await db.select().from(tickets).where(eq(tickets.code, `${lido.sigla}-${lido.numero}`)).limit(1) : [];
+  const onde = t && t.clientId === s.cliente.id ? ondeNoPortal(t, ctx.paineis, ajustes) : null;
+  if (!t || !onde || !ondes.includes(onde)) throw new NotFound('Chamado');
+  return { t, onde, painel: ctx.paineis.find((p) => p.id === t.panelId)! };
+}
+
+const tipoDaEtapa = (t: LinhaChamado, ctx: Contexto) => ctx.etapas.get(t.stageId)?.etapa.tipo ?? 'andamento';
+
+function situacaoDaLinha(t: LinhaChamado, ctx: Contexto): SituacaoNoPortal {
+  return situacaoNoPortal({
+    tipoDaEtapa: tipoDaEtapa(t, ctx), temResponsavel: !!t.assigneeId,
+    esperaDoCliente: esperaAberta((t.waits as Espera[] | null) ?? [])?.tipo === 'cliente',
+  });
+}
+
+const produtosDaLinha = (t: LinhaChamado, ctx: Contexto) => t.productIds.flatMap((id) => {
+  const p = ctx.produtos.get(id);
+  return p ? [{ id, nome: p.nome, cor: p.cor }] : [];
+});
+
+/** Os nomes de quem abriu pelo portal (pelo id do acesso). */
+async function nomesDeQuemAbriu(db: Db, linhas: LinhaChamado[]): Promise<Map<string, string>> {
+  const ids = [...new Set(linhas.map((t) => t.portalUserId).filter((x): x is string => !!x))];
+  if (!ids.length) return new Map();
+  const rows = await db.select({ id: portalUsers.id, nome: portalUsers.name }).from(portalUsers).where(inArray(portalUsers.id, ids));
+  return new Map(rows.map((r) => [r.id, r.nome]));
+}
+
+function chamadoNaLista(t: LinhaChamado, ctx: Contexto, comentarios: LinhaComentario[], quemAbriu: Map<string, string>): ChamadoDoPortal {
+  const situacao = situacaoDaLinha(t, ctx);
+  const ultima = comentarios.at(-1);
+  return {
+    codigo: t.code, titulo: t.title, situacao,
+    abertoEm: t.createdAt.toISOString(), atualizadoEm: (t.lastActivityAt ?? t.updatedAt).toISOString(),
+    encerradoEm: situacao === 'fechado' ? iso(t.closedAt ?? t.updatedAt) : situacao === 'resolvido' ? iso(t.resolvedAt ?? t.updatedAt) : null,
+    produtos: produtosDaLinha(t, ctx),
+    abertoPeloPortal: t.origin === 'portal', abertoPor: t.portalUserId ? quemAbriu.get(t.portalUserId) ?? null : null,
+    mensagens: comentarios.length, ultimaDe: ultima ? deQuem(ultima) : null,
+  };
+}
+
+/** Em aberto primeiro (o que mexeu por último antes); depois os resolvidos e encerrados. */
+const naOrdemDoPortal = (a: ChamadoDoPortal, b: ChamadoDoPortal) =>
+  Number(chamadoEmAbertoNoPortal(b.situacao)) - Number(chamadoEmAbertoNoPortal(a.situacao)) || (a.atualizadoEm < b.atualizadoEm ? 1 : a.atualizadoEm > b.atualizadoEm ? -1 : 0);
+
+async function chamadosDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes: PortalAjustes): Promise<ChamadoDoPortal[]> {
+  const linhas = await linhasDoCliente(db, s, ctx, ajustes, 'chamados');
+  const [porChamado, quemAbriu] = await Promise.all([comentariosDe(db, linhas.map((t) => t.id)), nomesDeQuemAbriu(db, linhas)]);
+  return linhas.map((t) => chamadoNaLista(t, ctx, porChamado.get(t.id) ?? [], quemAbriu)).sort(naOrdemDoPortal);
+}
+
+/** Os Meus chamados: os chamados da empresa nos painéis dos ajustes do portal. */
+export async function listar(app: App, s: SessaoPortal): Promise<{ items: ChamadoDoPortal[] }> {
+  const ajustes = await exigir(app.db, s, 'chamados');
+  return { items: await chamadosDoCliente(app.db, s, await carregarContexto(app.db), ajustes) };
+}
+
+/** Um chamado: a situação, o relato (só do que ele abriu pelo portal) e a conversa. */
+export async function ler(app: App, s: SessaoPortal, codigo: string): Promise<ChamadoDoPortalInteiro> {
+  const db = app.db;
+  const ajustes = await exigir(db, s, 'chamados');
+  const ctx = await carregarContexto(db);
+  const { t } = await umDoCliente(db, s, ctx, ajustes, codigo, ['chamados']);
+  const peloPortal = t.origin === 'portal';
+  const [porChamado, quemAbriu, imagens] = await Promise.all([
+    comentariosDe(db, [t.id]), nomesDeQuemAbriu(db, [t]),
+    peloPortal
+      ? db.select({ n: sql<number>`count(*)::int` }).from(ticketAttachments)
+        .where(and(eq(ticketAttachments.ticketId, t.id), eq(ticketAttachments.textField, 'relato'), isNull(ticketAttachments.deletedAt)))
+      : Promise.resolve([{ n: 0 }]),
+  ]);
+  const comentarios = porChamado.get(t.id) ?? [];
+  const naLista = chamadoNaLista(t, ctx, comentarios, quemAbriu);
+  return {
+    ...naLista, relato: peloPortal ? t.customerReport : null, imagens: Number(imagens[0]?.n ?? 0),
+    comentarios: comentarios.map(comentarioParaOCliente), podeComentar: naLista.situacao !== 'fechado',
+  };
+}
+
+// =====================================================================
+//  ABRIR UM CHAMADO
+// =====================================================================
+
+/** O print do chamado: uma imagem de verdade (pelos primeiros bytes), de até 5 MB. */
+function conferirImagem(i: { fileName: string; conteudo: string }) {
+  const { dataBase64 } = lerConteudo(i.conteudo, MAX_BYTES_DA_IMAGEM_DO_PORTAL);
+  if (!tipoDaImagem(Buffer.from(dataBase64, 'base64'))) throw new BadRequest('O print precisa ser uma imagem PNG, JPG, WEBP ou GIF.');
+  return { campo: 'relato' as const, fileName: i.fileName, conteudo: i.conteudo };
+}
+
+/** Quem recebe o aviso do portal neste chamado: o responsável e os observadores; sem ninguém, os supervisores do painel. */
+function paraQuemAvisar(t: Pick<LinhaChamado, 'assigneeId' | 'watcherIds'>, painel: Painel): string[] {
+  const doChamado = [t.assigneeId, ...t.watcherIds].filter((x): x is string => !!x);
+  return doChamado.length ? doChamado : painel.ajustes.supervisores;
+}
+
+/**
+ * Abre o chamado do cliente: na entrada do primeiro painel dos ajustes que recebe chamados de cliente, com o cliente, a
+ * pessoa como contato (o e-mail, quando o login é um e-mail), o relato e os prints. Os supervisores do painel são avisados.
+ */
+export async function abrir(app: App, s: SessaoPortal, d: PortalAbrirChamado): Promise<{ id: string; codigo: string; resumo: string }> {
+  const db = app.db;
+  const ajustes = await exigir(db, s, 'abrirChamado');
+  const ctx = await carregarContexto(db);
+  const painel = ajustes.paineisDosChamados.map((id) => ctx.paineis.find((p) => p.id === id))
+    .find((p): p is Painel => !!p && p.ativo && ondeDoPainel(p, ctx.paineis, ajustes) === 'chamados' && campoLigado(p.ajustes, 'cliente'));
+  if (!painel) throw new BadRequest('O portal ainda não tem um painel para receber chamados. Fale com o suporte pelo WhatsApp.');
+  if (d.produtoId && !s.ativos.produtos.includes(d.produtoId)) throw new BadRequest('Este produto não é da sua empresa.');
+  const imagens = d.imagens.map(conferirImagem);
+  const pedido = ChamadoCriarSchema.parse({
+    painelId: painel.id, titulo: d.titulo, relato: d.relato, clienteId: s.cliente.id,
+    contatoNome: s.usuario.nome, contatoTelefone: d.telefone, contatoEmail: s.usuario.login.includes('@') ? s.usuario.login : null,
+    produtos: d.produtoId ? [d.produtoId] : [], imagens,
+  });
+  const criado = await criarChamado(app, atorDoPortal(s), pedido, { origem: 'portal', portalUserId: s.usuario.id });
+  const quem = quemE(s);
+  await avisarEquipe(app, {
+    evento: 'portal', tipo: 'portal', para: painel.ajustes.supervisores, chamado: criado,
+    texto: `${quem} abriu o ${criado.codigo} pelo portal: "${trecho(d.titulo, 140)}"`, quem: s.usuario.nome, nota: d.relato, aviso: `${quem} abriu o ${criado.codigo} pelo portal`,
+  });
+  return { id: criado.id, codigo: criado.codigo, resumo: `${quem} abriu o chamado ${criado.codigo} pelo portal` };
+}
+
+// =====================================================================
+//  A CONVERSA
+// =====================================================================
+
+/**
+ * A mensagem do cliente num chamado ou num card da implantação. Fica em `ticket_portal_comments` (nunca vira anotação),
+ * entra no histórico ("escreveu pelo portal do cliente"), tira a marca "aguardando o cliente" — ele respondeu — e avisa a
+ * equipe. No chamado encerrado (e na implantação concluída) não entra.
+ */
+export async function comentar(app: App, s: SessaoPortal, codigo: string, texto: string): Promise<{ id: string; chamadoId: string; resumo: string }> {
+  const db = app.db;
+  exigirCliente(s);
+  const ajustes = await lerAjustes(db);
+  const ctx = await carregarContexto(db);
+  const { t, onde, painel } = await umDoCliente(db, s, ctx, ajustes, codigo, ['chamados', 'implantacao']);
+  if (tipoDaEtapa(t, ctx) === 'fechado') {
+    throw new BadRequest(onde === 'implantacao'
+      ? 'Esta implantação já foi concluída. Para falar com a equipe, use o WhatsApp do suporte.'
+      : 'Este chamado está encerrado. Se o problema voltou, abra um novo chamado.');
+  }
+  const ator = atorDoPortal(s);
+  const agora = new Date();
+  const id = newId();
+  await db.transaction(async (tx) => {
+    await tx.insert(ticketPortalComments).values({ id, ticketId: t.id, portalUserId: s.usuario.id, authorName: s.usuario.nome, body: texto, createdAt: agora });
+    await registrarEvento(tx, t.id, 'portal', ator, { acao: 'comentou', de: 'cliente' }, agora);
+    await tocar(tx, t.id, agora);
+  });
+  // a espera era do cliente, e o cliente respondeu: a marca sai (como quando a equipe tira)
+  if (esperaAberta((t.waits as Espera[] | null) ?? [])?.tipo === 'cliente') await esperar(app, ator, t.id, { tipo: null });
+  const quem = quemE(s);
+  await avisarEquipe(app, {
+    evento: 'portal', tipo: 'portal', para: paraQuemAvisar(t, painel), chamado: { id: t.id, codigo: t.code, titulo: t.title },
+    texto: `${quem} escreveu pelo portal no ${t.code}: "${trecho(texto.replace(/\s+/g, ' '), 140)}"`, quem: s.usuario.nome, nota: texto, aviso: `${quem} escreveu pelo portal no ${t.code}`,
+  });
+  return { id, chamadoId: t.id, resumo: `${quem} escreveu pelo portal em ${t.code}` };
+}
+
+const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
+
+/**
+ * A equipe responde ao cliente, pela ficha do chamado. O cliente lê no portal, com o primeiro nome de quem respondeu. Só no
+ * chamado que o cliente acompanha pelo portal; conta como primeira resposta, como a anotação.
+ */
+export async function responder(app: App, ator: Ator, ref: string, texto: string): Promise<Feito> {
+  exigirTrabalhar(ator);
+  const db = app.db;
+  const agora = new Date();
+  const ctx = await carregarContexto(db, agora);
+  const t = await chamadoVisivel(db, ref, ator, ctx);
+  if (!ondeNoPortal(t, ctx.paineis, await lerAjustes(db))) {
+    throw new BadRequest('O cliente não acompanha este chamado pelo portal (o painel não está nos ajustes do portal, ou o chamado não tem cliente).');
+  }
+  const pessoa = pessoaDoAtor(ator);
+  await db.transaction(async (tx) => {
+    await tx.insert(ticketPortalComments).values({ id: newId(), ticketId: t.id, userId: pessoa, authorName: primeiroNome(ator.nome), body: texto, createdAt: agora });
+    await registrarEvento(tx, t.id, 'portal', ator, { acao: 'comentou', de: 'equipe' }, agora);
+    await tx.update(tickets).set({ updatedAt: agora, lastActivityAt: agora, ...(ator.tipo === 'pessoa' && !t.firstResponseAt ? { firstResponseAt: agora } : {}) }).where(eq(tickets.id, t.id));
+  });
+  await avisarObservadores(app, {
+    chamado: { id: t.id, codigo: t.code, titulo: t.title }, observadores: t.watcherIds, menos: pessoa,
+    texto: `${ator.nome} respondeu ao cliente pelo portal no ${t.code}: "${trecho(texto.replace(/\s+/g, ' '), 140)}"`,
+    quem: ator.nome, nota: texto, novidade: 'Respondeu ao cliente pelo portal', aviso: `${ator.nome} respondeu ao cliente pelo portal no ${t.code}`,
+  });
+  return { id: t.id, codigo: t.code, titulo: t.title, resumo: `Respondeu ao cliente pelo portal em ${t.code}`, depois: { texto } };
+}
+
+/** Apagar uma mensagem do portal: quem escreveu apaga a sua; a do cliente, só quem cuida dos chamados. A linha fica, marcada. */
+export async function apagarComentario(app: App, ator: Ator, ref: string, comentarioId: string): Promise<Feito> {
+  exigirTrabalhar(ator);
+  const db = app.db;
+  const agora = new Date();
+  const ctx = await carregarContexto(db, agora);
+  const t = await chamadoVisivel(db, ref, ator, ctx);
+  const [c] = await db.select().from(ticketPortalComments)
+    .where(and(eq(ticketPortalComments.id, comentarioId), eq(ticketPortalComments.ticketId, t.id), isNull(ticketPortalComments.deletedAt))).limit(1);
+  if (!c) throw new NotFound('Mensagem');
+  const minha = ator.tipo === 'pessoa' && !!c.userId && c.userId === ator.id;
+  if (!minha && !podeCuidar(ator)) throw new Forbidden('Só quem escreveu a mensagem (ou quem cuida dos chamados) apaga.');
+  await db.transaction(async (tx) => {
+    await tx.update(ticketPortalComments).set({ deletedAt: agora }).where(eq(ticketPortalComments.id, c.id));
+    await registrarEvento(tx, t.id, 'portal', ator, { acao: 'apagou', de: deQuem(c) }, agora);
+    await tocar(tx, t.id, agora);
+  });
+  return { id: t.id, codigo: t.code, titulo: t.title, resumo: `Apagou uma mensagem do portal em ${t.code}`, antes: { texto: c.body, de: deQuem(c), autor: c.authorName } };
+}
+
+// =====================================================================
+//  A IMPLANTAÇÃO
+// =====================================================================
+
+function campoNoPortal(c: CampoPersonalizado, valor: ValoresDosCampos[string] | null, ctx: Contexto): CampoNoPortal {
+  const escolhidas = new Set(Array.isArray(valor) ? valor : typeof valor === 'string' ? [valor] : []);
+  const p = c.produtoId ? ctx.produtos.get(c.produtoId) : null;
+  return {
+    id: c.id, nome: c.nome, tipo: c.tipo, dica: c.dica,
+    // as opções ativas, e a desativada que já estava escolhida
+    opcoes: c.opcoes.filter((o) => o.ativa || escolhidas.has(o.id)).map((o) => ({ id: o.id, nome: o.nome })),
+    valor, grupo: c.parte, produto: p && c.produtoId ? { id: c.produtoId, nome: p.nome, cor: p.cor } : null,
+  };
+}
+
+function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, comentarios: LinhaComentario[]): ImplantacaoNoPortal {
+  const painel = ctx.paineis.find((p) => p.id === t.panelId)!;
+  const etapa = ctx.etapas.get(t.stageId)?.etapa ?? null;
+  const encerrada = etapa?.tipo === 'fechado';
+  const valores = (t.customFields as ValoresDosCampos | null) ?? {};
+  const campos = camposDoPortal(camposDoPainel(ctx, painel.id, true), t.productIds).map((c) => campoNoPortal(c, valores[c.id] ?? null, ctx));
+  return {
+    codigo: t.code, titulo: t.title, produtos: produtosDaLinha(t, ctx),
+    abertaEm: t.createdAt.toISOString(), atualizadaEm: (t.lastActivityAt ?? t.updatedAt).toISOString(),
+    encerrada, etapa: etapa?.nome ?? '—', fases: fasesNoPortal(painel.etapas, t.stageId),
+    campos, preenchidos: campos.filter((c) => valorPreenchido(c.valor)).length, podePreencher: !encerrada,
+    comentarios: comentarios.map(comentarioParaOCliente), podeComentar: !encerrada,
+  };
+}
+
+async function cardsDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes: PortalAjustes): Promise<ImplantacaoNoPortal[]> {
+  const linhas = await linhasDoCliente(db, s, ctx, ajustes, 'implantacao');
+  const porChamado = await comentariosDe(db, linhas.map((t) => t.id));
+  // as que estão andando primeiro; depois as concluídas
+  return linhas.map((t) => cardDaImplantacao(t, ctx, porChamado.get(t.id) ?? [])).sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
+}
+
+/** A implantação do cliente: os cards dele no painel da implantação, com as fases, o formulário e a conversa. */
+export async function implantacoes(app: App, s: SessaoPortal): Promise<{ items: ImplantacaoNoPortal[] }> {
+  const ajustes = await exigir(app.db, s, 'implantacao');
+  return { items: await cardsDoCliente(app.db, s, await carregarContexto(app.db), ajustes) };
+}
+
+/**
+ * O valor que veio do formulário, conferido antes de ir para o `alterar`: nas listas, só uma opção que existe (o cliente não
+ * inclui opção nova, nem na lista que a equipe inclui na hora); o resto, o `alterar` confere como na ficha.
+ */
+function valorDoFormulario(c: CampoPersonalizado, v: unknown, atual: ValoresDosCampos[string] | null): unknown {
+  if (c.tipo !== 'lista' && c.tipo !== 'lista_varios') return v;
+  const ja = new Set(Array.isArray(atual) ? atual : typeof atual === 'string' ? [atual] : []);
+  const vale = (id: unknown): id is string => typeof id === 'string' && c.opcoes.some((o) => o.id === id && (o.ativa || ja.has(o.id)));
+  if (v === null || v === undefined || v === '') return null;
+  if (c.tipo === 'lista') {
+    if (!vale(v)) throw new BadRequest(`Escolha uma das opções de ${c.nome}.`);
+    return v;
+  }
+  if (!Array.isArray(v) || !v.every(vale)) throw new BadRequest(`Escolha entre as opções de ${c.nome}.`);
+  return v;
+}
+
+/**
+ * O cliente preenche o formulário da implantação: só os campos marcados "O cliente preenche no portal" que aparecem no card.
+ * Grava pelo `alterar` (o histórico diz o que mudou, com o nome dele) e avisa o responsável e os observadores num aviso só.
+ * Devolve o card atualizado e o que foi feito (para a auditoria).
+ */
+export async function preencher(app: App, s: SessaoPortal, codigo: string, campos: Record<string, unknown>): Promise<{ card: ImplantacaoNoPortal; feito: Feito | null }> {
+  const db = app.db;
+  const ajustes = await exigir(db, s, 'implantacao');
+  const ctx = await carregarContexto(db);
+  const { t, painel } = await umDoCliente(db, s, ctx, ajustes, codigo, ['implantacao']);
+  if (tipoDaEtapa(t, ctx) === 'fechado') throw new BadRequest('Esta implantação já foi concluída: para mudar alguma informação, fale com a equipe.');
+  const doPainel = camposDoPainel(ctx, painel.id);
+  const doPortal = camposDoPortal(doPainel.filter((c) => c.ativo), t.productIds);
+  const atuais = (t.customFields as ValoresDosCampos | null) ?? {};
+  const pedido: Record<string, unknown> = {};
+  for (const [chave, v] of Object.entries(campos)) {
+    const c = doPortal.find((x) => x.id === chave);
+    if (!c) {
+      const outro = doPainel.find((x) => x.id === chave);
+      throw new BadRequest(outro ? `O campo ${outro.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
+    }
+    pedido[c.id] = valorDoFormulario(c, v, atuais[c.id] ?? null);
+  }
+  const feito = Object.keys(pedido).length ? await alterar(app, atorDoPortal(s), t.id, { campos: pedido } as Parameters<typeof alterar>[3], { portal: true }) : null;
+  if (feito?.mudou?.length) {
+    const quem = quemE(s);
+    const nomes = feito.mudou.join(' · ');
+    await avisarEquipe(app, {
+      evento: 'portal', tipo: 'portal', para: paraQuemAvisar(t, painel), chamado: { id: t.id, codigo: t.code, titulo: t.title },
+      texto: `${quem} preencheu pelo portal no ${t.code}: ${nomes}`, quem: s.usuario.nome, nota: `Preencheu: ${nomes}`, aviso: `${quem} preencheu pelo portal no ${t.code}`,
+    });
+  }
+  const depois = await carregarContexto(db);
+  const [linha] = await db.select().from(tickets).where(eq(tickets.id, t.id)).limit(1);
+  const card = cardDaImplantacao(linha!, depois, (await comentariosDe(db, [t.id])).get(t.id) ?? []);
+  return { card, feito: feito?.resumo ? { ...feito, resumo: `${quemE(s)} preencheu pelo portal em ${t.code}: ${feito.mudou?.join(', ') ?? ''}` } : null };
+}
+
+// =====================================================================
+//  A MINHA EMPRESA E O INÍCIO
+// =====================================================================
+
+const ativaAgora = (coluna: typeof subscriptions.deactivatedAt | typeof subscriptionModules.deactivatedAt) => or(isNull(coluna), gt(coluna, new Date()));
+
+async function numerosDoCliente(db: Db, clientId: string): Promise<string[]> {
+  const rows = await db.select({ numero: dids.number }).from(dids).where(and(eq(dids.clientId, clientId), isNull(dids.deletedAt))).orderBy(asc(dids.number));
+  return rows.map((r) => r.numero);
+}
+
+/** A Minha empresa: o que o cadastro diz do próprio cliente — os produtos e módulos ativos, os números, os aparelhos e os contatos. */
+export async function empresa(app: App, s: SessaoPortal): Promise<EmpresaNoPortal> {
+  const db = app.db;
+  await exigir(db, s, 'empresa');
+  const id = s.cliente.id;
+  const [[cliente], subs, numeros, aparelhos, contatos] = await Promise.all([
+    db.select({ nome: clients.tradeName, razaoSocial: clients.legalName, cnpj: clients.cnpj }).from(clients).where(eq(clients.id, id)).limit(1),
+    db.select({ id: subscriptions.id, produtoId: products.id, nome: products.name, cor: products.color, ordem: products.sortOrder, desde: subscriptions.activatedAt })
+      .from(subscriptions).innerJoin(products, eq(products.id, subscriptions.productId))
+      .where(and(eq(subscriptions.clientId, id), ativaAgora(subscriptions.deactivatedAt))),
+    numerosDoCliente(db, id),
+    db.select({ modelo: deviceModels.name, quantidade: sql<number>`count(*)::int` }).from(devices).innerJoin(deviceModels, eq(deviceModels.id, devices.modelId))
+      .where(and(eq(devices.clientId, id), isNull(devices.deletedAt))).groupBy(deviceModels.name).orderBy(asc(deviceModels.name)),
+    db.select({ nome: clientContacts.name, cargo: clientContacts.role, email: clientContacts.email, whatsapp: clientContacts.phone }).from(clientContacts)
+      .where(and(eq(clientContacts.clientId, id), eq(clientContacts.active, true))).orderBy(asc(clientContacts.name)),
+  ]);
+  if (!cliente) throw new NotFound('Cliente');
+  const modulos = subs.length
+    ? await db.select({ subscriptionId: subscriptionModules.subscriptionId, nome: productModules.name, ordem: productModules.sortOrder }).from(subscriptionModules)
+      .innerJoin(productModules, eq(productModules.id, subscriptionModules.moduleId))
+      .where(and(inArray(subscriptionModules.subscriptionId, subs.map((x) => x.id)), ativaAgora(subscriptionModules.deactivatedAt)))
+    : [];
+  return {
+    nome: cliente.nome, razaoSocial: cliente.razaoSocial || null, cnpj: cliente.cnpj || null,
+    produtos: subs.sort((a, b) => a.ordem - b.ordem).map((x) => ({
+      id: x.produtoId, nome: x.nome, cor: x.cor, desde: iso(x.desde),
+      modulos: modulos.filter((m) => m.subscriptionId === x.id).sort((a, b) => a.ordem - b.ordem).map((m) => m.nome),
+    })),
+    numeros,
+    aparelhos: aparelhos.map((a) => ({ modelo: a.modelo, quantidade: Number(a.quantidade) })),
+    contatos,
+  };
+}
+
+/** O que o Início mostra de cada parte: os chamados em aberto, a implantação que está andando e o tamanho da empresa no cadastro. */
+export async function resumo(app: App, s: SessaoPortal): Promise<ResumoDoPortal> {
+  if (s.equipe) return { chamados: null, implantacao: null, empresa: null };
+  const db = app.db;
+  const ajustes = await lerAjustes(db);
+  const mostra = mostraDoPortal(ajustes, false);
+  const ctx = mostra.chamados || mostra.implantacao ? await carregarContexto(db) : null;
+  const [chamados, cards, numeros] = await Promise.all([
+    mostra.chamados ? chamadosDoCliente(db, s, ctx!, ajustes) : Promise.resolve(null),
+    mostra.implantacao ? cardsDoCliente(db, s, ctx!, ajustes) : Promise.resolve([]),
+    mostra.empresa ? numerosDoCliente(db, s.cliente.id) : Promise.resolve(null),
+  ]);
+  const abertos = chamados?.filter((x) => chamadoEmAbertoNoPortal(x.situacao)) ?? [];
+  const card = cards[0];
+  return {
+    chamados: chamados ? { abertos: abertos.length, aguardandoVoce: abertos.filter((x) => x.situacao === 'aguardando_voce').length, ultimo: abertos[0] ?? null } : null,
+    implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: card.campos.length - card.preenchidos, encerrada: card.encerrada } : null,
+    empresa: numeros ? { produtos: s.ativos.produtos.length, numeros: numeros.length } : null,
+  };
+}
