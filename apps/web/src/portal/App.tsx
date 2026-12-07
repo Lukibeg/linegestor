@@ -1,5 +1,5 @@
 /**
- * PORTAL DO CLIENTE (Patch 1.8, decisão 0040; a cara nova e as páginas do 2.5, decisão 0068) — o que o cliente da Ingline acessa.
+ * PORTAL DO CLIENTE (Patch 1.8, decisão 0040; a cara nova e as páginas do 2.5, decisão 0069) — o que o cliente da Ingline acessa.
  *
  * Fica no mesmo endereço do sistema, em /portal, mas é outro mundo: login próprio (cada pessoa do
  * cliente com o login e a senha que o suporte criou), outro cookie, outra moldura (sem o menu da equipe) e só o conteúdo

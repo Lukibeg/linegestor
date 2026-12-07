@@ -1,5 +1,5 @@
 /**
- * Portal do cliente — a Implantação (Patch 2.5, decisão 0068).
+ * Portal do cliente — a Implantação (Patch 2.5, decisão 0069).
  *
  * O cliente que está sendo implantado vê em que fase está, responde o que a curadoria precisa saber (os ramais, os usuários do
  * call center, a estrutura da URA… — os campos que a equipe marcou "O cliente preenche no portal") e conversa com a equipe. O

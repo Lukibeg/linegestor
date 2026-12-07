@@ -1,5 +1,5 @@
 /**
- * Portal do cliente — os chamados (Patch 2.5, decisão 0068).
+ * Portal do cliente — os chamados (Patch 2.5, decisão 0069).
  *
  *  - Meus chamados: os chamados da empresa (os que ela abriu pelo portal e os que a equipe abriu pelo WhatsApp ou pelo
  *    telefone), com a situação em palavras de cliente — Recebido, Em atendimento, Aguardando você, Resolvido, Encerrado —, e

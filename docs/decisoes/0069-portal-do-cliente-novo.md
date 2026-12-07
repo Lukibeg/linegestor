@@ -1,4 +1,4 @@
-# 0068 — O portal do cliente novo: a cara do site, os Meus chamados, o Abrir chamado, a Implantação com o formulário da curadoria, a Minha empresa, os avisos (com e-mail e WhatsApp) e o Uso
+# 0069 — O portal do cliente novo: a cara do site, os Meus chamados, o Abrir chamado, a Implantação com o formulário da curadoria, a Minha empresa, os avisos (com e-mail e WhatsApp) e o Uso
 
 **Data:** 07/12/2026 · **Patch:** 2.5 · **Situação:** aceita · **Revê:** a 0040 (o portal do cliente: só tinha os tutoriais, e o
 "Isso resolveu?" não guardava nada), a 0044 (a equipe no portal: continua vendo só os tutoriais), a 0047 (os chamados: a origem

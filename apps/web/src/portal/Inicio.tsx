@@ -1,5 +1,5 @@
 /**
- * Portal do cliente — o Início (Patch 2.5, decisão 0068).
+ * Portal do cliente — o Início (Patch 2.5, decisão 0069).
  *
  * A faixa azul-marinho com a saudação e a busca é o único lugar ousado do portal. Logo abaixo, o que está acontecendo com a
  * empresa da pessoa: os chamados em aberto (e se algum espera a resposta dela), a implantação que está andando (e quantas

@@ -1,5 +1,5 @@
 /**
- * Portal do cliente — a Minha empresa (Patch 2.5, decisão 0068): o que o cadastro da Ingline diz da empresa, só para ler — os
+ * Portal do cliente — a Minha empresa (Patch 2.5, decisão 0069): o que o cadastro da Ingline diz da empresa, só para ler — os
  * produtos e módulos ativos, os números, os aparelhos e os contatos. O que estiver errado, a pessoa avisa o suporte (ou abre
  * um chamado): quem muda o cadastro é a equipe.
  */
