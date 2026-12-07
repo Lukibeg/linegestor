@@ -494,7 +494,14 @@ export type ModeloIa = { id: string; nome: string };
 // ---------- Portal do cliente (Patch 1.8) ----------
 
 export type { TutorialGravar, PortalAjustes, SituacaoAcesso, TipoArquivoPortal } from '@gestor/shared';
-import type { SituacaoAcesso as _SitAcesso, TipoArquivoPortal as _TipoArq, PortalAjustes as _AjustesPortal } from '@gestor/shared';
+// 2.5: os chamados, a implantação, a empresa, os avisos e o uso (os formatos moram no @gestor/shared)
+export type {
+  MostraDoPortal, SecaoDoPortal, SituacaoNoPortal, ChamadoDoPortal, ChamadoDoPortalInteiro, ComentarioDoPortal, PortalNaFicha, FaseNoPortal, CampoNoPortal, ImplantacaoNoPortal,
+  EmpresaNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada,
+  TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
+  UsoDoPortal, TutorialNoUso, BuscaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
+} from '@gestor/shared';
+import type { SituacaoAcesso as _SitAcesso, TipoArquivoPortal as _TipoArq, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
 
 export type ProdutoDoPortal = { id: string; nome: string; cor: string };
 /** O cartão do tutorial: a lista da equipe e as do cliente. `caminho` é o link (/portal/a/12-…). */
@@ -521,8 +528,11 @@ export type AcessoPortal = {
 export type AcessosDoCliente = { naBase: boolean; motivo: string | null; acessos: AcessoPortal[] };
 export type EspacoPortal = { videos: number; bytesVideos: number; arquivos: number; bytesArquivos: number };
 // o lado do cliente
-/** Quem está no portal. `equipe` = entrou com o login do Gestor (decisão 0044): o "cliente" é a Equipe Ingline e vê todos os tutoriais. */
-export type EuPortal = { nome: string; login: string; equipe: boolean; cliente: { nome: string; logo: string | null }; portal: _AjustesPortal };
+/**
+ * Quem está no portal. `equipe` = entrou com o login do Gestor (decisão 0044): o "cliente" é a Equipe Ingline e vê todos os tutoriais.
+ * `mostra` (2.5): o que esta sessão vê além dos tutoriais — os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa.
+ */
+export type EuPortal = { nome: string; login: string; equipe: boolean; cliente: { nome: string; logo: string | null }; portal: _AjustesPortal; mostra: _Mostra };
 /** O que o "Entrar" responde: quem entrou, ou que falta o código de 6 dígitos (a equipe que usa o código no Gestor). */
 export type EntradaPortal = EuPortal | { precisaCodigo: true };
 export type SobrePortal = { titulo: string; whatsapp: string | null; email: string | null; horario: string | null };
@@ -531,7 +541,12 @@ export type InicioPortal = {
   destaques: CartaoTutorial[]; recentes: CartaoTutorial[]; total: number;
 };
 export type TutorialAchado = CartaoTutorial & { trecho: Array<{ texto: string; achado: boolean }> | null };
-export type TutorialDoCliente = CartaoTutorial & { texto: string | null; publicadoEm: string | null; arquivos: ArquivoDoPortal[]; videoPrincipal: ArquivoDoPortal | null };
+/** `minhaAvaliacao` (2.5): o que esta pessoa respondeu no "Isso resolveu?" (nulo: ainda não respondeu) */
+export type TutorialDoCliente = CartaoTutorial & { texto: string | null; publicadoEm: string | null; arquivos: ArquivoDoPortal[]; videoPrincipal: ArquivoDoPortal | null; minhaAvaliacao: boolean | null };
+/** Um painel que pode entrar nos Meus chamados do portal (`implantacao`: é o da implantação — os cards dele têm a página própria). */
+export type PainelParaOPortal = { id: string; nome: string; sigla: string; implantacao: boolean };
+/** Os avisos do portal na tela da equipe; `canais`: o que falta para o aviso sair por cada um (nulo: pronto). */
+export type AvisosDoPortalNaEquipe = { items: _AvisoEquipe[]; canais: { email: string | null; whatsapp: string | null } };
 
 export class ApiError extends Error {
   /** `details` costuma ser a lista de campos inválidos, mas alguns erros do banco mandam um texto. */

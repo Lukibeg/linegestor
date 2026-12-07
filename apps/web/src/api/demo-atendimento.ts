@@ -78,13 +78,19 @@ import { planoDoHistorico, type ChamadoDoHistorico } from './demo-atendimento-hi
 import { PROPOSTA_PDF_DEMO } from './proposta-demo-midia.js';
 import { CATALOGO_DA_NIA_DEMO, respostaDaNiaDemo } from './demo-nia.js';
 import {
+  camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal, PortalAbrirChamadoSchema, PortalComentarioSchema, situacaoNoPortal,
+  TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
+  type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PortalAbrirChamado, type PortalAjustes, type PortalNaFicha,
+  type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal,
+} from '@gestor/shared';
+import {
   AjustesDaNiaAcoesSchema, base64DoConteudo, problemaDosAnexosDaNia, camposDeTextoDoCard, campoDoTipo, enderecoDaNia, folhasDoAssunto, idsDasListasDaNia, NiaAplicarSchema, NiaProporSchema,
   NOME_DO_CAMPO_DA_NIA, NOMES_DAS_GRAVIDADES, problemaDoTamanho, procurarAssunto, resumoDoQueAplicou,
   type CampoDeTextoDaNia, type NiaAcoesTela, type OpcoesComIds, type OpcoesParaANia, type PedidoParaANia, type PropostaDaNia,
 } from '@gestor/shared';
 import {
   AGENDADOS_DE_EXEMPLO, CAMPOS_DE_EXEMPLO, CAMPOS_DO_HELENA_NO_COMERCIAL, ETAPA_QUE_ABRE_A_IMPLANTACAO, IMPLANTACOES_DE_EXEMPLO, META_DO_COMERCIAL, NEGOCIACOES_DE_EXEMPLO, CORES_DAS_ETIQUETAS, CORES_DAS_ETIQUETAS_DO_COMERCIAL, DESLIGADOS_NO_DESENVOLVIMENTO, MODELO_ESCOLHIDO, MODELOS_DO_LINECHAT, DESLIGADOS_NO_SUPORTE, DETALHES_DOS_ASSUNTOS, EMAIL_DA_PESSOA, EQUIPE_NOVA, EXEMPLOS, LISTA_DE_ASSUNTOS_DO_SUPORTE,
-  NUMERO_DA_EQUIPE, WHATSAPP_DA_EQUIPE,
+  NUMERO_DA_EQUIPE, WHATSAPP_DA_EQUIPE, CAMPOS_DO_PORTAL_NA_IMPLANTACAO, IMPLANTACAO_DO_PORTAL, LOGIN_DO_PORTAL_DE_EXEMPLO,
   type DadosAlterarExemplo, type Exemplo, type IaDoExemplo, type Passo, type Pessoa,
 } from './demo-atendimento-exemplos.js';
 
@@ -114,6 +120,9 @@ export type EstadoDaPrevia = {
     endereco: string | null; temChave: boolean; chaveDe: ProvedorIa | null; chaveEndereco: string | null;
   };
   ajustesLineChat: { ativo: boolean; appUrl: string; painelId: string; temToken: boolean };
+  /** o portal do cliente (2.5): os ajustes dele (o que o portal mostra e os painéis dos Meus chamados) e quem tem acesso (o nome de quem abriu pelo portal) */
+  ajustesPortal: PortalAjustes;
+  acessosPortal: Array<{ id: string; nome: string }>;
   audit: Array<{ id: string; action: string; entityType: string; entityId: string | null; summary: string; before: unknown; after: unknown; userName: string | null; userId: string | null; createdAt: string }>;
 };
 
@@ -137,6 +146,19 @@ export type ContextoAtendimentoDemo = {
    * Matriz), os produtos e os módulos de cada um, e o catálogo dos módulos de um produto.
    */
   cadastro?: CadastroDaPrevia;
+  /**
+   * A sessão do portal de uma pessoa do cliente, pelo login (2.5), sem entrar: os exemplos em que o cliente abre o chamado,
+   * escreve e preenche a implantação pelo portal são vividos com ela.
+   */
+  sessaoDoPortal?: (login: string) => SessaoDoPortalDemo | null;
+};
+/**
+ * Quem está no portal do cliente, para as regras dos chamados (2.5, como a `SessaoPortal` do servidor): a pessoa do cliente
+ * (com os produtos ativos da empresa dela) ou a equipe, que entrou com o login do Gestor e não é cliente.
+ */
+export type SessaoDoPortalDemo = {
+  equipe: boolean; usuario: { id: string; nome: string; login: string }; cliente: { id: string; nome: string };
+  ativos: { produtos: string[]; modulos: string[] };
 };
 export type CadastroDaPrevia = {
   clientePeloCnpj(cnpj: string): { id: string; nome: string } | null;
@@ -220,7 +242,14 @@ type ChamadoRow = {
   condicoes?: CondicoesDaNegociacao | null;
   /** o prazo escrito à mão (2.4.11, no painel com o prazo manual) */
   prazoEscrito?: string | null;
+  /** quem do cliente abriu pelo portal (2.5): o id do acesso */
+  portalUserId?: string | null;
 };
+/**
+ * Uma mensagem do portal do cliente num chamado (2.5, como o `ticket_portal_comments` do servidor): a do cliente
+ * (`portalUserId`) ou a resposta da equipe pela ficha (`userId`). À parte das anotações — o cliente nunca lê a anotação.
+ */
+type MensagemDoPortalRow = { id: string; chamadoId: string; portalUserId: string | null; userId: string | null; autor: string; texto: string; em: string; deletedAt: string | null };
 type EventoRow = { id: string; chamadoId: string; tipo: TipoEvento; userId: string | null; actorName: string | null; dados: Record<string, any>; em: string };
 type NotaRow = { id: string; chamadoId: string; userId: string | null; actorName: string | null; texto: string; em: string; deletedAt: string | null; citados: string[] };
 /** O anexo: o de uma anotação (`notaId`) ou o de um campo do card e de uma caixinha (2.3: `campoId`, `opcaoId`). */
@@ -264,6 +293,8 @@ type Feito = {
   id: string; codigo: string; titulo: string; resumo: string | null; antes?: unknown; depois?: unknown; erro?: string;
   /** as linhas a mais da auditoria (2.3: o cliente criado, o card da implantação, o que ligou no cadastro) */
   auditoriaExtra?: AuditoriaExtra[];
+  /** o `alterar` conta os campos que mudaram, pelo nome da tela (2.5: o aviso do que o cliente preencheu pelo portal) */
+  mudou?: string[];
 };
 type AuditoriaExtra = { action: 'create' | 'update'; entityType: string; entityId: string; summary: string; after?: unknown };
 
@@ -357,7 +388,37 @@ type Instancia = {
   calendario: AcessoDoCalendarioDemo;
   helena: AcessoDoHelenaDemo;
   envio: AcessoDoEnvioDemo;
+  portal: AcessoDoPortalDemo;
 };
+
+/**
+ * O que o portal do cliente da prévia (demo-portal.ts, 2.5) usa dos chamados — as mesmas regras do `portalChamados.ts` do
+ * servidor: os Meus chamados, o Abrir chamado, a conversa, a Implantação e o resumo do Início. Quem chama confere a sessão
+ * do portal (demo.ts) e escreve a auditoria; aqui moram as regras.
+ */
+export type AcessoDoPortalDemo = {
+  listar: (s: SessaoDoPortalDemo) => { items: ChamadoDoPortal[] };
+  ler: (s: SessaoDoPortalDemo, codigo: string) => ChamadoDoPortalInteiro;
+  abrir: (s: SessaoDoPortalDemo, d: PortalAbrirChamado) => { id: string; codigo: string; resumo: string };
+  comentar: (s: SessaoDoPortalDemo, codigo: string, texto: string) => { id: string; chamadoId: string; resumo: string };
+  implantacoes: (s: SessaoDoPortalDemo) => { items: ImplantacaoNoPortal[] };
+  /** `feito`: o que mudou, para a auditoria (nulo quando nada mudou) */
+  preencher: (s: SessaoDoPortalDemo, codigo: string, campos: Record<string, unknown>) => { card: ImplantacaoNoPortal; feito: { id: string; resumo: string; antes?: unknown; depois?: unknown } | null };
+  resumo: (s: SessaoDoPortalDemo) => ResumoDoPortal;
+  /** os números do cliente (fora os de um link cancelado), só os dígitos, em ordem */
+  numeros: (clienteId: string) => string[];
+  /** os painéis que podem entrar nos Meus chamados (os de Gestão da equipe, ativos) */
+  paineis: () => Array<{ id: string; nome: string; sigla: string; implantacao: boolean }>;
+  /** o relatório de Uso: os chamados que nasceram pelo portal e as mensagens dos clientes, desde `desde` */
+  uso: (desde: Date) => { chamadosPeloPortal: number; mensagensDoCliente: number };
+  /** o WhatsApp para o cliente (o dos avisos dos chamados): se está pronto, e o envio — que na prévia confere tudo e para aí */
+  whatsapp: { pronto: () => boolean; mandar: (para: string) => { ok: boolean; mensagem: string } };
+};
+/** O portal do cliente da prévia lê e grava os chamados por aqui. */
+export function acessoDoPortalDemo(): AcessoDoPortalDemo {
+  if (!instancia) throw naoAchado('Chamado');
+  return instancia.portal;
+}
 
 /**
  * O que o envio automático da prévia (demo.ts, 2.4.5) usa dos painéis: os de chamados (as origens) e o que o PDF
@@ -501,6 +562,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     /** os campos excluídos (2.4): fora de tudo, até o Restaurar (como o `deleted_at` do servidor) */
     excluidos: [] as Array<CampoPersonalizado & { excluidoEm: string }>,
     chamados: [] as ChamadoRow[], eventos: [] as EventoRow[], notas: [] as NotaRow[], anexos: [] as AnexoRow[], ligacoes: [] as LigacaoRow[],
+    /** as mensagens do portal do cliente (2.5), à parte das anotações */
+    portal: [] as MensagemDoPortalRow[],
     tempos: [] as TempoRow[], casos: [] as CasoRow[], agendados: [] as AgendadoRow[],
     contatos: new Map<string, { clienteId: string; nome: string | null }>(),
     /** as etiquetas com a cor (o catálogo, como o `ticket_tags` do servidor) */
@@ -701,7 +764,11 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   /** Os campos do painel, na ordem dos Ajustes (todos, ou só os ativos). */
   const camposDoPainel = (painelId: string, soAtivos = false) =>
     A.campos.filter((c) => c.painelId === painelId && (!soAtivos || c.ativo)).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR'));
-  const campoParaTela = (c: CampoPersonalizado): CampoPersonalizado => ({ ...c, opcoes: c.opcoes.map((o) => ({ ...o })), ...(c.origens ? { origens: [...c.origens] } : {}) });
+  const campoParaTela = (c: CampoPersonalizado): CampoPersonalizado => ({
+    ...c, opcoes: c.opcoes.map((o) => ({ ...o })), ...(c.origens ? { origens: [...c.origens] } : {}),
+    // o cliente preenche no portal (2.5): só nos tipos que o portal sabe mostrar (como o servidor)
+    noPortal: !!c.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.tipo),
+  });
 
   /** O chamado no quadro e na lista: sem o que o painel desligou (fica guardado) e com os campos ativos dele. */
   function cartao(t: ChamadoRow, par: Parentes, agora: Date): CartaoChamado {
@@ -995,7 +1062,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   // =====================================================================
 
   function criarChamado(
-    ator: Ator, d: ChamadoCriar, opts: { origem?: Origem; agendadoId?: string | null; checklistExtra?: string[] } = {}, agora: Date = agoraReal(),
+    ator: Ator, d: ChamadoCriar, opts: { origem?: Origem; agendadoId?: string | null; checklistExtra?: string[]; /** quem do cliente abriu pelo portal (2.5) */ portalUserId?: string | null } = {}, agora: Date = agoraReal(),
   ): { id: string; codigo: string; aviso?: { ok: boolean; mensagem: string } } {
     exigirTrabalhar(ator);
     const quando = relogio(agora);
@@ -1124,7 +1191,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       respondidoEm: ator.tipo === 'pessoa' && naTela ? iso(agora) : null,
       resolvidoEm: null, fechadoEm: null, reaberto: 0, alertas: {}, agendadoId: opts.agendadoId ?? null, criadoPorId: pessoa,
       criadoEm: iso(agora), atualizadoEm: iso(agora), ultimaAtividadeEm: iso(agora), deletedAt: null,
-      valor, empresa, motivoPerda: null, valoresDosProdutos, ativacao, prazoEscrito,
+      valor, empresa, motivoPerda: null, valoresDosProdutos, ativacao, prazoEscrito, portalUserId: opts.portalUserId ?? null,
     };
     A.chamados.push(t);
     registrarEvento(id, 'criado', ator, { origem, etapa: etapa.nome, etapaId: etapa.id, painel: painel.nome, ...(vendas ? { venda: true } : {}) }, quando());
@@ -1169,7 +1236,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   //  ALTERAR
   // =====================================================================
 
-  function alterar(ator: Ator, ref: string, pedido: ChamadoAlterar, agora: Date = agoraReal(), opts: { nia?: { comando: string; nome: string; entrega: 'texto' | 'campos'; anexos?: string[] } } = {}): Feito {
+  /** `portal` (2.5): o cliente preencheu pelo portal — quem chama avisa a equipe com o aviso do portal, e não com o "mudou no card". */
+  function alterar(ator: Ator, ref: string, pedido: ChamadoAlterar, agora: Date = agoraReal(), opts: { nia?: { comando: string; nome: string; entrega: 'texto' | 'campos'; anexos?: string[] }; portal?: boolean } = {}): Feito {
     exigirTrabalhar(ator);
     const e = carregar(ator, ref, agora);
     const { t, painel } = e;
@@ -1458,10 +1526,10 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       avisarObservadores({ chamado: curto(t), observadores, texto, menos, jaAvisados: [recebeu] }, agora);
     }
     const camposMudados = nomes.filter((n) => n !== 'Observadores' && n !== NOME_CAMPO.responsavel);
-    if (camposMudados.length) avisarObservadores({ chamado: curto(t), observadores, menos, campos: { quem: ator.nome, nomes: camposMudados } }, agora);
+    if (camposMudados.length && !opts.portal) avisarObservadores({ chamado: curto(t), observadores, menos, campos: { quem: ator.nome, nomes: camposMudados } }, agora);
     emitir('chamado.alterado', t.id, { mudancas });
     const resumo = resumoDaNia ? `Aplicou a proposta da NIA em ${t.codigo} "${t.titulo}": ${resumoDaNia}` : `Alterou ${t.codigo} "${t.titulo}": ${nomes.join(', ')}`;
-    return { id: t.id, codigo: t.codigo, titulo: t.titulo, resumo, antes, depois };
+    return { id: t.id, codigo: t.codigo, titulo: t.titulo, resumo, antes, depois, mudou: [...nomes] };
   }
 
   // =====================================================================
@@ -3311,10 +3379,347 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         };
       }),
       // o portal do cliente (2.5): se o cliente acompanha este chamado por lá, e as mensagens trocadas
-      portal: null,
+      portal: portalDaFicha(t, ator),
       observando: ator.tipo === 'pessoa' && t.observadores.includes(ator.id),
       pode: { trabalhar: podeTrabalhar(ator), cuidar: cuida },
     };
+  }
+
+  // =====================================================================
+  //  O PORTAL DO CLIENTE (2.5) — como o `portalNaFicha.ts` e o `portalChamados.ts` do servidor
+  // =====================================================================
+  //
+  // As mesmas regras: o cliente só vê o que é dele (o de outro cliente, o de um painel fora dos ajustes, o problema e o da
+  // lixeira respondem 404); do chamado, o código, o título, a situação (nunca o nome da etapa), as datas, os produtos e as
+  // mensagens do portal — o relato, só do que ele mesmo abriu por lá; as anotações, a descrição, a solução e os anexos ficam
+  // com a equipe. A equipe (o login do Gestor) não é cliente: nada daqui abre para ela (403).
+
+  type OndeNoPortal = 'chamados' | 'implantacao';
+  const SO_PARA_O_CLIENTE = 'Você entrou com o login da equipe: os chamados, a implantação e a empresa aparecem só para o cliente.';
+
+  /**
+   * Por onde o cliente acompanha o que está neste painel: a Implantação (o painel da implantação: as fases e o formulário) ou
+   * os Meus chamados (o painel está nos ajustes do portal). Nulo: os chamados deste painel não aparecem no portal.
+   */
+  function ondeDoPainel(painel: Painel | undefined, todos: readonly Painel[], ajustes: PortalAjustes): OndeNoPortal | null {
+    if (!painel || painel.tipo !== 'gestao' || painel.donoId) return null;
+    const mostra = mostraDoPortal(ajustes, false);
+    if (mostra.implantacao && ehPainelDaImplantacao(painel, todos)) return 'implantacao';
+    if (mostra.chamados && ajustes.paineisDosChamados.includes(painel.id) && !ehPainelDaImplantacao(painel, todos)) return 'chamados';
+    return null;
+  }
+  /** Por onde o cliente acompanha este chamado (nulo: não acompanha): só o chamado com cliente, fora da lixeira, que não é um problema. */
+  function ondeNoPortal(t: ChamadoRow, todos: readonly Painel[] = paineis(), ajustes: PortalAjustes = S.ajustesPortal): OndeNoPortal | null {
+    if (!t.clienteId || t.tipoChamado !== 'chamado' || t.deletedAt) return null;
+    return ondeDoPainel(todos.find((p) => p.id === t.painelId), todos, ajustes);
+  }
+  /** As mensagens do portal do chamado (as que não foram apagadas), da mais antiga para a mais nova. */
+  const mensagensDoPortal = (chamadoId: string) => porData(A.portal.filter((c) => c.chamadoId === chamadoId && !c.deletedAt));
+  /** De quem é a mensagem: da equipe (alguém respondeu pela ficha) ou do cliente. */
+  const deQuemE = (c: Pick<MensagemDoPortalRow, 'userId'>): 'cliente' | 'equipe' => (c.userId ? 'equipe' : 'cliente');
+  /** A mensagem como o cliente lê: de quem é da equipe, só o primeiro nome (o que ficou guardado na mensagem). */
+  const mensagemParaOCliente = (c: MensagemDoPortalRow): ComentarioDoPortal => ({ id: c.id, texto: c.texto, de: deQuemE(c), autor: c.autor, em: c.em });
+
+  /** O portal na ficha: nulo quando o cliente não acompanha o chamado e não há mensagem nenhuma. */
+  function portalDaFicha(t: ChamadoRow, ator: Ator): PortalNaFicha | null {
+    const onde = ondeNoPortal(t);
+    const cuida = podeCuidar(ator);
+    const comentarios = mensagensDoPortal(t.id).map((c): ComentarioDoPortal => ({
+      ...mensagemParaOCliente(c),
+      // para a equipe, o nome inteiro de quem respondeu
+      autor: c.userId ? S.users.find((u) => u.id === c.userId)?.name ?? c.autor : c.autor,
+      podeApagar: cuida || (ator.tipo === 'pessoa' && !!c.userId && c.userId === ator.id),
+    }));
+    if (!onde && !comentarios.length) return null;
+    return { visivel: !!onde, onde, comentarios };
+  }
+
+  /** A sessão é de um cliente (a equipe, com o login do Gestor, só vê os tutoriais). */
+  function exigirCliente(s: SessaoDoPortalDemo) {
+    if (s.equipe) throw proibido(SO_PARA_O_CLIENTE);
+  }
+  /** A sessão é de um cliente e os ajustes do portal ligam esta parte. */
+  function exigirNoPortal(s: SessaoDoPortalDemo, secao: SecaoDoPortal): PortalAjustes {
+    exigirCliente(s);
+    const ajustes = S.ajustesPortal;
+    if (!mostraDoPortal(ajustes, false)[secao]) throw proibido('Esta parte do portal não está disponível. Fale com o suporte da Ingline.');
+    return ajustes;
+  }
+  /**
+   * A pessoa do cliente agindo num chamado: para as regras dos chamados, uma integração com o nome dela (não tem usuário no
+   * Gestor). O histórico e a auditoria guardam "Maria Souza (portal)".
+   */
+  const atorDoPortal = (s: SessaoDoPortalDemo): Ator => ({ tipo: 'integracao', id: `portal:${s.usuario.id}`, nome: `${s.usuario.nome} (portal)` });
+  /** "Maria Souza (Clínica Aurora)": quem é, nos avisos da equipe e na auditoria. */
+  const quemEDoPortal = (s: SessaoDoPortalDemo) => `${s.usuario.nome} (${s.cliente.nome})`;
+
+  /** Os chamados deste cliente que aparecem no portal por `onde`, do mais novo para o mais antigo (os 300 mais recentes). */
+  function linhasDoCliente(s: SessaoDoPortalDemo, ajustes: PortalAjustes, onde: OndeNoPortal): ChamadoRow[] {
+    const todos = paineis();
+    const dos = new Set(todos.filter((p) => ondeDoPainel(p, todos, ajustes) === onde).map((p) => p.id));
+    return A.chamados.filter((t) => t.clienteId === s.cliente.id && dos.has(t.painelId) && t.tipoChamado === 'chamado' && !t.deletedAt)
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, 300);
+  }
+  /** Um chamado deste cliente, pelo código, se ele o acompanha por um dos `ondes`. O que não é dele não existe (404). */
+  function umDoCliente(s: SessaoDoPortalDemo, ajustes: PortalAjustes, codigo: string, ondes: OndeNoPortal[]): { t: ChamadoRow; onde: OndeNoPortal; painel: Painel } {
+    const lido = lerCodigo(codigo);
+    const t = lido ? A.chamados.find((x) => x.codigo === `${lido.sigla}-${lido.numero}`) : undefined;
+    const todos = paineis();
+    const onde = t && t.clienteId === s.cliente.id ? ondeNoPortal(t, todos, ajustes) : null;
+    if (!t || !onde || !ondes.includes(onde)) throw naoAchado('Chamado');
+    return { t, onde, painel: todos.find((p) => p.id === t.painelId)! };
+  }
+  const tipoDaEtapaDe = (t: ChamadoRow): TipoEtapa => etapaPorId(t.etapaId)?.tipo ?? 'andamento';
+  function situacaoParaOCliente(t: ChamadoRow): SituacaoNoPortal {
+    return situacaoNoPortal({ tipoDaEtapa: tipoDaEtapaDe(t), temResponsavel: !!t.responsavelId, esperaDoCliente: esperaAberta(t.esperas)?.tipo === 'cliente' });
+  }
+  const produtosParaOCliente = (t: ChamadoRow) => t.produtos.flatMap((id) => {
+    const p = S.products.find((x) => x.id === id);
+    return p ? [{ id, nome: p.name, cor: p.color }] : [];
+  });
+  function chamadoNaListaDoPortal(t: ChamadoRow): ChamadoDoPortal {
+    const situacao = situacaoParaOCliente(t);
+    const mensagens = mensagensDoPortal(t.id);
+    const ultima = mensagens.at(-1);
+    return {
+      codigo: t.codigo, titulo: t.titulo, situacao,
+      abertoEm: t.criadoEm, atualizadoEm: t.ultimaAtividadeEm,
+      encerradoEm: situacao === 'fechado' ? t.fechadoEm ?? t.atualizadoEm : situacao === 'resolvido' ? t.resolvidoEm ?? t.atualizadoEm : null,
+      produtos: produtosParaOCliente(t),
+      abertoPeloPortal: t.origem === 'portal', abertoPor: t.portalUserId ? S.acessosPortal.find((a) => a.id === t.portalUserId)?.nome ?? null : null,
+      mensagens: mensagens.length, ultimaDe: ultima ? deQuemE(ultima) : null,
+    };
+  }
+  /** Em aberto primeiro (o que mexeu por último antes); depois os resolvidos e encerrados. */
+  const naOrdemDoPortal = (a: ChamadoDoPortal, b: ChamadoDoPortal) =>
+    Number(chamadoEmAbertoNoPortal(b.situacao)) - Number(chamadoEmAbertoNoPortal(a.situacao)) || (a.atualizadoEm < b.atualizadoEm ? 1 : a.atualizadoEm > b.atualizadoEm ? -1 : 0);
+  const chamadosDoCliente = (s: SessaoDoPortalDemo, ajustes: PortalAjustes) => linhasDoCliente(s, ajustes, 'chamados').map(chamadoNaListaDoPortal).sort(naOrdemDoPortal);
+
+  /** Os Meus chamados: os chamados da empresa nos painéis dos ajustes do portal. */
+  function listarDoPortal(s: SessaoDoPortalDemo): { items: ChamadoDoPortal[] } {
+    return { items: chamadosDoCliente(s, exigirNoPortal(s, 'chamados')) };
+  }
+  /** Um chamado: a situação, o relato (só do que ele abriu pelo portal) e a conversa. */
+  function lerDoPortal(s: SessaoDoPortalDemo, codigo: string): ChamadoDoPortalInteiro {
+    const ajustes = exigirNoPortal(s, 'chamados');
+    const { t } = umDoCliente(s, ajustes, codigo, ['chamados']);
+    const peloPortal = t.origem === 'portal';
+    const naLista = chamadoNaListaDoPortal(t);
+    return {
+      ...naLista, relato: peloPortal ? t.relato : null,
+      imagens: peloPortal ? A.anexos.filter((a) => a.chamadoId === t.id && a.campoDoTexto === 'relato' && !a.deletedAt).length : 0,
+      comentarios: mensagensDoPortal(t.id).map(mensagemParaOCliente), podeComentar: naLista.situacao !== 'fechado',
+    };
+  }
+
+  /** O print do chamado: uma imagem de verdade (pelos primeiros bytes), de até 5 MB. */
+  function conferirImagemDoPortal(i: { fileName: string; conteudo: string }) {
+    const m = /^data:([^;]+);base64,(.+)$/s.exec(i.conteudo);
+    if (!m) throw bad('Não consegui ler esse arquivo');
+    if (Math.floor((m[2]!.length * 3) / 4) > MAX_BYTES_DA_IMAGEM_DO_PORTAL) throw bad(`Arquivo muito grande (máximo ${Math.round(MAX_BYTES_DA_IMAGEM_DO_PORTAL / 1024 / 1024)} MB)`);
+    if (!tipoDaImagem(m[2]!)) throw bad('O print precisa ser uma imagem PNG, JPG, WEBP ou GIF.');
+    return { campo: 'relato' as const, fileName: i.fileName, conteudo: i.conteudo };
+  }
+  /** Quem recebe o aviso do portal neste chamado: o responsável e os observadores; sem ninguém, os supervisores do painel. */
+  function paraQuemAvisarDoPortal(t: Pick<ChamadoRow, 'responsavelId' | 'observadores'>, painel: Painel): string[] {
+    const doChamado = [t.responsavelId, ...t.observadores].filter((x): x is string => !!x);
+    return doChamado.length ? doChamado : painel.ajustes.supervisores;
+  }
+
+  /**
+   * Abre o chamado do cliente: na entrada do primeiro painel dos ajustes que recebe chamados de cliente, com o cliente, a
+   * pessoa como contato (o e-mail, quando o login é um e-mail), o relato e os prints. Os supervisores do painel são avisados.
+   */
+  function abrirPeloPortal(s: SessaoDoPortalDemo, d: PortalAbrirChamado, agora: Date = agoraReal()): { id: string; codigo: string; resumo: string } {
+    const ajustes = exigirNoPortal(s, 'abrirChamado');
+    const todos = paineis();
+    const painel = ajustes.paineisDosChamados.map((id) => todos.find((p) => p.id === id))
+      .find((p): p is Painel => !!p && p.ativo && ondeDoPainel(p, todos, ajustes) === 'chamados' && campoLigado(p.ajustes, 'cliente'));
+    if (!painel) throw bad('O portal ainda não tem um painel para receber chamados. Fale com o suporte pelo WhatsApp.');
+    if (d.produtoId && !s.ativos.produtos.includes(d.produtoId)) throw bad('Este produto não é da sua empresa.');
+    const imagens = d.imagens.map(conferirImagemDoPortal);
+    const pedido = ler(ChamadoCriarSchema, {
+      painelId: painel.id, titulo: d.titulo, relato: d.relato, clienteId: s.cliente.id,
+      contatoNome: s.usuario.nome, contatoTelefone: d.telefone, contatoEmail: s.usuario.login.includes('@') ? s.usuario.login : null,
+      produtos: d.produtoId ? [d.produtoId] : [], imagens,
+    });
+    const criado = criarChamado(atorDoPortal(s), pedido, { origem: 'portal', portalUserId: s.usuario.id }, agora);
+    const quem = quemEDoPortal(s);
+    avisarEquipe({
+      evento: 'portal', tipo: 'portal', para: painel.ajustes.supervisores, chamado: { id: criado.id, codigo: criado.codigo, titulo: d.titulo },
+      texto: `${quem} abriu o ${criado.codigo} pelo portal: "${trechoDoAviso(d.titulo, 140)}"`,
+    }, agora);
+    return { id: criado.id, codigo: criado.codigo, resumo: `${quem} abriu o chamado ${criado.codigo} pelo portal` };
+  }
+
+  /**
+   * A mensagem do cliente num chamado ou num card da implantação. Fica à parte das anotações (nunca vira anotação), entra no
+   * histórico ("escreveu pelo portal do cliente"), tira a marca "aguardando o cliente" — ele respondeu — e avisa a equipe. No
+   * chamado encerrado (e na implantação concluída) não entra.
+   */
+  function comentarPeloPortal(s: SessaoDoPortalDemo, codigo: string, texto: string, agora: Date = agoraReal()): { id: string; chamadoId: string; resumo: string } {
+    exigirCliente(s);
+    const { t, onde, painel } = umDoCliente(s, S.ajustesPortal, codigo, ['chamados', 'implantacao']);
+    if (tipoDaEtapaDe(t) === 'fechado') {
+      throw bad(onde === 'implantacao'
+        ? 'Esta implantação já foi concluída. Para falar com a equipe, use o WhatsApp do suporte.'
+        : 'Este chamado está encerrado. Se o problema voltou, abra um novo chamado.');
+    }
+    const ator = atorDoPortal(s);
+    const id = novoId();
+    A.portal.push({ id, chamadoId: t.id, portalUserId: s.usuario.id, userId: null, autor: s.usuario.nome, texto, em: iso(agora), deletedAt: null });
+    registrarEvento(t.id, 'portal', ator, { acao: 'comentou', de: 'cliente' }, agora);
+    tocar(t, agora);
+    // a espera era do cliente, e o cliente respondeu: a marca sai (como quando a equipe tira)
+    if (esperaAberta(t.esperas)?.tipo === 'cliente') esperar(ator, t.id, { tipo: null }, new Date(agora.getTime() + 1));
+    const quem = quemEDoPortal(s);
+    avisarEquipe({
+      evento: 'portal', tipo: 'portal', para: paraQuemAvisarDoPortal(t, painel), chamado: curto(t),
+      texto: `${quem} escreveu pelo portal no ${t.codigo}: "${trechoDoAviso(texto.replace(/\s+/g, ' '), 140)}"`,
+    }, agora);
+    return { id, chamadoId: t.id, resumo: `${quem} escreveu pelo portal em ${t.codigo}` };
+  }
+
+  const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
+  /**
+   * A equipe responde ao cliente, pela ficha do chamado. O cliente lê no portal, com o primeiro nome de quem respondeu. Só no
+   * chamado que o cliente acompanha pelo portal; conta como primeira resposta, como a anotação.
+   */
+  function responderNoPortal(ator: Ator, ref: string, texto: string, agora: Date = agoraReal()): Feito {
+    exigirTrabalhar(ator);
+    const t = chamadoVisivel(ref, ator);
+    if (!ondeNoPortal(t)) throw bad('O cliente não acompanha este chamado pelo portal (o painel não está nos ajustes do portal, ou o chamado não tem cliente).');
+    const pessoa = pessoaDoAtor(ator);
+    A.portal.push({ id: novoId(), chamadoId: t.id, portalUserId: null, userId: pessoa, autor: primeiroNome(ator.nome), texto, em: iso(agora), deletedAt: null });
+    registrarEvento(t.id, 'portal', ator, { acao: 'comentou', de: 'equipe' }, agora);
+    tocar(t, agora);
+    if (ator.tipo === 'pessoa' && !t.respondidoEm) t.respondidoEm = iso(agora);
+    avisarObservadores({
+      chamado: curto(t), observadores: t.observadores, menos: pessoa,
+      texto: `${ator.nome} respondeu ao cliente pelo portal no ${t.codigo}: "${trechoDoAviso(texto.replace(/\s+/g, ' '), 140)}"`,
+    }, agora);
+    return { ...nada(t), resumo: `Respondeu ao cliente pelo portal em ${t.codigo}`, depois: { texto } };
+  }
+  /** Apagar uma mensagem do portal: quem escreveu apaga a sua; a do cliente, só quem cuida dos chamados. A linha fica, marcada. */
+  function apagarDoPortal(ator: Ator, ref: string, comentarioId: string, agora: Date = agoraReal()): Feito {
+    exigirTrabalhar(ator);
+    const t = chamadoVisivel(ref, ator);
+    const c = A.portal.find((x) => x.id === comentarioId && x.chamadoId === t.id && !x.deletedAt);
+    if (!c) throw naoAchado('Mensagem');
+    const minha = ator.tipo === 'pessoa' && !!c.userId && c.userId === ator.id;
+    if (!minha && !podeCuidar(ator)) throw proibido('Só quem escreveu a mensagem (ou quem cuida dos chamados) apaga.');
+    c.deletedAt = iso(agora);
+    registrarEvento(t.id, 'portal', ator, { acao: 'apagou', de: deQuemE(c) }, agora);
+    tocar(t, agora);
+    return { ...nada(t), resumo: `Apagou uma mensagem do portal em ${t.codigo}`, antes: { texto: c.texto, de: deQuemE(c), autor: c.autor } };
+  }
+
+  // ---------- a implantação ----------
+
+  function campoParaOPortal(c: CampoPersonalizado, valor: ValoresDosCampos[string] | null): CampoNoPortal {
+    const escolhidas = new Set(Array.isArray(valor) ? valor : typeof valor === 'string' ? [valor] : []);
+    const p = c.produtoId ? S.products.find((x) => x.id === c.produtoId) : null;
+    return {
+      id: c.id, nome: c.nome, tipo: c.tipo, dica: c.dica,
+      // as opções ativas, e a desativada que já estava escolhida
+      opcoes: c.opcoes.filter((o) => o.ativa || escolhidas.has(o.id)).map((o) => ({ id: o.id, nome: o.nome })),
+      valor, grupo: c.parte ?? null, produto: p && c.produtoId ? { id: c.produtoId, nome: p.name, cor: p.color } : null,
+    };
+  }
+  function cardDaImplantacaoNoPortal(t: ChamadoRow): ImplantacaoNoPortal {
+    const painel = painelPorId(t.painelId)!;
+    const etapa = etapaDe(t.etapaId);
+    const encerrada = etapa?.tipo === 'fechado';
+    const campos = camposDoPortal(camposDoPainel(painel.id, true), t.produtos).map((c) => campoParaOPortal(c, t.campos[c.id] ?? null));
+    return {
+      codigo: t.codigo, titulo: t.titulo, produtos: produtosParaOCliente(t),
+      abertaEm: t.criadoEm, atualizadaEm: t.ultimaAtividadeEm,
+      encerrada, etapa: etapa?.nome ?? '—', fases: fasesNoPortal(painel.etapas, t.etapaId),
+      campos, preenchidos: campos.filter((c) => valorPreenchido(c.valor)).length, podePreencher: !encerrada,
+      comentarios: mensagensDoPortal(t.id).map(mensagemParaOCliente), podeComentar: !encerrada,
+    };
+  }
+  /** Os cards do cliente no painel da implantação: os que estão andando primeiro; depois os concluídos. */
+  const cardsDoCliente = (s: SessaoDoPortalDemo, ajustes: PortalAjustes) =>
+    linhasDoCliente(s, ajustes, 'implantacao').map(cardDaImplantacaoNoPortal).sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
+  /** A implantação do cliente: os cards dele no painel da implantação, com as fases, o formulário e a conversa. */
+  function implantacoesDoPortal(s: SessaoDoPortalDemo): { items: ImplantacaoNoPortal[] } {
+    return { items: cardsDoCliente(s, exigirNoPortal(s, 'implantacao')) };
+  }
+  /**
+   * O valor que veio do formulário, conferido antes de ir para o `alterar`: nas listas, só uma opção que existe (o cliente não
+   * inclui opção nova, nem na lista que a equipe inclui na hora); o resto, o `alterar` confere como na ficha.
+   */
+  function valorDoFormulario(c: CampoPersonalizado, v: unknown, atual: ValoresDosCampos[string] | null): unknown {
+    if (c.tipo !== 'lista' && c.tipo !== 'lista_varios') return v;
+    const ja = new Set(Array.isArray(atual) ? atual : typeof atual === 'string' ? [atual] : []);
+    const vale = (id: unknown): id is string => typeof id === 'string' && c.opcoes.some((o) => o.id === id && (o.ativa || ja.has(o.id)));
+    if (v === null || v === undefined || v === '') return null;
+    if (c.tipo === 'lista') {
+      if (!vale(v)) throw bad(`Escolha uma das opções de ${c.nome}.`);
+      return v;
+    }
+    if (!Array.isArray(v) || !v.every(vale)) throw bad(`Escolha entre as opções de ${c.nome}.`);
+    return v;
+  }
+  /**
+   * O cliente preenche o formulário da implantação: só os campos marcados "O cliente preenche no portal" que aparecem no card.
+   * Grava pelo `alterar` (o histórico diz o que mudou, com o nome dele) e avisa o responsável e os observadores num aviso só.
+   * Devolve o card atualizado e o que foi feito (para a auditoria).
+   */
+  function preencherPeloPortal(s: SessaoDoPortalDemo, codigo: string, campos: Record<string, unknown>, agora: Date = agoraReal()): { card: ImplantacaoNoPortal; feito: Feito | null } {
+    const ajustes = exigirNoPortal(s, 'implantacao');
+    const { t, painel } = umDoCliente(s, ajustes, codigo, ['implantacao']);
+    if (tipoDaEtapaDe(t) === 'fechado') throw bad('Esta implantação já foi concluída: para mudar alguma informação, fale com a equipe.');
+    const doPainel = camposDoPainel(painel.id);
+    const doPortal = camposDoPortal(doPainel.filter((c) => c.ativo), t.produtos);
+    const pedido: Record<string, unknown> = {};
+    for (const [chave, v] of Object.entries(campos)) {
+      const c = doPortal.find((x) => x.id === chave);
+      if (!c) {
+        const outro = doPainel.find((x) => x.id === chave);
+        throw bad(outro ? `O campo ${outro.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
+      }
+      pedido[c.id] = valorDoFormulario(c, v, t.campos[c.id] ?? null);
+    }
+    const feito = Object.keys(pedido).length ? alterar(atorDoPortal(s), t.id, { campos: pedido } as ChamadoAlterar, agora, { portal: true }) : null;
+    const quem = quemEDoPortal(s);
+    if (feito?.mudou?.length) {
+      avisarEquipe({
+        evento: 'portal', tipo: 'portal', para: paraQuemAvisarDoPortal(t, painel), chamado: curto(t),
+        texto: `${quem} preencheu pelo portal no ${t.codigo}: ${feito.mudou.join(SEPARADOR_DE_CAMPOS)}`,
+      }, agora);
+    }
+    return { card: cardDaImplantacaoNoPortal(t), feito: feito?.resumo ? { ...feito, resumo: `${quem} preencheu pelo portal em ${t.codigo}: ${feito.mudou?.join(', ') ?? ''}` } : null };
+  }
+
+  // ---------- o Início e o que o portal da prévia (demo-portal.ts) pergunta ----------
+
+  /** Os números do cliente. O de um link cancelado (2.4.6) fica de fora, como no cadastro que a equipe vê: é história, não o que ele tem. */
+  const numerosDoClienteNoPortal = (clienteId: string) => S.dids
+    .filter((d) => d.clientId === clienteId && !d.deletedAt && !S.circuits.find((c) => c.id === d.circuitId)?.cancelledOn)
+    .map((d) => d.number).sort((a, b) => a.localeCompare(b));
+  /** O que o Início mostra de cada parte: os chamados em aberto, a implantação que está andando e o tamanho da empresa no cadastro. */
+  function resumoDoPortal(s: SessaoDoPortalDemo): ResumoDoPortal {
+    if (s.equipe) return { chamados: null, implantacao: null, empresa: null };
+    const ajustes = S.ajustesPortal;
+    const mostra = mostraDoPortal(ajustes, false);
+    const chamados = mostra.chamados ? chamadosDoCliente(s, ajustes) : null;
+    const card = mostra.implantacao ? cardsDoCliente(s, ajustes)[0] : undefined;
+    const abertos = chamados?.filter((x) => chamadoEmAbertoNoPortal(x.situacao)) ?? [];
+    return {
+      chamados: chamados ? { abertos: abertos.length, aguardandoVoce: abertos.filter((x) => x.situacao === 'aguardando_voce').length, ultimo: abertos[0] ?? null } : null,
+      implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: card.campos.length - card.preenchidos, encerrada: card.encerrada } : null,
+      empresa: mostra.empresa ? { produtos: s.ativos.produtos.length, numeros: numerosDoClienteNoPortal(s.cliente.id).length } : null,
+    };
+  }
+  /**
+   * Os painéis que podem entrar nos Meus chamados do portal: os de Gestão da equipe, ativos (o de Vendas e o pessoal de cada
+   * um não são chamados do cliente). `implantacao`: é o painel da implantação.
+   */
+  function paineisParaOPortal() {
+    const todos = paineis();
+    return todos.filter((p) => p.tipo === 'gestao' && !p.donoId && p.ativo).map((p) => ({ id: p.id, nome: p.nome, sigla: p.sigla, implantacao: ehPainelDaImplantacao(p, todos) }));
   }
 
   // =====================================================================
@@ -3741,7 +4146,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   const campoParaAuditoria = (c: CampoPersonalizado) => ({
     nome: c.nome, tipo: c.tipo, dica: c.dica, opcoes: c.tipo === 'modulos' ? [] : c.opcoes.map((o) => ({ ...o })), ativo: c.ativo, incluirNaHora: c.incluirNaHora,
     ...(c.parte ? { parte: c.parte } : {}), ...(c.produtoId ? { produtoId: c.produtoId } : {}), ...(c.escolhidosEm ? { escolhidosEm: c.escolhidosEm } : {}), ...(c.anexos ? { anexos: true } : {}),
-    ...(c.origens?.length ? { origens: [...c.origens] } : {}),
+    ...(c.origens?.length ? { origens: [...c.origens] } : {}), ...(c.noPortal ? { noPortal: true } : {}),
   });
   /**
    * Incluir uma opção numa lista do painel ali mesmo (2.0.3, a Indicação), como o servidor: só nas listas marcadas;
@@ -3900,7 +4305,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const c: CampoPersonalizado = {
       id: novoId(), painelId, nome: d.nome, tipo: d.tipo, dica: d.dica ?? null, opcoes, ativo: d.ativo, ordem: Math.max(-1, ...outros.map((x) => x.ordem)) + 1, incluirNaHora: d.tipo === 'lista' && d.incluirNaHora,
       parte: d.parte, produtoId: d.produtoId, escolhidosEm: d.tipo === 'modulos' ? d.escolhidosEm : null, anexos: d.anexos, largura: d.largura,
-      ...(d.tipo === 'checklist' ? { origens: d.origens } : {}),
+      ...(d.tipo === 'checklist' ? { origens: d.origens } : {}), noPortal: d.noPortal,
     };
     A.campos.push(c);
     sincronizarModulos();
@@ -3920,6 +4325,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     conferirProdutoDoCampo(d.produtoId);
     const opcoes = conferirCampo(p, d, antes);
     Object.assign(c, { nome: d.nome, tipo: d.tipo, dica: d.dica ?? null, opcoes, ativo: d.ativo, incluirNaHora: c.tipo === 'lista' && d.incluirNaHora, parte: d.parte, produtoId: d.produtoId, escolhidosEm: c.tipo === 'modulos' ? d.escolhidosEm : null, anexos: d.anexos, largura: d.largura });
+    // o tipo não muda: a marca do portal (2.5) vale pelo tipo que o campo já tem (como o servidor)
+    c.noPortal = d.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(antes.tipo);
     if (c.tipo === 'checklist') c.origens = d.origens; else delete c.origens;
     sincronizarModulos();
     const pedido = gravarOndeEPedido(p, c.id, c.ativo, d);
@@ -4434,6 +4841,12 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       }).replace(/\s*No LineChat, [^\n]*\{LC\}[^\n]*/g, (frase) => (cardAntigo ? frase.replace('{LC}', cardAntigo) : '')).replace('{LC}', cardAntigo ?? '');
     };
     const atorDe = (quem: Pessoa | 'robo' | 'agendado'): Ator => (quem === 'robo' ? A.robo! : quem === 'agendado' ? GESTOR : atorDaPessoa(idDa(quem)));
+    /** A cliente dos exemplos do portal (2.5): a sessão dela, como se tivesse entrado. */
+    const clienteDoPortal = (): SessaoDoPortalDemo => {
+      const s = ctx.sessaoDoPortal?.(LOGIN_DO_PORTAL_DE_EXEMPLO);
+      if (!s) throw new Error(`o acesso ${LOGIN_DO_PORTAL_DE_EXEMPLO} não está no portal da prévia`);
+      return s;
+    };
     const assuntoDoCaminho = (painelId: string, c: string | undefined) => {
       if (!c) return undefined;
       const a = A.assuntos.find((x) => x.painelId === painelId && caminhoDoAssunto(x.id, A.assuntos) === c);
@@ -4473,6 +4886,14 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         return;
       }
       const d = ex.dados;
+      // aberto pela cliente, no portal (2.5): pela mesma função que o portal da prévia chama
+      if (ex.abre === 'portal') {
+        const r = abrirPeloPortal(clienteDoPortal(), PortalAbrirChamadoSchema.parse({
+          titulo: d.titulo, relato: d.relato, produtoId: d.produtos?.[0] ? produtoDo(d.produtos[0]) : null, telefone: d.contato?.[1] ?? null,
+        }), quando);
+        codigoDa.set(ex.chave, r.codigo); idDoExemplo.set(ex.chave, r.id);
+        return;
+      }
       const robo = ex.abre === 'robo';
       // o título do robô: o enviado, ou "Atendimento de <nome>", ou "Chamado pelo WhatsApp"
       const titulo = d.titulo && d.titulo.trim().length >= 3 ? d.titulo : robo && d.contato?.[0] ? `Atendimento de ${d.contato[0]}` : 'Chamado pelo WhatsApp';
@@ -4533,6 +4954,9 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         case 'observar': observar(atorDe(p.por), id, true, quando); break;
         // o cliente escreveu no WhatsApp e o atendente reabriu (desde o 2.0.1 o Gestor não ouve as mensagens do cliente)
         case 'reabrir': reabrir(atorDe(p.por), id, { motivo: textoCom(p.motivo, ex.chave) ?? null }, quando); break;
+        // o portal do cliente (2.5): a equipe responde pela ficha; a cliente escreve por lá
+        case 'responderNoPortal': responderNoPortal(atorDe(p.por), id, textoCom(p.texto, ex.chave)!, quando); break;
+        case 'escreverNoPortal': comentarPeloPortal(clienteDoPortal(), t.codigo, p.texto, quando); break;
       }
     };
 
@@ -4665,6 +5089,22 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       }
     }
 
+    // ---- o portal do cliente (2.5): os campos da Curadoria que o cliente preenche por lá, e a implantação que a Clínica Aurora
+    //      acompanha (a unidade nova): o Lúcio abriu o card direto no painel ----
+    const campoDaImplantacao = (produto: string, nome: string) => {
+      const c = A.campos.find((y) => y.painelId === PAINEL_DA_IMPLANTACAO && y.nome === nome && y.produtoId === produtoDo(produto));
+      if (!c) throw new Error(`o campo ${nome} (${produto}) não é da Implantação`);
+      return c;
+    };
+    let cardDoPortal: string | null = null;
+    try {
+      for (const c of CAMPOS_DO_PORTAL_NA_IMPLANTACAO) campoDaImplantacao(c.produto, c.nome).noPortal = true;
+      const d = IMPLANTACAO_DO_PORTAL;
+      cardDoPortal = criarChamado(atorDaPessoa(idDa(d.por)), ChamadoCriarSchema.parse({
+        painelId: PAINEL_DA_IMPLANTACAO, titulo: d.titulo, clienteId: idDoCliente(d.cliente), produtos: d.produtos.map(produtoDo), responsavelId: idDa(d.por),
+      }), {}, noDia(d.dias, d.hora)).id;
+    } catch (err) { A.erros.push(`implantação do portal (o card): ${err instanceof Error ? err.message : String(err)}`); }
+
     // os cards da implantação na ordem em que nasceram (as negociações são vividas uma de cada vez, a mais antiga primeiro, e
     // a que abriu o card ontem pode ter nascido antes da que abriu há duas semanas): os números seguem o dia de cada card
     {
@@ -4727,6 +5167,25 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         }
       } catch (err) { A.erros.push(`implantação ${ex.negociacao}: ${err instanceof Error ? err.message : String(err)}`); }
     }
+    // a implantação que a Clínica Aurora acompanha pelo portal (2.5): o que a equipe e a cliente preencheram, e a conversa —
+    // pelas mesmas funções da ficha e do portal
+    if (cardDoPortal) {
+      const card = A.chamados.find((x) => x.id === cardDoPortal)!;
+      for (const p of IMPLANTACAO_DO_PORTAL.passos) {
+        try {
+          const quando = noDia(p.dias, p.hora);
+          const campos = Object.fromEntries((p.campos ?? []).map((x) => [campoDaImplantacao(x.produto, x.nome).id, x.valor]));
+          if (p.de === 'cliente') {
+            if (p.campos?.length) preencherPeloPortal(clienteDoPortal(), card.codigo, campos, quando);
+            if (p.mensagem) comentarPeloPortal(clienteDoPortal(), card.codigo, p.mensagem, new Date(quando.getTime() + MINUTO));
+          } else {
+            const ator = atorDaPessoa(idDa(p.de));
+            if (p.campos?.length) alterar(ator, card.id, { campos }, quando);
+            if (p.mensagem) responderNoPortal(ator, card.id, p.mensagem, new Date(quando.getTime() + MINUTO));
+          }
+        } catch (err) { A.erros.push(`implantação do portal: ${err instanceof Error ? err.message : String(err)}`); }
+      }
+    }
     for (const marcar of ganhosDepois) marcar();
     // 2.4.8: as duas últimas etapas com os nomes do painel do Luan ("Implantado - Em acompanhamento" e "Implantado - Concluído"),
     // para a prévia mostrar o que ele vai ver: as duas abrem a aba Implantação, e a barrinha dela fica azul no cartão. Depois dos
@@ -4753,7 +5212,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       const novos = [...avisos].sort((a, b) => b.em.localeCompare(a.em));
       const manter = new Set<string>();
       if (userId === luan) {
-        for (const tipo of ['critico', 'prazo_perto', 'sem_dono', 'observador', 'citado', 'anotacao'] as TipoAviso[]) { const a = novos.find((x) => x.tipo === tipo); if (a) manter.add(a.id); }
+        // (2.5) e o chamado que a cliente abriu pelo portal: quem supervisiona o painel fica sabendo
+        for (const tipo of ['critico', 'prazo_perto', 'sem_dono', 'observador', 'citado', 'anotacao', 'portal'] as TipoAviso[]) { const a = novos.find((x) => x.tipo === tipo); if (a) manter.add(a.id); }
         const recebeu = novos.find((x) => x.tipo === 'recebeu' && x.texto.startsWith('Você recebeu')) ?? novos.find((x) => x.tipo === 'recebeu');
         if (recebeu) manter.add(recebeu.id);
       } else novos.slice(0, 3).forEach((a) => manter.add(a.id));
@@ -4907,6 +5367,9 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       return fichaDepois(anexarNoTexto(eu(), id, campo, dados));
     },
     async apagarAnotacao(id, notaId) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(apagarAnotacao(eu(), id, notaId), 'delete'); },
+    // o portal do cliente (2.5): a equipe responde ao cliente pela ficha — a mensagem aparece para ele (a anotação, nunca)
+    async responderNoPortal(id, texto) { await ctx.wait(200); const dados = ler(PortalComentarioSchema, { texto }); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(responderNoPortal(eu(), id, dados.texto)); },
+    async apagarDoPortal(id, comentarioId) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(apagarDoPortal(eu(), id, comentarioId), 'delete'); },
     async ligar(id, d) { await ctx.wait(150); const dados = ler(LigarChamadoSchema, d); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(ligar(eu(), id, dados)); },
     async desligar(id, ligacaoId) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(desligar(eu(), id, ligacaoId)); },
     async definirPai(id, pai) { await ctx.wait(150); const dados = ler(PaiSchema, { pai }); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(definirPai(eu(), id, dados.pai)); },
@@ -5824,6 +6287,33 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
           for (const u of quem) A.avisos.push({ id: novoId(), userId: u.id, chamadoId: null, evento: { ...a.evento }, tipo: qual, texto: a.texto, em: iso(em), lidoEm: lido ? iso(em) : null });
         }
         return quem.length;
+      },
+    },
+    // o portal do cliente (2.5): o demo-portal.ts confere a sessão do portal e escreve a auditoria; as regras são as daqui
+    portal: {
+      listar: (s) => { preparar(); return listarDoPortal(s); },
+      ler: (s, codigo) => { preparar(); return lerDoPortal(s, codigo); },
+      abrir: (s, d) => { preparar(); return abrirPeloPortal(s, d); },
+      comentar: (s, codigo, texto) => { preparar(); return comentarPeloPortal(s, codigo, texto); },
+      implantacoes: (s) => { preparar(); return implantacoesDoPortal(s); },
+      preencher: (s, codigo, campos) => {
+        preparar();
+        const { card, feito } = preencherPeloPortal(s, codigo, campos);
+        return { card, feito: feito?.resumo ? { id: feito.id, resumo: feito.resumo, antes: feito.antes, depois: feito.depois } : null };
+      },
+      resumo: (s) => { preparar(); return resumoDoPortal(s); },
+      numeros: numerosDoClienteNoPortal,
+      paineis: () => { preparar(); return paineisParaOPortal(); },
+      uso: (desde) => {
+        preparar();
+        return {
+          chamadosPeloPortal: A.chamados.filter((t) => t.origem === 'portal' && !t.deletedAt && Date.parse(t.criadoEm) > desde.getTime()).length,
+          mensagensDoCliente: A.portal.filter((c) => c.portalUserId && !c.deletedAt && Date.parse(c.em) > desde.getTime()).length,
+        };
+      },
+      whatsapp: {
+        pronto: () => { preparar(); return whatsAppPronto().cliente; },
+        mandar: (para) => { const r = mandarWhatsApp({ de: 'cliente', para }); return { ok: r.ok, mensagem: r.mensagem }; },
       },
     },
     helena: {

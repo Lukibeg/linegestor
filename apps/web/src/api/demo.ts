@@ -33,7 +33,9 @@ import {
   TIPOS_IMAGEM_PORTAL, TutoriaisListarSchema, TutorialGravarSchema, tutorialValePara, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar,
 } from '@gestor/shared';
 import type { Api } from './index.js';
-import { acessoDoEnvioDemo, chamadosDoContatoDemo, criarAtendimentoDemo, lixeiraDosChamadosDemo, restaurarChamadoDaLixeiraDemo, type CadastroDaPrevia } from './demo-atendimento.js';
+import { acessoDoEnvioDemo, acessoDoPortalDemo, chamadosDoContatoDemo, criarAtendimentoDemo, lixeiraDosChamadosDemo, restaurarChamadoDaLixeiraDemo, type CadastroDaPrevia, type SessaoDoPortalDemo } from './demo-atendimento.js';
+import { criarPortalDemo } from './demo-portal.js';
+import { mostraDoPortal } from '@gestor/shared';
 import type { AssinaturaNoCadastro } from '@gestor/shared';
 import {
   MovimentacoesDosCircuitosSchema, linhaDaMovimentacao, movimentacaoBate, movimentacaoDaLixeiraDoCircuito, movimentacaoDaLixeiraDosDids,
@@ -2161,11 +2163,16 @@ function sessaoPortalDemo(): SessaoPortalDemo {
   if (!a.ativo || !situacaoClienteDemo(a.clienteId).naBase) throw new ApiError(401, 'Seu acesso ao portal está suspenso. Fale com o suporte da Ingline.');
   return { a, u: null, ativos: ativosDoClienteDemo(a.clienteId) };
 }
+/** `mostra` (2.5): o que esta sessão vê além dos tutoriais — a equipe, com o login do Gestor, só os tutoriais. */
 const euPortalDemo = (sessao: SessaoPortalDemo): EuPortal => {
-  if (sessao.u) return { nome: sessao.u.name, login: sessao.u.email, equipe: true, cliente: { nome: NOME_DA_EQUIPE_NO_PORTAL, logo: null }, portal: S.ajustesPortal };
+  if (sessao.u) return { nome: sessao.u.name, login: sessao.u.email, equipe: true, cliente: { nome: NOME_DA_EQUIPE_NO_PORTAL, logo: null }, portal: S.ajustesPortal, mostra: mostraDoPortal(S.ajustesPortal, true) };
   const c = S.clients.find((x) => x.id === sessao.a.clienteId);
-  return { nome: sessao.a.nome, login: sessao.a.login, equipe: false, cliente: { nome: c?.tradeName ?? '—', logo: c?.logoUrl ?? null }, portal: S.ajustesPortal };
+  return { nome: sessao.a.nome, login: sessao.a.login, equipe: false, cliente: { nome: c?.tradeName ?? '—', logo: c?.logoUrl ?? null }, portal: S.ajustesPortal, mostra: mostraDoPortal(S.ajustesPortal, false) };
 };
+/** A sessão do portal como as regras dos chamados e o portal novo leem (2.5, como a `SessaoPortal` do servidor). */
+const sessaoParaOsChamados = (x: SessaoPortalDemo): SessaoDoPortalDemo => (x.u
+  ? { equipe: true, usuario: { id: x.u.id, nome: x.u.name, login: x.u.email }, cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL }, ativos: x.ativos }
+  : { equipe: false, usuario: { id: x.a.id, nome: x.a.nome, login: x.a.login }, cliente: { id: x.a.clienteId, nome: situacaoClienteDemo(x.a.clienteId).nome }, ativos: x.ativos });
 /**
  * Login e senha do portal, como o servidor: primeiro o acesso do cliente com este login; se não houver
  * (ou a senha não for a dele), o usuário ativo da equipe com este e-mail e a senha do Gestor.
@@ -2191,6 +2198,18 @@ function entrarComoEquipeDemo(u: UserRow, como?: 'codigo' | 'recuperacao'): EuPo
 const derrubarPortalDaEquipeDemo = (idUsuario: string) => { if (S.portalSessao === PREFIXO_EQUIPE + idUsuario) S.portalSessao = null; };
 const visiveisDemo = (ativos: { produtos: string[]; modulos: string[] }) =>
   tutoriaisVivos().filter((t) => t.situacao === 'publicado' && tutorialValePara({ produtoId: t.produtoId, moduloId: t.moduloId }, ativos));
+// o portal do cliente novo (2.5): os avisos, o e-mail de envio, o Uso, a Minha empresa e a ponte para os chamados — o módulo
+// mora em demo-portal.ts (e as regras dos chamados do cliente, em demo-atendimento.ts)
+const portalNovoDemo = criarPortalDemo({
+  S, id, wait, audit, requirePerm,
+  eu: () => S.me,
+  semear: semearPortal,
+  sessao: () => sessaoParaOsChamados(sessaoPortalDemo()),
+  tutorialVisivel: (s, numero) => visiveisDemo(s.ativos).find((t) => t.numero === numero) ?? null,
+  assinaturasAtivas: (clienteId) => activeSubs(clienteId).map((sub) => ({
+    produtoId: prodMeta(sub.productCode).id, desde: sub.activatedAt, modulos: activeMods(sub.id).map((m) => modMeta(m.moduleId).name),
+  })),
+});
 const lerArquivoDemo = (file: File) => new Promise<string>((ok, falhou) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => falhou(bad('Não deu para ler o arquivo')); r.readAsDataURL(file); });
 
 // ---------- a IA da base (1.8): as mesmas regras do servidor, sem IA de verdade ----------
@@ -3974,10 +3993,18 @@ export const demoApi: Api = {
       await wait(); requirePerm('admin.manage');
       const p = PortalAjustesSchema.safeParse(d0);
       if (!p.success) throw bad(p.error.issues[0]?.message ?? 'Dados inválidos');
+      // os painéis dos Meus chamados (2.5): os de Gestão da equipe, como o servidor confere
+      const validos = new Set(acessoDoPortalDemo().paineis().map((x) => x.id));
+      if (p.data.paineisDosChamados.some((x) => !validos.has(x))) {
+        throw bad('Um dos painéis escolhidos para os Meus chamados não existe mais (ou não é um painel de chamados da equipe). Escolha de novo.');
+      }
+      const antes = S.ajustesPortal;
       S.ajustesPortal = { ...p.data, email: p.data.email || null };
-      audit('update', 'portal', 'Mudou os ajustes do portal do cliente', null);
+      audit('update', 'portal', 'Mudou os ajustes do portal do cliente', null, { before: antes, after: S.ajustesPortal });
       return S.ajustesPortal;
     },
+    // 2.5: os painéis para os Meus chamados, os avisos (com o envio), o Uso e o e-mail de envio
+    ...portalNovoDemo.equipe,
   },
   portal: {
     async sobre() {
@@ -4046,19 +4073,28 @@ export const demoApi: Api = {
       const achados = buscarArtigos(rows.map(paraBuscaPortalDemo), q.q);
       if (q.q?.trim()) achados.sort((a, b) => b.pontos - a.pontos);
       else achados.sort((a, b) => Number(b.artigo.t.destaque) - Number(a.artigo.t.destaque) || a.artigo.t.titulo.localeCompare(b.artigo.t.titulo, 'pt-BR'));
+      // a busca que a pessoa enviou fica guardada para o relatório de Uso (2.5); a lista que filtra enquanto ela digita, não
+      if (q.registrar && q.q?.trim()) portalNovoDemo.registrarBusca(sessaoParaOsChamados(sessaoPortalDemo()), q.q, achados.length);
       return { items: achados.map((x) => ({ ...cartaoDemo(x.artigo.t), trecho: x.trecho })), total: achados.length };
     },
     async tutorial(numero) {
       await wait(80);
-      const { ativos, u } = sessaoPortalDemo();
+      const sessao = sessaoPortalDemo();
+      const { ativos, u } = sessao;
       const n = numeroDoCaminho(numero);
       const t = visiveisDemo(ativos).find((x) => x.numero === n);
       if (!t) throw notFound('Tutorial');
       // a visita da equipe não conta: o número é o dos clientes
       if (!u) t.views += 1;
       const arquivos = arquivosDoTutorialDemo(t);
-      return { ...cartaoDemo(t), texto: t.texto, publicadoEm: t.publicadoEm, arquivos, videoPrincipal: arquivos.find((a) => a.id === t.videoPrincipalId) ?? null };
+      return {
+        ...cartaoDemo(t), texto: t.texto, publicadoEm: t.publicadoEm, arquivos, videoPrincipal: arquivos.find((a) => a.id === t.videoPrincipalId) ?? null,
+        // o que esta pessoa respondeu no "Isso resolveu?" (2.5)
+        minhaAvaliacao: portalNovoDemo.minhaAvaliacao(sessaoParaOsChamados(sessao), t.id),
+      };
     },
+    // 2.5: o "Isso resolveu?", os avisos, os Meus chamados, o Abrir chamado, a conversa, a Implantação e a Minha empresa
+    ...portalNovoDemo.cliente,
   },
   // os chamados do Gestor (2.0): o módulo inteiro mora em demo-atendimento.ts
   atendimento: criarAtendimentoDemo({
@@ -4066,6 +4102,11 @@ export const demoApi: Api = {
     ia: { pronta: iaProntaDemo, limite: limiteIaDemo, uso: usoIaDemo },
     cardsDoLineChat: () => chamadosDemo().cards,
     cadastro: cadastroDaPrevia,
+    // o portal do cliente (2.5): os exemplos em que a cliente abre, escreve e preenche pelo portal
+    sessaoDoPortal: (login) => {
+      const a = acessosVivos().find((x) => x.login === login);
+      return a ? sessaoParaOsChamados({ a, u: null, ativos: ativosDoClienteDemo(a.clienteId) }) : null;
+    },
   }),
   // o calendário (2.0.1): o módulo inteiro mora em demo-calendario.ts
   calendario: calendarioDemo,

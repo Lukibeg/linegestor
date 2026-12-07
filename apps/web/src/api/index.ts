@@ -278,7 +278,24 @@ export type Api = {
     bloquear(id: string, bloquear: boolean): Promise<{ ok: boolean }>;
     corrigirAcesso(id: string, d: { nome: string; login: string }): Promise<{ ok: boolean }>;
     ajustes(): Promise<T.PortalAjustes>;
-    salvarAjustes(d: T.PortalAjustes): Promise<T.PortalAjustes>;
+    salvarAjustes(d: T.PortalAjustesEntrada): Promise<T.PortalAjustes>;
+    /** os painéis que podem entrar nos Meus chamados do portal (2.5) */
+    paineis(): Promise<T.PainelParaOPortal[]>;
+    // os avisos do portal (2.5): a faixa no alto do portal, e o envio por e-mail e pelo WhatsApp
+    avisos(): Promise<T.AvisosDoPortalNaEquipe>;
+    /** a conta de a quem o aviso vai, antes de publicar */
+    destinatariosDoAviso(d: T.PublicoDoAvisoEntrada): Promise<T.DestinatariosDoAviso>;
+    criarAviso(d: T.AvisoDoPortalGravarEntrada): Promise<T.AvisoDoPortalNaEquipe>;
+    /** corrige o aviso; não manda de novo o e-mail nem o WhatsApp */
+    atualizarAviso(id: string, d: T.AvisoDoPortalGravarEntrada): Promise<T.AvisoDoPortalNaEquipe>;
+    encerrarAviso(id: string): Promise<T.AvisoDoPortalNaEquipe>;
+    removerAviso(id: string): Promise<{ ok: boolean }>;
+    /** o relatório de Uso (2.5): quem entrou, os tutoriais que não resolvem e o que os clientes procuram e não acham */
+    uso(dias?: number): Promise<T.UsoDoPortal>;
+    /** o e-mail de envio dos avisos (2.5): a senha nunca volta */
+    email(): Promise<T.EmailAjustesTela>;
+    salvarEmail(d: T.EmailAjustesEntrada): Promise<T.EmailAjustesTela>;
+    testarEmail(para: string): Promise<{ ok: boolean; mensagem: string }>;
   };
   /** Portal do cliente — o lado do cliente, com login próprio (Patch 1.8) */
   portal: {
@@ -291,9 +308,25 @@ export type Api = {
     sair(): Promise<{ ok: boolean }>;
     trocarSenha(atual: string, nova: string): Promise<{ ok: boolean }>;
     inicio(): Promise<T.InicioPortal>;
-    tutoriais(q: { q?: string; produto?: string }): Promise<{ items: T.TutorialAchado[]; total: number }>;
+    /** `registrar`: a busca que a pessoa enviou fica guardada para o relatório de Uso (a lista que filtra enquanto ela digita, não) */
+    tutoriais(q: { q?: string; produto?: string; registrar?: boolean }): Promise<{ items: T.TutorialAchado[]; total: number }>;
     /** pelo número, ou pelo pedaço do endereço ("12-como-transferir…") */
     tutorial(numero: string): Promise<T.TutorialDoCliente>;
+    /** o "Isso resolveu?" (2.5): guarda a última resposta desta pessoa */
+    avaliar(numero: string, resolveu: boolean): Promise<{ ok: boolean }>;
+    // 2.5: os avisos, os chamados, a implantação e a empresa (só para o cliente; a equipe, com o login do Gestor, recebe 403)
+    avisos(): Promise<{ items: T.AvisoDoPortal[] }>;
+    /** o Início: cada parte nula quando desligada nos ajustes ou vazia */
+    resumo(): Promise<T.ResumoDoPortal>;
+    chamados(): Promise<{ items: T.ChamadoDoPortal[] }>;
+    chamado(codigo: string): Promise<T.ChamadoDoPortalInteiro>;
+    abrirChamado(d: T.PortalAbrirChamadoEntrada): Promise<{ codigo: string }>;
+    /** uma mensagem num chamado ou no card da implantação */
+    comentar(codigo: string, texto: string): Promise<{ id: string }>;
+    implantacao(): Promise<{ items: T.ImplantacaoNoPortal[] }>;
+    /** o formulário da implantação (pelo id do campo); devolve o card atualizado */
+    preencher(codigo: string, campos: Record<string, unknown>): Promise<T.ImplantacaoNoPortal>;
+    empresa(): Promise<T.EmpresaNoPortal>;
   };
   /**
    * Os chamados do Gestor (Patch 2.0, decisão 0047): os painéis, o quadro, a lista, o Meu dia, a
@@ -361,6 +394,10 @@ export type Api = {
     /** pôr imagens no relato ou na descrição (2.4.11): só imagens (a tela reduz o print antes), até 20 em cada texto */
     imagensNoTexto(id: string, campo: T.TextoComImagem, d: { imagens: Array<{ fileName: string; conteudo: string }> }): Promise<T.FichaChamado>;
     apagarAnotacao(id: string, notaId: string): Promise<T.FichaChamado>;
+    /** o portal do cliente (2.5): a equipe responde ao cliente pela ficha — ele lê no portal (a anotação, nunca) */
+    responderNoPortal(id: string, texto: string): Promise<T.FichaChamado>;
+    /** apaga uma mensagem do portal (a sua, ou qualquer uma se você cuida dos chamados) */
+    apagarDoPortal(id: string, comentarioId: string): Promise<T.FichaChamado>;
     ligar(id: string, d: { para: string; tipo: T.TipoLigacaoChamado }): Promise<T.FichaChamado>;
     desligar(id: string, ligacaoId: string): Promise<T.FichaChamado>;
     /** o pai pelo código (null tira) */

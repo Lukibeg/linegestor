@@ -255,6 +255,8 @@ export const PortalAjustesSchema = z.object({
   }
 });
 export type PortalAjustes = z.infer<typeof PortalAjustesSchema>;
+/** O que a tela manda (o que falta, o servidor completa). */
+export type PortalAjustesEntrada = z.input<typeof PortalAjustesSchema>;
 
 /** Enquanto ninguém salvar os Ajustes do portal, vale isto — o WhatsApp do suporte já vem (pedido de 09/10). */
 export const AJUSTES_PORTAL_PADRAO: PortalAjustes = {
@@ -351,6 +353,7 @@ export const PortalAbrirChamadoSchema = z.object({
     .max(MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, `Até ${MAX_IMAGENS_DO_CHAMADO_DO_PORTAL} imagens`).default([]),
 });
 export type PortalAbrirChamado = z.infer<typeof PortalAbrirChamadoSchema>;
+export type PortalAbrirChamadoEntrada = z.input<typeof PortalAbrirChamadoSchema>;
 
 /** Uma mensagem do portal (do cliente, ou a resposta da equipe pela ficha). */
 export const PortalComentarioSchema = z.object({
@@ -459,12 +462,14 @@ export const AvisoDoPortalGravarSchema = z.object({
   if (a.publico === 'clientes' && !a.clientes.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['clientes'], message: 'Escolha pelo menos um cliente.' });
 });
 export type AvisoDoPortalGravar = z.infer<typeof AvisoDoPortalGravarSchema>;
+export type AvisoDoPortalGravarEntrada = z.input<typeof AvisoDoPortalGravarSchema>;
 /** Só o público (a conta de a quem o aviso vai, antes de publicar). */
 export const PublicoDoAvisoSchema = z.object({
   publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
   produtos: z.array(z.string().min(1).max(60)).max(50).default([]),
   clientes: z.array(z.string().min(1).max(60)).max(500).default([]),
 });
+export type PublicoDoAvisoEntrada = z.input<typeof PublicoDoAvisoSchema>;
 
 /** O aviso vale para este cliente? */
 export function avisoValePara(
@@ -610,6 +615,7 @@ export const EmailAjustesSchema = z.object({
   if (!a.remetenteEmail) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['remetenteEmail'], message: 'Para ligar, escreva o e-mail do remetente.' });
 });
 export type EmailAjustes = z.infer<typeof EmailAjustesSchema>;
+export type EmailAjustesEntrada = z.input<typeof EmailAjustesSchema>;
 export type EmailGuardado = Omit<EmailAjustes, 'senha'> & { ultimoTeste: { em: string; ok: boolean; mensagem: string } | null };
 export const EMAIL_AJUSTES_PADRAO: EmailGuardado = { ativo: false, servidor: '', porta: 587, seguranca: 'starttls', usuario: '', remetenteNome: '', remetenteEmail: '', ultimoTeste: null };
 /** O e-mail de envio como a tela vê: sem a senha, com o "tem senha guardada" e o que falta. */

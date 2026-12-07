@@ -83,10 +83,12 @@ describe('os exemplos da prévia', () => {
     const supInteiro = todos.filter((c) => c.painelId === painel(op, 'SUP').id);
     const sup = supInteiro.filter((c) => !doHistorico.has(c.codigo));
     const dev = todos.filter((c) => c.painelId === painel(op, 'DEV').id);
-    expect(sup).toHaveLength(45);
+    // (46 desde o portal do cliente novo, 2.5: o chamado que a Maria, da Clínica Aurora, abriu pelo portal)
+    expect(sup).toHaveLength(46);
+    expect(sup.filter((c) => c.origem === 'portal').map((c) => c.titulo)).toEqual(['Ramal novo para a sala de vacinas']);
     expect(dev).toHaveLength(7);
     // os números de cada painel: 1, 2, 3… sem buraco (no Suporte, com o histórico misturado na ordem de chegada)
-    expect(supInteiro.map((c) => c.numero).sort((a, b) => a - b)).toEqual(Array.from({ length: 45 + doHistorico.size }, (_, i) => i + 1));
+    expect(supInteiro.map((c) => c.numero).sort((a, b) => a - b)).toEqual(Array.from({ length: 46 + doHistorico.size }, (_, i) => i + 1));
     expect(dev.map((c) => c.codigo).sort()).toEqual(Array.from({ length: 7 }, (_, i) => `DEV-${i + 1}`));
 
     // todas as etapas dos dois painéis têm chamado
@@ -241,13 +243,14 @@ describe('os exemplos da prévia', () => {
     // o sininho do Luan: os cinco dos chamados que ele precisa ver (um é a novidade de um chamado que ele
     // observa), desde as abas do sininho (03/12 e 04/12) a citação e a anotação mais recentes (a aba Citações não
     // abre vazia) e, desde o 2.0.2, o lembrete do calendário (o retorno da Clínica Aurora, daqui a pouco). Os
-    // lembretes dos outros exemplos dependem da hora em que o teste roda: contam à parte.
+    // lembretes dos outros exemplos dependem da hora em que o teste roda: contam à parte. Desde o portal do cliente
+    // novo (2.5), também o chamado que a cliente abriu pelo portal: quem supervisiona o Suporte fica sabendo.
     const av = await api.avisos();
     const naoLidos = av.itens.filter((a) => !a.lido);
     expect(av.naoLidos).toBe(naoLidos.length);
     const dosChamados = naoLidos.filter((a) => !a.evento);
-    expect(dosChamados).toHaveLength(7);
-    expect(new Set(dosChamados.map((a) => a.tipo))).toEqual(new Set(['critico', 'prazo_perto', 'recebeu', 'sem_dono', 'observador', 'citado', 'anotacao']));
+    expect(dosChamados).toHaveLength(8);
+    expect(new Set(dosChamados.map((a) => a.tipo))).toEqual(new Set(['critico', 'prazo_perto', 'recebeu', 'sem_dono', 'observador', 'citado', 'anotacao', 'portal']));
     expect(naoLidos.some((a) => a.tipo === 'lembrete' && !!a.evento && a.texto.includes('Retorno — Clínica Aurora'))).toBe(true);
     // quem fez a ação não é avisado: nenhum aviso do Luan sobre o que ele mesmo fez
     for (const a of av.itens.filter((x) => x.tipo === 'recebeu' && x.texto.startsWith('Você recebeu'))) {
@@ -1266,7 +1269,10 @@ describe('a implantação na prévia (2.3, como o servidor)', () => {
 
     const q = await api.quadro({ painel: imp.id });
     const naEtapa = Object.fromEntries(q.colunas.map((c) => [c.etapa.nome, c.chamados.map((x) => x.cliente?.nome)]));
-    expect(naEtapa).toMatchObject({ Curadoria: ['Hotel Beira Mar'], Configuração: ['Academia Movimento'], Testes: ['Construtora Horizonte'], 'Implantado - Concluído': ['Ótica Visão Clara'] });
+    expect(naEtapa).toMatchObject({ Configuração: ['Academia Movimento'], Testes: ['Construtora Horizonte'], 'Implantado - Concluído': ['Ótica Visão Clara'] });
+    // na Curadoria, o cliente novo do Comercial e, desde o portal do cliente novo (2.5), a unidade nova da Clínica Aurora
+    // (o card que a cliente acompanha e preenche pelo portal; aberto direto no painel, não veio de uma negociação)
+    expect([...naEtapa.Curadoria!].sort()).toEqual(['Clínica Aurora', 'Hotel Beira Mar']);
     // o cartão mostra a conta da parte da etapa (a Configuração do LineChat: 3 de 5)
     const movimento = q.colunas.find((c) => c.etapa.nome === 'Configuração')!.chamados[0]!;
     // 3 de 5 caixinhas + 1 de 2 módulos escolhidos na Curadoria (o checklist conta)
@@ -1290,7 +1296,7 @@ describe('a implantação na prévia (2.3, como o servidor)', () => {
     expect(pbx.modules.filter((m) => m.active).map((m) => m.moduleName).sort()).toEqual(['Line Reports', 'NPS']);
     expect(cliente.subscriptions.find((s) => s.productCode === 'voicenet')!.activatedAt).toBe(pbx.activatedAt);
     // o da curadoria: em implantação, sem a data
-    const beira = q.colunas.find((c) => c.etapa.nome === 'Curadoria')!.chamados[0]!;
+    const beira = q.colunas.find((c) => c.etapa.nome === 'Curadoria')!.chamados.find((x) => x.cliente?.nome === 'Hotel Beira Mar')!;
     const hotel = await demoApi.clients.get(beira.cliente!.id);
     expect(hotel.subscriptions.map((s) => [s.productCode, s.activatedAt]).sort()).toEqual([['linechat', null], ['linepbx', null]]);
     // o contato da negociação foi junto para o card, com o e-mail (2.3)
