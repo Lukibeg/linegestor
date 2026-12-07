@@ -9,9 +9,10 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import multipart from '@fastify/multipart';
 import { z } from 'zod';
-import { AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, caminhoDoTutorial, LIMITES_PORTAL, PortalAjustesSchema, TIPOS_ARQUIVO_PORTAL, TutorialGravarSchema, TutoriaisListarSchema } from '@gestor/shared';
+import { AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, caminhoDoTutorial, LIMITES_PORTAL, PortalAjustesSchema, PortalUsoSchema, TIPOS_ARQUIVO_PORTAL, TutorialGravarSchema, TutoriaisListarSchema } from '@gestor/shared';
 import { BadRequest } from '../plugins/errors.js';
 import * as svc from '../services/portal.js';
+import { usoDoPortal } from '../services/portalUso.js';
 import { mandarArquivo } from './portalArquivo.js';
 
 const Numero = z.object({ numero: z.coerce.number().int().min(1) });
@@ -137,6 +138,16 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   // ---------- os ajustes ----------
 
   app.get('/ajustes', { ...ver, schema: { ...tag, summary: 'O nome do portal, as boas-vindas e o contato do suporte' } }, async () => svc.lerAjustes(app.db));
+
+  app.get('/paineis', { ...ver, schema: { ...tag, summary: 'Os painéis que podem entrar nos Meus chamados do portal (os de Gestão da equipe) e qual é o da implantação' } },
+    async () => svc.paineisParaOPortal(app.db));
+
+  // ---------- o uso (2.5) ----------
+
+  app.get('/uso', {
+    ...ver,
+    schema: { ...tag, summary: 'O relatório de Uso do portal: quem entrou, os tutoriais que não resolvem ("Isso resolveu?") e o que os clientes procuram e não acham', querystring: PortalUsoSchema },
+  }, async (req) => usoDoPortal(app.db, req.query.dias));
 
   app.put('/ajustes', { preHandler: app.requirePermission('admin.manage'), schema: { ...tag, summary: 'Mudar os ajustes do portal', body: PortalAjustesSchema } },
     async (req) => {

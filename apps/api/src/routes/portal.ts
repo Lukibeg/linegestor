@@ -14,7 +14,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { numeroDoCaminho, PortalEntrarComCodigoSchema, PortalEntrarSchema, PortalTrocarSenhaSchema } from '@gestor/shared';
+import { mostraDoPortal, numeroDoCaminho, PortalAvaliacaoSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema, PortalTrocarSenhaSchema } from '@gestor/shared';
 import { NotFound, Unauthorized } from '../plugins/errors.js';
 import * as svc from '../services/portal.js';
 import * as duasEtapas from '../services/twofactor.js';
@@ -63,12 +63,18 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   // contra quem tenta adivinhar a senha ou o código; nos testes, que entram muitas vezes seguidas, o limite é folgado
   const limite = (max: number, janela = '1 minute') => ({ rateLimit: { max: app.config.NODE_ENV === 'test' ? 1000 : max, timeWindow: janela } });
 
-  /** Quem sou eu, para a tela (o nome, o login, o cliente — ou a equipe — e o nome do portal). */
-  const eu = async (sessao: svc.SessaoPortal) => ({
-    nome: sessao.usuario.nome, login: sessao.usuario.login, equipe: sessao.equipe,
-    cliente: { nome: sessao.cliente.nome, logo: sessao.cliente.temLogo ? 'portal/logo' : null },
-    portal: await svc.lerAjustes(app.db),
-  });
+  /**
+   * Quem sou eu, para a tela (o nome, o login, o cliente — ou a equipe — e o nome do portal). `mostra` (2.5): o que esta
+   * sessão vê além dos tutoriais — os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa.
+   */
+  const eu = async (sessao: svc.SessaoPortal) => {
+    const portal = await svc.lerAjustes(app.db);
+    return {
+      nome: sessao.usuario.nome, login: sessao.usuario.login, equipe: sessao.equipe,
+      cliente: { nome: sessao.cliente.nome, logo: sessao.cliente.temLogo ? 'portal/logo' : null },
+      portal, mostra: mostraDoPortal(portal, sessao.equipe),
+    };
+  };
 
   // ---------- entrar e sair ----------
 
@@ -147,8 +153,13 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/inicio', { preHandler: logado, schema: { ...tag, summary: 'A página inicial: os produtos, os destaques e os novos' } },
     async (req) => svc.inicio(app.db, s(req)));
 
-  app.get('/tutoriais', { preHandler: logado, schema: { ...tag, summary: 'Os tutoriais que este cliente vê (busca e produto)', querystring: z.object({ q: z.string().trim().max(200).optional(), produto: z.string().optional() }) } },
-    async (req) => svc.tutoriaisDoCliente(app.db, s(req), req.query));
+  app.get('/tutoriais', {
+    preHandler: logado,
+    schema: {
+      ...tag, summary: 'Os tutoriais que este cliente vê (busca e produto); com registrar=1, a busca enviada fica guardada para o relatório de Uso',
+      querystring: z.object({ q: z.string().trim().max(200).optional(), produto: z.string().optional(), registrar: z.enum(['1', 'true']).optional() }),
+    },
+  }, async (req) => svc.tutoriaisDoCliente(app.db, s(req), { q: req.query.q, produto: req.query.produto, registrar: !!req.query.registrar }));
 
   app.get('/tutoriais/:numero', { preHandler: logado, schema: { ...tag, summary: 'Um tutorial (pelo número, ou "12-como-transferir…")', params: z.object({ numero: z.string() }) } },
     async (req) => {
@@ -156,6 +167,16 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       if (n == null) throw new NotFound('Tutorial');
       return svc.tutorialDoCliente(app.db, s(req), n);
     });
+
+  app.post('/tutoriais/:numero/avaliacao', {
+    preHandler: logado, config: limite(60),
+    schema: { ...tag, summary: 'O "Isso resolveu?" de um tutorial: guarda a última resposta desta pessoa (a da equipe não conta)', params: z.object({ numero: z.string() }), body: PortalAvaliacaoSchema },
+  }, async (req) => {
+    const n = numeroDoCaminho(req.params.numero);
+    if (n == null) throw new NotFound('Tutorial');
+    await svc.avaliar(app.db, s(req), n, req.body.resolveu);
+    return { ok: true };
+  });
 
   app.get('/arquivos/:id', { preHandler: logado, schema: { ...tag, summary: 'Um arquivo de um tutorial que este cliente vê (o vídeo com Range)', params: z.object({ id: z.string() }) } },
     async (req, reply) => mandarArquivo(req, reply, await svc.arquivoParaCliente(app.db, s(req), req.params.id)));

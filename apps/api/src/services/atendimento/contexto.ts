@@ -13,6 +13,7 @@ import {
   type Db,
 } from '@gestor/db';
 import {
+  TIPOS_DE_CAMPO_NO_PORTAL,
   ajustesDaNiaCompletos, condicoesGuardadas, ajustesDoPainelCompletos, ajustesPrazosCompletos, caminhoDoAssunto, campoLigado, painelContaPrazo, prazoEscritoNoChamado, estadoDosPrazos, prazoDoAssunto, progressoDasPartes, situacaoDaEtapa, textoDeBusca, textoDoEvento, textosDosCampos,
   valoresVisiveis,
   type AjustesDaNia, type AjustesPrazos, type Assunto, type BaseDoPrazo, type CampoPersonalizado, type CartaoChamado, type CartaoParaLista, type CorPainel, type Espera, type EtapaPainel,
@@ -200,6 +201,8 @@ export function campoDaLinha(c: typeof ticketFields.$inferSelect): CampoPersonal
     largura: c.width === 'metade' || c.width === 'inteiro' ? c.width : null,
     // de onde vêm os itens do checklist do card (2.4.8): só nele
     ...(c.kind === 'checklist' ? { origens: (c.sourceFieldIds as string[] | null) ?? [] } : {}),
+    // o cliente preenche no portal (2.5): só nos tipos que o portal sabe mostrar
+    noPortal: c.portal && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.kind as TipoCampo),
   };
 }
 /**
