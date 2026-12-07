@@ -36,6 +36,7 @@ import {
   camposDoPainel, carregarContexto, chamadoVisivel, esperaAberta, exigirTrabalhar, pessoaDoAtor, podeCuidar, registrarEvento, tocar,
   type Ator, type Contexto, type LinhaChamado,
 } from './atendimento/contexto.js';
+import { foraDeLinkCancelado } from './dids.js';
 import { lerAjustes, tipoDaImagem, type SessaoPortal } from './portal.js';
 import { comentarioParaOCliente, comentariosDe, deQuem, ondeDoPainel, ondeNoPortal, type LinhaComentario, type OndeNoPortal } from './portalNaFicha.js';
 import { lerConteudo } from './projects.js';
@@ -400,8 +401,9 @@ export async function preencher(app: App, s: SessaoPortal, codigo: string, campo
 
 const ativaAgora = (coluna: typeof subscriptions.deactivatedAt | typeof subscriptionModules.deactivatedAt) => or(isNull(coluna), gt(coluna, new Date()));
 
+/** Os números do cliente. O de um link cancelado (2.4.6) fica de fora, como no cadastro que a equipe vê: é história, não o que ele tem. */
 async function numerosDoCliente(db: Db, clientId: string): Promise<string[]> {
-  const rows = await db.select({ numero: dids.number }).from(dids).where(and(eq(dids.clientId, clientId), isNull(dids.deletedAt))).orderBy(asc(dids.number));
+  const rows = await db.select({ numero: dids.number }).from(dids).where(and(eq(dids.clientId, clientId), isNull(dids.deletedAt), foraDeLinkCancelado)).orderBy(asc(dids.number));
   return rows.map((r) => r.numero);
 }
 

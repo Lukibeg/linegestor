@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { clientContacts, deviceModels, devices, dids, newId, ticketNotes, ticketPanels, ticketPortalComments, tickets } from '@gestor/db';
+import { circuits, clientContacts, deviceModels, devices, dids, newId, ticketNotes, ticketPanels, ticketPortalComments, tickets } from '@gestor/db';
 import type { FichaChamado } from '@gestor/shared';
 import { makeApp, type App, type Session } from './helpers.js';
 import { ETAPA, montarCenario, SUP, type Cenario, type Cliente } from './portal-apoio.js';
@@ -372,6 +372,10 @@ describe('a Minha empresa', () => {
       { id: newId(), modelId: modelo, clientId: c.aurora }, { id: newId(), modelId: modelo, clientId: c.aurora }, { id: newId(), modelId: modelo, clientId: c.norte },
     ]);
     await app.db.insert(dids).values([{ id: newId(), number: '7130200000', clientId: c.aurora }, { id: newId(), number: '7130209999', clientId: c.norte }]);
+    // o número de um link cancelado é história, não o que o cliente tem (2.4.6): não aparece para ele
+    const cancelado = newId();
+    await app.db.insert(circuits).values({ id: cancelado, name: 'Link antigo da Aurora', code: 'LK-CANC-PORTAL', cancelledOn: '2026-01-10' });
+    await app.db.insert(dids).values({ id: newId(), number: '7130201111', clientId: c.aurora, circuitId: cancelado });
     await app.db.insert(clientContacts).values([
       { id: newId(), clientId: c.aurora, name: 'Maria Souza', phone: '5571999990000', email: 'maria@aurora.com.br', role: 'Recepção' },
       { id: newId(), clientId: c.aurora, name: 'Saiu da empresa', phone: '5571988880000', active: false },
