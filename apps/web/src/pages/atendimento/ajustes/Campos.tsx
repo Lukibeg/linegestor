@@ -36,7 +36,7 @@ import {
   camposDoSistemaDoTipo, DICA_CAMPO_DO_SISTEMA, DICA_TIPO_CAMPO, MAX_CAMPOS_DO_PAINEL, MAX_OPCOES_DO_CAMPO, NOME_CAMPO_DO_SISTEMA, NOME_TIPO_CAMPO,
   NOME_LUGAR_DO_GRUPO, OBRIGATORIOS_DO_CAMPO, TIPOS_CAMPO, TIPOS_QUE_GERAM_ITENS, TIPOS_QUE_TROCAM, nomeCompletoDoCampo, chaveDoCampo, etiquetasUnicas, gruposDoPainel, mesmoGrupo, nomeDoSistemaIgual, paraBusca,
   temOpcoesEscritas, tipoTroca, LARGURAS_DO_CAMPO, NOME_LARGURA_DO_CAMPO, larguraDoCampo,
-  checklistLigadoNaImplantacao, painelComImplantacao, podeLigarNaImplantacao,
+  checklistLigadoNaImplantacao, ehPainelDaImplantacao, painelComImplantacao, podeLigarNaImplantacao, TIPOS_DE_CAMPO_NO_PORTAL,
   type LarguraDoCampo, type CampoDoSistema, type CampoGravarEntrada, type CampoPersonalizado, type GrupoDoPainel, type GruposGravarEntrada, type LugarDoGrupo, type Painel, type TipoCampo,
 } from '@gestor/shared';
 import { api } from '../../../api/index.js';
@@ -394,6 +394,7 @@ function LinhaDoCampo({ c, painel, primeiro, ultimo, movendo, onMover, onEditar 
           <span className="font-semibold text-ink break-words">{c.nome}</span>
           <Chip tone="neutral">{NOME_TIPO_CAMPO[c.tipo]}</Chip>
           {c.anexos && c.tipo !== 'documento' && <Chip tone="neutral" title="Na ficha, o Anexar do campo">recebe anexos</Chip>}
+          {c.noPortal && <Chip tone="accent" title="O cliente preenche este campo no portal, na página Implantação">o cliente preenche no portal</Chip>}
           {!c.ativo && <Chip tone="muted">desativado</Chip>}
           {pede.length > 0 && <Chip tone="signal">obrigatório: {lista(pede)}</Chip>}
         </span>
@@ -657,6 +658,8 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
     produtoId: campo?.produtoId ?? inicial?.produtoId ?? '',
     escolhidosEm: campo?.escolhidosEm ?? '',
     anexos: campo?.anexos ?? false,
+    // 2.5: o cliente preenche este campo no portal (na página Implantação)
+    noPortal: campo?.noPortal ?? false,
     // 2.4.7: vazio = pelo tipo (o que a ficha fazia antes)
     largura: (campo?.largura ?? '') as LarguraDoCampo | '',
     // 2.4.8: de onde vêm os itens do checklist do card
@@ -665,6 +668,8 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
   // a caixinha "Checklist na Implantação" (2.4.8): como está, e como fica ao salvar
   const doPainel = (opcoesDoModulo.data?.campos ?? []).filter((c) => c.painelId === painel.id);
   const comImplantacao = painelComImplantacao(painel, opcoesDoModulo.data?.paineis ?? []);
+  // o formulário do portal do cliente (2.5) só existe na Implantação: a marca só aparece nos campos dela
+  const daImplantacao = ehPainelDaImplantacao(painel, opcoesDoModulo.data?.paineis ?? []);
   const ligadoAntes = campo ? checklistLigadoNaImplantacao(campo, doPainel) : null;
   const [naImplantacao, setNaImplantacao] = useState(!!ligadoAntes);
   // as caixinhas, em pastas (2.3)
@@ -732,6 +737,7 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
       nome, tipo: f.tipo, dica: f.dica.trim() || null, ativo: f.ativo, parte: f.parte.trim() || null, produtoId: f.produtoId || null,
       escolhidosEm: f.tipo === 'modulos' && fontes.some((c) => c.id === f.escolhidosEm) ? f.escolhidosEm : null,
       anexos: f.anexos,
+      noPortal: daImplantacao && TIPOS_DE_CAMPO_NO_PORTAL.includes(f.tipo) && f.noPortal,
       largura: f.largura || null,
       // na ordem dos campos (e sem os que saíram)
       origens: f.tipo === 'checklist' ? geradores.filter((c) => f.origens.includes(c.id)).map((c) => c.id) : [],
@@ -903,6 +909,14 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
           <Toggle checked={f.anexos} onChange={(v) => mudar({ anexos: v })} />
           <span>Recebe anexos
             <span className="block text-[12.5px] text-muted">Na ficha, o Anexar do campo{f.tipo === 'caixinhas' || f.tipo === 'modulos' ? ' (nas caixinhas, o clipe de cada uma)' : f.tipo === 'feito' ? ' (o clipe ao lado da caixinha)' : ''}: imagens, PDF, Word e Excel, de até 30 MB. Desligado, o que já foi anexado continua lá.</span>
+          </span>
+        </label>}
+
+        {/* 2.5: o formulário da implantação no portal do cliente (o pedido do Luan: o cliente preenche o que a curadoria precisa) */}
+        {daImplantacao && TIPOS_DE_CAMPO_NO_PORTAL.includes(f.tipo) && <label className="flex items-start gap-2.5 text-sm cursor-pointer" id="campo-no-portal">
+          <Toggle checked={f.noPortal} onChange={(v) => mudar({ noPortal: v })} />
+          <span>O cliente preenche no portal
+            <span className="block text-[12.5px] text-muted">Aparece no formulário da página Implantação do portal do cliente. O que ele escrever cai direto neste campo do card, com o nome dele no histórico. A equipe continua podendo preencher pela ficha.</span>
           </span>
         </label>}
 

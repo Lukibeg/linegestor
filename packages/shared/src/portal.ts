@@ -224,7 +224,7 @@ export type SecaoDoPortal = (typeof SECOES_DO_PORTAL)[number];
 export type MostraDoPortal = Record<SecaoDoPortal, boolean>;
 export const NOME_SECAO_DO_PORTAL: Record<SecaoDoPortal, { titulo: string; dica: string }> = {
   chamados: { titulo: 'Meus chamados', dica: 'O cliente vê os chamados da empresa dele: o código, o título, a situação e as mensagens trocadas pelo portal. Nunca as anotações, a descrição, a solução nem os anexos.' },
-  abrirChamado: { titulo: 'Abrir chamado pelo portal', dica: 'O cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do primeiro painel escolhido abaixo.' },
+  abrirChamado: { titulo: 'Abrir chamado pelo portal', dica: 'O cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do painel dos Meus chamados.' },
   implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, preenche os campos marcados "O cliente preenche no portal" e troca mensagens com a equipe.' },
   empresa: { titulo: 'Minha empresa', dica: 'Os produtos e módulos ativos, os números, os aparelhos e os contatos cadastrados — só para ler.' },
 };

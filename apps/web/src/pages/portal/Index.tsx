@@ -3,37 +3,43 @@
  *
  *  - Tutoriais: o passo a passo que os clientes veem (texto, prints, vídeos e arquivos), cada um de
  *    um produto (ou módulo) ou "Geral". Copiar o link ou mandar pelo WhatsApp sai daqui.
+ *  - Avisos (2.5): a faixa no alto do portal e, quando marcado, o mesmo aviso por e-mail e pelo WhatsApp.
  *  - Acessos: quem da empresa de cada cliente pode entrar (o login e a senha que o suporte cria, 1.9; o bloqueio).
- *  - Ajustes: o nome do portal, as boas-vindas, o contato do suporte e quanto espaço o portal ocupa.
+ *  - Uso (2.5): quem entrou, o que os clientes procuraram e não acharam, e os tutoriais que não resolvem.
+ *  - Ajustes: o nome do portal, o contato do suporte, o que o portal mostra, o e-mail de envio e o espaço usado.
  */
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Copy, Eye, ExternalLink, HardDrive, MessageCircle, Pencil, Plus, Search, Star, X } from 'lucide-react';
-import { linkWhatsApp, mensagemDoTutorial, PortalAjustesSchema, type PortalAjustes } from '@gestor/shared';
+import { Copy, Eye, ExternalLink, MessageCircle, Pencil, Plus, Search, Star, X } from 'lucide-react';
+import { linkWhatsApp, mensagemDoTutorial } from '@gestor/shared';
 import { api, IS_DEMO } from '../../api/index.js';
 import type { TutorialNaLista } from '../../api/types.js';
 import { Pagina } from '../../components/layout/AppShell.js';
-import { Abas, Campo, Carregando, Chip, mensagemErro, Paginacao, Spinner, Vazio, useToast } from '../../components/ui/index.js';
+import { Abas, Carregando, Chip, mensagemErro, Paginacao, Vazio, useToast } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
 import { relativo } from '../../lib/format.js';
-import { linkDoPortal, tamanhoDoArquivo } from '../../portal/Corpo.js';
+import { linkDoPortal } from '../../portal/Corpo.js';
 import { EtiquetaProduto } from '../../portal/comum.js';
 import { Trecho } from '../base/partes.js';
 import { AcessosDoPortal } from './Acessos.js';
+import { AjustesDoPortal } from './AjustesDoPortal.js';
+import { AvisosDoPortal } from './Avisos.js';
+import { UsoDoPortal } from './Uso.js';
 
-type Aba = 'tutoriais' | 'acessos' | 'ajustes';
+const ABAS = ['tutoriais', 'avisos', 'acessos', 'uso', 'ajustes'] as const;
+type Aba = (typeof ABAS)[number];
 const POR_PAGINA = 30;
 
 export function PortalDaEquipe() {
   const [sp, setSp] = useSearchParams();
   const navigate = useNavigate();
   const { can } = useAuth();
-  const aba = (['tutoriais', 'acessos', 'ajustes'].includes(sp.get('aba') ?? '') ? sp.get('aba') : 'tutoriais') as Aba;
+  const aba = ((ABAS as readonly string[]).includes(sp.get('aba') ?? '') ? sp.get('aba') : 'tutoriais') as Aba;
   return (
     <Pagina
       titulo="Base dos clientes"
-      sub="O portal do cliente: o passo a passo que os clientes veem, com vídeo, print e arquivo — e quem da empresa deles pode entrar."
+      sub="O portal do cliente: os tutoriais que os clientes veem, os avisos, quem da empresa deles pode entrar e o que eles fazem por lá."
       acoes={<>
         {/* na prévia o portal abre aqui mesmo (outra aba começaria a demonstração do zero) */}
         <a className="btn-secondary" href={IS_DEMO ? '#/portal' : '/portal'} target={IS_DEMO ? undefined : '_blank'} rel="noreferrer" title="Entre com o seu e-mail e a sua senha do Gestor"><ExternalLink size={15} /> Abrir o portal</a>
@@ -41,11 +47,13 @@ export function PortalDaEquipe() {
       </>}
     >
       <Abas atual={aba} onChange={(a) => setSp(a === 'tutoriais' ? {} : { aba: a }, { replace: true })} abas={[
-        { id: 'tutoriais', label: 'Tutoriais' }, { id: 'acessos', label: 'Acessos' }, { id: 'ajustes', label: 'Ajustes' },
+        { id: 'tutoriais', label: 'Tutoriais' }, { id: 'avisos', label: 'Avisos' }, { id: 'acessos', label: 'Acessos' }, { id: 'uso', label: 'Uso' }, { id: 'ajustes', label: 'Ajustes' },
       ]} />
       {aba === 'tutoriais' && <Tutoriais />}
+      {aba === 'avisos' && <AvisosDoPortal />}
       {aba === 'acessos' && <AcessosDoPortal />}
-      {aba === 'ajustes' && <Ajustes />}
+      {aba === 'uso' && <UsoDoPortal />}
+      {aba === 'ajustes' && <AjustesDoPortal />}
     </Pagina>
   );
 }
@@ -158,73 +166,5 @@ function ItemTutorial({ t, pode }: { t: TutorialNaLista; pode: boolean }) {
         </div>
       </div>
     </li>
-  );
-}
-
-// ---------- os ajustes ----------
-
-function Ajustes() {
-  const { can } = useAuth();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const pode = can('admin.manage');
-  const ajustes = useQuery({ queryKey: ['portal-admin', 'ajustes'], queryFn: () => api.portalAdmin.ajustes() });
-  const espaco = useQuery({ queryKey: ['portal-admin', 'espaco'], queryFn: () => api.portalAdmin.espaco() });
-  const [f, setF] = useState<PortalAjustes | null>(null);
-  useEffect(() => { if (ajustes.data && !f) setF({ ...ajustes.data }); }, [ajustes.data, f]);
-  const [erro, setErro] = useState('');
-  const salvar = useMutation({
-    mutationFn: (d: PortalAjustes) => api.portalAdmin.salvarAjustes(d),
-    onSuccess: (r) => { qc.setQueryData(['portal-admin', 'ajustes'], r); void qc.invalidateQueries({ queryKey: ['portal'] }); setF({ ...r }); toast.push('ok', 'Ajustes do portal salvos'); },
-    onError: (e) => setErro(mensagemErro(e)),
-  });
-  if (ajustes.isLoading || !f) return <Carregando />;
-  const mudar = (o: Partial<PortalAjustes>) => setF((x) => ({ ...x!, ...o }));
-  const enviar = () => {
-    setErro('');
-    const p = PortalAjustesSchema.safeParse({ ...f, boasVindas: f.boasVindas || null, whatsapp: f.whatsapp || null, email: f.email || null, horario: f.horario || null });
-    if (!p.success) { setErro(p.error.issues[0]?.message ?? 'Confira os campos'); return; }
-    salvar.mutate(p.data);
-  };
-  const enderecoDoPortal = linkDoPortal('/portal');
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
-      <section className="card p-4 flex flex-col gap-3">
-        <div>
-          <h2 className="font-display font-semibold">O que o cliente vê</h2>
-          <p className="text-[13px] text-muted">O nome aparece no topo do portal e na mensagem com o acesso; o contato vira o botão “Falar com o suporte” (e o WhatsApp aparece quando o cliente diz que o tutorial não ajudou).</p>
-        </div>
-        <fieldset disabled={!pode} className="flex flex-col gap-3">
-          <Campo label="Nome do portal"><input className="input" value={f.titulo} onChange={(e) => mudar({ titulo: e.target.value })} maxLength={80} /></Campo>
-          <Campo label="Boas-vindas" dica="A frase da página inicial, embaixo do “Olá, Maria!”."><textarea className="input" rows={2} value={f.boasVindas ?? ''} onChange={(e) => mudar({ boasVindas: e.target.value })} maxLength={400} /></Campo>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Campo label="WhatsApp do suporte" dica="Com DDD. Vira o botão “Falar com o suporte” do portal."><input className="input" inputMode="tel" placeholder="(71) 99999-0000" value={f.whatsapp ?? ''} onChange={(e) => mudar({ whatsapp: e.target.value })} /></Campo>
-            <Campo label="E-mail do suporte"><input className="input" type="email" value={f.email ?? ''} onChange={(e) => mudar({ email: e.target.value })} /></Campo>
-          </div>
-          <Campo label="Horário do suporte"><input className="input" placeholder="Segunda a sexta, das 8h às 18h" value={f.horario ?? ''} onChange={(e) => mudar({ horario: e.target.value })} maxLength={120} /></Campo>
-        </fieldset>
-        {erro && <p className="text-bad text-[13.5px]" role="alert">{erro}</p>}
-        {pode
-          ? <div><button className="btn-primary" onClick={enviar} disabled={salvar.isPending}>{salvar.isPending ? <Spinner className="text-white" /> : 'Salvar os ajustes'}</button></div>
-          : <p className="text-[12.5px] text-muted">Só quem administra o sistema muda estes ajustes.</p>}
-      </section>
-      <div className="flex flex-col gap-4">
-        <section className="card p-4 flex flex-col gap-2">
-          <h2 className="font-display font-semibold">O endereço do portal</h2>
-          <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-[12.5px] break-all">{enderecoDoPortal}</div>
-          <p className="text-[12.5px] text-muted">É o mesmo endereço do sistema, com <span className="font-mono">/portal</span>. Um endereço só do portal (como <span className="font-mono">ajuda.inglinesystems.com.br</span>) pode vir depois: é um ajuste no painel do domínio.</p>
-        </section>
-        <section className="card p-4 flex flex-col gap-2">
-          <h2 className="font-display font-semibold flex items-center gap-2"><HardDrive size={16} className="text-muted" /> Espaço usado</h2>
-          {espaco.data ? (
-            <ul className="text-[13.5px] flex flex-col gap-1.5">
-              <li><b>{espaco.data.videos}</b> {espaco.data.videos === 1 ? 'vídeo' : 'vídeos'} · {tamanhoDoArquivo(espaco.data.bytesVideos)} <span className="text-muted">no disco do servidor</span></li>
-              <li><b>{espaco.data.arquivos}</b> {espaco.data.arquivos === 1 ? 'print ou arquivo' : 'prints e arquivos'} · {tamanhoDoArquivo(espaco.data.bytesArquivos)} <span className="text-muted">no banco</span></li>
-            </ul>
-          ) : <Carregando />}
-          <p className="text-[12.5px] text-muted">Os prints e arquivos entram no backup diário. <b className="text-ink-2">Os vídeos não</b> (são grandes demais para o envio ao Drive): guarde o arquivo original de cada vídeo.</p>
-        </section>
-      </div>
-    </div>
   );
 }
