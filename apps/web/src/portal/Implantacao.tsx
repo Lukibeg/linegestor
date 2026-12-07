@@ -16,11 +16,11 @@ import { Check, CheckCircle2, Rocket } from 'lucide-react';
 import type { CampoNoPortal, ImplantacaoNoPortal } from '@gestor/shared';
 import { api } from '../api/index.js';
 import type { EuPortal } from '../api/types.js';
-import { mensagemErro, Spinner, useToast } from '../components/ui/index.js';
+import { Spinner, useToast } from '../components/ui/index.js';
 import { data as dataCurta } from '../lib/format.js';
 import { useTituloDaAba } from './comum.js';
 import { blocosDoFormulario, oQueMudou, preenchidosNoFormulario, quando, valoresIniciais, type ValorNaTela, type ValoresDoFormulario } from './logica.js';
-import { Carregando, Conversa, Erro, Vazio } from './pecas.js';
+import { Carregando, Conversa, Erro, erroDoPortal, Vazio } from './pecas.js';
 
 const CHAVE = ['portal', 'implantacao'] as const;
 
@@ -106,7 +106,7 @@ function Formulario({ c, onSalvo }: { c: ImplantacaoNoPortal; onSalvo: () => Pro
       toast.push('ok', 'Respostas salvas. A equipe foi avisada.');
       await onSalvo();
     },
-    onError: (e) => setErro(mensagemErro(e)),
+    onError: (e) => setErro(erroDoPortal(e)),
   });
   // fechar a aba com resposta por salvar: o navegador pergunta antes
   useEffect(() => {

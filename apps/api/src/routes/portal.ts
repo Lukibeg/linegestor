@@ -205,8 +205,9 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     async (req) => pc.ler(app, s(req), req.params.codigo));
 
   app.post('/chamados', {
-    // os prints vão junto (até 3 de 5 MB); poucos por vez: é uma pessoa escrevendo
-    preHandler: logado, config: limite(6, '10 minutes'), bodyLimit: 24 * 1024 * 1024,
+    // os prints vão junto (até 3 de 5 MB). O limite é por endereço de rede, e um escritório inteiro sai pelo mesmo: numa queda,
+    // várias pessoas da mesma empresa abrem chamado ao mesmo tempo — doze em dez minutos ainda seguram um abuso
+    preHandler: logado, config: limite(12, '10 minutes'), bodyLimit: 24 * 1024 * 1024,
     schema: { ...tag, summary: 'Abrir um chamado pelo portal (nasce na entrada do painel dos ajustes, com a origem "portal")', body: PortalAbrirChamadoSchema },
   }, async (req, reply) => {
     const r = await pc.abrir(app, s(req), req.body);

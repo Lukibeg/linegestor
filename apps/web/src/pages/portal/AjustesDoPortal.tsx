@@ -24,6 +24,7 @@ import { Campo, Carregando, mensagemErro, Spinner, Toggle, useToast } from '../.
 import { useAuth } from '../../lib/auth.js';
 import { data, plural } from '../../lib/format.js';
 import { linkDoPortal, tamanhoDoArquivo } from '../../portal/Corpo.js';
+import { paineisSemQuemAvisar } from './contas.js';
 
 export function AjustesDoPortal() {
   const { can } = useAuth();
@@ -169,6 +170,13 @@ function OPortal({ pode }: { pode: boolean }) {
                     {f.mostrar.abrirChamado && escolhidos.length === 1 && (
                       <p className="text-[12.5px] text-muted">O chamado aberto pelo portal nasce na entrada do painel {dosChamados.find((p) => p.id === escolhidos[0])?.nome}.</p>
                     )}
+                    {/* o aviso "o cliente abriu um chamado" vai para os supervisores do painel: sem nenhum, ninguém é avisado */}
+                    {paineisSemQuemAvisar(escolhidos, opcoes.data?.paineis ?? []).map((p) => (
+                      <p key={p.id} className="text-[13px] text-signal flex items-start gap-2" data-sem-supervisor={p.id}>
+                        <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden />
+                        <span>O painel {p.nome} não tem supervisores: quando o cliente abre um chamado (ou escreve num chamado sem responsável), ninguém recebe o aviso — ele só aparece no quadro. <Link className="link" to="/atendimento/ajustes?aba=paineis">Escolher os supervisores</Link></span>
+                      </p>
+                    ))}
                   </div>
                 )}
 

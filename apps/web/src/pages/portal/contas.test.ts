@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortalNaEquipe, EnvioDoAviso } from '@gestor/shared';
-import { contaDosDestinatarios, estadoDoEnvio, naoResolveuEmCem, paraQuemE, quandoDoAviso, resumoDoCanal } from './contas.js';
+import { contaDosDestinatarios, estadoDoEnvio, naoResolveuEmCem, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal } from './contas.js';
 
 const AGORA = new Date('2026-12-07T15:00:00.000Z');
 const haMinutos = (n: number) => new Date(AGORA.getTime() - n * 60_000).toISOString();
@@ -99,5 +99,18 @@ describe('desde quando e até quando o aviso fica no ar, como a linha conta', ()
   it('sem o nome de quem publicou (a pessoa saiu da equipe), a frase não fica pela metade', () => {
     expect(quandoDoAviso(aviso({ desde, criadoPor: null }), d)).toBe(`No ar desde [${desde}], até alguém encerrar.`);
     expect(quandoDoAviso(aviso({ desde, criadoPor: null, situacao: 'encerrado' }), d, AGORA)).toBe(`Publicado em [${desde}]. Encerrado pela equipe.`);
+  });
+});
+
+describe('os painéis dos Meus chamados sem ninguém para avisar', () => {
+  const painel = (id: string, nome: string, supervisores: string[]) => ({ id, nome, ajustes: { supervisores } });
+  const paineis = [painel('sup', 'Suporte', ['u1']), painel('dev', 'Desenvolvimento', []), painel('adm', 'Administrativo', [])];
+  it('o painel escolhido sem supervisores entra (o aviso do portal, no chamado sem responsável, vai para os supervisores)', () => {
+    expect(paineisSemQuemAvisar(['sup', 'dev'], paineis)).toEqual([{ id: 'dev', nome: 'Desenvolvimento' }]);
+  });
+  it('com supervisores em todos os escolhidos, nenhum; o que não foi escolhido (ou não existe mais) não conta', () => {
+    expect(paineisSemQuemAvisar(['sup'], paineis)).toEqual([]);
+    expect(paineisSemQuemAvisar(['sup', 'sumiu'], paineis)).toEqual([]);
+    expect(paineisSemQuemAvisar([], paineis)).toEqual([]);
   });
 });

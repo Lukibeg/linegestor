@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
 import {
   andamentoDasFases, avisosAVista, blocosDoFormulario, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados, lerDispensados,
-  oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
+  fraseDoErro, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
 } from './logica.js';
 
 const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, empresa: true };
@@ -193,5 +193,17 @@ describe('quando foi, em palavras (o cliente lê "ontem às 9:30", não "há 1 d
   it('o que não é uma data não quebra a tela', () => {
     expect(quando('', AGORA)).toBe('');
     expect(quando('ontem', AGORA)).toBe('');
+  });
+});
+
+describe('o erro como o cliente lê', () => {
+  const outra = (e: unknown) => `servidor: ${(e as Error).message}`;
+  it('o limite de pedidos (o servidor responde em inglês) vira uma frase em português', () => {
+    const limite = Object.assign(new Error('Rate limit exceeded, retry in 10 minutes'), { status: 429 });
+    expect(fraseDoErro(limite, outra)).toBe('Muitos pedidos em pouco tempo. Espere alguns minutos e tente de novo, ou chame o suporte.');
+  });
+  it('os outros erros ficam com a frase do servidor', () => {
+    expect(fraseDoErro(Object.assign(new Error('Este chamado está encerrado.'), { status: 400 }), outra)).toBe('servidor: Este chamado está encerrado.');
+    expect(fraseDoErro(new Error('Sem conexão'), outra)).toBe('servidor: Sem conexão');
   });
 });

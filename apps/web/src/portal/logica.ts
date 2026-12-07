@@ -173,3 +173,14 @@ export function quando(iso: string, agora: Date = new Date()): string {
   if (d.getFullYear() === agora.getFullYear()) return `${d.getDate()} de ${MESES[d.getMonth()]}`;
   return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
+
+// ---------- o erro como o cliente lê ----------
+
+/**
+ * A frase do erro para o cliente. O limite de pedidos do servidor responde em inglês ("Rate limit exceeded…"): aqui ele vira
+ * uma frase em português; os outros erros ficam com a frase do servidor (`outra`).
+ */
+export function fraseDoErro(e: unknown, outra: (e: unknown) => string): string {
+  const status = typeof e === 'object' && e !== null ? (e as { status?: unknown }).status : undefined;
+  return status === 429 ? 'Muitos pedidos em pouco tempo. Espere alguns minutos e tente de novo, ou chame o suporte.' : outra(e);
+}

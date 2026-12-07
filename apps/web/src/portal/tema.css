@@ -139,8 +139,11 @@
 .p-linha:has(.p-linha-link:hover) { background: var(--surface-2); }
 /* a linha inteira é o link (o texto do link é o título) */
 .p-linha-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.p-linha-link:focus-visible { outline: none; }
-.p-linha:has(.p-linha-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* o foco do teclado vai para a linha inteira — só onde o navegador sabe o ":has"; nos outros, fica o contorno do próprio link */
+@supports selector(:has(a)) {
+  .p-linha-link:focus-visible { outline: none; }
+  .p-linha:has(.p-linha-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
 
 /* o azulejo com o degradê da marca (o ícone de uma seção) e o do produto (a cor do catálogo) */
 .p-azulejo { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--marca); color: #ffffff; }

@@ -9,7 +9,10 @@ import { DICA_SITUACAO_NO_PORTAL, NOME_SITUACAO_NO_PORTAL, type ComentarioDoPort
 import type { CartaoTutorial } from '../api/types.js';
 import { mensagemErro, Spinner } from '../components/ui/index.js';
 import { BotaoSuporte, ContatoDoSuporte, primeiroNome, useSobre } from './comum.js';
-import { quando } from './logica.js';
+import { fraseDoErro, quando } from './logica.js';
+
+/** O erro como o cliente lê (o limite de pedidos, em português). */
+export const erroDoPortal = (e: unknown) => fraseDoErro(e, mensagemErro);
 
 // ---------- a marca ----------
 
@@ -60,7 +63,7 @@ export function Erro({ e, onTentar }: { e: unknown; onTentar?: () => void }) {
   return (
     <div className="p-superficie p-5 mt-4" role="alert">
       <p className="p-h3">Não deu para carregar</p>
-      <p className="p-texto mt-1">{mensagemErro(e)}</p>
+      <p className="p-texto mt-1">{erroDoPortal(e)}</p>
       {onTentar && <button type="button" className="btn-secondary mt-3" onClick={onTentar}>Tentar de novo</button>}
     </div>
   );
@@ -171,7 +174,7 @@ export function Conversa({ mensagens, podeEscrever, fechada, onEnviar, rotulo = 
     e?.preventDefault();
     if (!texto.trim() || mandando) return;
     setMandando(true); setErro('');
-    try { await onEnviar(texto); setTexto(''); } catch (x) { setErro(mensagemErro(x)); } finally { setMandando(false); }
+    try { await onEnviar(texto); setTexto(''); } catch (x) { setErro(erroDoPortal(x)); } finally { setMandando(false); }
   };
   return (
     <div>

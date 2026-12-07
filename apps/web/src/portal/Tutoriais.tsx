@@ -18,7 +18,7 @@ import { data as dataCurta } from '../lib/format.js';
 import { CorpoDoTutorial, linkDoPortal, mapaDeArquivos, temCorpo, VideoDoTutorial } from './Corpo.js';
 import { BotaoSuporte, ContatoDoSuporte, linkDoSuporte, useSobre, useTituloDaAba } from './comum.js';
 import { useInicio } from './Inicio.js';
-import { CaixaDeBusca, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Secao, Vazio } from './pecas.js';
+import { CaixaDeBusca, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, Secao, Vazio } from './pecas.js';
 
 // ---------- a lista: tudo, ou um produto ----------
 
@@ -214,7 +214,7 @@ function Resolveu({ eu, t, link, caminho }: { eu: EuPortal; t: TutorialDoCliente
   const avaliar = useMutation({
     mutationFn: (resolveu: boolean) => api.portal.avaliar(String(t.numero), resolveu),
     onSuccess: (_r, resolveu) => { if (!eu.equipe) qc.setQueryData<TutorialDoCliente>(['portal', 'tutorial', caminho], (x) => (x ? { ...x, minhaAvaliacao: resolveu } : x)); },
-    onError: (e) => { setAgora(null); toast.push('erro', mensagemErro(e)); },
+    onError: (e) => { setAgora(null); toast.push('erro', erroDoPortal(e)); },
   });
   const responder = (resolveu: boolean) => { setAgora({ de: t.numero, resolveu }); avaliar.mutate(resolveu); };
   const ajuda = `Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Vi o tutorial “${t.titulo}” e ainda preciso de ajuda.\n${link}`;

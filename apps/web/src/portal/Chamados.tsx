@@ -20,7 +20,7 @@ import { mensagemErro, Spinner, useToast } from '../components/ui/index.js';
 import { useTituloDaAba } from './comum.js';
 import { useInicio } from './Inicio.js';
 import { erroDaImagem, quando, separarChamados, temRespostaNova } from './logica.js';
-import { Carregando, CartaoSuporte, Conversa, Erro, Situacao, Vazio, Voltar } from './pecas.js';
+import { Carregando, CartaoSuporte, Conversa, Erro, erroDoPortal, Situacao, Vazio, Voltar } from './pecas.js';
 
 // ---------- a lista ----------
 
@@ -194,7 +194,7 @@ export function Abrir({ eu }: { eu: EuPortal }) {
       toast.push('ok', `Chamado ${r.codigo} aberto. A equipe já recebeu.`);
       navigate(`/portal/chamados/${r.codigo}`, { replace: true });
     },
-    onError: (e) => setErro(mensagemErro(e)),
+    onError: (e) => setErro(erroDoPortal(e)),
   });
 
   const anexar = async (lista: FileList | null) => {

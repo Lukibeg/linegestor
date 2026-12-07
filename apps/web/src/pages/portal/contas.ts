@@ -59,3 +59,15 @@ export function naoResolveuEmCem(t: { sim: number; nao: number }): number {
   const total = t.sim + t.nao;
   return total ? Math.round((t.nao / total) * 100) : 0;
 }
+
+/**
+ * Os painéis escolhidos para os Meus chamados que não têm supervisores. O aviso "o cliente abriu um chamado pelo portal" (e o
+ * da mensagem num chamado sem responsável) vai para os supervisores do painel: sem nenhum, ninguém é avisado — o chamado só
+ * aparece no quadro. A tela dos ajustes do portal avisa.
+ */
+export function paineisSemQuemAvisar(escolhidos: readonly string[], paineis: ReadonlyArray<{ id: string; nome: string; ajustes: { supervisores: readonly string[] } }>): Array<{ id: string; nome: string }> {
+  return escolhidos.flatMap((id) => {
+    const p = paineis.find((x) => x.id === id);
+    return p && !p.ajustes.supervisores.length ? [{ id: p.id, nome: p.nome }] : [];
+  });
+}

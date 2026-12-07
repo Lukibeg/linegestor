@@ -42,6 +42,12 @@ export function PortalDoCliente() {
         )}
         {p.visivel && <span className="text-muted"> As anotações ficam só com a equipe.</span>}
       </p>
+      {/* o chamado que o cliente abriu pelo portal mostra o Relato para ele (são as palavras dele): quem mexer no Relato precisa saber */}
+      {p.visivel && p.onde === 'chamados' && f.origem === 'portal' && (
+        <p className="text-[12.5px] text-signal mt-1.5" id="portal-relato-a-vista">
+          Este chamado foi aberto pelo cliente, no portal: ele vê o <b className="font-semibold">Relato</b> por lá (foi ele quem escreveu). O que alguém mudar no Relato aparece para ele; a Descrição, a Solução e a Causa, não.
+        </p>
+      )}
 
       {p.comentarios.length > 0 ? (
         <ul className="flex flex-col gap-3 mt-3" id="portal-mensagens">

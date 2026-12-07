@@ -1,0 +1,118 @@
+# 0068 — O portal do cliente novo: a cara do site, os Meus chamados, o Abrir chamado, a Implantação com o formulário da curadoria, a Minha empresa, os avisos (com e-mail e WhatsApp) e o Uso
+
+**Data:** 07/12/2026 · **Patch:** 2.5 · **Situação:** aceita · **Revê:** a 0040 (o portal do cliente: só tinha os tutoriais, e o
+"Isso resolveu?" não guardava nada), a 0044 (a equipe no portal: continua vendo só os tutoriais), a 0047 (os chamados: a origem
+"portal", o aviso "Cliente no portal" e a conversa com o cliente na ficha) e a 0057 (a implantação: os campos da Curadoria que o
+cliente preenche)
+
+## O pedido
+
+O Luan, 04/12: *"quero dar uma melhorada tbm no portal do cliente, veja o que podemos fazer tenha ideias de funcionalidades e me
+mande para eu aprovar ou não antes de vc fazaer de fato, de coisas que podemos colocar lá, e quero que seja bonito, pegue nosso
+site da ingline se precisar de alguma insperação visual"*.
+
+Foram dez ideias, num documento para ele marcar. Em 07/12 ele respondeu (*"pronto, pode seguir já respondi"*):
+
+| # | Ideia | Resposta |
+|---|-------|----------|
+| 1 | Cara nova, puxando do site | Aprovado |
+| 2 | Meus chamados | Aprovado |
+| 3 | Abrir chamado pelo portal | Aprovado |
+| 4 | Acompanhar a implantação | Aprovado, com o formulário e os comentários (abaixo) |
+| 5 | Minha empresa | Aprovado |
+| 6 | Trilhas | Não |
+| 7 | Avisos no topo | Aprovado, com e-mail e WhatsApp (abaixo) |
+| 8 | Novidades | Depois |
+| 9 | Agenda | Não |
+| 10 | Guardar o "Isso resolveu?" e as buscas sem resultado | Aprovado |
+
+Na ideia 4: *"Não, sim pode fazer, agora sobre isso tbm quero uma opção que o cliente vai preencher algumas informações necessárias
+para a curadoria como ramais usuários do callcenter, estrutura da ura, e a gnt tem vai poder preencher para ele, e vai ter uma
+parte de comentários tbm, e isso já deve refletir no campo de curadoria do processo de implando"*.
+
+Na ideia 7: *"esse avisos tem q ter a opção de alem desses avisos ai pode enviar notificação por email e por whatsapp tbm"*.
+
+## O que fica decidido
+
+1. **A cara do portal** (`apps/web/src/portal/tema.css`). Do site da Ingline: a tinta azul-marinho, o degradê azul → violeta da
+   marca, o fundo lavanda bem claro, os botões em pílula, os títulos em **Nunito 800** e o corpo em **Inter**, com tema escuro.
+   - Entra por uma classe (`portal-tema`) na página inteira **enquanto o portal está aberto**: ela só troca as variáveis de cor e
+     de letra, e as peças de sempre (botão, campo, janela, aviso do canto) pegam a cara nova sozinhas. **O Gestor não muda.** As
+     duas famílias de letra do sistema viraram variáveis (`--fonte-titulo`, `--fonte-corpo`) para isso.
+   - **Um lugar ousado só**: a faixa azul-marinho do Início (a saudação, a busca e a pétala do símbolo). O resto é quieto: lista é
+     lista (linhas numa superfície só, e não um cartão por item), número só onde é informação, numeração só onde há sequência (os
+     passos do tutorial e as fases da implantação).
+   - **Celular primeiro**: o menu fica numa barra embaixo, com até cinco destinos (Início, Tutoriais, Chamados, Implantação,
+     Empresa); o alvo do dedo tem 44 px; o foco do teclado aparece; quem pede menos movimento não vê animação.
+2. **O que o portal mostra, além dos tutoriais, liga e desliga** em Base dos clientes › Ajustes (`ajustes.mostrar`): os Meus
+   chamados, o Abrir chamado, a Implantação e a Minha empresa. Desligado, some do menu do cliente e **o servidor recusa o pedido**.
+   A equipe, que entra com o login do Gestor, continua vendo só os tutoriais (os chamados, a implantação e a empresa são de um
+   cliente).
+3. **Meus chamados.** Os chamados da empresa nos painéis escolhidos nos ajustes (`paineisDosChamados`; o Suporte, enquanto ninguém
+   mudar) — os que ela abriu pelo portal e os que a equipe abriu.
+   - O cliente vê **a situação em palavras dele** — Recebido, Em atendimento, Aguardando você, Resolvido, Encerrado
+     (`situacaoNoPortal`) —, nunca o nome da etapa.
+   - O cliente vê o código, o título, a situação, as datas, os produtos e **as mensagens do portal**. **Nunca** as anotações, a
+     descrição, a solução, a causa nem os anexos: o portal só lê a tabela `ticket_portal_comments`. O relato aparece só no chamado
+     que ele mesmo abriu pelo portal (são as palavras dele) — e a ficha avisa a equipe disso.
+   - O chamado de outro cliente **não existe** para ele (404): o servidor confere `ticket.clientId` em todo pedido.
+4. **Abrir chamado pelo portal.** Uma frase, os detalhes, o produto, o WhatsApp para retorno e até três prints (5 MB cada). O
+   chamado nasce na entrada do primeiro painel dos ajustes, com a origem **portal**, o cliente e a pessoa como contato. O que o
+   painel pede "para abrir" não vale aqui (como no robô): o pedido do cliente não se perde por falta de um campo.
+5. **A conversa com o cliente.** O que o cliente escreve pelo portal fica em `ticket_portal_comments` (não vira anotação), entra
+   no histórico e **tira a marca "aguardando o cliente"**. A equipe responde **pela ficha** (a seção Portal do cliente, com o
+   Responder): o cliente lê com o primeiro nome de quem respondeu. Quem escreveu apaga a sua mensagem; a do cliente, só quem cuida
+   dos chamados (fica marcada, e a auditoria guarda o texto).
+6. **O aviso da equipe.** O cliente abriu um chamado, escreveu ou preencheu o formulário: aviso **"Cliente no portal"** (evento
+   `portal` nos Avisos e WhatsApp; no sininho, na aba Citações). Vai para o responsável e os observadores; **sem responsável, para
+   os supervisores do painel** — sem supervisores ninguém é avisado, e a tela dos ajustes do portal diz isso.
+7. **A Implantação.** O cliente com um card no painel da implantação vê **as fases** (as etapas do painel; o Stand By, antes da
+   entrada, não é uma fase), **o formulário** e **a conversa**.
+   - O formulário são os campos do painel marcados **"O cliente preenche no portal"** (Painéis › Ajustes › Campos; só na
+     Implantação e nos tipos que o portal sabe mostrar: texto, texto longo, número, data, sim ou não e as listas).
+   - **O que o cliente salva é o próprio campo do card** (`custom_fields`, pelo `alterar` de sempre): aparece na Curadoria da
+     ficha, com o nome dele no histórico, e a equipe continua podendo preencher pela ficha. Só o que mudou vai para o servidor; o
+     campo que não está marcado (ou é de outro painel) é recusado.
+   - Concluída, a implantação sai do menu e do Início; continua abrindo pela Minha empresa, só para ler.
+   - **No servidor nenhum campo vem marcado**: é a equipe que marca os que o cliente sabe responder.
+8. **Minha empresa.** O cadastro, só para ler: os produtos e módulos ativos, os números (os de um link cancelado não aparecem), os
+   aparelhos e os contatos.
+9. **Os avisos do portal** (Base dos clientes › Avisos). A faixa no alto do portal: o título, o texto, o tom (informação, atenção,
+   manutenção, resolvido), para quem (todos, quem tem certos produtos, só alguns clientes) e até quando. Cada pessoa fecha o que
+   já leu, no aparelho dela.
+   - **E-mail e WhatsApp**: saem **uma vez, ao publicar**, em segundo plano, para os contatos ativos de cada cliente do público (a
+     aba Contatos) e para os logins do portal que são um e-mail — um por destinatário, sem repetir. O resultado fica na linha do
+     aviso (quantos foram e quem não recebeu). Corrigir não manda de novo. Sem o canal pronto, o aviso com ele marcado nem é
+     publicado. O cliente interno, o arquivado e o sem produto ativo não recebem.
+   - **O e-mail** é uma conta SMTP (Base dos clientes › Ajustes, só quem administra): a senha vai para o cofre e nunca volta. O
+     WhatsApp sai pelo número do cliente já configurado em Painéis › Ajustes › Avisos e WhatsApp.
+10. **O Uso** (Base dos clientes › Uso). O "Isso resolveu?" de cada tutorial fica guardado (uma resposta por pessoa: a última) e a
+    busca que a pessoa envia também. A tela mostra quem entrou, os tutoriais que não resolvem e o que os clientes procuram e não
+    acham. **A equipe dentro do portal não conta** em nada disso. Do "não" e da busca sem resultado o cliente abre um chamado já
+    com o assunto.
+
+## Por quê
+
+- O portal só tinha os tutoriais: o cliente lia e, se não resolvia, ia para o WhatsApp — e a equipe não sabia o que ele tinha
+  procurado. Com os chamados e a conversa no portal, o cliente acompanha sem depender de mensagem, e a equipe ganha o que falta
+  escrever (as buscas sem resultado) e o que precisa de outra versão (o "não resolveu").
+- O formulário da implantação é o próprio campo do card para não haver duas verdades: o que o cliente escreve é o que a curadoria
+  lê, e o histórico diz quem escreveu.
+- As mensagens do portal moram numa tabela à parte de propósito: a anotação é da equipe, e uma consulta errada não pode mostrá-la
+  ao cliente.
+- A cara nova entra por variáveis para não haver duas folhas de estilo para manter: o que muda no Gestor muda no portal.
+
+## Para quem vem depois
+
+- **A regra de ouro continua**: a prévia (`demo.ts`, `demo-atendimento.ts` e, agora, `demo-portal.ts`) copia o servidor. As regras
+  do portal moram em `packages/shared/src/portal.ts`; as contas das telas, em `portal/logica.ts` e `pages/portal/contas.ts` — as
+  três com teste.
+- **O que vai no portal, o cliente vê.** Qualquer campo novo que o portal passe a mostrar de um chamado precisa de um teste que
+  prove que a anotação, a descrição e a solução continuam de fora (`apps/api/test/portal-chamados.test.ts`).
+- A migração é a **0040** (só soma: quatro tabelas e duas colunas). No servidor falta **preencher a conta de e-mail** e **marcar
+  os campos da Curadoria** que o cliente preenche.
+- Ficou para depois, de propósito: avisar o cliente por e-mail ou WhatsApp quando a equipe responde no portal; um modelo de
+  WhatsApp só para os avisos (hoje, pelo modelo aprovado, o aviso vai nas variáveis do modelo dos chamados); restaurar um aviso da
+  lixeira; as Novidades para o cliente (a ideia 8).
+- Para conferir a cara na prévia sem tela, a captura da página inteira reinicia a animação da pétala: peça o estado final das
+  animações (`animations='disabled'` no Playwright).
