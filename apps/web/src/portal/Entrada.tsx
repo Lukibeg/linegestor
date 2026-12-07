@@ -8,6 +8,8 @@
  *
  * A equipe entra aqui com o e-mail e a senha do Gestor (1.9, decisão 0044); quem usa o código de 6
  * dígitos lá digita o código aqui também (a segunda etapa, como no Gestor).
+ *
+ * A cara (2.5): a faixa azul-marinho da marca de um lado (em cima, no celular) e o formulário do outro.
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -18,23 +20,33 @@ import { ApiError, type EuPortal } from '../api/types.js';
 import { mensagemErro, Spinner } from '../components/ui/index.js';
 import { Simbolo } from '../components/Marca.js';
 import { BotaoSuporte, CampoSenha, ContatoDoSuporte, useEu, useSobre, useTituloDaAba } from './comum.js';
+import { Petala } from './pecas.js';
 
 /** Para onde ir depois de entrar: só endereço do próprio portal (nunca um site de fora). */
 export function destinoSeguro(volta: string | null): string {
   return volta && /^\/portal(\/|$|\?)/.test(volta) && !volta.startsWith('//') ? volta : '/portal';
 }
 
-/** A moldura das telas de fora (entrar, o convite antigo): o símbolo, o nome do portal e um cartão no meio. */
+/**
+ * A moldura das telas de fora (entrar, o convite antigo): a faixa da marca com o nome do portal — ao lado, no computador; em
+ * cima, no celular — e o formulário.
+ */
 function TelaDeFora({ titulo, children, rodape }: { titulo: string; children: ReactNode; rodape?: ReactNode }) {
   return (
-    <div className="min-h-full flex flex-col items-center justify-center px-4 py-8 bg-bg bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]">
-      <div className="w-full max-w-[400px]">
-        <div className="flex flex-col items-center text-center mb-6">
-          <Simbolo tamanho={52} />
-          <div className="font-display font-semibold text-[19px] mt-3">{titulo}</div>
+    <div className="min-h-full flex flex-col lg:flex-row bg-bg">
+      <div className="p-faixa px-6 pt-9 pb-10 lg:p-14 lg:w-[44%] lg:max-w-[620px] lg:min-h-full flex flex-col rounded-b-[28px] lg:rounded-none" id="portal-entrada-faixa">
+        <Petala tamanho={260} giro={16} opacidade={0.5} className="lg:hidden" style={{ right: -96, top: -76 }} />
+        <Petala tamanho={520} giro={14} opacidade={0.6} className="hidden lg:block" style={{ right: -150, bottom: -90 }} />
+        <Petala tamanho={240} giro={160} opacidade={0.24} className="hidden lg:block" style={{ left: -70, top: 150 }} />
+        <Simbolo tamanho={44} titulo="Ingline" />
+        <p className="p-titulo mt-5 lg:mt-auto lg:!text-[38px] lg:!leading-[42px] max-w-[14ch]">{titulo}</p>
+        <p className="p-faixa-texto mt-2 text-[15.5px] leading-[24px] max-w-[38ch]">Passo a passo, vídeos e manuais dos produtos da sua empresa, e o suporte por perto.</p>
+      </div>
+      <div className="flex-1 flex flex-col items-center lg:justify-center px-4 py-7 lg:py-10">
+        <div className="w-full max-w-[420px]">
+          {children}
+          {rodape}
         </div>
-        {children}
-        {rodape}
       </div>
     </div>
   );
@@ -83,10 +95,10 @@ export function Entrar() {
     const erroDoCodigo = confirmar.error;
     return (
       <TelaDeFora titulo={titulo}>
-        <form onSubmit={(e) => { e.preventDefault(); confirmar.mutate(); }} className="card p-5 sm:p-6 flex flex-col gap-4 shadow-sm">
+        <form onSubmit={(e) => { e.preventDefault(); confirmar.mutate(); }} className="p-superficie p-5 sm:p-7 flex flex-col gap-4">
           <div>
-            <h1 className="font-display font-semibold text-[17px]">Código de verificação</h1>
-            <p className="text-[13.5px] text-muted mt-0.5">Abra o aplicativo de autenticação no celular e digite os 6 dígitos da conta <b className="text-ink-2">Ingline Gestão</b> — o mesmo código de entrar no Gestor.</p>
+            <h1 className="p-subtitulo">Código de verificação</h1>
+            <p className="p-miudo mt-1">Abra o aplicativo de autenticação no celular e digite os 6 dígitos da conta <b className="text-ink-2">Ingline Gestão</b> — o mesmo código de entrar no Gestor.</p>
           </div>
           <div>
             <label className="label" htmlFor="portal-codigo">Código</label>
@@ -110,15 +122,15 @@ export function Entrar() {
   return (
     <TelaDeFora titulo={titulo} rodape={IS_DEMO && <DicaDaPrevia />}>
       {suspenso && !erro && (
-        <div className="card border-bad bg-bad-soft p-3 mb-3 flex gap-2 text-[14px]" role="alert">
+        <div className="rounded-2xl border border-bad bg-bad-soft p-3.5 mb-3 flex gap-2 text-[14.5px]" role="alert">
           <AlertTriangle size={17} className="text-bad shrink-0 mt-0.5" />
           <span>Seu acesso ao portal está suspenso. Fale com o suporte da Ingline.</span>
         </div>
       )}
-      <form onSubmit={enviar} className="card p-5 sm:p-6 flex flex-col gap-4 shadow-sm">
+      <form onSubmit={enviar} className="p-superficie p-5 sm:p-7 flex flex-col gap-4" id="portal-entrar">
         <div>
-          <h1 className="font-display font-semibold text-[17px]">Entrar</h1>
-          <p className="text-[13.5px] text-muted mt-0.5">Os passo a passo, vídeos e manuais dos produtos da sua empresa.</p>
+          <h1 className="p-subtitulo">Entrar</h1>
+          <p className="p-miudo mt-1">Com o login e a senha que o suporte da Ingline criou para você.</p>
         </div>
         <div>
           <label className="label" htmlFor="portal-login">Login</label>
@@ -134,35 +146,35 @@ export function Entrar() {
           </div>
         )}
         <button className="btn-primary w-full py-2.5 text-[15px]" disabled={entrar.isPending}>{entrar.isPending ? <Spinner className="text-white" /> : <>Entrar <ArrowRight size={16} /></>}</button>
-        <button type="button" className="text-[13px] text-accent hover:underline self-center" onClick={() => setEsqueci((v) => !v)} aria-expanded={esqueci}>Esqueci a senha / não tenho acesso</button>
+        <button type="button" className="link text-[14px] font-semibold self-center min-h-[44px]" onClick={() => setEsqueci((v) => !v)} aria-expanded={esqueci}>Esqueci a senha ou não tenho acesso</button>
         {esqueci && (
-          <div className="rounded-lg bg-surface-2 p-3 text-[13.5px] text-ink-2 flex flex-col gap-2">
-            <p>Fale com o suporte: ele vê a sua senha ou cria uma nova para você. Para ganhar acesso, é o mesmo caminho — o suporte cria o seu login e a sua senha.</p>
+          <div className="rounded-2xl bg-surface-2 p-4 text-[14px] text-ink-2 flex flex-col gap-2.5">
+            <p>Fale com o suporte: ele vê a sua senha ou cria uma nova para você. Para ganhar acesso é o mesmo caminho: o suporte cria o seu login e a sua senha.</p>
             <BotaoSuporte sobre={sobre.data} mensagem={mensagemEsqueci} className="btn-secondary btn-sm self-start">Pedir pelo WhatsApp</BotaoSuporte>
             <ContatoDoSuporte sobre={sobre.data} />
           </div>
         )}
       </form>
-      {!esqueci && <ContatoDoSuporte sobre={sobre.data} className="text-center mt-4" />}
+      {!esqueci && <ContatoDoSuporte sobre={sobre.data} className="justify-center mt-4" />}
     </TelaDeFora>
   );
 }
 
 /** Na prévia: com quem entrar, e o que cada um mostra. */
 function DicaDaPrevia() {
-  const conta = (email: string, quem: string) => <li><span className="font-mono text-[12px] text-ink">{email}</span> — {quem}</li>;
+  const conta = (login: string, quem: string) => <li><span className="font-mono text-[12px] text-ink">{login}</span>: {quem}</li>;
   return (
-    <div className="card mt-4 p-4 text-[12.5px] text-ink-2 border-signal">
+    <div className="mt-4 rounded-2xl border border-signal bg-surface p-4 text-[13px] leading-[19px] text-ink-2" id="portal-dica-da-previa">
       <div className="font-semibold text-signal mb-1">Prévia de demonstração</div>
-      <p>Senha de todos: <span className="font-mono">demo</span>. Cada pessoa vê só os tutoriais dos produtos da empresa dela (o login pode ser o e-mail ou um nome):</p>
+      <p>A senha de todos é <span className="font-mono">demo</span>. Cada pessoa vê só o que é da empresa dela:</p>
       <ul className="mt-1.5 flex flex-col gap-1">
-        {conta('maria@clinicaaurora.com.br', 'Clínica Aurora (LinePBX com FOP2)')}
-        {conta('recepcao.aurora', 'a recepção da Clínica Aurora — login sem e-mail')}
+        {conta('maria@clinicaaurora.com.br', 'Clínica Aurora, com um chamado aberto pelo portal, uma implantação andando (com o formulário para preencher) e um aviso de manutenção')}
+        {conta('recepcao.aurora', 'a recepção da Clínica Aurora, com um login que não é e-mail')}
         {conta('carlos@hvaleverde.org.br', 'Hospital Vale Verde (LinePBX, LineReports, FOP2 e Omniboard)')}
         {conta('pedro@centralfarma.com.br', 'cliente que saiu da base: o acesso cai sozinho')}
       </ul>
-      <p className="mt-1.5">A equipe entra com o <b>mesmo login do Gestor</b> (<span className="font-mono text-[12px] text-ink">admin@gestor.local</span>, <span className="font-mono text-[12px] text-ink">tecnico@gestor.local</span>…) e vê todos os tutoriais.</p>
-      <p className="mt-1.5">O acesso (o login e a senha que o suporte cria) sai da ficha do cliente, aba <b>Portal</b>, no <Link className="link" to="/clientes">Gestor</Link>.</p>
+      <p className="mt-1.5">A equipe entra com o <b>mesmo login do Gestor</b> (<span className="font-mono text-[12px] text-ink">admin@gestor.local</span>, <span className="font-mono text-[12px] text-ink">tecnico@gestor.local</span>…) e vê todos os tutoriais; os chamados, a implantação e a empresa são de cada cliente.</p>
+      <p className="mt-1.5">O acesso (o login e a senha que o suporte cria) sai da ficha do cliente, aba <b>Portal</b>, no <Link className="link" to="/clientes">Gestor</Link>. Os avisos e o que o portal mostra ficam em <Link className="link" to="/portal-do-cliente?aba=avisos">Base dos clientes</Link>.</p>
     </div>
   );
 }
@@ -177,10 +189,10 @@ export function ConviteAntigo() {
   useTituloDaAba('Acesso', titulo);
   return (
     <TelaDeFora titulo={titulo}>
-      <div className="card p-5 sm:p-6 flex flex-col gap-3 shadow-sm">
-        <LockKeyhole size={26} className="text-muted" />
-        <h1 className="font-display font-semibold text-[17px]">Este link não é mais usado</h1>
-        <p className="text-[14px] text-ink-2">Agora o suporte cria o seu login e a sua senha e manda para você. Se já recebeu, é só entrar; se não, peça ao suporte.</p>
+      <div className="p-superficie p-5 sm:p-7 flex flex-col gap-3">
+        <span className="p-azulejo p-azulejo-claro" aria-hidden><LockKeyhole size={20} /></span>
+        <h1 className="p-subtitulo">Este link não é mais usado</h1>
+        <p className="p-texto">Agora o suporte cria o seu login e a sua senha e manda para você. Se já recebeu, é só entrar; se não, peça ao suporte.</p>
         <div className="flex flex-wrap gap-2 mt-1">
           <Link to="/portal/entrar" className="btn-primary">Entrar</Link>
           <BotaoSuporte sobre={sobre.data} mensagem={`Olá! Preciso do meu login e da minha senha da ${titulo}.`} className="btn-secondary">Pedir ao suporte</BotaoSuporte>

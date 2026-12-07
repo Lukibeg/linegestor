@@ -134,7 +134,8 @@ function Bloco({ b, arquivos }: { b: BlocoTexto; arquivos: MapaDeArquivos }) {
     case 'passo':
       return (
         <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-3">
-          <span className="w-8 h-8 rounded-full bg-accent text-white text-[14px] font-display font-semibold flex items-center justify-center shrink-0" aria-hidden>{b.numero}</span>
+          {/* "p-passo": no portal do cliente, a bolinha do passo ganha o degradê da marca (portal/tema.css) */}
+          <span className="p-passo w-8 h-8 rounded-full bg-accent text-white text-[14px] font-display font-semibold flex items-center justify-center shrink-0" aria-hidden>{b.numero}</span>
           <div className="min-w-0 pt-1">
             <span className="sr-only">Passo {b.numero}: </span>
             <Linha texto={b.texto} />

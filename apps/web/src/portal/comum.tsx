@@ -1,14 +1,14 @@
 /**
- * As peças do portal do cliente usadas em mais de uma página (Patch 1.8): quem está logado, o
- * contato do suporte, o campo de senha, o cartão do tutorial e o título da aba do navegador.
+ * O que o portal do cliente usa em mais de uma página (Patch 1.8): quem está logado, o resumo do Início (2.5), o
+ * contato do suporte, o campo de senha, a etiqueta do produto e o título da aba do navegador. As peças com a cara nova do 2.5
+ * (a linha e a capa do tutorial, a conversa, a busca) moram em `pecas.tsx`.
  */
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { ChevronRight, Eye, EyeOff, MessageCircle, PlayCircle, Star } from 'lucide-react';
+import { Clock, Eye, EyeOff, Mail, MessageCircle } from 'lucide-react';
 import { linkWhatsApp } from '@gestor/shared';
 import { api } from '../api/index.js';
-import type { CartaoTutorial, SobrePortal } from '../api/types.js';
+import type { CartaoTutorial, EuPortal, SobrePortal } from '../api/types.js';
 
 /**
  * Quem está no portal. Sem sessão (ou com o acesso suspenso), vem erro 401. Confere de novo a cada
@@ -18,6 +18,13 @@ export const useEu = () => useQuery({ queryKey: ['portal', 'eu'], queryFn: () =>
 
 /** O nome do portal e o contato do suporte — antes de entrar também. */
 export const useSobre = () => useQuery({ queryKey: ['portal', 'sobre'], queryFn: () => api.portal.sobre(), staleTime: 5 * 60_000 });
+
+/**
+ * O que está acontecendo com a empresa (2.5): os chamados em aberto, a implantação que está andando e o tamanho do cadastro.
+ * É o que o Início mostra e o que decide o menu (a Implantação só aparece enquanto há uma andando). A equipe, com o login do
+ * Gestor, não tem empresa: nem pergunta.
+ */
+export const useResumo = (eu: Pick<EuPortal, 'equipe'>) => useQuery({ queryKey: ['portal', 'resumo'], queryFn: () => api.portal.resumo(), staleTime: 30_000, enabled: !eu.equipe });
 
 export const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? nome;
 
@@ -43,14 +50,16 @@ export function BotaoSuporte({ sobre, mensagem, children, className = 'btn-prima
   return <a className={className} href={href} target="_blank" rel="noreferrer"><MessageCircle size={16} /> {children ?? 'Falar com o suporte'}</a>;
 }
 
-/** O contato do suporte, por extenso (WhatsApp, e-mail e horário). */
+/** O contato do suporte, por extenso (o WhatsApp, o e-mail e o horário), cada um com o seu ícone. */
 export function ContatoDoSuporte({ sobre, className = '' }: { sobre?: SobrePortal; className?: string }) {
   if (!sobre || (!sobre.whatsapp && !sobre.email && !sobre.horario)) return null;
-  const partes: ReactNode[] = [];
-  if (sobre.whatsapp) partes.push(<span key="w">WhatsApp <b className="font-semibold text-ink-2 whitespace-nowrap">{sobre.whatsapp}</b></span>);
-  if (sobre.email) partes.push(<a key="e" className="link break-all" href={`mailto:${sobre.email}`}>{sobre.email}</a>);
-  if (sobre.horario) partes.push(<span key="h">{sobre.horario}</span>);
-  return <p className={`text-[13px] text-muted ${className}`}>{partes.map((p, i) => <Fragment key={i}>{i > 0 && ' · '}{p}</Fragment>)}</p>;
+  return (
+    <ul className={`flex flex-wrap gap-x-4 gap-y-1 text-[13px] leading-[19px] text-muted ${className}`} aria-label="Contato do suporte">
+      {sobre.whatsapp && <li className="inline-flex items-center gap-1.5"><MessageCircle size={13} aria-hidden /><span>WhatsApp <b className="font-semibold text-ink-2 whitespace-nowrap">{sobre.whatsapp}</b></span></li>}
+      {sobre.email && <li className="inline-flex items-center gap-1.5 min-w-0"><Mail size={13} aria-hidden className="shrink-0" /><a className="link break-all" href={`mailto:${sobre.email}`}>{sobre.email}</a></li>}
+      {sobre.horario && <li className="inline-flex items-center gap-1.5"><Clock size={13} aria-hidden />{sobre.horario}</li>}
+    </ul>
+  );
 }
 
 // ---------- a senha ----------
@@ -96,7 +105,7 @@ export function RegrasDaSenha({ regras }: { regras: Array<{ ok: boolean; texto: 
   );
 }
 
-// ---------- os cartões ----------
+// ---------- a etiqueta do produto (a lista de tutoriais da equipe usa) ----------
 
 /** A bolinha colorida do produto (a cor do catálogo). */
 export function CorDoProduto({ cor, tamanho = 10 }: { cor?: string | null; tamanho?: number }) {
@@ -109,42 +118,5 @@ export function EtiquetaProduto({ t }: { t: Pick<CartaoTutorial, 'produto' | 'mo
       <CorDoProduto cor={t.produto?.cor} tamanho={8} />
       <span className="truncate">{t.produto?.nome ?? 'Geral'}{t.modulo ? ` › ${t.modulo.nome}` : ''}</span>
     </span>
-  );
-}
-
-/** "▶ vídeo": o tutorial tem o vídeo principal (1.9). */
-export function MarcaVideo() {
-  return <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent shrink-0"><PlayCircle size={13} aria-hidden /> vídeo</span>;
-}
-
-/** O cartão de um tutorial nas listas do portal (o cartão inteiro é o link). */
-export function CartaoDeTutorial({ t, trecho, compacto = false }: { t: CartaoTutorial; trecho?: Array<{ texto: string; achado: boolean }> | null; compacto?: boolean }) {
-  return (
-    <li className="relative card p-4 flex gap-3 hover:border-accent hover:shadow-sm transition">
-      <div className="min-w-0 flex-1 flex flex-col gap-1">
-        <span className="flex items-center gap-2 min-w-0"><EtiquetaProduto t={t} />{t.temVideo && <MarcaVideo />}</span>
-        <Link to={t.caminho} className="font-display font-semibold text-[16px] leading-snug text-ink hover:text-accent after:absolute after:inset-0">
-          {t.destaque && <Star size={14} className="inline -mt-0.5 mr-1 text-signal fill-current" aria-label="Em destaque" />}
-          {t.titulo}
-        </Link>
-        {trecho?.length
-          ? <p className="text-[14px] text-ink-2 line-clamp-2">{trecho.map((p, i) => (p.achado ? <mark key={i} className="bg-signal-soft text-ink rounded px-0.5">{p.texto}</mark> : <Fragment key={i}>{p.texto}</Fragment>))}</p>
-          : !compacto && t.resumo ? <p className="text-[14px] text-ink-2 line-clamp-2">{t.resumo}</p> : null}
-      </div>
-      <ChevronRight size={18} className="text-muted self-center shrink-0" aria-hidden />
-    </li>
-  );
-}
-
-/** Um destaque: o cartão maior da página inicial. */
-export function CartaoDestaque({ t }: { t: CartaoTutorial }) {
-  return (
-    <li className="relative card p-4 flex flex-col gap-2 hover:border-accent hover:shadow-sm transition overflow-hidden">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: t.produto?.cor ?? 'var(--accent)' }} />
-      <span className="flex items-center gap-2 min-w-0"><EtiquetaProduto t={t} />{t.temVideo && <MarcaVideo />}</span>
-      <Link to={t.caminho} className="font-display font-semibold text-[16.5px] leading-snug text-ink hover:text-accent after:absolute after:inset-0">{t.titulo}</Link>
-      {t.resumo && <p className="text-[14px] text-ink-2 line-clamp-3">{t.resumo}</p>}
-      <span className="mt-auto pt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-accent">{t.temVideo ? 'Ver o vídeo' : 'Ver o passo a passo'} <PlayCircle size={14} /></span>
-    </li>
   );
 }

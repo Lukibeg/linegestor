@@ -1,0 +1,218 @@
+/*
+ * A CARA DO PORTAL DO CLIENTE (Patch 2.5) — puxada do site da Ingline: a tinta azul-marinho, o degradê azul → violeta da marca,
+ * o fundo lavanda bem claro, os botões em pílula, os títulos em Nunito 800 e o corpo em Inter.
+ *
+ * Como funciona: enquanto o portal está aberto, a página inteira ganha a classe `portal-tema` (portal/App.tsx põe e tira). Ela
+ * só troca as variáveis de cor e de letra do sistema — as peças de sempre (botão, campo, cartão, janela, aviso no canto) pegam
+ * a cara nova sozinhas, e o Gestor da equipe não muda nada. O tema escuro segue a mesma regra do sistema (o do aparelho, até a
+ * pessoa escolher).
+ *
+ * CSS puro de propósito (sem @apply): este arquivo é carregado junto com o portal, depois da folha do sistema.
+ */
+
+/* ---------- as variáveis ---------- */
+:root.portal-tema {
+  --fonte-titulo: 'Nunito'; --fonte-corpo: 'Inter';
+  --bg: #f6f8ff; --surface: #ffffff; --surface-2: #eef0fe; --line: #dfe3f7; --line-strong: #c9cef0;
+  --ink: #191f52; --ink-2: #4a506a; --muted: #686e90;
+  --accent: #2f44f0; --accent-2: #7134f2; --accent-soft: #e8ebff; --accent-ink: #2233b8;
+  --signal: #a85400; --signal-soft: #fff0dc;
+  --ok: #177a52; --ok-soft: #dcf5e9; --bad: #c2334a; --bad-soft: #fde4e8;
+  /* o botão principal (azul-marinho, como no site) e as três coisas que só o portal tem: a faixa, a marca e a sombra */
+  --botao: #191f52; --botao-texto: #ffffff;
+  --faixa: linear-gradient(150deg, #10173a, #1a144c 68%, #20154f);
+  --marca: linear-gradient(135deg, #2444ff, #7134f2);
+  --sombra: 0 6px 18px rgba(25, 31, 82, 0.08);
+  --sombra-forte: 0 18px 44px rgba(25, 31, 82, 0.16);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root.portal-tema:not([data-theme='light']) {
+    --bg: #0b0f2b; --surface: #131943; --surface-2: #1a2152; --line: #283070; --line-strong: #3a4390;
+    --ink: #eef0ff; --ink-2: #c9d1ff; --muted: #98a1d4;
+    --accent: #8c9cff; --accent-2: #b392ff; --accent-soft: #1d2560; --accent-ink: #c3ccff;
+    --signal: #ffb35c; --signal-soft: #3b2a10;
+    --ok: #4fd39b; --ok-soft: #10372a; --bad: #ff7d8f; --bad-soft: #411823;
+    --botao: #eef0ff; --botao-texto: #10173a;
+    --faixa: linear-gradient(150deg, #161d52, #231a66 68%, #2b1c6e);
+    --marca: linear-gradient(135deg, #3d5bff, #7f47f5);
+    --sombra: 0 6px 18px rgba(0, 0, 0, 0.35);
+    --sombra-forte: 0 18px 44px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root.portal-tema[data-theme='dark'] {
+  --bg: #0b0f2b; --surface: #131943; --surface-2: #1a2152; --line: #283070; --line-strong: #3a4390;
+  --ink: #eef0ff; --ink-2: #c9d1ff; --muted: #98a1d4;
+  --accent: #8c9cff; --accent-2: #b392ff; --accent-soft: #1d2560; --accent-ink: #c3ccff;
+  --signal: #ffb35c; --signal-soft: #3b2a10;
+  --ok: #4fd39b; --ok-soft: #10372a; --bad: #ff7d8f; --bad-soft: #411823;
+  --botao: #eef0ff; --botao-texto: #10173a;
+  --faixa: linear-gradient(150deg, #161d52, #231a66 68%, #2b1c6e);
+  --marca: linear-gradient(135deg, #3d5bff, #7f47f5);
+  --sombra: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --sombra-forte: 0 18px 44px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* ---------- as peças de sempre, com a cara do portal (só a pele: a forma e a cor; o tamanho continua de quem usa) ---------- */
+:root.portal-tema body { font-size: 15px; line-height: 23px; }
+:root.portal-tema :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .btn-signal) { border-radius: 999px; font-weight: 600; }
+:root.portal-tema .btn-primary { background: var(--botao); color: var(--botao-texto); }
+:root.portal-tema .btn-secondary { border-color: transparent; box-shadow: inset 0 0 0 1px var(--line-strong), var(--sombra); }
+:root.portal-tema .btn-secondary:hover { background: var(--surface-2); }
+:root.portal-tema .input { border-radius: 12px; }
+:root.portal-tema .card { border-radius: 16px; }
+:root.portal-tema .chip { border-radius: 999px; padding-left: 10px; padding-right: 10px; }
+:root.portal-tema .label { font-size: 13px; color: var(--ink); margin-bottom: 6px; }
+/* no dedo, todo botão tem pelo menos 44px de altura */
+@media (pointer: coarse) {
+  :root.portal-tema :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .btn-signal) { min-height: 44px; }
+  :root.portal-tema .input { min-height: 46px; font-size: 16px; }
+}
+
+/* ---------- a letra ---------- */
+.p-titulo { font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 800; font-size: 25px; line-height: 30px; letter-spacing: -0.5px; color: var(--ink); }
+.p-subtitulo { font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 800; font-size: 19px; line-height: 24px; letter-spacing: -0.2px; color: var(--ink); }
+.p-h3 { font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 700; font-size: 16px; line-height: 22px; color: var(--ink); }
+.p-texto { font-size: 15px; line-height: 23px; color: var(--ink-2); }
+.p-miudo { font-size: 13px; line-height: 19px; color: var(--muted); }
+@media (min-width: 640px) { .p-titulo { font-size: 30px; line-height: 34px; } }
+
+/* ---------- a moldura ---------- */
+.p-largura { width: 100%; max-width: 1080px; margin-left: auto; margin-right: auto; padding-left: 16px; padding-right: 16px; }
+@media (min-width: 640px) { .p-largura { padding-left: 24px; padding-right: 24px; } }
+
+.p-topo { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); }
+@supports (backdrop-filter: blur(8px)) { .p-topo { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); } }
+.p-nome-do-portal { font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 800; font-size: 16px; letter-spacing: -0.2px; color: var(--ink); }
+
+/* o menu de cima (no computador) */
+.p-menu a { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14.5px; color: var(--ink-2); }
+.p-menu a:hover { background: var(--surface-2); color: var(--ink); }
+.p-menu a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* a barra de baixo (no celular): até cinco destinos, cada um com o dedo inteiro de alvo */
+.p-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+@supports (backdrop-filter: blur(8px)) { .p-barra { background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); } }
+.p-barra a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 6px 2px;
+  font-size: 11.5px; line-height: 14px; font-weight: 600; color: var(--muted); }
+.p-barra a[aria-current='page'] { color: var(--accent); }
+.p-barra a[aria-current='page']::before { content: ''; position: absolute; top: 0; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--marca); }
+.p-barra .p-bolinha { position: absolute; top: 8px; left: 50%; margin-left: 8px; width: 9px; height: 9px; border-radius: 999px; background: var(--signal); border: 2px solid var(--surface); }
+/* no celular estreito, "Implantação" ainda cabe embaixo do ícone */
+@media (max-width: 359px) { .p-barra a { font-size: 10.5px; letter-spacing: -0.2px; } }
+/* no computador o menu fica no alto: a barra some aqui mesmo (esta folha carrega depois da do sistema, e um "lg:hidden" perderia para o "display" acima) */
+@media (min-width: 1024px) { .p-barra { display: none; } }
+
+/* ---------- a faixa do Início e da entrada: o único lugar ousado ---------- */
+.p-faixa { position: relative; overflow: hidden; isolation: isolate; background: var(--faixa); color: #ffffff; }
+.p-faixa::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 90% at 88% 0%, rgba(113, 52, 242, 0.55), transparent 70%), radial-gradient(40% 60% at 0% 100%, rgba(36, 68, 255, 0.28), transparent 70%); }
+.p-faixa .p-titulo { color: #ffffff; }
+.p-faixa-texto { color: #c9d1ff; }
+.p-petala { position: absolute; z-index: -1; pointer-events: none; }
+@keyframes p-petala-entra { from { opacity: 0; transform: rotate(var(--p-de, -14deg)) scale(0.94); } to { opacity: var(--p-opacidade, 1); transform: rotate(var(--p-giro, 0deg)) scale(1); } }
+.p-petala { opacity: var(--p-opacidade, 1); transform: rotate(var(--p-giro, 0deg)); animation: p-petala-entra 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* a busca da faixa: um campo branco em pílula, com o botão da marca dentro */
+.p-busca { position: relative; display: flex; align-items: center; background: #ffffff; border-radius: 999px; box-shadow: 0 10px 30px rgba(8, 12, 40, 0.35); padding: 5px 5px 5px 18px; }
+.p-busca input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: #191f52; font-size: 16px; padding: 0 8px 0 10px; }
+.p-busca input::placeholder { color: #686e90; }
+.p-busca:focus-within { box-shadow: 0 0 0 3px rgba(140, 156, 255, 0.7), 0 10px 30px rgba(8, 12, 40, 0.35); }
+.p-busca button { height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #2444ff, #7134f2); color: #ffffff; font-weight: 700; font-size: 15px; cursor: pointer; }
+.p-busca button:hover { filter: brightness(1.08); }
+/* a busca fora da faixa (na página dos tutoriais): o mesmo desenho, na superfície */
+.p-busca.p-busca-clara { box-shadow: inset 0 0 0 1px var(--line-strong), var(--sombra); background: var(--surface); }
+.p-busca.p-busca-clara input { color: var(--ink); }
+.p-busca.p-busca-clara input::placeholder { color: var(--muted); }
+.p-busca.p-busca-clara:focus-within { box-shadow: inset 0 0 0 2px var(--accent), var(--sombra); }
+
+/* ---------- as superfícies e as listas ---------- */
+.p-superficie { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.p-lista > * + * { border-top: 1px solid var(--line); }
+.p-linha { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 60px; }
+.p-lista > .p-linha:first-child { border-radius: 15px 15px 0 0; }
+.p-lista > .p-linha:last-child { border-radius: 0 0 15px 15px; }
+.p-lista > .p-linha:only-child { border-radius: 15px; }
+.p-linha:has(.p-linha-link:hover) { background: var(--surface-2); }
+/* a linha inteira é o link (o texto do link é o título) */
+.p-linha-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.p-linha-link:focus-visible { outline: none; }
+.p-linha:has(.p-linha-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* o azulejo com o degradê da marca (o ícone de uma seção) e o do produto (a cor do catálogo) */
+.p-azulejo { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--marca); color: #ffffff; }
+.p-azulejo-claro { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- a capa do tutorial em destaque (desenhada, sem imagem): quieta, com a cor do produto num brilho e na pétala ---------- */
+/* a altura é mínima, e não uma proporção: com proporção, a altura mínima viraria largura mínima e empurraria a tela estreita para o lado */
+.p-capa { position: relative; overflow: hidden; isolation: isolate; min-height: 160px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink);
+  display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; }
+.p-capa::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(75% 120% at 100% 0%, var(--p-cor, #7134f2), transparent 70%); opacity: 0.22; }
+.p-capa .p-petala { animation: none; }
+.p-capa-play { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--surface); color: var(--ink);
+  box-shadow: var(--sombra); font-size: 12.5px; font-weight: 700; }
+li:has(> .p-capa):hover .p-capa { border-color: var(--line-strong); }
+@media (min-width: 640px) { .p-capa { min-height: 200px; } }
+
+/* ---------- o passo do tutorial (Corpo.tsx): a bolinha do número com o degradê da marca ---------- */
+:root.portal-tema .p-passo { background: var(--marca); color: #ffffff; font-weight: 800; }
+
+/* ---------- as fases da implantação (uma sequência de verdade: por isso os números) ---------- */
+.p-fases { display: flex; flex-direction: column; gap: 0; counter-reset: fase; }
+.p-fase { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
+.p-fase:last-child { padding-bottom: 0; }
+.p-fase::before { content: ''; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line-strong); }
+.p-fase:last-child::before { display: none; }
+.p-fase[data-momento='feita']::before { background: var(--accent); }
+.p-fase-bola { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 800; font-size: 13.5px;
+  background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.p-fase[data-momento='feita'] .p-fase-bola { background: var(--accent); color: #ffffff; box-shadow: none; }
+:root.portal-tema[data-theme='dark'] .p-fase[data-momento='feita'] .p-fase-bola { color: #0b0f2b; }
+.p-fase[data-momento='atual'] .p-fase-bola { background: var(--marca); color: #ffffff; box-shadow: 0 0 0 4px var(--accent-soft); }
+.p-fase-nome { padding-top: 4px; font-weight: 600; color: var(--muted); }
+.p-fase[data-momento='feita'] .p-fase-nome { color: var(--ink-2); }
+.p-fase[data-momento='atual'] .p-fase-nome { color: var(--ink); font-weight: 700; }
+@media (prefers-color-scheme: dark) { :root.portal-tema:not([data-theme='light']) .p-fase[data-momento='feita'] .p-fase-bola { color: #0b0f2b; } }
+/* no computador, as fases ficam deitadas */
+@media (min-width: 760px) {
+  .p-fases { flex-direction: row; }
+  .p-fase { flex: 1 1 0; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-bottom: 0; padding-right: 10px; }
+  .p-fase::before { left: 38px; right: 0; top: 14px; bottom: auto; width: auto; height: 2px; }
+  .p-fase-nome { padding-top: 0; font-size: 13.5px; line-height: 18px; }
+}
+
+/* ---------- a conversa (o chamado e a implantação) ---------- */
+.p-fala { max-width: min(560px, 88%); border-radius: 16px; padding: 10px 14px; background: var(--surface-2); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.p-fala[data-de='cliente'] { margin-left: auto; background: var(--accent-soft); border-bottom-right-radius: 6px; }
+.p-fala[data-de='equipe'] { border-bottom-left-radius: 6px; }
+
+/* ---------- a faixa de aviso no alto ---------- */
+.p-aviso { display: flex; align-items: flex-start; gap: 10px; padding: 10px 6px 10px 14px; border-radius: 14px; font-size: 14.5px; line-height: 21px; }
+.p-aviso[data-tom='info'] { background: var(--accent-soft); color: var(--accent-ink); }
+.p-aviso[data-tom='atencao'] { background: var(--signal-soft); color: var(--signal); }
+.p-aviso[data-tom='manutencao'] { background: var(--roxo-soft); color: var(--roxo-ink); }
+.p-aviso[data-tom='resolvido'] { background: var(--ok-soft); color: var(--ok); }
+.p-aviso b { color: var(--ink); font-weight: 700; }
+.p-aviso .p-aviso-texto { color: var(--ink-2); }
+.p-aviso-fechar { flex: none; width: 44px; height: 44px; margin: -6px 0; border-radius: 999px; display: grid; place-items: center; color: inherit; }
+.p-aviso-fechar:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+
+/* ---------- a situação do chamado ---------- */
+.p-situacao { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
+.p-situacao::before { content: ''; width: 7px; height: 7px; border-radius: 999px; background: currentColor; }
+.p-situacao[data-situacao='em_atendimento'] { background: var(--accent-soft); color: var(--accent-ink); }
+.p-situacao[data-situacao='aguardando_voce'] { background: var(--signal-soft); color: var(--signal); }
+.p-situacao[data-situacao='resolvido'] { background: var(--ok-soft); color: var(--ok); }
+.p-situacao[data-situacao='fechado'] { color: var(--muted); }
+
+/* ---------- a barra de quanto falta (o formulário da implantação) ---------- */
+.p-barra-de-progresso { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.p-barra-de-progresso > span { display: block; height: 100%; border-radius: 999px; background: var(--marca); }
+
+/* ---------- quem prefere menos movimento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root.portal-tema *, :root.portal-tema *::before, :root.portal-tema *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
