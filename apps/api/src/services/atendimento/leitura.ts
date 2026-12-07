@@ -601,6 +601,8 @@ export async function fichaDoChamado(app: FastifyInstance, ator: Ator, ref: stri
         situacao: situacaoDaEtapa(e?.tipo ?? 'andamento'), podeAbrir: visiveis.has(x.panelId),
       };
     }),
+    // o portal do cliente (2.5): se o cliente acompanha este chamado por lá, e as mensagens trocadas
+    portal: null,
     observando: ator.tipo === 'pessoa' && t.watcherIds.includes(ator.id),
     pode: { trabalhar: podeTrabalhar(ator), cuidar: cuida },
   };

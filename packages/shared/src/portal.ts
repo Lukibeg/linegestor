@@ -13,7 +13,9 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
+import { TIPOS_DE_CAMPO_NO_PORTAL, type CampoPersonalizado, type ComentarioDoPortal, type EtapaPainel, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
+import { campoAparece } from './implantacao.js';
 import { PaginacaoSchema } from './schemas.js';
 
 // ---------- os arquivos ----------
@@ -213,6 +215,25 @@ export function situacaoDoAcesso(u: { ativo: boolean; temSenha: boolean }, naBas
 
 // ---------- os ajustes do portal ----------
 
+/**
+ * O que o portal mostra além dos tutoriais (2.5): os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa. Cada um
+ * liga e desliga nos Ajustes do portal (Base dos clientes › Ajustes); desligado, some do menu e o servidor recusa o pedido.
+ */
+export const SECOES_DO_PORTAL = ['chamados', 'abrirChamado', 'implantacao', 'empresa'] as const;
+export type SecaoDoPortal = (typeof SECOES_DO_PORTAL)[number];
+export type MostraDoPortal = Record<SecaoDoPortal, boolean>;
+export const NOME_SECAO_DO_PORTAL: Record<SecaoDoPortal, { titulo: string; dica: string }> = {
+  chamados: { titulo: 'Meus chamados', dica: 'O cliente vê os chamados da empresa dele: o código, o título, a situação e as mensagens trocadas pelo portal. Nunca as anotações, a descrição, a solução nem os anexos.' },
+  abrirChamado: { titulo: 'Abrir chamado pelo portal', dica: 'O cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do primeiro painel escolhido abaixo.' },
+  implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, preenche os campos marcados "O cliente preenche no portal" e troca mensagens com a equipe.' },
+  empresa: { titulo: 'Minha empresa', dica: 'Os produtos e módulos ativos, os números, os aparelhos e os contatos cadastrados — só para ler.' },
+};
+/** O painel dos Meus chamados enquanto ninguém escolher outro: o Suporte (o id é fixo desde a migração 0015). */
+export const PAINEL_DOS_CHAMADOS_DO_PORTAL = 'painel-suporte';
+const MostrarSchema = z.object({
+  chamados: z.boolean().default(true), abrirChamado: z.boolean().default(true), implantacao: z.boolean().default(true), empresa: z.boolean().default(true),
+});
+
 export const PortalAjustesSchema = z.object({
   /** o nome que aparece no topo do portal e na mensagem com o acesso */
   titulo: z.string().trim().min(2, 'Dê um nome ao portal').max(80),
@@ -224,6 +245,14 @@ export const PortalAjustesSchema = z.object({
   email: z.union([z.literal(''), z.string().trim().email('E-mail inválido').max(160)]).nullable().optional(),
   /** "Segunda a sexta, das 8h às 18h" */
   horario: z.string().trim().max(120).nullable().optional(),
+  /** o que o portal mostra além dos tutoriais (2.5) */
+  mostrar: MostrarSchema.default({}),
+  /** os painéis de onde vêm os Meus chamados (2.5); o chamado aberto pelo portal nasce no primeiro */
+  paineisDosChamados: z.array(z.string().trim().min(1).max(60)).max(20, 'Até 20 painéis').default([PAINEL_DOS_CHAMADOS_DO_PORTAL]).transform((v) => [...new Set(v)]),
+}).superRefine((a, ctx) => {
+  if (a.mostrar.chamados && !a.paineisDosChamados.length) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['paineisDosChamados'], message: 'Escolha pelo menos um painel para os Meus chamados (ou desligue os Meus chamados).' });
+  }
 });
 export type PortalAjustes = z.infer<typeof PortalAjustesSchema>;
 
@@ -232,4 +261,355 @@ export const AJUSTES_PORTAL_PADRAO: PortalAjustes = {
   titulo: 'Central de ajuda Ingline',
   boasVindas: 'Passo a passo, vídeos e manuais dos seus produtos. Procure do seu jeito, ou fale com a gente.',
   whatsapp: '(71) 3034-8350', email: null, horario: null,
+  mostrar: { chamados: true, abrirChamado: true, implantacao: true, empresa: true },
+  paineisDosChamados: [PAINEL_DOS_CHAMADOS_DO_PORTAL],
 };
+
+/**
+ * Os ajustes como estão guardados, completados com o padrão: o que foi salvo antes do 2.5 não tem o "mostrar" nem os painéis
+ * (lê com tudo ligado e o Suporte), e o guardado pela metade ganha o que falta.
+ */
+export function ajustesDoPortalCompletos(guardado: unknown): PortalAjustes {
+  if (!guardado || typeof guardado !== 'object' || Array.isArray(guardado)) return AJUSTES_PORTAL_PADRAO;
+  const g = guardado as Partial<PortalAjustes> & Record<string, unknown>;
+  const mostrar = g.mostrar && typeof g.mostrar === 'object' ? (g.mostrar as Partial<MostraDoPortal>) : {};
+  return {
+    ...AJUSTES_PORTAL_PADRAO, ...g,
+    mostrar: Object.fromEntries(SECOES_DO_PORTAL.map((k) => [k, typeof mostrar[k] === 'boolean' ? mostrar[k] : AJUSTES_PORTAL_PADRAO.mostrar[k]])) as MostraDoPortal,
+    paineisDosChamados: Array.isArray(g.paineisDosChamados) ? g.paineisDosChamados.filter((x): x is string => typeof x === 'string' && !!x) : AJUSTES_PORTAL_PADRAO.paineisDosChamados,
+  };
+}
+
+/**
+ * O que esta sessão vê além dos tutoriais: o que os ajustes ligam. A equipe (o login do Gestor) só vê os tutoriais — os
+ * chamados, a implantação e a empresa são de um cliente. Sem os Meus chamados, não há Abrir chamado (ele não teria onde ver).
+ */
+export function mostraDoPortal(a: Pick<PortalAjustes, 'mostrar'>, equipe: boolean): MostraDoPortal {
+  if (equipe) return { chamados: false, abrirChamado: false, implantacao: false, empresa: false };
+  return { ...a.mostrar, abrirChamado: a.mostrar.chamados && a.mostrar.abrirChamado };
+}
+
+// =====================================================================
+//  OS CHAMADOS NO PORTAL (2.5)
+// =====================================================================
+
+/**
+ * A situação que o cliente vê. Nunca o nome da etapa do Suporte ("N2", "Aguardando DEV"): o que importa para ele é se
+ * chegou, se alguém está cuidando, se a bola está com ele, e se acabou.
+ */
+export const SITUACOES_NO_PORTAL = ['recebido', 'em_atendimento', 'aguardando_voce', 'resolvido', 'fechado'] as const;
+export type SituacaoNoPortal = (typeof SITUACOES_NO_PORTAL)[number];
+export const NOME_SITUACAO_NO_PORTAL: Record<SituacaoNoPortal, string> = {
+  recebido: 'Recebido', em_atendimento: 'Em atendimento', aguardando_voce: 'Aguardando você', resolvido: 'Resolvido', fechado: 'Encerrado',
+};
+export const DICA_SITUACAO_NO_PORTAL: Record<SituacaoNoPortal, string> = {
+  recebido: 'Chegou para a equipe. Logo alguém assume.',
+  em_atendimento: 'A equipe está cuidando.',
+  aguardando_voce: 'A equipe precisa de uma resposta sua para continuar.',
+  resolvido: 'A equipe deu como resolvido. Se ainda não está certo, responda por aqui.',
+  fechado: 'Chamado encerrado.',
+};
+/** Pela etapa (o tipo dela), pelo responsável e pela espera marcada "aguardando o cliente". */
+export function situacaoNoPortal(c: { tipoDaEtapa: TipoEtapa; temResponsavel: boolean; esperaDoCliente: boolean }): SituacaoNoPortal {
+  if (c.tipoDaEtapa === 'fechado') return 'fechado';
+  if (c.tipoDaEtapa === 'resolvido') return 'resolvido';
+  if (c.esperaDoCliente) return 'aguardando_voce';
+  if (c.tipoDaEtapa === 'entrada' && !c.temResponsavel) return 'recebido';
+  return 'em_atendimento';
+}
+/** Ainda está com a equipe (ou com o cliente)? */
+export const chamadoEmAbertoNoPortal = (s: SituacaoNoPortal) => s !== 'resolvido' && s !== 'fechado';
+
+export type ProdutoNoPortal = { id: string; nome: string; cor: string };
+/** Um chamado como o cliente vê na lista. */
+export type ChamadoDoPortal = {
+  codigo: string; titulo: string; situacao: SituacaoNoPortal;
+  abertoEm: string; atualizadoEm: string; encerradoEm: string | null;
+  produtos: ProdutoNoPortal[];
+  /** aberto por alguém do cliente, no portal (`abertoPor`: o nome); nos outros, a equipe abriu (pelo WhatsApp, pelo telefone) */
+  abertoPeloPortal: boolean; abertoPor: string | null;
+  /** quantas mensagens o chamado tem no portal, e de quem é a última (a da equipe sem resposta é a novidade da lista) */
+  mensagens: number; ultimaDe: 'cliente' | 'equipe' | null;
+};
+/** O chamado aberto: o relato (só do que foi aberto pelo portal: são as palavras do próprio cliente) e a conversa. */
+export type ChamadoDoPortalInteiro = ChamadoDoPortal & { relato: string | null; imagens: number; comentarios: ComentarioDoPortal[]; podeComentar: boolean };
+
+const textoLimpo = (s: string) => s.replace(/\r\n?/g, '\n').trim();
+/** Até quantos prints vão junto com o chamado aberto pelo portal, e o tamanho de cada um (5 MB; em base64, uns 7 milhões de letras). */
+export const MAX_IMAGENS_DO_CHAMADO_DO_PORTAL = 3;
+export const MAX_BYTES_DA_IMAGEM_DO_PORTAL = 5 * MB;
+/** Abrir um chamado pelo portal: o que está acontecendo, com as palavras do cliente. */
+export const PortalAbrirChamadoSchema = z.object({
+  titulo: z.string().trim().min(5, 'Conte em uma frase o que está acontecendo').max(140, 'O título vai até 140 letras'),
+  relato: z.string().max(5000, 'O texto vai até 5.000 letras').transform(textoLimpo)
+    .pipe(z.string().min(10, 'Conte um pouco mais: o que acontece, desde quando, em qual ramal ou número')),
+  /** um dos produtos que o cliente tem (opcional) */
+  produtoId: z.string().trim().max(60).nullish().transform((v) => v || null),
+  /** o WhatsApp para a equipe retornar (opcional) */
+  telefone: z.string().trim().max(30).nullish().transform((v) => v || null).refine((v) => !v || !!numeroWhatsApp(v), 'Número inválido: escreva com o DDD'),
+  imagens: z.array(z.object({ fileName: z.string().trim().min(1).max(200), conteudo: z.string().min(1).max(7_500_000, 'Imagem grande demais: até 5 MB') }))
+    .max(MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, `Até ${MAX_IMAGENS_DO_CHAMADO_DO_PORTAL} imagens`).default([]),
+});
+export type PortalAbrirChamado = z.infer<typeof PortalAbrirChamadoSchema>;
+
+/** Uma mensagem do portal (do cliente, ou a resposta da equipe pela ficha). */
+export const PortalComentarioSchema = z.object({
+  texto: z.string().max(3000, 'A mensagem vai até 3.000 letras').transform(textoLimpo).pipe(z.string().min(1, 'Escreva a mensagem')),
+});
+
+// =====================================================================
+//  A IMPLANTAÇÃO NO PORTAL (2.5)
+// =====================================================================
+
+/** Uma fase da implantação como o cliente vê: as etapas do painel, na ordem. */
+export type FaseNoPortal = { nome: string; momento: 'feita' | 'atual' | 'adiante' };
+/**
+ * As fases: o que já passou, onde o card está e o que vem. Com o card numa etapa final (fechado), o que vem depois dela
+ * no painel não aparece (um "Cancelado" depois do "Implantado" não é um próximo passo).
+ */
+export function fasesNoPortal(etapas: ReadonlyArray<Pick<EtapaPainel, 'id' | 'nome' | 'tipo'>>, etapaId: string | null | undefined): FaseNoPortal[] {
+  const i = etapas.findIndex((e) => e.id === etapaId);
+  const ate = i >= 0 && etapas[i]!.tipo === 'fechado' ? i + 1 : etapas.length;
+  return etapas.slice(0, ate).map((e, n) => ({ nome: e.nome, momento: i < 0 || n > i ? 'adiante' : n === i ? 'atual' : 'feita' }));
+}
+
+/**
+ * Os campos do formulário da implantação no portal: os marcados "O cliente preenche no portal", que aparecem neste card
+ * (ativos e do produto que ele tem) e de um tipo que o portal sabe mostrar.
+ */
+export function camposDoPortal<T extends Pick<CampoPersonalizado, 'ativo' | 'produtoId' | 'tipo' | 'noPortal'>>(campos: readonly T[], produtosDoChamado: readonly string[]): T[] {
+  return campos.filter((c) => c.noPortal === true && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.tipo) && campoAparece(c, produtosDoChamado));
+}
+/** O formulário chega como os campos da ficha: pelo id do campo. */
+export const PortalCamposSchema = z.object({
+  campos: z.record(z.string().min(1).max(80), z.unknown()).refine((r) => Object.keys(r).length <= 80, 'Campos demais de uma vez'),
+});
+
+/** Um campo do formulário, como o portal desenha. */
+export type CampoNoPortal = {
+  id: string; nome: string; tipo: TipoCampo; dica: string | null;
+  /** as opções das listas (as ativas, e a desativada que já estava escolhida) */
+  opcoes: Array<{ id: string; nome: string }>;
+  valor: ValorDoCampo | null;
+  /** o grupo da ficha (Curadoria…) e o produto do campo (o bloco do LinePBX, o do LineChat) */
+  grupo: string | null; produto: ProdutoNoPortal | null;
+};
+/** O card da implantação como o cliente vê. */
+export type ImplantacaoNoPortal = {
+  codigo: string; titulo: string; produtos: ProdutoNoPortal[]; abertaEm: string; atualizadaEm: string;
+  encerrada: boolean; etapa: string; fases: FaseNoPortal[];
+  campos: CampoNoPortal[]; preenchidos: number;
+  /** enquanto o card não encerra */
+  podePreencher: boolean;
+  comentarios: ComentarioDoPortal[]; podeComentar: boolean;
+};
+
+/** A Minha empresa: o que o cadastro do cliente diz, só para ler. */
+export type EmpresaNoPortal = {
+  nome: string; razaoSocial: string | null; cnpj: string | null;
+  produtos: Array<ProdutoNoPortal & { desde: string | null; modulos: string[] }>;
+  numeros: string[];
+  aparelhos: Array<{ modelo: string; quantidade: number }>;
+  contatos: Array<{ nome: string; cargo: string | null; email: string | null; whatsapp: string | null }>;
+};
+
+/** O que o Início mostra de cada parte (nulo: desligada nos ajustes, ou sem nada a mostrar). */
+export type ResumoDoPortal = {
+  chamados: { abertos: number; aguardandoVoce: number; ultimo: ChamadoDoPortal | null } | null;
+  implantacao: { codigo: string; titulo: string; etapa: string; fases: FaseNoPortal[]; pendentes: number; encerrada: boolean } | null;
+  empresa: { produtos: number; numeros: number } | null;
+};
+
+// =====================================================================
+//  OS AVISOS DO PORTAL (2.5)
+// =====================================================================
+
+/** O tom do aviso: a cor e o ícone da faixa no alto do portal. */
+export const TONS_DO_AVISO = ['info', 'atencao', 'manutencao', 'resolvido'] as const;
+export type TomDoAviso = (typeof TONS_DO_AVISO)[number];
+export const NOME_TOM_DO_AVISO: Record<TomDoAviso, string> = {
+  info: 'Informação', atencao: 'Atenção (algo fora do normal)', manutencao: 'Manutenção programada', resolvido: 'Resolvido (voltou ao normal)',
+};
+/** Para quem o aviso vale: todos os clientes da base, os que têm certos produtos, ou os clientes escolhidos. */
+export const PUBLICOS_DO_AVISO = ['todos', 'produtos', 'clientes'] as const;
+export type PublicoDoAviso = (typeof PUBLICOS_DO_AVISO)[number];
+export const NOME_PUBLICO_DO_AVISO: Record<PublicoDoAviso, string> = { todos: 'Todos os clientes', produtos: 'Quem tem estes produtos', clientes: 'Só estes clientes' };
+
+const semRepetir = (v: string[]) => [...new Set(v)];
+/**
+ * Publicar (ou corrigir) um aviso. Vale do momento em que é publicado até o `fim` — ou até alguém encerrar. `mandarEmail`
+ * e `mandarWhatsapp` (o pedido do Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por
+ * WhatsApp também"): só valem ao publicar; corrigir o aviso não manda de novo.
+ */
+export const AvisoDoPortalGravarSchema = z.object({
+  titulo: z.string().trim().min(3, 'Escreva o título do aviso').max(120, 'O título vai até 120 letras'),
+  texto: z.string().max(2000, 'O texto vai até 2.000 letras').nullish().transform((v) => (v && v.trim() ? textoLimpo(v) : null)),
+  tom: z.enum(TONS_DO_AVISO).default('info'),
+  publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
+  produtos: z.array(z.string().min(1).max(60)).max(50).default([]).transform(semRepetir),
+  clientes: z.array(z.string().min(1).max(60)).max(500).default([]).transform(semRepetir),
+  /** até quando aparece (o instante, com o fuso); nulo: até alguém encerrar */
+  fim: z.string().datetime({ offset: true, message: 'Escreva o dia e a hora em que o aviso sai do ar.' }).nullish().transform((v) => v ?? null),
+  mandarEmail: z.boolean().default(false),
+  mandarWhatsapp: z.boolean().default(false),
+}).superRefine((a, ctx) => {
+  if (a.publico === 'produtos' && !a.produtos.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtos'], message: 'Escolha pelo menos um produto.' });
+  if (a.publico === 'clientes' && !a.clientes.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['clientes'], message: 'Escolha pelo menos um cliente.' });
+});
+export type AvisoDoPortalGravar = z.infer<typeof AvisoDoPortalGravarSchema>;
+/** Só o público (a conta de a quem o aviso vai, antes de publicar). */
+export const PublicoDoAvisoSchema = z.object({
+  publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
+  produtos: z.array(z.string().min(1).max(60)).max(50).default([]),
+  clientes: z.array(z.string().min(1).max(60)).max(500).default([]),
+});
+
+/** O aviso vale para este cliente? */
+export function avisoValePara(
+  a: { publico: PublicoDoAviso; produtos: readonly string[]; clientes: readonly string[] }, c: { clienteId: string; produtos: Iterable<string> },
+): boolean {
+  if (a.publico === 'todos') return true;
+  if (a.publico === 'clientes') return a.clientes.includes(c.clienteId);
+  const tem = new Set(c.produtos);
+  return a.produtos.some((p) => tem.has(p));
+}
+
+export type SituacaoDoAviso = 'no_ar' | 'encerrado';
+/** No ar até alguém encerrar (`ativo` falso) ou o fim chegar. */
+export function situacaoDoAviso(a: { ativo: boolean; fim: string | Date | null }, agora: Date = new Date()): SituacaoDoAviso {
+  if (!a.ativo) return 'encerrado';
+  if (a.fim && new Date(a.fim).getTime() <= agora.getTime()) return 'encerrado';
+  return 'no_ar';
+}
+
+const PREFIXO_DO_TOM: Record<TomDoAviso, string> = { info: '', atencao: 'Atenção: ', manutencao: 'Manutenção programada: ', resolvido: 'Resolvido: ' };
+/**
+ * O aviso em mensagem (o e-mail e o WhatsApp): o assunto do e-mail e o texto — o título em destaque, o texto e o endereço
+ * do portal no fim.
+ */
+export function mensagemDoAvisoDoPortal(a: { titulo: string; texto: string | null; tom: TomDoAviso }, o: { portal: string; link: string }): { assunto: string; texto: string } {
+  return {
+    assunto: `${PREFIXO_DO_TOM[a.tom]}${a.titulo}`,
+    texto: `*${a.titulo}*${a.texto ? `\n${a.texto}` : ''}\n\n${o.portal}: ${o.link}`,
+  };
+}
+
+/** Um contato de um cliente do público do aviso (da aba Contatos, ou um login do portal que é e-mail). */
+export type ContatoParaAviso = { clienteId: string; nome: string; email: string | null; whatsapp: string | null };
+export type DestinoDoAviso = { para: string; nome: string; clienteId: string };
+/**
+ * A quem o aviso vai: os e-mails e os WhatsApps dos contatos, sem repetir endereço nem número (o primeiro contato com o
+ * endereço fica com ele). O WhatsApp sai como a API quer (só dígitos, com o 55); o que não é número não entra.
+ */
+export function destinatariosDoAviso(contatos: readonly ContatoParaAviso[]): { emails: DestinoDoAviso[]; whatsapps: DestinoDoAviso[] } {
+  const emails = new Map<string, DestinoDoAviso>();
+  const whatsapps = new Map<string, DestinoDoAviso>();
+  for (const c of contatos) {
+    const email = (c.email ?? '').trim().toLowerCase();
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !emails.has(email)) emails.set(email, { para: email, nome: c.nome, clienteId: c.clienteId });
+    const numero = numeroWhatsApp(c.whatsapp);
+    if (numero && !whatsapps.has(numero)) whatsapps.set(numero, { para: numero, nome: c.nome, clienteId: c.clienteId });
+  }
+  return { emails: [...emails.values()], whatsapps: [...whatsapps.values()] };
+}
+
+/** O aviso como o cliente vê (a faixa no alto do portal). */
+export type AvisoDoPortal = { id: string; titulo: string; texto: string | null; tom: TomDoAviso; desde: string; fim: string | null };
+/** Como foi o envio de um canal: quantos eram, quantos foram e os que falharam (com o motivo). */
+export type EnvioDoCanal = { total: number; enviados: number; falhas: Array<{ para: string; erro: string }> };
+export type EnvioDoAviso = { email: EnvioDoCanal | null; whatsapp: EnvioDoCanal | null; comecouEm: string; terminouEm: string | null };
+/** O aviso como a equipe vê (Base dos clientes › Avisos). */
+export type AvisoDoPortalNaEquipe = AvisoDoPortal & {
+  publico: PublicoDoAviso; produtos: Array<{ id: string; nome: string }>; clientes: Array<{ id: string; nome: string }>;
+  situacao: SituacaoDoAviso; mandarEmail: boolean; mandarWhatsapp: boolean; envio: EnvioDoAviso | null;
+  criadoPor: string | null; criadoEm: string;
+};
+/** A conta de a quem o aviso vai, antes de publicar. `semContato`: os clientes do público sem e-mail e sem WhatsApp cadastrados. */
+export type DestinatariosDoAviso = { clientes: number; emails: number; whatsapps: number; semContato: string[] };
+
+// =====================================================================
+//  O USO DO PORTAL (2.5): o "Isso resolveu?" e as buscas
+// =====================================================================
+
+/** A resposta do "Isso resolveu?" de um tutorial. */
+export const PortalAvaliacaoSchema = z.object({ resolveu: z.boolean() });
+
+/** A busca como se compara: sem acento, sem maiúscula e sem pontuação ("Transferência!" e "transferencia" são a mesma). */
+export const termoDaBusca = (q: string) => paraBusca(q).replace(/[^a-z0-9]+/g, ' ').trim();
+
+export type BuscaNoUso = { termo: string; exemplo: string; vezes: number; semResultado: number; clientes: number; ultima: string };
+/**
+ * As buscas do período, juntas pelo termo: quantas vezes, quantas não acharam nada, de quantos clientes e a última (com o
+ * jeito que a pessoa escreveu). Primeiro as que mais ficaram sem resultado — os próximos tutoriais a escrever —, depois as
+ * mais feitas.
+ */
+export function resumoDasBuscas(linhas: ReadonlyArray<{ q: string; termo: string; resultados: number; clienteId: string | null; em: string }>): BuscaNoUso[] {
+  const porTermo = new Map<string, BuscaNoUso & { deQuem: Set<string> }>();
+  for (const l of linhas) {
+    let b = porTermo.get(l.termo);
+    if (!b) { b = { termo: l.termo, exemplo: l.q, vezes: 0, semResultado: 0, clientes: 0, ultima: l.em, deQuem: new Set() }; porTermo.set(l.termo, b); }
+    b.vezes++;
+    if (l.resultados <= 0) b.semResultado++;
+    if (l.clienteId) b.deQuem.add(l.clienteId);
+    if (l.em >= b.ultima) { b.ultima = l.em; b.exemplo = l.q; }
+  }
+  return [...porTermo.values()]
+    .map(({ deQuem, ...b }) => ({ ...b, clientes: deQuem.size }))
+    .sort((a, b) => b.semResultado - a.semResultado || b.vezes - a.vezes || (a.ultima < b.ultima ? 1 : -1));
+}
+
+export const PERIODOS_DO_USO = [30, 90, 365] as const;
+export const PortalUsoSchema = z.object({ dias: z.coerce.number().int().refine((d) => (PERIODOS_DO_USO as readonly number[]).includes(d), 'Período inválido').default(30) });
+export type TutorialNoUso = { numero: number; titulo: string; produto: string | null; visualizacoes: number; sim: number; nao: number };
+/** O relatório de Uso (Base dos clientes › Uso), dos últimos `dias`. As visualizações são o total de cada tutorial (não têm data). */
+export type UsoDoPortal = {
+  dias: number;
+  /** quem entrou no período: as pessoas e as empresas delas */
+  pessoasQueEntraram: number; clientesQueEntraram: number;
+  chamadosPeloPortal: number; mensagensDoCliente: number;
+  /** os tutoriais com resposta no "Isso resolveu?": primeiro os que mais disseram "não" */
+  tutoriais: TutorialNoUso[];
+  buscas: BuscaNoUso[];
+};
+
+// =====================================================================
+//  O E-MAIL DE ENVIO (2.5): a conta que manda os avisos do portal por e-mail
+// =====================================================================
+
+export const SEGURANCAS_DO_EMAIL = ['starttls', 'ssl', 'nenhuma'] as const;
+export type SegurancaDoEmail = (typeof SEGURANCAS_DO_EMAIL)[number];
+export const NOME_SEGURANCA_DO_EMAIL: Record<SegurancaDoEmail, string> = { starttls: 'STARTTLS (porta 587)', ssl: 'SSL/TLS (porta 465)', nenhuma: 'Sem criptografia (porta 25)' };
+
+/** O que falta para o e-mail sair (nulo: pronto). A tela e o envio dizem a mesma frase. */
+export function faltaNoEmail(a: { ativo: boolean; servidor: string; remetenteEmail: string; usuario: string; temSenha: boolean }): string | null {
+  if (!a.ativo) return 'O e-mail de envio está desligado (Base dos clientes › Ajustes).';
+  if (!a.servidor.trim()) return 'Falta o servidor de saída (SMTP) do e-mail de envio.';
+  if (!a.remetenteEmail.trim()) return 'Falta o e-mail do remetente.';
+  if (a.usuario.trim() && !a.temSenha) return 'Falta a senha do e-mail de envio.';
+  return null;
+}
+
+/**
+ * A conta de e-mail que manda os avisos (SMTP). A senha só vem quando muda (vazia: fica a guardada) e vai para o cofre —
+ * nunca volta na leitura. Ligado, pede o servidor e o remetente.
+ */
+export const EmailAjustesSchema = z.object({
+  ativo: z.boolean().default(false),
+  servidor: z.string().trim().max(200).default(''),
+  porta: z.coerce.number().int().min(1, 'Porta inválida').max(65535, 'Porta inválida').default(587),
+  seguranca: z.enum(SEGURANCAS_DO_EMAIL).default('starttls'),
+  usuario: z.string().trim().max(200).default(''),
+  senha: z.string().max(500).optional(),
+  remetenteNome: z.string().trim().max(80).default(''),
+  remetenteEmail: z.union([z.literal(''), z.string().trim().email('E-mail do remetente inválido').max(160)]).default(''),
+}).superRefine((a, ctx) => {
+  if (!a.ativo) return;
+  if (!a.servidor) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['servidor'], message: 'Para ligar, escreva o servidor de saída (SMTP).' });
+  if (!a.remetenteEmail) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['remetenteEmail'], message: 'Para ligar, escreva o e-mail do remetente.' });
+});
+export type EmailAjustes = z.infer<typeof EmailAjustesSchema>;
+export type EmailGuardado = Omit<EmailAjustes, 'senha'> & { ultimoTeste: { em: string; ok: boolean; mensagem: string } | null };
+export const EMAIL_AJUSTES_PADRAO: EmailGuardado = { ativo: false, servidor: '', porta: 587, seguranca: 'starttls', usuario: '', remetenteNome: '', remetenteEmail: '', ultimoTeste: null };
+/** O e-mail de envio como a tela vê: sem a senha, com o "tem senha guardada" e o que falta. */
+export type EmailAjustesTela = EmailGuardado & { temSenha: boolean; falta: string | null };
+export const EmailTestarSchema = z.object({ para: z.string().trim().email('E-mail inválido').max(160) });

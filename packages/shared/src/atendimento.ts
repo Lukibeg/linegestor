@@ -62,9 +62,9 @@ export type TipoChamado = (typeof TIPOS_CHAMADO)[number];
 export const NOME_TIPO_CHAMADO: Record<TipoChamado, string> = { chamado: 'Chamado', problema: 'Problema' };
 
 /** `helena`: a negociação trazida do painel de vendas do Helena (2.0.3, decisão 0054) */
-export const ORIGENS = ['manual', 'robo', 'botao', 'agendado', 'api', 'helena', 'comercial', 'implantacao'] as const;
+export const ORIGENS = ['manual', 'robo', 'botao', 'agendado', 'api', 'helena', 'comercial', 'implantacao', 'portal'] as const;
 export type Origem = (typeof ORIGENS)[number];
-export const NOME_ORIGEM: Record<Origem, string> = { manual: 'Aberto no Gestor', robo: 'O robô do LineChat', botao: 'O botão na conversa', agendado: 'Chamado agendado', api: 'Integração (n8n)', helena: 'Trazida do Helena', comercial: 'Aberta pelo Comercial', implantacao: 'Aberto pela implantação' };
+export const NOME_ORIGEM: Record<Origem, string> = { manual: 'Aberto no Gestor', robo: 'O robô do LineChat', botao: 'O botão na conversa', agendado: 'Chamado agendado', api: 'Integração (n8n)', helena: 'Trazida do Helena', comercial: 'Aberta pelo Comercial', implantacao: 'Aberto pela implantação', portal: 'Aberto pelo portal do cliente' };
 
 /**
  * O tipo do painel (2.0.1, decisão 0050), como no Helena: **Gestão** (os chamados: prazos, níveis,
@@ -449,6 +449,11 @@ export const prazoEscritoNoChamado = (ajustes: Pick<AjustesDoPainel, 'contaPrazo
 /** Os campos que quem cuida dos chamados cria em cada painel. O tipo não muda depois de criado. */
 export const TIPOS_CAMPO = ['texto', 'texto_longo', 'numero', 'data', 'sim_nao', 'lista', 'lista_varios', 'caixinhas', 'feito', 'checklist', 'modulos', 'documento'] as const;
 export type TipoCampo = (typeof TIPOS_CAMPO)[number];
+/**
+ * Os tipos de campo que o cliente consegue preencher no portal (2.5, o formulário da implantação): os de escrever e de
+ * escolher. As caixinhas, o checklist, os módulos e o documento são trabalho da equipe, na ficha.
+ */
+export const TIPOS_DE_CAMPO_NO_PORTAL: readonly TipoCampo[] = ['texto', 'texto_longo', 'numero', 'data', 'sim_nao', 'lista', 'lista_varios'];
 export const NOME_TIPO_CAMPO: Record<TipoCampo, string> = {
   texto: 'Texto curto', texto_longo: 'Texto longo', numero: 'Número', data: 'Data', sim_nao: 'Sim ou não',
   lista: 'Lista (escolhe uma opção)', lista_varios: 'Lista (escolhe várias)',
@@ -600,6 +605,13 @@ export type CampoPersonalizado = {
    * acompanha: o que entra lá aparece, o que sai some. Vazio: só os itens incluídos à mão.
    */
   origens?: string[];
+  /**
+   * O cliente preenche no portal (2.5, o Luan: "uma opção que o cliente vai preencher algumas informações necessárias para a
+   * curadoria como ramais, usuários do callcenter, estrutura da URA, e a gente também vai poder preencher para ele … e isso já
+   * deve refletir no campo de curadoria"): o campo aparece no formulário da implantação do portal do cliente, e o que ele
+   * escrever lá é o valor do campo no card. Só nos tipos de `TIPOS_DE_CAMPO_NO_PORTAL`.
+   */
+  noPortal?: boolean;
 };
 /** Ligar ou desligar o checklist na Implantação de um campo (2.4.8): a caixinha ao lado do campo, em Configurar › Campos. */
 export const ChecklistNaImplantacaoSchema = z.object({ ligar: z.boolean() });
@@ -1599,6 +1611,8 @@ export const CampoGravarSchema = z.object({
   anexos: z.boolean().default(false),
   /** a largura no grupo do meio da ficha (2.4.7): metade ou a linha inteira; vazio, pelo tipo */
   largura: z.enum(LARGURAS_DO_CAMPO).nullish().transform((v) => v ?? null),
+  /** o cliente preenche no portal (2.5): o campo entra no formulário da implantação do portal do cliente */
+  noPortal: z.boolean().default(false),
 }).superRefine((c, ctx) => {
   if (c.tipo === 'modulos' && !c.produtoId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtoId'], message: 'Escolha o produto: os módulos são os dele' });
   if (c.escolhidosEm && c.tipo !== 'modulos') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['escolhidosEm'], message: 'Só os módulos do produto seguem outro campo' });
@@ -1613,7 +1627,9 @@ export const CampoGravarSchema = z.object({
   opcoesSemRepetir(c.opcoes, ctx);
 }).transform((c) => (c.tipo === 'documento' ? { ...c, anexos: true, opcoes: [], origens: [] } : c.tipo === 'checklist' ? { ...c, opcoes: [], incluirNaHora: false }
   // a caixinha única (2.4.11): a opção é a do Gestor (opcoesDaCaixinhaUnica), e não a que veio escrita
-  : c.tipo === 'feito' ? { ...c, opcoes: [], origens: [], incluirNaHora: false } : { ...c, origens: [] }));
+  : c.tipo === 'feito' ? { ...c, opcoes: [], origens: [], incluirNaHora: false } : { ...c, origens: [] }))
+  // o portal só mostra os tipos de escrever e de escolher (2.5): nos outros, a marca não fica
+  .transform((c) => ({ ...c, noPortal: c.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.tipo) }));
 /**
  * Só as caixinhas do campo (2.3, o "Editar as caixinhas" do card: criar, renomear, tirar, mudar a ordem e as pastas), sem
  * mexer no resto do campo. Vale para todos os cards do painel. Desde o 2.4 a que sai é excluída de verdade (o Luan: "aqui eu
@@ -1954,7 +1970,7 @@ export const AgendadoGravarSchema = z.object({
  * O "cliente respondeu" saiu da lista no 2.0.1 (o Gestor não ouve mais as mensagens do cliente pelo n8n); o
  * aviso antigo desse tipo continua aparecendo no sininho (`TIPOS_AVISO`).
  */
-export const EVENTOS_AVISO = ['recebeu', 'citado', 'etapa', 'prazo_perto', 'prazo_vencido', 'sem_dono', 'critico', 'observador', 'lembrete', 'evento_novo'] as const;
+export const EVENTOS_AVISO = ['recebeu', 'citado', 'etapa', 'prazo_perto', 'prazo_vencido', 'sem_dono', 'critico', 'observador', 'portal', 'lembrete', 'evento_novo'] as const;
 export type EventoAviso = (typeof EVENTOS_AVISO)[number];
 export const NOME_EVENTO_AVISO: Record<EventoAviso, { titulo: string; quem: string }> = {
   recebeu: { titulo: 'Recebeu um chamado (atribuído ou escalonado)', quem: 'quem recebeu' },
@@ -1967,6 +1983,8 @@ export const NOME_EVENTO_AVISO: Record<EventoAviso, { titulo: string; quem: stri
   critico: { titulo: 'Chegou um chamado Crítico', quem: 'os supervisores' },
   // como no Helena (o pedido do Luan na prévia): quem observa recebe toda atualização do chamado
   observador: { titulo: 'Novidade num chamado que a pessoa observa (anotação, etapa, responsável, espera, campos)', quem: 'os observadores' },
+  // o portal do cliente (2.5): o cliente abriu um chamado, escreveu uma mensagem ou preencheu as informações da implantação
+  portal: { titulo: 'O cliente abriu um chamado, escreveu ou preencheu pelo portal', quem: 'o responsável e os observadores (sem responsável, os supervisores do painel)' },
   // o lembrete do calendário (2.0.2): "quanto tempo antes", escolhido no evento
   lembrete: { titulo: 'Lembrete de um evento do calendário', quem: 'quem o evento lembra (as pessoas dele, ou todos que veem)' },
   // o aviso de que o evento entrou (2.0.2, o pedido do Luan: "uma notificação de inclusão opcional"): quem põe o evento escolhe
@@ -1977,7 +1995,7 @@ export type CanaisDoAviso = { tela: boolean; whatsapp: boolean };
 export const EVENTOS_AVISO_PADRAO: Record<EventoAviso, CanaisDoAviso> = {
   recebeu: { tela: true, whatsapp: true }, citado: { tela: true, whatsapp: true }, etapa: { tela: true, whatsapp: true }, prazo_perto: { tela: true, whatsapp: true },
   prazo_vencido: { tela: true, whatsapp: true }, sem_dono: { tela: true, whatsapp: false }, critico: { tela: true, whatsapp: true },
-  observador: { tela: true, whatsapp: false }, lembrete: { tela: true, whatsapp: true }, evento_novo: { tela: true, whatsapp: true },
+  observador: { tela: true, whatsapp: false }, portal: { tela: true, whatsapp: true }, lembrete: { tela: true, whatsapp: true }, evento_novo: { tela: true, whatsapp: true },
 };
 const CanaisSchema = z.object({ tela: z.boolean(), whatsapp: z.boolean() });
 
@@ -2021,7 +2039,8 @@ export function variaveisDoAviso(e: EventoAviso): readonly VariavelDoAviso[] {
   if (e === 'lembrete') return [variavel('aviso', 'o lembrete numa frase, como no sininho'), ...VARIAVEIS_DO_EVENTO];
   if (e === 'evento_novo') return [variavel('aviso', 'o aviso numa frase, como no sininho'), variavel('quem', 'quem pôs o evento'), ...VARIAVEIS_DO_EVENTO];
   const doQueAconteceu = e === 'observador' ? [AVISO_NUMA_FRASE, A_NOVIDADE, QUEM_FEZ, A_NOTA]
-    : e === 'citado' ? [AVISO_NUMA_FRASE, QUEM_FEZ, A_NOTA]
+    // no do portal (2.5), quem fez é a pessoa do cliente, e a nota é a mensagem dela (ou o que ela preencheu)
+    : e === 'citado' || e === 'portal' ? [AVISO_NUMA_FRASE, QUEM_FEZ, A_NOTA]
       // o relógio do Gestor avisa os prazos e o sem responsável: ninguém "fez"
       : e === 'prazo_perto' || e === 'prazo_vencido' || e === 'sem_dono' ? [AVISO_NUMA_FRASE]
         : [AVISO_NUMA_FRASE, QUEM_FEZ];
@@ -2040,6 +2059,7 @@ export const MODELOS_DOS_AVISOS_PADRAO: Readonly<Record<EventoAviso, string>> = 
   sem_dono: `🙋 *{aviso}*\n🔎 *Painel:* {painel} · {etapa}\n📌 *Card:* {codigo} · {titulo}\n⚡ *Prioridade:* {prioridade}\n${FIM_DO_CHAMADO}`,
   critico: `🔴 *{aviso}*\n🔎 *Painel:* {painel}\n📌 *Card:* {codigo} · {titulo}\n📝 *Relato:* {relato}\n👤 *Quem abriu:* {quem}\n${FIM_DO_CHAMADO}`,
   observador: '🔎 *Painel:* {painel}\n📌 *Card:* {codigo} · {titulo}\n🔔 *Novidade:* {novidade}\n📝 *Nota:* {nota}\n👤 *Quem:* {quem}\n👨‍💼 *Cliente:* {cliente}\n🔗 *Link do Card/Painel:* {link}',
+  portal: `🧑‍💼 *{aviso}*\n🔎 *Painel:* {painel} · {etapa}\n📌 *Card:* {codigo} · {titulo}\n📝 *Mensagem:* {nota}\n${FIM_DO_CHAMADO}`,
   lembrete: '⏰ *Lembrete:* {evento}\n🗓️ *Quando:* {quando}\n📍 *Local:* {local}\n👨‍💼 *Cliente:* {cliente}\n📌 *Chamado:* {chamado}\n📝 *Observação:* {observacao}\n🔗 *Link:* {link}',
   evento_novo: '🗓️ *Novo no calendário:* {evento}\n⏰ *Quando:* {quando}\n📍 *Local:* {local}\n👨‍💼 *Cliente:* {cliente}\n📌 *Chamado:* {chamado}\n👥 *Pessoas:* {pessoas}\n📝 *Observação:* {observacao}\n👤 *Quem pôs:* {quem}\n🔗 *Link:* {link}',
 });
@@ -2105,6 +2125,7 @@ export const EXEMPLOS_DOS_AVISOS: Readonly<Record<EventoAviso, ValoresDoAviso>> 
   sem_dono: { ...EXEMPLO_DO_CHAMADO, etapa: 'Novo', responsavel: '', aviso: 'O SUP-12 está sem responsável há mais de 30 min' },
   critico: { ...EXEMPLO_DO_CHAMADO, etapa: 'Novo', prioridade: 'Crítica', aviso: 'Chegou um chamado Crítico: SUP-12', quem: 'Lúcio Andrade' },
   observador: { ...EXEMPLO_DO_CHAMADO, aviso: 'Lúcio Andrade anotou no SUP-12', novidade: '', quem: 'Lúcio Andrade', nota: 'Encaminhado para Luan' },
+  portal: { ...EXEMPLO_DO_CHAMADO, aviso: 'Maria Souza (Labchecap) escreveu pelo portal no SUP-12', quem: 'Maria Souza', nota: 'Voltou a funcionar agora de manhã, podem encerrar.' },
   lembrete: {
     aviso: 'Lembrete: Visita — Clínica Aurora, amanhã, 21/10, às 09:00', evento: 'Visita — Clínica Aurora', tipo: 'Visita',
     quando: 'amanhã, 21/10, às 09:00', local: 'Av. Tancredo Neves, 1632 — Salvador', cliente: 'Clínica Aurora', chamado: 'SUP-12',
@@ -2413,6 +2434,8 @@ export const TIPOS_EVENTO = [
   'nia',
   // o card de faturamento (2.4.11): o card da implantação que o abriu; o de faturamento, de onde veio
   'faturamento',
+  // o portal do cliente (2.5): a mensagem do cliente, a resposta da equipe e a mensagem apagada (o texto fica no cartão do portal)
+  'portal',
 ] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 export type EventoChamado = {
@@ -2456,6 +2479,18 @@ export type CasoOperadora = {
 export type PassoTrajetoria = { etapa: string; nivel: Nivel | null; desde: string; ate: string | null; minutos: number; motivo: string | null; por: string | null; sentido: 'sobe' | 'desce' | null };
 export type LigacaoMostradaChamado = { id: string; tipo: TipoLigacaoChamado; texto: string; chamado: CartaoChamado };
 export type ReferenciaMostrada = { codigo: string; existe: boolean; titulo: string | null; situacao: string | null; /** id do chamado do Gestor */ id: string | null; /** card antigo do LineChat */ url: string | null };
+
+/**
+ * Uma mensagem do portal do cliente (2.5): a conversa entre a pessoa do cliente e a equipe num chamado ou num card da
+ * implantação. Mora à parte das anotações (que o cliente nunca lê). `podeApagar` só vem para a equipe (quem escreveu ou quem
+ * cuida dos chamados).
+ */
+export type ComentarioDoPortal = { id: string; texto: string; de: 'cliente' | 'equipe'; autor: string; em: string; podeApagar?: boolean };
+/**
+ * O portal na ficha do chamado (2.5): `visivel`, o cliente acompanha este chamado pelo portal — por `onde`: os Meus chamados
+ * (o painel está nos ajustes do portal) ou a Implantação (o painel da implantação).
+ */
+export type PortalNaFicha = { visivel: boolean; onde: 'chamados' | 'implantacao' | null; comentarios: ComentarioDoPortal[] };
 
 /** O chamado inteiro (a ficha). */
 export type FichaChamado = CartaoChamado & {
@@ -2509,6 +2544,11 @@ export type FichaChamado = CartaoChamado & {
   /** etapa (id) → os filhos que travam (vazio = nada trava) */
   filhosTravam: Record<string, string[]>;
   grafo: GrafoChamado;
+  /**
+   * O portal do cliente (2.5): se o cliente acompanha este chamado por lá e as mensagens trocadas com ele. Nulo quando o
+   * cliente não vê o chamado e não há mensagem nenhuma (o cartão do portal nem aparece na ficha).
+   */
+  portal: PortalNaFicha | null;
   observando: boolean;
   pode: { trabalhar: boolean; cuidar: boolean };
 };
@@ -2578,8 +2618,9 @@ export type QuadroAtendimento = { painelId: string; colunas: ColunaQuadro[]; for
 /**
  * `anotacao` (04/12): a anotação num chamado que a pessoa observa. O evento é o do observador (os Ajustes e o WhatsApp são
  * os dele); o tipo próprio é para o sininho, que a mostra na aba Citações, junto das citações com @.
+ * `portal` (2.5): o cliente abriu um chamado, escreveu ou preencheu pelo portal — também na aba Citações (é alguém falando com a equipe).
  */
-export const TIPOS_AVISO = ['recebeu', 'citado', 'etapa', 'prazo_perto', 'prazo_vencido', 'sem_dono', 'critico', 'cliente_respondeu', 'pai', 'observador', 'anotacao', 'lembrete', 'evento_novo'] as const;
+export const TIPOS_AVISO = ['recebeu', 'citado', 'etapa', 'prazo_perto', 'prazo_vencido', 'sem_dono', 'critico', 'cliente_respondeu', 'pai', 'observador', 'anotacao', 'portal', 'lembrete', 'evento_novo'] as const;
 export type TipoAviso = (typeof TIPOS_AVISO)[number];
 /** Um aviso do sininho: de um chamado, ou (2.0.2) o lembrete de um evento do calendário. */
 export type AvisoNaTela = {
@@ -2755,6 +2796,8 @@ export function textoDoEvento(tipo: TipoEvento, d: Record<string, any>): string 
     case 'fechou_sozinho': return `fechou sozinho: ${d.dias} ${d.dias === 1 ? 'dia útil' : 'dias úteis'} no ${d.etapa ?? 'Resolvido'} sem resposta do cliente`;
     case 'observador': return d.acao === 'saiu' ? `deixou de observar` : `passou a observar`;
     case 'lixeira': return d.acao === 'restaurou' ? 'restaurou da lixeira' : 'mandou para a lixeira';
+    // o portal do cliente (2.5): a mensagem em si fica no cartão do portal, e não no histórico
+    case 'portal': return d.acao === 'apagou' ? 'apagou uma mensagem do portal' : d.de === 'equipe' ? 'respondeu ao cliente pelo portal' : 'escreveu pelo portal do cliente';
     // a linha do Helena como estava escrita lá ("A etiqueta P/R Ingline foi adicionada")
     case 'helena': return `no Helena: ${d.texto ?? ''}`;
     case 'implantacao': {

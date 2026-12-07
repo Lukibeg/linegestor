@@ -44,7 +44,7 @@ const ABAS: { id: Aba; rotulo: string; Icone: LucideIcon; dica: string }[] = [
   { id: 'calendario', rotulo: 'Calendário', Icone: CalendarClock, dica: 'Lembretes e eventos novos do calendário' },
 ];
 const abaDoAviso = (a: AvisoNaTela): Exclude<Aba, 'todos'> =>
-  a.tipo === 'citado' || a.tipo === 'anotacao' ? 'citacoes' : a.tipo === 'lembrete' || a.tipo === 'evento_novo' ? 'calendario' : 'chamados';
+  a.tipo === 'citado' || a.tipo === 'anotacao' || a.tipo === 'portal' ? 'citacoes' : a.tipo === 'lembrete' || a.tipo === 'evento_novo' ? 'calendario' : 'chamados';
 const VAZIO_DA_ABA: Record<Aba, string> = {
   todos: 'Nenhum aviso por enquanto.',
   chamados: 'Nada de novo nos seus chamados.',

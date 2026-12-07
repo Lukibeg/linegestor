@@ -7,7 +7,7 @@
  */
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bot, CalendarClock, Check, Copy, Handshake, History, Kanban, Layers, List, MessageSquare, Monitor, Pencil, Plug, Rocket, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Bot, CalendarClock, Check, Copy, Globe, Handshake, History, Kanban, Layers, List, MessageSquare, Monitor, Pencil, Plug, Rocket, RotateCcw } from 'lucide-react';
 import { DICA_TIPO_ETAPA, NOME_ORIGEM, campoLigado, mensalidadeNaTela, reais, reaisInteiros, type Origem } from '@gestor/shared';
 import { api } from '../../../api/index.js';
 import { Chip, Spinner, useToast, type TomChip } from '../../../components/ui/index.js';
@@ -16,7 +16,7 @@ import { ChipEspera, ChipPrioridade, ChipResultado, ChipSemAtualizacao, CodigoCh
 import { ErroPerto, linkDaFicha, nomeComNivel, useAberta, useAcao } from './base.js';
 import { useNiaNoCampo } from './NiaNoCampo.js';
 
-const ICONE_ORIGEM: Record<Origem, typeof Monitor> = { manual: Monitor, robo: Bot, botao: MessageSquare, agendado: CalendarClock, api: Plug, helena: History, comercial: Handshake, implantacao: Rocket };
+const ICONE_ORIGEM: Record<Origem, typeof Monitor> = { manual: Monitor, robo: Bot, botao: MessageSquare, agendado: CalendarClock, api: Plug, helena: History, comercial: Handshake, implantacao: Rocket, portal: Globe };
 const TOM_SITUACAO: Record<string, TomChip> = { aberto: 'accent', resolvido: 'ok', fechado: 'muted' };
 
 /** A data inteira, para o "passar o mouse". */

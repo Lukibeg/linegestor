@@ -3310,6 +3310,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
           situacao: situacaoDaEtapa(et?.tipo ?? 'andamento'), podeAbrir: visiveis(ator).has(x.painelId),
         };
       }),
+      // o portal do cliente (2.5): se o cliente acompanha este chamado por lá, e as mensagens trocadas
+      portal: null,
       observando: ator.tipo === 'pessoa' && t.observadores.includes(ator.id),
       pode: { trabalhar: podeTrabalhar(ator), cuidar: cuida },
     };

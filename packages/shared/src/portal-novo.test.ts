@@ -1,0 +1,235 @@
+/**
+ * Patch 2.5 — o portal do cliente novo: as contas que o servidor e a prévia usam iguais.
+ *
+ * O que o cliente vê de um chamado (a situação, nunca a etapa do Suporte), o que o portal mostra (os ajustes), o chamado que
+ * ele abre, o formulário da implantação (os campos marcados "o cliente preenche no portal"), os avisos (para quem valem, a
+ * quem vão por e-mail e WhatsApp), o Uso (as buscas e o "Isso resolveu?") e o e-mail de envio.
+ */
+import { describe, expect, it } from 'vitest';
+import { CampoGravarSchema, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVISOS_PADRAO, NOME_ORIGEM, TIPOS_AVISO, TIPOS_DE_CAMPO_NO_PORTAL, textoDoEvento, variaveisDoAviso, variaveisDesconhecidas, type CampoPersonalizado } from './atendimento.js';
+import {
+  AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
+  EmailAjustesSchema, faltaNoEmail, fasesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
+  PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca,
+} from './portal.js';
+
+describe('a situação que o cliente vê', () => {
+  it('nunca a etapa do Suporte: recebido, em atendimento, aguardando você, resolvido ou encerrado', () => {
+    expect(situacaoNoPortal({ tipoDaEtapa: 'entrada', temResponsavel: false, esperaDoCliente: false })).toBe('recebido');
+    // alguém assumiu ainda na entrada: já está em atendimento
+    expect(situacaoNoPortal({ tipoDaEtapa: 'entrada', temResponsavel: true, esperaDoCliente: false })).toBe('em_atendimento');
+    expect(situacaoNoPortal({ tipoDaEtapa: 'andamento', temResponsavel: false, esperaDoCliente: false })).toBe('em_atendimento');
+    expect(situacaoNoPortal({ tipoDaEtapa: 'andamento', temResponsavel: true, esperaDoCliente: true })).toBe('aguardando_voce');
+    // resolvido e fechado ganham da espera que ficou marcada
+    expect(situacaoNoPortal({ tipoDaEtapa: 'resolvido', temResponsavel: true, esperaDoCliente: true })).toBe('resolvido');
+    expect(situacaoNoPortal({ tipoDaEtapa: 'fechado', temResponsavel: true, esperaDoCliente: false })).toBe('fechado');
+    expect(NOME_SITUACAO_NO_PORTAL.fechado).toBe('Encerrado');
+  });
+  it('em aberto é o que ainda está com a equipe (ou com o cliente)', () => {
+    expect(['recebido', 'em_atendimento', 'aguardando_voce'].every((s) => chamadoEmAbertoNoPortal(s as 'recebido'))).toBe(true);
+    expect(chamadoEmAbertoNoPortal('resolvido')).toBe(false);
+    expect(chamadoEmAbertoNoPortal('fechado')).toBe(false);
+  });
+});
+
+describe('o que o portal mostra (os ajustes)', () => {
+  it('de fábrica, tudo ligado e os Meus chamados no Suporte', () => {
+    expect(AJUSTES_PORTAL_PADRAO.mostrar).toEqual({ chamados: true, abrirChamado: true, implantacao: true, empresa: true });
+    expect(AJUSTES_PORTAL_PADRAO.paineisDosChamados).toEqual([PAINEL_DOS_CHAMADOS_DO_PORTAL]);
+    expect(PAINEL_DOS_CHAMADOS_DO_PORTAL).toBe('painel-suporte');
+  });
+  it('o que foi guardado antes do 2.5 (sem o "mostrar") lê com tudo ligado; o guardado pela metade completa', () => {
+    const antigo = ajustesDoPortalCompletos({ titulo: 'Ajuda da Ingline', whatsapp: '(71) 3034-8350' });
+    expect(antigo.titulo).toBe('Ajuda da Ingline');
+    expect(antigo.mostrar).toEqual(AJUSTES_PORTAL_PADRAO.mostrar);
+    expect(antigo.paineisDosChamados).toEqual(['painel-suporte']);
+    const metade = ajustesDoPortalCompletos({ mostrar: { empresa: false }, paineisDosChamados: ['p1', 7, 'p2'] });
+    expect(metade.mostrar).toEqual({ chamados: true, abrirChamado: true, implantacao: true, empresa: false });
+    expect(metade.paineisDosChamados).toEqual(['p1', 'p2']);
+    expect(ajustesDoPortalCompletos(null)).toEqual(AJUSTES_PORTAL_PADRAO);
+    expect(ajustesDoPortalCompletos('lixo')).toEqual(AJUSTES_PORTAL_PADRAO);
+  });
+  it('a tela antiga (sem os campos novos) continua salvando; sem painel, os Meus chamados não ligam', () => {
+    const r = PortalAjustesSchema.parse({ titulo: 'Central de ajuda' });
+    expect(r.mostrar.chamados).toBe(true);
+    expect(r.paineisDosChamados).toEqual(['painel-suporte']);
+    expect(PortalAjustesSchema.safeParse({ titulo: 'Central de ajuda', paineisDosChamados: [] }).success).toBe(false);
+    expect(PortalAjustesSchema.safeParse({ titulo: 'Central de ajuda', paineisDosChamados: [], mostrar: { chamados: false } }).success).toBe(true);
+    // o mesmo painel duas vezes fica uma
+    expect(PortalAjustesSchema.parse({ titulo: 'Central de ajuda', paineisDosChamados: ['a', 'a', 'b'] }).paineisDosChamados).toEqual(['a', 'b']);
+  });
+  it('a equipe (o login do Gestor) só vê os tutoriais; sem os Meus chamados, não há Abrir chamado', () => {
+    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, false)).toEqual({ chamados: true, abrirChamado: true, implantacao: true, empresa: true });
+    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, true)).toEqual({ chamados: false, abrirChamado: false, implantacao: false, empresa: false });
+    const semChamados = { ...AJUSTES_PORTAL_PADRAO, mostrar: { ...AJUSTES_PORTAL_PADRAO.mostrar, chamados: false } };
+    expect(mostraDoPortal(semChamados, false)).toMatchObject({ chamados: false, abrirChamado: false, implantacao: true });
+  });
+});
+
+describe('o chamado que o cliente abre e as mensagens', () => {
+  const pedido = { titulo: 'Ramal 204 não recebe ligação', relato: 'Desde ontem à tarde o ramal 204 só faz ligação, não recebe.' };
+  it('pede o título e o relato; o produto, o telefone e os prints são opcionais', () => {
+    const r = PortalAbrirChamadoSchema.parse(pedido);
+    expect(r).toMatchObject({ produtoId: null, telefone: null, imagens: [] });
+    expect(PortalAbrirChamadoSchema.parse({ ...pedido, relato: '  linha 1\r\nlinha 2 do relato  ' }).relato).toBe('linha 1\nlinha 2 do relato');
+    expect(PortalAbrirChamadoSchema.safeParse({ ...pedido, titulo: 'oi' }).success).toBe(false);
+    expect(PortalAbrirChamadoSchema.safeParse({ ...pedido, relato: 'curto' }).success).toBe(false);
+  });
+  it('o telefone tem de ser um WhatsApp de verdade; até 3 imagens', () => {
+    expect(PortalAbrirChamadoSchema.parse({ ...pedido, telefone: '(71) 99999-0000' }).telefone).toBe('(71) 99999-0000');
+    expect(PortalAbrirChamadoSchema.parse({ ...pedido, telefone: '' }).telefone).toBeNull();
+    expect(PortalAbrirChamadoSchema.safeParse({ ...pedido, telefone: '123' }).success).toBe(false);
+    const img = { fileName: 'tela.png', conteudo: 'data:image/png;base64,AAAA' };
+    expect(PortalAbrirChamadoSchema.parse({ ...pedido, imagens: [img, img, img] }).imagens).toHaveLength(3);
+    expect(PortalAbrirChamadoSchema.safeParse({ ...pedido, imagens: [img, img, img, img] }).success).toBe(false);
+  });
+  it('a mensagem não pode ser vazia', () => {
+    expect(PortalComentarioSchema.parse({ texto: '  Pode ligar depois das 14h.\r\n ' }).texto).toBe('Pode ligar depois das 14h.');
+    expect(PortalComentarioSchema.safeParse({ texto: '   ' }).success).toBe(false);
+    expect(PortalComentarioSchema.safeParse({ texto: 'a'.repeat(3001) }).success).toBe(false);
+  });
+});
+
+describe('a implantação no portal', () => {
+  const etapas = [
+    { id: 'e1', nome: 'Curadoria', tipo: 'entrada' as const }, { id: 'e2', nome: 'Configuração', tipo: 'andamento' as const },
+    { id: 'e3', nome: 'Testes', tipo: 'andamento' as const }, { id: 'e4', nome: 'Implantado', tipo: 'fechado' as const }, { id: 'e5', nome: 'Cancelado', tipo: 'fechado' as const },
+  ];
+  it('as fases: o que já passou, onde está e o que vem', () => {
+    expect(fasesNoPortal(etapas, 'e2')).toEqual([
+      { nome: 'Curadoria', momento: 'feita' }, { nome: 'Configuração', momento: 'atual' }, { nome: 'Testes', momento: 'adiante' },
+      { nome: 'Implantado', momento: 'adiante' }, { nome: 'Cancelado', momento: 'adiante' },
+    ]);
+    // encerrou: o que vem depois da etapa final não aparece como "adiante"
+    expect(fasesNoPortal(etapas, 'e4').map((f) => f.nome)).toEqual(['Curadoria', 'Configuração', 'Testes', 'Implantado']);
+    expect(fasesNoPortal(etapas, 'e4').at(-1)).toEqual({ nome: 'Implantado', momento: 'atual' });
+    // a etapa que saiu do painel: nada marcado
+    expect(fasesNoPortal(etapas, 'nao-existe').every((f) => f.momento === 'adiante')).toBe(true);
+  });
+  const campo = (o: Partial<CampoPersonalizado>): CampoPersonalizado => ({
+    id: 'c', painelId: 'p', nome: 'Campo', tipo: 'texto', dica: null, opcoes: [], ativo: true, ordem: 0, incluirNaHora: false, parte: 'Curadoria', produtoId: null, noPortal: true, ...o,
+  });
+  it('o formulário: só os campos marcados, ativos, do produto do card e de um tipo que o portal sabe mostrar', () => {
+    const campos = [
+      campo({ id: 'ramais', tipo: 'texto_longo' }), campo({ id: 'interno', noPortal: false }), campo({ id: 'antigo', ativo: false }),
+      campo({ id: 'do-chat', produtoId: 'plinechat' }), campo({ id: 'do-pbx', produtoId: 'plinepbx' }),
+      campo({ id: 'caixinhas', tipo: 'caixinhas' }), campo({ id: 'sem-marca', noPortal: undefined }),
+    ];
+    expect(camposDoPortal(campos, ['plinepbx']).map((c) => c.id)).toEqual(['ramais', 'do-pbx']);
+    expect(camposDoPortal(campos, []).map((c) => c.id)).toEqual(['ramais']);
+    expect(TIPOS_DE_CAMPO_NO_PORTAL).toEqual(['texto', 'texto_longo', 'numero', 'data', 'sim_nao', 'lista', 'lista_varios']);
+  });
+  it('a caixinha "O cliente preenche no portal" só fica nos tipos que o portal mostra', () => {
+    expect(CampoGravarSchema.parse({ nome: 'Ramais', tipo: 'texto_longo', noPortal: true }).noPortal).toBe(true);
+    expect(CampoGravarSchema.parse({ nome: 'Ramais', tipo: 'texto_longo' }).noPortal).toBe(false);
+    expect(CampoGravarSchema.parse({ nome: 'Testes', tipo: 'caixinhas', noPortal: true }).noPortal).toBe(false);
+    expect(CampoGravarSchema.parse({ nome: 'Planilha', tipo: 'documento', noPortal: true }).noPortal).toBe(false);
+    expect(CampoGravarSchema.parse({ nome: 'Operadora', tipo: 'lista', opcoes: [{ nome: 'Vivo' }], noPortal: true }).noPortal).toBe(true);
+  });
+});
+
+describe('os avisos do portal', () => {
+  const aviso = { titulo: 'Manutenção no sábado', texto: 'Das 22h às 23h o LinePBX fica fora do ar.' };
+  it('o aviso pede o título; o de produtos pede o produto, e o de clientes, o cliente', () => {
+    const r = AvisoDoPortalGravarSchema.parse(aviso);
+    expect(r).toMatchObject({ tom: 'info', publico: 'todos', produtos: [], clientes: [], fim: null, mandarEmail: false, mandarWhatsapp: false });
+    expect(AvisoDoPortalGravarSchema.safeParse({ ...aviso, titulo: 'a' }).success).toBe(false);
+    expect(AvisoDoPortalGravarSchema.safeParse({ ...aviso, publico: 'produtos' }).success).toBe(false);
+    expect(AvisoDoPortalGravarSchema.safeParse({ ...aviso, publico: 'clientes' }).success).toBe(false);
+    expect(AvisoDoPortalGravarSchema.parse({ ...aviso, publico: 'produtos', produtos: ['plinepbx', 'plinepbx'] }).produtos).toEqual(['plinepbx']);
+    expect(AvisoDoPortalGravarSchema.parse({ ...aviso, texto: '   ' }).texto).toBeNull();
+    expect(AvisoDoPortalGravarSchema.safeParse({ ...aviso, fim: 'amanhã' }).success).toBe(false);
+  });
+  it('para quem vale: todos, quem tem o produto, ou os clientes escolhidos', () => {
+    const aurora = { clienteId: 'aurora', produtos: ['plinepbx'] };
+    expect(avisoValePara({ publico: 'todos', produtos: [], clientes: [] }, aurora)).toBe(true);
+    expect(avisoValePara({ publico: 'produtos', produtos: ['plinechat', 'plinepbx'], clientes: [] }, aurora)).toBe(true);
+    expect(avisoValePara({ publico: 'produtos', produtos: ['plinechat'], clientes: [] }, aurora)).toBe(false);
+    expect(avisoValePara({ publico: 'clientes', produtos: [], clientes: ['norte', 'aurora'] }, aurora)).toBe(true);
+    expect(avisoValePara({ publico: 'clientes', produtos: ['plinepbx'], clientes: ['norte'] }, aurora)).toBe(false);
+  });
+  it('no ar até alguém encerrar ou o fim chegar', () => {
+    const agora = new Date('2026-12-07T15:00:00Z');
+    expect(situacaoDoAviso({ ativo: true, fim: null }, agora)).toBe('no_ar');
+    expect(situacaoDoAviso({ ativo: true, fim: '2026-12-07T16:00:00Z' }, agora)).toBe('no_ar');
+    expect(situacaoDoAviso({ ativo: true, fim: '2026-12-07T15:00:00Z' }, agora)).toBe('encerrado');
+    expect(situacaoDoAviso({ ativo: false, fim: null }, agora)).toBe('encerrado');
+    expect(situacaoDoAviso({ ativo: true, fim: new Date('2026-12-07T14:00:00Z') }, agora)).toBe('encerrado');
+  });
+  it('a mensagem do e-mail e do WhatsApp leva o título, o texto e o endereço do portal', () => {
+    const m = mensagemDoAvisoDoPortal({ ...aviso, tom: 'manutencao' }, { portal: 'Central de ajuda Ingline', link: 'https://gestao.exemplo.com.br/portal' });
+    expect(m.assunto).toBe('Manutenção programada: Manutenção no sábado');
+    expect(m.texto).toBe('*Manutenção no sábado*\nDas 22h às 23h o LinePBX fica fora do ar.\n\nCentral de ajuda Ingline: https://gestao.exemplo.com.br/portal');
+    expect(mensagemDoAvisoDoPortal({ titulo: 'Novo tutorial no ar', texto: null, tom: 'info' }, { portal: 'Central', link: 'https://x/portal' }))
+      .toEqual({ assunto: 'Novo tutorial no ar', texto: '*Novo tutorial no ar*\n\nCentral: https://x/portal' });
+  });
+  it('a quem vai: os contatos com e-mail e com WhatsApp, sem repetir endereço nem número', () => {
+    const r = destinatariosDoAviso([
+      { clienteId: 'aurora', nome: 'Maria', email: 'Maria@Aurora.com.br', whatsapp: '(71) 99999-0000' },
+      { clienteId: 'aurora', nome: 'Recepção', email: 'maria@aurora.com.br', whatsapp: '71999990000' },
+      { clienteId: 'aurora', nome: 'Financeiro', email: null, whatsapp: '(71) 98888-1111' },
+      { clienteId: 'norte', nome: 'Joana', email: 'joana@norte.com.br', whatsapp: 'ramal 12' },
+      { clienteId: 'vale', nome: 'Sem contato', email: '  ', whatsapp: null },
+    ]);
+    expect(r.emails.map((e) => e.para)).toEqual(['maria@aurora.com.br', 'joana@norte.com.br']);
+    expect(r.whatsapps.map((w) => w.para)).toEqual(['5571999990000', '5571988881111']);
+    expect(r.emails[0]).toMatchObject({ nome: 'Maria', clienteId: 'aurora' });
+  });
+  it('o aviso da equipe quando o cliente escreve pelo portal tem canal, mensagem e exemplo', () => {
+    expect(EVENTOS_AVISO).toContain('portal');
+    expect(TIPOS_AVISO).toContain('portal');
+    expect(EVENTOS_AVISO_PADRAO.portal).toEqual({ tela: true, whatsapp: true });
+    expect(variaveisDoAviso('portal').map((v) => v.chave)).toEqual(expect.arrayContaining(['aviso', 'quem', 'nota', 'codigo', 'cliente', 'link']));
+    expect(variaveisDesconhecidas('portal', MODELOS_DOS_AVISOS_PADRAO.portal)).toEqual([]);
+  });
+});
+
+describe('o histórico e a origem', () => {
+  it('o chamado aberto pelo portal e as mensagens têm a sua frase', () => {
+    expect(NOME_ORIGEM.portal).toBe('Aberto pelo portal do cliente');
+    expect(textoDoEvento('criado', { origem: 'portal', etapa: 'Novo' })).toBe('abriu o chamado (Aberto pelo portal do cliente) em Novo');
+    expect(textoDoEvento('portal', { acao: 'comentou', de: 'cliente' })).toBe('escreveu pelo portal do cliente');
+    expect(textoDoEvento('portal', { acao: 'comentou', de: 'equipe' })).toBe('respondeu ao cliente pelo portal');
+    expect(textoDoEvento('portal', { acao: 'apagou' })).toBe('apagou uma mensagem do portal');
+  });
+});
+
+describe('o Uso: as buscas', () => {
+  it('o termo junta maiúscula, acento e pontuação', () => {
+    expect(termoDaBusca('  Transferência de LIGAÇÃO?! ')).toBe('transferencia de ligacao');
+    expect(termoDaBusca('URA')).toBe('ura');
+  });
+  it('junta as buscas iguais; as que não acharam nada vêm primeiro', () => {
+    const r = resumoDasBuscas([
+      { q: 'gravação', termo: 'gravacao', resultados: 2, clienteId: 'aurora', em: '2026-12-01T10:00:00Z' },
+      { q: 'Gravacao', termo: 'gravacao', resultados: 2, clienteId: 'norte', em: '2026-12-03T10:00:00Z' },
+      { q: 'siga-me', termo: 'siga me', resultados: 0, clienteId: 'aurora', em: '2026-12-02T10:00:00Z' },
+      { q: 'Siga me', termo: 'siga me', resultados: 0, clienteId: 'aurora', em: '2026-12-04T10:00:00Z' },
+      { q: 'fax', termo: 'fax', resultados: 0, clienteId: null, em: '2026-12-05T10:00:00Z' },
+    ]);
+    expect(r.map((b) => b.termo)).toEqual(['siga me', 'fax', 'gravacao']);
+    expect(r[0]).toEqual({ termo: 'siga me', exemplo: 'Siga me', vezes: 2, semResultado: 2, clientes: 1, ultima: '2026-12-04T10:00:00Z' });
+    expect(r[2]).toMatchObject({ vezes: 2, semResultado: 0, clientes: 2, exemplo: 'Gravacao' });
+    expect(resumoDasBuscas([])).toEqual([]);
+  });
+});
+
+describe('o e-mail de envio', () => {
+  it('desligado, salva vazio; ligado, pede o servidor e o remetente', () => {
+    expect(EmailAjustesSchema.parse({})).toMatchObject({ ativo: false, servidor: '', porta: 587, seguranca: 'starttls', usuario: '', remetenteEmail: '' });
+    expect(EmailAjustesSchema.safeParse({ ativo: true }).success).toBe(false);
+    expect(EmailAjustesSchema.safeParse({ ativo: true, servidor: 'smtp.exemplo.com.br' }).success).toBe(false);
+    expect(EmailAjustesSchema.parse({ ativo: true, servidor: 'smtp.exemplo.com.br', remetenteEmail: 'avisos@exemplo.com.br', porta: '465', seguranca: 'ssl' }).porta).toBe(465);
+    expect(EmailAjustesSchema.safeParse({ servidor: 'smtp.exemplo.com.br', remetenteEmail: 'nao-e-email' }).success).toBe(false);
+  });
+  it('o que falta para mandar (a tela e o envio dizem a mesma frase)', () => {
+    const pronto = { ativo: true, servidor: 'smtp.exemplo.com.br', remetenteEmail: 'avisos@exemplo.com.br', usuario: 'avisos', temSenha: true };
+    expect(faltaNoEmail(pronto)).toBeNull();
+    expect(faltaNoEmail({ ...pronto, ativo: false })).toMatch(/desligado/);
+    expect(faltaNoEmail({ ...pronto, servidor: '' })).toMatch(/servidor/);
+    expect(faltaNoEmail({ ...pronto, remetenteEmail: '' })).toMatch(/remetente/);
+    expect(faltaNoEmail({ ...pronto, temSenha: false })).toMatch(/senha/);
+    // o servidor que não pede usuário (um relay interno) não pede senha
+    expect(faltaNoEmail({ ...pronto, usuario: '', temSenha: false })).toBeNull();
+  });
+});
