@@ -129,7 +129,11 @@ const faltaNoModelo = (v: Pick<AvisosGuardados, 'template'>) => faltaNoModeloApr
  */
 export async function mandarWhatsApp(
   db: Db, vault: SecretsVault,
-  p: { de: 'cliente' | 'equipe'; para: string; texto: string; valores?: ValoresDaMensagem; quem?: { email: string | null } | null },
+  p: {
+    de: 'cliente' | 'equipe'; para: string; texto: string; valores?: ValoresDaMensagem; quem?: { email: string | null } | null;
+    /** ao cliente, no texto livre: o `texto` vai como está, e não dentro da mensagem dos chamados (2.5, o aviso do portal) */
+    cru?: boolean;
+  },
 ): Promise<ResultadoWhatsApp> {
   const { valor: v } = await lerAvisos(db);
   if (!v.ativo) return { ok: false, mensagem: 'O WhatsApp dos chamados está desligado (Painéis › Ajustes › Avisos).' };
@@ -155,7 +159,7 @@ export async function mandarWhatsApp(
     ...(v.atribuirAQuemManda && p.quem?.email ? { user: { email: p.quem.email } } : {}),
   };
   if (v.envioCliente === 'modelo') return resultadoDoEnvio(await postar(url, token, { from: de, to: para, body: corpoDoModelo(v.template!, valores), ...quemFica }), true);
-  const texto = await postar(url, token, { from: de, to: para, body: { text: preencherModelo(v.modeloCliente, valores) }, ...quemFica });
+  const texto = await postar(url, token, { from: de, to: para, body: { text: p.cru ? p.texto : preencherModelo(v.modeloCliente, valores) }, ...quemFica });
   const livre = resultadoDoEnvio(texto, false);
   if (livre.ok) return livre;
   // o texto livre foi recusado: a conversa com o cliente pode ter passado de 24 h — com o modelo aprovado, tenta de novo

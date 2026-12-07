@@ -20,6 +20,7 @@ import {
 } from '@gestor/shared';
 import { NotFound, Unauthorized } from '../plugins/errors.js';
 import * as svc from '../services/portal.js';
+import * as avisos from '../services/portalAvisos.js';
 import * as pc from '../services/portalChamados.js';
 import * as duasEtapas from '../services/twofactor.js';
 import { mandarArquivo } from './portalArquivo.js';
@@ -190,6 +191,9 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   // cliente responde 404. O que o cliente faz aqui vai para a auditoria com o nome dele e o da empresa.
 
   const Codigo = z.object({ codigo: z.string().trim().min(1).max(40) });
+
+  app.get('/avisos', { preHandler: logado, schema: { ...tag, summary: 'Os avisos no ar para este cliente (a faixa no alto do portal); a equipe vê todos os que estão no ar' } },
+    async (req) => avisos.vigentes(app.db, s(req)));
 
   app.get('/resumo', { preHandler: logado, schema: { ...tag, summary: 'O Início: os chamados em aberto, a implantação que está andando e a empresa (cada parte nula quando desligada ou vazia)' } },
     async (req) => pc.resumo(app, s(req)));

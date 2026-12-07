@@ -28,7 +28,7 @@ import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { secrets, settings, type Db } from '@gestor/db';
-import { AJUSTES_DO_SIMULADOR_PADRAO, AJUSTES_PRAZOS_PADRAO, AVISOS_CHAMADOS_PADRAO, MAPA_DO_ROBO_PADRAO, TIPOS_DE_EVENTO_PADRAO, type ItemPainel, type ProvedorIa } from '@gestor/shared';
+import { AJUSTES_DO_SIMULADOR_PADRAO, AJUSTES_PRAZOS_PADRAO, AVISOS_CHAMADOS_PADRAO, MAPA_DO_ROBO_PADRAO, TIPOS_DE_EVENTO_PADRAO, type ItemPainel, type ProvedorIa, EMAIL_AJUSTES_PADRAO } from '@gestor/shared';
 import type { SecretsVault } from './secrets.js';
 
 export const CONFIG_DIR = process.env.CONFIG_DIR ?? '/dados';
@@ -147,7 +147,7 @@ export const IA_PADRAO: AjustesIa = {
 
 type Assunto = 'backup' | 'avisos' | 'linechat' | 'chamados-painel' | 'chamados-relatorios' | 'chamados-relatorios-arrumacao'
   | 'envio-automatico' | 'envio-automatico-marcados' | 'base-ia' | 'atendimento-prazos' | 'atendimento-avisos' | 'atendimento-integracoes'
-  | 'atendimento-robo' | 'atendimento-robo-ultimo' | 'atendimento-relatorios' | 'calendario' | 'comercial-simulador' | 'atendimento-nia-acoes';
+  | 'atendimento-robo' | 'atendimento-robo-ultimo' | 'atendimento-relatorios' | 'calendario' | 'comercial-simulador' | 'atendimento-nia-acoes' | 'email';
 const PADROES: Record<Assunto, unknown> = {
   backup: BACKUP_PADRAO, avisos: AVISOS_PADRAO, linechat: LINECHAT_PADRAO, 'chamados-painel': { itens: [] },
   // os Relatórios dos Chamados (1.7): sem nada guardado, os campos são achados pelo nome e os clientes, ligados pelo nome
@@ -185,6 +185,8 @@ const PADROES: Record<Assunto, unknown> = {
   'comercial-simulador': AJUSTES_DO_SIMULADOR_PADRAO,
   // o /nia no card (2.4.2): o endereço da NIA; a chave de serviço fica no cofre (e só vai para o servidor onde foi colada)
   'atendimento-nia-acoes': { endereco: '', chaveDe: null, configuradoEm: null, configuradoPor: null, ultimoTeste: null },
+  // o e-mail de envio (2.5): a conta SMTP que manda os avisos do portal; desligado até a administração configurar (a senha, no cofre)
+  email: EMAIL_AJUSTES_PADRAO,
 };
 
 export async function ler<T>(db: Db, assunto: Assunto): Promise<{ valor: T; secretId: string | null; temSegredo: boolean }> {
