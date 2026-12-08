@@ -93,7 +93,7 @@ Na ideia 7: *"esse avisos tem q ter a opção de alem desses avisos ai pode envi
 
 ## O que mudou em 08/12 (antes de subir)
 
-Na prévia, o Luan pediu três mudanças:
+Na prévia, o Luan pediu três mudanças, e depois outras em comentários na própria prévia:
 
 1. *"por enquanto n quero que tenha a opção de abrir chamados pelo portal, na verdade quero mas quando clicar em abrir chamado vai
    ser direcionado para nosso whatsapp"*. O `mostrar.abrirChamado` passou a ser **o formulário** do Abrir chamado e **nasce
@@ -126,6 +126,17 @@ Na prévia, o Luan pediu três mudanças:
    listar também o tutorial que só foi visto; cada linha tem **Ver quem**, que abre quem respondeu o "Isso resolveu?" (primeiro
    o "não") e quem abriu, com a empresa, quando e quantas vezes (`GET /portal-admin/uso/tutoriais/:numero`). As visitas de
    antes da 0042 não têm dono: ficam só no total.
+   Depois ele pediu: *"quero que quando eu clique no número tipo, 2 clientes resolveram já tem essa info na tela, quero que quando
+   eu clocar já abra o modal com quem marcou como resolver"*. O botão **Ver quem** saiu: os números **Não resolveu**,
+   **Resolveu** e **Quem viu** de cada linha abrem a janela já na lista daquelas pessoas (com a empresa e quando); as abas da
+   janela passam de uma lista para a outra. O zero não abre nada.
+6. Na tela de entrar do portal: *"aqui acima da caixa de entrar quero a logo da ingline"* e, na faixa escura, *"aqui tem q ser a
+   logo com o nome"*. A **logo da Ingline** (o símbolo e o "INGLINE", sem o "GESTÃO", que é o nome do sistema da equipe; as
+   artes saem das do Logotipo) fica acima da caixa de entrar no computador e na faixa escura (sempre a arte de fundo escuro). No
+   celular, a faixa fica logo acima da caixa e já mostra a logo, então a de cima da caixa não repete.
+7. *"n coloque a informação de horário de atendimento"*. O **horário do suporte** não aparece mais no portal: o contato do
+   suporte mostra só o WhatsApp e o e-mail, o `GET /portal/sobre` não manda o horário (nem o que ficou gravado de antes) e o
+   campo saiu dos Ajustes do portal. A coluna continua no banco (nada se apaga).
 
 ## Por quê
 
