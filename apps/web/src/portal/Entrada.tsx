@@ -18,7 +18,7 @@ import { AlertTriangle, ArrowRight, LockKeyhole } from 'lucide-react';
 import { api, IS_DEMO } from '../api/index.js';
 import { ApiError, type EuPortal } from '../api/types.js';
 import { mensagemErro, Spinner } from '../components/ui/index.js';
-import { Simbolo } from '../components/Marca.js';
+import { LogoIngline } from '../components/Marca.js';
 import { BotaoSuporte, CampoSenha, ContatoDoSuporte, useEu, useSobre, useTituloDaAba } from './comum.js';
 import { Petala } from './pecas.js';
 
@@ -38,12 +38,15 @@ function TelaDeFora({ titulo, children, rodape }: { titulo: string; children: Re
         <Petala tamanho={260} giro={16} opacidade={0.5} className="lg:hidden" style={{ right: -96, top: -76 }} />
         <Petala tamanho={520} giro={14} opacidade={0.6} className="hidden lg:block" style={{ right: -150, bottom: -90 }} />
         <Petala tamanho={240} giro={160} opacidade={0.24} className="hidden lg:block" style={{ left: -70, top: 150 }} />
-        <Simbolo tamanho={44} titulo="Ingline" />
+        {/* a logo com o nome na faixa (08/12) */}
+        <LogoIngline altura={40} fundoEscuro className="self-start" />
         <p className="p-titulo mt-5 lg:mt-auto lg:!text-[38px] lg:!leading-[42px] max-w-[14ch]">{titulo}</p>
         <p className="p-faixa-texto mt-2 text-[15.5px] leading-[24px] max-w-[38ch]">Passo a passo, vídeos e manuais dos produtos da sua empresa, e o suporte por perto.</p>
       </div>
       <div className="flex-1 flex flex-col items-center lg:justify-center px-4 py-7 lg:py-10">
         <div className="w-full max-w-[420px]">
+          {/* a logo da Ingline acima da caixa (08/12); no celular a faixa, logo acima, já mostra a logo com o nome */}
+          <div className="hidden lg:flex justify-center mb-8" id="portal-entrada-logo"><LogoIngline altura={44} /></div>
           {children}
           {rodape}
         </div>

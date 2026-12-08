@@ -348,12 +348,15 @@ describe('lixeira, ajustes e auditoria', () => {
     expect((await maria.get(`/portal/tutoriais/${numeros.geral}`)).statusCode).toBe(200);
   });
 
-  it('os ajustes são da administração; a tela de entrar mostra o contato do suporte', async () => {
+  it('os ajustes são da administração; a tela de entrar mostra o contato do suporte, sem o horário', async () => {
     const ajustes = { titulo: 'Central de ajuda Ingline', boasVindas: 'Olá!', whatsapp: '(71) 99999-0000', email: 'suporte@inglinesystems.com.br', horario: 'Seg a sex, 8h às 18h' };
     expect((await operador.put('/portal-admin/ajustes', ajustes)).statusCode).toBe(403);
     expect((await s.put('/portal-admin/ajustes', { ...ajustes, whatsapp: '123' })).statusCode).toBe(400);
     expect((await s.put('/portal-admin/ajustes', ajustes)).statusCode).toBe(200);
-    expect((await new Cliente(app).get('/portal/sobre')).json()).toMatchObject({ titulo: 'Central de ajuda Ingline', email: 'suporte@inglinesystems.com.br' });
+    const sobre = (await new Cliente(app).get('/portal/sobre')).json();
+    expect(sobre).toMatchObject({ titulo: 'Central de ajuda Ingline', whatsapp: '(71) 99999-0000', email: 'suporte@inglinesystems.com.br' });
+    // o horário de atendimento não aparece no portal (08/12), nem o que ficou gravado de antes
+    expect(sobre).not.toHaveProperty('horario');
   });
 
   it('a auditoria registra quem deu e tirou acesso, e quem viu a senha — nunca a senha', async () => {

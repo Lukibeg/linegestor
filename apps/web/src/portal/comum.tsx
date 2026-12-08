@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, Eye, EyeOff, Mail, MessageCircle } from 'lucide-react';
+import { Eye, EyeOff, Mail, MessageCircle } from 'lucide-react';
 import { linkWhatsApp } from '@gestor/shared';
 import { api } from '../api/index.js';
 import type { CartaoTutorial, EuPortal, SobrePortal } from '../api/types.js';
@@ -50,14 +50,14 @@ export function BotaoSuporte({ sobre, mensagem, children, className = 'btn-prima
   return <a className={className} href={href} target="_blank" rel="noreferrer"><MessageCircle size={16} /> {children ?? 'Falar com o suporte'}</a>;
 }
 
-/** O contato do suporte, por extenso (o WhatsApp, o e-mail e o horário), cada um com o seu ícone. */
+/** O contato do suporte, por extenso (o WhatsApp e o e-mail), cada um com o seu ícone. O horário de atendimento não aparece
+ *  no portal (08/12). */
 export function ContatoDoSuporte({ sobre, className = '' }: { sobre?: SobrePortal; className?: string }) {
-  if (!sobre || (!sobre.whatsapp && !sobre.email && !sobre.horario)) return null;
+  if (!sobre || (!sobre.whatsapp && !sobre.email)) return null;
   return (
     <ul className={`flex flex-wrap gap-x-4 gap-y-1 text-[13px] leading-[19px] text-muted ${className}`} aria-label="Contato do suporte">
       {sobre.whatsapp && <li className="inline-flex items-center gap-1.5"><MessageCircle size={13} aria-hidden /><span>WhatsApp <b className="font-semibold text-ink-2 whitespace-nowrap">{sobre.whatsapp}</b></span></li>}
       {sobre.email && <li className="inline-flex items-center gap-1.5 min-w-0"><Mail size={13} aria-hidden className="shrink-0" /><a className="link break-all" href={`mailto:${sobre.email}`}>{sobre.email}</a></li>}
-      {sobre.horario && <li className="inline-flex items-center gap-1.5"><Clock size={13} aria-hidden />{sobre.horario}</li>}
     </ul>
   );
 }

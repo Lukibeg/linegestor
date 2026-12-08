@@ -115,7 +115,7 @@ function OPortal({ pode }: { pode: boolean }) {
             <Campo label="WhatsApp do suporte" dica="Com DDD. É para onde vão o botão “Falar com o suporte” e, com o formulário desligado, o Abrir chamado."><input className="input" inputMode="tel" placeholder="(71) 99999-0000" value={f.whatsapp ?? ''} onChange={(e) => mudar({ whatsapp: e.target.value })} /></Campo>
             <Campo label="E-mail do suporte"><input className="input" type="email" value={f.email ?? ''} onChange={(e) => mudar({ email: e.target.value })} /></Campo>
           </div>
-          <Campo label="Horário do suporte"><input className="input" placeholder="Segunda a sexta, das 8h às 18h" value={f.horario ?? ''} onChange={(e) => mudar({ horario: e.target.value })} maxLength={120} /></Campo>
+          {/* sem o horário do suporte: ele não aparece no portal (08/12) */}
         </fieldset>
       </section>
 

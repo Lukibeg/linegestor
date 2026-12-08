@@ -538,7 +538,8 @@ export type EspacoPortal = { videos: number; bytesVideos: number; arquivos: numb
 export type EuPortal = { nome: string; login: string; equipe: boolean; cliente: { nome: string; logo: string | null }; portal: _AjustesPortal; mostra: _Mostra };
 /** O que o "Entrar" responde: quem entrou, ou que falta o código de 6 dígitos (a equipe que usa o código no Gestor). */
 export type EntradaPortal = EuPortal | { precisaCodigo: true };
-export type SobrePortal = { titulo: string; whatsapp: string | null; email: string | null; horario: string | null };
+/** O que a tela de entrar mostra: o nome do portal e o contato do suporte (o horário de atendimento não aparece, 08/12). */
+export type SobrePortal = { titulo: string; whatsapp: string | null; email: string | null };
 /**
  * O Início: os produtos (com quantos tutoriais), as três notícias mais recentes (08/12, no lugar dos destaques) e os
  * tutoriais novos. `total`: os tutoriais que a pessoa vê.

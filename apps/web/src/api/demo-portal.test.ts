@@ -167,6 +167,14 @@ describe('o que o portal mostra na prévia', () => {
     expect((await portal.eu()).mostra.chamados).toBe(true);
   }, DEMORA);
 
+  it('a tela de entrar mostra o WhatsApp e o e-mail do suporte, nunca o horário de atendimento (08/12)', async () => {
+    await portal.sair();
+    const sobre = await portal.sobre();
+    expect(sobre.whatsapp).toBeTruthy();
+    expect(sobre.email).toBeTruthy();
+    expect(sobre).not.toHaveProperty('horario');
+  });
+
   it('os painéis que podem entrar nos Meus chamados: os de Gestão da equipe', async () => {
     await equipe('leitor');
     const paineis = await admin.paineis();

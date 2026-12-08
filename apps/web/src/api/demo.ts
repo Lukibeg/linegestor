@@ -163,7 +163,7 @@ const S = {
   // cliente, ou "equipe:<id do usuário>" quando alguém da equipe entra com o login do Gestor (1.9, decisão 0044).
   tutoriais: [] as TutorialRow[], arqPortal: [] as ArqPortalRow[], acessosPortal: [] as AcessoRow[], proximoTutorial: 1, portalSemeado: false,
   portalSessao: null as string | null,
-  ajustesPortal: { ...AJUSTES_PORTAL_PADRAO, email: 'suporte@exemplo.com.br', horario: 'Segunda a sexta, das 8h às 18h' } as PortalAjustes,
+  ajustesPortal: { ...AJUSTES_PORTAL_PADRAO, email: 'suporte@exemplo.com.br' } as PortalAjustes,
   // a IA da base (1.8) já vem ligada na prévia — Anthropic, com um preço e um uso do mês de exemplo. A chave
   // não existe de verdade (só marcamos que existe) e a resposta é montada sem IA (ver `respostaDemo`)
   ajustesIa: {
@@ -4072,7 +4072,8 @@ export const demoApi: Api = {
     async sobre() {
       await wait(30);
       const a = S.ajustesPortal;
-      return { titulo: a.titulo, whatsapp: a.whatsapp ?? null, email: a.email || null, horario: a.horario ?? null };
+      // como o servidor: o horário de atendimento não aparece no portal (08/12)
+      return { titulo: a.titulo, whatsapp: a.whatsapp ?? null, email: a.email || null };
     },
     async eu() { await wait(50); return euPortalDemo(sessaoPortalDemo()); },
     async entrar(login, senha) {

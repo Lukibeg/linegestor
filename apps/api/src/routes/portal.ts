@@ -140,10 +140,11 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/eu', { preHandler: logado, schema: { ...tag, summary: 'Quem está no portal' } }, async (req) => eu(s(req)));
 
-  /** O que a tela de entrar mostra antes do login (o nome do portal e o contato do suporte). */
+  /** O que a tela de entrar mostra antes do login (o nome do portal e o contato do suporte: o WhatsApp e o e-mail — o horário
+   *  de atendimento não aparece no portal, 08/12). */
   app.get('/sobre', { schema: { ...tag, summary: 'O nome do portal e o contato do suporte (antes de entrar)' } }, async () => {
     const a = await svc.lerAjustes(app.db);
-    return { titulo: a.titulo, whatsapp: a.whatsapp ?? null, email: a.email || null, horario: a.horario ?? null };
+    return { titulo: a.titulo, whatsapp: a.whatsapp ?? null, email: a.email || null };
   });
 
   app.post('/senha', { preHandler: logado, config: limite(10), schema: { ...tag, summary: 'Trocar a senha (as outras sessões caem; a equipe continua vendo a senha certa)', body: PortalTrocarSenhaSchema } },
