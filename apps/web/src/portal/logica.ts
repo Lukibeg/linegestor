@@ -3,9 +3,29 @@
  * pessoa dispensou, a lista de chamados, as frases do Início, o formulário da implantação e a conferência do print.
  */
 import {
-  chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, valorPreenchido,
+  chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, valorPreenchido,
   type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ProdutoNoPortal, type ResumoDoPortal,
 } from '@gestor/shared';
+
+// ---------- o Abrir chamado (08/12) ----------
+
+export type ComoAbrirChamado = 'portal' | 'whatsapp';
+/**
+ * Para onde o botão Abrir chamado leva: o formulário do portal, quando os ajustes ligam; senão, o WhatsApp do suporte, com a
+ * mensagem pronta (08/12, o Luan: "por enquanto não quero que tenha a opção de abrir chamados pelo portal… quando clicar em
+ * abrir chamado vai ser direcionado para nosso WhatsApp"). Sem o formulário e sem um WhatsApp que dê para chamar, o botão não
+ * aparece: o contato do suporte continua escrito por extenso.
+ */
+export function comoAbrirChamado(mostra: Pick<MostraDoPortal, 'abrirChamado'>, whatsapp: string | null | undefined): ComoAbrirChamado | null {
+  if (mostra.abrirChamado) return 'portal';
+  return whatsapp && numeroWhatsApp(whatsapp) ? 'whatsapp' : null;
+}
+
+/** A mensagem pronta do WhatsApp: quem é, de que empresa e, quando a página sabe, sobre o quê (o tutorial, a busca, o cadastro). */
+export function mensagemParaAbrirChamado(d: { nome: string; empresa: string; sobre?: string | null; link?: string | null }): string {
+  const sobre = d.sobre?.trim();
+  return `Olá! Sou ${d.nome}, da empresa ${d.empresa}. Quero abrir um chamado${sobre ? ` ${sobre}` : ''}.${d.link ? `\n${d.link}` : ''}`;
+}
 
 // ---------- o menu ----------
 

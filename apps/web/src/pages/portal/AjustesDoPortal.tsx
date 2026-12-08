@@ -112,7 +112,7 @@ function OPortal({ pode }: { pode: boolean }) {
           <Campo label="Nome do portal"><input className="input" value={f.titulo} onChange={(e) => mudar({ titulo: e.target.value })} maxLength={80} /></Campo>
           <Campo label="Boas-vindas" dica="A frase da página inicial, embaixo do “Olá, Maria!”."><textarea className="input" rows={2} value={f.boasVindas ?? ''} onChange={(e) => mudar({ boasVindas: e.target.value })} maxLength={400} /></Campo>
           <div className="grid sm:grid-cols-2 gap-3">
-            <Campo label="WhatsApp do suporte" dica="Com DDD. Vira o botão “Falar com o suporte” do portal."><input className="input" inputMode="tel" placeholder="(71) 99999-0000" value={f.whatsapp ?? ''} onChange={(e) => mudar({ whatsapp: e.target.value })} /></Campo>
+            <Campo label="WhatsApp do suporte" dica="Com DDD. É para onde vão o botão “Falar com o suporte” e, com o formulário desligado, o Abrir chamado."><input className="input" inputMode="tel" placeholder="(71) 99999-0000" value={f.whatsapp ?? ''} onChange={(e) => mudar({ whatsapp: e.target.value })} /></Campo>
             <Campo label="E-mail do suporte"><input className="input" type="email" value={f.email ?? ''} onChange={(e) => mudar({ email: e.target.value })} /></Campo>
           </div>
           <Campo label="Horário do suporte"><input className="input" placeholder="Segunda a sexta, das 8h às 18h" value={f.horario ?? ''} onChange={(e) => mudar({ horario: e.target.value })} maxLength={120} /></Campo>
@@ -138,6 +138,14 @@ function OPortal({ pode }: { pode: boolean }) {
                     <p className="text-[13px] text-muted max-w-[72ch]">{preso ? 'Precisa dos Meus chamados ligados: é lá que o cliente acompanha o que abriu.' : NOME_SECAO_DO_PORTAL[k].dica}</p>
                   </div>
                 </div>
+
+                {/* com o formulário desligado, o botão Abrir chamado abre o WhatsApp do suporte (08/12): sem o número, ele some */}
+                {k === 'abrirChamado' && !f.mostrar.abrirChamado && !f.whatsapp?.trim() && (
+                  <p className="ml-[52px] text-[13px] text-signal flex items-start gap-2" id="portal-abrir-sem-whatsapp">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden />
+                    <span>Sem o WhatsApp do suporte (no alto desta página), o botão Abrir chamado não aparece no portal.</span>
+                  </p>
+                )}
 
                 {k === 'chamados' && ligado && (
                   <div className="ml-[52px] flex flex-col gap-2" id="portal-paineis">

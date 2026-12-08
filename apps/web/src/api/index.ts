@@ -319,6 +319,8 @@ export type Api = {
     /** o Início: cada parte nula quando desligada nos ajustes ou vazia */
     resumo(): Promise<T.ResumoDoPortal>;
     chamados(): Promise<{ items: T.ChamadoDoPortal[] }>;
+    /** o relatório dos Meus chamados (08/12): no tempo, por assunto e por tipo */
+    relatorioDosChamados(dias: T.PeriodoDoRelatorioDoPortal): Promise<T.RelatorioDosChamadosNoPortal>;
     chamado(codigo: string): Promise<T.ChamadoDoPortalInteiro>;
     abrirChamado(d: T.PortalAbrirChamadoEntrada): Promise<{ codigo: string }>;
     /** uma mensagem num chamado ou no card da implantação */

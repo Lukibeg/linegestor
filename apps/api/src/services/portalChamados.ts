@@ -15,17 +15,20 @@
  *    refletir no campo de curadoria");
  *  - **a equipe fica sabendo** pelo aviso `portal` (Painéis › Ajustes › Avisos decide a tela e o WhatsApp): o responsável e
  *    os observadores; sem ninguém, os supervisores do painel;
- *  - **a equipe (o login do Gestor) não é cliente**: nada daqui abre para ela (403).
+ *  - **a equipe (o login do Gestor) não é cliente**: nada daqui abre para ela (403);
+ *  - **o relatório dos Meus chamados** (08/12): os chamados da empresa nos painéis dos Meus chamados, no tempo, por assunto (o
+ *    de cima) e por tipo — as contas em `relatorioDosChamadosNoPortal`, as mesmas da prévia.
  */
 import type { FastifyInstance } from 'fastify';
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   clientContacts, clients, deviceModels, devices, dids, newId, portalUsers, productModules, products, subscriptionModules, subscriptions,
   ticketAttachments, ticketPortalComments, tickets, type Db,
 } from '@gestor/db';
 import {
-  camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
-  situacaoNoPortal, valorPreenchido,
+  assuntoDoPrimeiroNivel, camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL,
+  mostraDoPortal, periodoDoRelatorioDoPortal, relatorioDosChamadosNoPortal, situacaoNoPortal, valorPreenchido,
+  type PeriodoDoRelatorioDoPortal, type RelatorioDosChamadosNoPortal,
   type CampoNoPortal, type CampoPersonalizado, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type EmpresaNoPortal, type Espera, type ImplantacaoNoPortal, type Painel,
   type PortalAbrirChamado, type PortalAjustes, type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal, type ValoresDosCampos,
 } from '@gestor/shared';
@@ -142,6 +145,30 @@ async function chamadosDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes
 export async function listar(app: App, s: SessaoPortal): Promise<{ items: ChamadoDoPortal[] }> {
   const ajustes = await exigir(app.db, s, 'chamados');
   return { items: await chamadosDoCliente(app.db, s, await carregarContexto(app.db), ajustes) };
+}
+
+/**
+ * O relatório dos Meus chamados (08/12): os chamados da empresa nos painéis dos Meus chamados abertos no período — no tempo,
+ * por assunto (o de cima) e por tipo. O assunto e o tipo só contam no painel que usa o campo; sem nenhum painel com ele, o
+ * gráfico não vem. Todos os do período (e não só os 300 mais recentes da lista).
+ */
+export async function relatorio(app: App, s: SessaoPortal, dias: PeriodoDoRelatorioDoPortal, agora: Date = new Date()): Promise<RelatorioDosChamadosNoPortal> {
+  const db = app.db;
+  const ajustes = await exigir(db, s, 'chamados');
+  const ctx = await carregarContexto(db);
+  const paineis = ctx.paineis.filter((p) => ondeDoPainel(p, ctx.paineis, ajustes) === 'chamados');
+  const usa = (painelId: string, campo: 'assunto' | 'tipo') => { const p = paineis.find((x) => x.id === painelId); return !!p && campoLigado(p.ajustes, campo); };
+  // a meia-noite UTC do primeiro dia vem antes da de Brasília: a conta do dia certo fica com o relatorioDosChamadosNoPortal
+  const desde = new Date(`${periodoDoRelatorioDoPortal(dias, agora).de}T00:00:00Z`);
+  const linhas = paineis.length
+    ? await db.select({ criadoEm: tickets.createdAt, painelId: tickets.panelId, assuntoId: tickets.subjectId, tipo: tickets.type }).from(tickets)
+      .where(and(eq(tickets.clientId, s.cliente.id), inArray(tickets.panelId, paineis.map((p) => p.id)), eq(tickets.kind, 'chamado'), isNull(tickets.deletedAt), gte(tickets.createdAt, desde)))
+    : [];
+  return relatorioDosChamadosNoPortal(linhas.map((t) => ({
+    abertoEm: t.criadoEm.toISOString(),
+    assunto: usa(t.painelId, 'assunto') ? assuntoDoPrimeiroNivel(t.assuntoId, ctx.assuntos) : null,
+    tipo: usa(t.painelId, 'tipo') ? t.tipo : null,
+  })), { dias, agora, usaAssunto: paineis.some((p) => campoLigado(p.ajustes, 'assunto')), usaTipo: paineis.some((p) => campoLigado(p.ajustes, 'tipo')) });
 }
 
 /** Um chamado: a situação, o relato (só do que ele abriu pelo portal) e a conversa. */

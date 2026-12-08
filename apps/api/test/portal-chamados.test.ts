@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { circuits, clientContacts, deviceModels, devices, dids, newId, ticketNotes, ticketPanels, ticketPortalComments, tickets } from '@gestor/db';
+import { circuits, clientContacts, deviceModels, devices, dids, newId, ticketNotes, ticketPanels, ticketPortalComments, tickets, ticketSubjects } from '@gestor/db';
 import type { FichaChamado } from '@gestor/shared';
 import { makeApp, type App, type Session } from './helpers.js';
 import { ETAPA, montarCenario, SUP, type Cenario, type Cliente } from './portal-apoio.js';
@@ -121,6 +121,15 @@ describe('os Meus chamados', () => {
 
 describe('abrir um chamado pelo portal', () => {
   const pedido = { titulo: 'Ramal 210 não recebe ligação', relato: 'Desde ontem à tarde o ramal 210 só faz ligação, não recebe.' };
+  it('de fábrica, o formulário fica desligado (08/12: o botão Abrir chamado leva para o WhatsApp do suporte)', async () => {
+    expect((await c.maria.get('/portal/eu')).json().mostra).toMatchObject({ chamados: true, abrirChamado: false });
+    expect((await c.maria.post('/portal/chamados', pedido)).statusCode).toBe(403);
+    expect((await c.maria.get('/portal/chamados')).json().items.map((x: any) => x.codigo)).toEqual([cod.aurora]);
+    // quem liga o formulário nos ajustes volta a abrir chamado pelo portal
+    await ligarTudo();
+    expect((await c.maria.get('/portal/eu')).json().mostra.abrirChamado).toBe(true);
+  });
+
   it('nasce na entrada do Suporte, com o cliente, o relato, o print e a origem do portal', async () => {
     const r = await c.maria.post('/portal/chamados', { ...pedido, produtoId: c.ids.linepbx, telefone: '(71) 99999-0000', imagens: [{ fileName: 'tela.png', conteudo: PNG }] });
     expect(r.statusCode, r.body).toBe(201);
@@ -393,6 +402,51 @@ describe('a Minha empresa', () => {
     await mudarAjustes({ mostrar: { empresa: false } });
     expect((await c.maria.get('/portal/empresa')).statusCode).toBe(403);
     expect((await c.maria.get('/portal/resumo')).json().empresa).toBeNull();
+    await ligarTudo();
+  });
+});
+
+describe('o relatório dos Meus chamados (08/12)', () => {
+  it('conta só os chamados da empresa nos Meus chamados, no período: no tempo, por assunto (o de cima) e por tipo', async () => {
+    // a árvore do Suporte: Ramal › Configuração
+    const ramal = newId();
+    const configuracao = newId();
+    await app.db.insert(ticketSubjects).values([{ id: ramal, panelId: SUP, name: 'Ramal' }, { id: configuracao, panelId: SUP, parentId: ramal, name: 'Configuração' }]);
+    const novo = await abrirPelaEquipe({ clienteId: c.aurora, titulo: 'Ramal novo na recepção' });
+    await app.db.update(tickets).set({ subjectId: configuracao, type: 'Requisição' }).where(eq(tickets.code, novo));
+    // um de dois meses atrás: fica fora dos 30 dias e entra nos 3 meses
+    const antigo = await abrirPelaEquipe({ clienteId: c.aurora, titulo: 'Ramal antigo sem tom' });
+    await app.db.update(tickets).set({ subjectId: ramal, type: 'Incidente', createdAt: new Date(Date.now() - 60 * 86_400_000) }).where(eq(tickets.code, antigo));
+
+    const meus = (await c.maria.get('/portal/chamados')).json().items as Array<{ codigo: string }>;
+    const r30 = await c.maria.get('/portal/chamados/relatorio?dias=30');
+    expect(r30.statusCode, r30.body).toBe(200);
+    const trinta = r30.json();
+    expect(trinta).toMatchObject({ dias: 30, total: meus.length - 1 });
+    expect(trinta.serie.titulo).toBe('Chamados abertos, por dia');
+    expect(trinta.serie.pontos).toHaveLength(30);
+    expect(trinta.serie.pontos.at(-1)).toMatchObject({ destaque: true, n: meus.length - 1 });
+    // o assunto que o cliente vê é o de cima; o que ninguém classificou vai junto, por último
+    expect(trinta.assuntos).toEqual([{ nome: 'Ramal', n: 1 }, { nome: 'Não classificado', n: meus.length - 2 }]);
+    expect(trinta.tipos).toContainEqual({ nome: 'Requisição', n: 1 });
+    expect(JSON.stringify(trinta)).not.toContain('Configuração');
+
+    const noventa = (await c.maria.get('/portal/chamados/relatorio')).json();
+    expect(noventa).toMatchObject({ dias: 90, total: meus.length });
+    expect(noventa.serie.pontos).toHaveLength(13);
+    expect(noventa.assuntos[0]).toEqual({ nome: 'Ramal', n: 2 });
+    expect(noventa.tipos).toContainEqual({ nome: 'Incidente', n: 1 });
+    // o da outra empresa não entra; o da Aurora em outro painel (o Desenvolvimento, a Implantação), também não
+    const daNorte = (await c.joana.get('/portal/chamados/relatorio?dias=365')).json();
+    expect(daNorte.total).toBe((await c.joana.get('/portal/chamados')).json().items.length);
+    expect(JSON.stringify(daNorte)).not.toContain('Ramal');
+  });
+
+  it('só para o cliente, com os Meus chamados ligados, e só nos períodos da tela', async () => {
+    expect((await c.equipe.get('/portal/chamados/relatorio')).statusCode).toBe(403);
+    expect((await c.maria.get('/portal/chamados/relatorio?dias=45')).statusCode).toBe(400);
+    await mudarAjustes({ mostrar: { chamados: false } });
+    expect((await c.maria.get('/portal/chamados/relatorio')).statusCode).toBe(403);
     await ligarTudo();
   });
 });

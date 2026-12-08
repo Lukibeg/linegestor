@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Building2, Mail, MessageCircle, Plus } from 'lucide-react';
+import { Building2, Mail, MessageCircle } from 'lucide-react';
 import { telefoneLegivel } from '@gestor/shared';
 import { api, logoSrc } from '../api/index.js';
 import type { EuPortal } from '../api/types.js';
@@ -119,7 +119,7 @@ export function Empresa({ eu }: { eu: EuPortal }) {
 
       <CartaoSuporte titulo="Alguma coisa mudou?" texto="Um contato novo, um número que não é mais seu, um produto que falta: avise e a equipe atualiza o cadastro."
         mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso atualizar o cadastro da empresa.`}
-        acao={eu.mostra.abrirChamado ? <Link to="/portal/chamados/novo" state={{ titulo: 'Atualizar o cadastro da empresa' }} className="btn-primary"><Plus size={16} aria-hidden /> Abrir chamado</Link> : undefined} />
+        abrir={{ eu, assunto: { titulo: 'Atualizar o cadastro da empresa', sobre: 'para atualizar o cadastro da empresa' } }} />
     </>
   );
 }

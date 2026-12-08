@@ -5,8 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
 import {
-  andamentoDasFases, avisosAVista, blocosDoFormulario, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados, lerDispensados,
-  fraseDoErro, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
+  andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
+  lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
 } from './logica.js';
 
 const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, empresa: true };
@@ -40,6 +40,7 @@ describe('o menu do portal', () => {
     expect(destinoAtual('/portal/chamados')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/novo')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/SUP-440')).toBe('chamados');
+    expect(destinoAtual('/portal/chamados/relatorio')).toBe('chamados');
     expect(destinoAtual('/portal/implantacao')).toBe('implantacao');
     expect(destinoAtual('/portal/empresa')).toBe('empresa');
     expect(destinoAtual('/portal/conta')).toBeNull();
@@ -205,5 +206,23 @@ describe('o erro como o cliente lê', () => {
   it('os outros erros ficam com a frase do servidor', () => {
     expect(fraseDoErro(Object.assign(new Error('Este chamado está encerrado.'), { status: 400 }), outra)).toBe('servidor: Este chamado está encerrado.');
     expect(fraseDoErro(new Error('Sem conexão'), outra)).toBe('servidor: Sem conexão');
+  });
+});
+
+describe('o Abrir chamado (08/12: com o formulário desligado, o botão leva para o WhatsApp do suporte)', () => {
+  it('o formulário, quando os ajustes ligam; senão, o WhatsApp do suporte; sem os dois, o botão não aparece', () => {
+    expect(comoAbrirChamado({ abrirChamado: true }, '(71) 3034-8350')).toBe('portal');
+    expect(comoAbrirChamado({ abrirChamado: true }, null)).toBe('portal');
+    expect(comoAbrirChamado({ abrirChamado: false }, '(71) 3034-8350')).toBe('whatsapp');
+    expect(comoAbrirChamado({ abrirChamado: false }, null)).toBeNull();
+    expect(comoAbrirChamado({ abrirChamado: false }, '')).toBeNull();
+    // um número que não dá para chamar não vira um WhatsApp sem destino
+    expect(comoAbrirChamado({ abrirChamado: false }, '123')).toBeNull();
+  });
+  it('a mensagem pronta diz quem é, de que empresa e, quando a página sabe, sobre o quê', () => {
+    expect(mensagemParaAbrirChamado({ nome: 'Maria Souza', empresa: 'Clínica Aurora' })).toBe('Olá! Sou Maria Souza, da empresa Clínica Aurora. Quero abrir um chamado.');
+    expect(mensagemParaAbrirChamado({ nome: 'Carlos Lima', empresa: 'Hospital Vale Verde', sobre: 'sobre o tutorial “Como transferir uma ligação”', link: 'https://ajuda.exemplo/portal/a/2' }))
+      .toBe('Olá! Sou Carlos Lima, da empresa Hospital Vale Verde. Quero abrir um chamado sobre o tutorial “Como transferir uma ligação”.\nhttps://ajuda.exemplo/portal/a/2');
+    expect(mensagemParaAbrirChamado({ nome: 'Maria Souza', empresa: 'Clínica Aurora', sobre: '  ' })).toBe('Olá! Sou Maria Souza, da empresa Clínica Aurora. Quero abrir um chamado.');
   });
 });

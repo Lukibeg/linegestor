@@ -15,7 +15,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
-  mostraDoPortal, numeroDoCaminho, PortalAbrirChamadoSchema, PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema,
+  mostraDoPortal, numeroDoCaminho, PortalAbrirChamadoSchema, PortalRelatorioSchema, PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema,
   PortalTrocarSenhaSchema,
 } from '@gestor/shared';
 import { NotFound, Unauthorized } from '../plugins/errors.js';
@@ -200,6 +200,11 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/chamados', { preHandler: logado, schema: { ...tag, summary: 'Os Meus chamados: os chamados da empresa (o código, o título, a situação e as mensagens)' } },
     async (req) => pc.listar(app, s(req)));
+
+  app.get('/chamados/relatorio', {
+    preHandler: logado,
+    schema: { ...tag, summary: 'O relatório dos Meus chamados: os chamados da empresa no tempo, por assunto e por tipo (30 dias, 3 meses ou 12 meses)', querystring: PortalRelatorioSchema },
+  }, async (req) => pc.relatorio(app, s(req), req.query.dias));
 
   app.get('/chamados/:codigo', { preHandler: logado, schema: { ...tag, summary: 'Um chamado da empresa: a situação e a conversa (o relato, só do que foi aberto pelo portal)', params: Codigo } },
     async (req) => pc.ler(app, s(req), req.params.codigo));

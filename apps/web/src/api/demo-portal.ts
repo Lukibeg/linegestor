@@ -14,7 +14,7 @@
  */
 import {
   AvisoDoPortalGravarSchema, avisoValePara, destinatariosDoAviso, EmailAjustesSchema, EmailTestarSchema, faltaNoEmail, mensagemDoAvisoDoPortal, numeroDoCaminho, PortalAbrirChamadoSchema,
-  PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalUsoSchema, PublicoDoAvisoSchema, resumoDasBuscas, situacaoDoAviso, termoDaBusca,
+  PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalRelatorioSchema, PortalUsoSchema, PublicoDoAvisoSchema, resumoDasBuscas, situacaoDoAviso, termoDaBusca,
   type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type ContatoParaAviso, type DestinatariosDoAviso, type EmailAjustesTela, type EmailGuardado, type EmpresaNoPortal,
   type EnvioDoAviso, type EnvioDoCanal, type PortalAjustes, type PublicoDoAviso, type TomDoAviso, type TutorialNoUso, type UsoDoPortal,
 } from '@gestor/shared';
@@ -87,7 +87,7 @@ function ler<T>(esquema: Esquema<T>, v: unknown): T {
 const diasAtras = (dias: number, hora = 10, minuto = 0) => { const d = new Date(); d.setDate(d.getDate() - dias); d.setHours(hora, minuto, 0, 0); return d.toISOString(); };
 
 export type PortalNovoDemo = {
-  cliente: Pick<Api['portal'], 'avaliar' | 'avisos' | 'resumo' | 'chamados' | 'chamado' | 'abrirChamado' | 'comentar' | 'implantacao' | 'preencher' | 'empresa'>;
+  cliente: Pick<Api['portal'], 'avaliar' | 'avisos' | 'resumo' | 'chamados' | 'relatorioDosChamados' | 'chamado' | 'abrirChamado' | 'comentar' | 'implantacao' | 'preencher' | 'empresa'>;
   equipe: Pick<Api['portalAdmin'], 'paineis' | 'avisos' | 'destinatariosDoAviso' | 'criarAviso' | 'atualizarAviso' | 'encerrarAviso' | 'removerAviso' | 'uso' | 'email' | 'salvarEmail' | 'testarEmail'>;
   /** guarda a busca que a pessoa do cliente enviou (a da equipe, a de uma letra só e a repetida logo em seguida não entram) */
   registrarBusca: (s: SessaoDoPortalDemo, q: string, resultados: number) => void;
@@ -387,6 +387,11 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     },
     async resumo() { await ctx.wait(60); return chamados().resumo(ctx.sessao()); },
     async chamados() { await ctx.wait(80); return chamados().listar(ctx.sessao()); },
+    async relatorioDosChamados(dias) {
+      await ctx.wait(80);
+      const s = ctx.sessao();
+      return chamados().relatorio(s, ler(PortalRelatorioSchema, { dias }).dias);
+    },
     async chamado(codigo) { await ctx.wait(80); return chamados().ler(ctx.sessao(), codigo); },
     async abrirChamado(d) {
       await ctx.wait(220);

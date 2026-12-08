@@ -313,6 +313,7 @@ export const realApi: Api = {
     avisos: () => http('GET', '/portal/avisos'),
     resumo: () => http('GET', '/portal/resumo'),
     chamados: () => http('GET', '/portal/chamados'),
+    relatorioDosChamados: (dias) => http('GET', `/portal/chamados/relatorio?dias=${dias}`),
     chamado: (codigo) => http('GET', `/portal/chamados/${encodeURIComponent(codigo)}`),
     abrirChamado: (d) => http('POST', '/portal/chamados', d),
     comentar: (codigo, texto) => http('POST', `/portal/chamados/${encodeURIComponent(codigo)}/comentarios`, { texto }),

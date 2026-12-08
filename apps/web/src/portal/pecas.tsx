@@ -4,15 +4,27 @@
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, MessageCircle, PlayCircle, Search, Send } from 'lucide-react';
-import { DICA_SITUACAO_NO_PORTAL, NOME_SITUACAO_NO_PORTAL, type ComentarioDoPortal, type SituacaoNoPortal } from '@gestor/shared';
-import type { CartaoTutorial } from '../api/types.js';
+import { ArrowLeft, ChevronRight, MessageCircle, PlayCircle, Plus, Search, Send } from 'lucide-react';
+import { DICA_SITUACAO_NO_PORTAL, linkWhatsApp, NOME_SITUACAO_NO_PORTAL, type ComentarioDoPortal, type SituacaoNoPortal } from '@gestor/shared';
+import type { CartaoTutorial, EuPortal } from '../api/types.js';
 import { mensagemErro, Spinner } from '../components/ui/index.js';
 import { BotaoSuporte, ContatoDoSuporte, primeiroNome, useSobre } from './comum.js';
-import { fraseDoErro, quando } from './logica.js';
+import { comoAbrirChamado, fraseDoErro, mensagemParaAbrirChamado, quando, type ComoAbrirChamado } from './logica.js';
 
 /** O erro como o cliente lê (o limite de pedidos, em português). */
 export const erroDoPortal = (e: unknown) => fraseDoErro(e, mensagemErro);
+
+// ---------- as abas em pílula ----------
+
+/** Uma aba em pílula (os produtos dos Tutoriais, o Chamados e Relatório dos Meus chamados): a de agora fica marcada. */
+export function Pilula({ para, ativo, children, n }: { para: string; ativo: boolean; children: ReactNode; n?: number | null }) {
+  return (
+    <Link to={para} aria-current={ativo ? 'page' : undefined}
+      className={`inline-flex items-center gap-1.5 shrink-0 min-h-[40px] px-4 rounded-full text-[14px] font-semibold ${ativo ? 'bg-accent-soft text-accent-ink' : 'bg-surface text-ink-2 shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-surface-2'}`}>
+      {children}{n != null && <span className={`tnum text-[12.5px] ${ativo ? '' : 'text-muted'}`}>{n}</span>}
+    </Link>
+  );
+}
 
 // ---------- a marca ----------
 
@@ -208,10 +220,48 @@ export function Conversa({ mensagens, podeEscrever, fechada, onEnviar, rotulo = 
 
 // ---------- o suporte ----------
 
-/** "Não achou?": o suporte por extenso, com o botão do WhatsApp já com a mensagem pronta. */
-export function CartaoSuporte({ mensagem, titulo = 'Não achou o que procurava?', texto = 'A gente responde e, se precisar, faz junto com você.', acao }: { mensagem: string; titulo?: string; texto?: string; acao?: ReactNode }) {
+/** Para onde o Abrir chamado desta pessoa leva: o formulário do portal, o WhatsApp do suporte ou nenhum (08/12). */
+export function useComoAbrirChamado(eu: Pick<EuPortal, 'mostra'>): ComoAbrirChamado | null {
   const sobre = useSobre();
-  if (!sobre.data?.whatsapp && !sobre.data?.email && !acao) return null;
+  return comoAbrirChamado(eu.mostra, sobre.data?.whatsapp);
+}
+
+/** O que o Abrir chamado já leva: o título do formulário e o complemento da mensagem do WhatsApp ("sobre o tutorial …"). */
+export type AssuntoDoChamado = { titulo?: string; sobre?: string; produtoId?: string | null; link?: string };
+
+/**
+ * O botão Abrir chamado (08/12): o formulário do portal, quando os ajustes ligam; senão, o WhatsApp do suporte, com a mensagem
+ * pronta (quem é, de que empresa e sobre o quê). Sem os dois, não aparece.
+ */
+export function BotaoAbrirChamado({ eu, assunto = {}, texto = 'Abrir chamado', className = 'btn-primary', id }: {
+  eu: EuPortal; assunto?: AssuntoDoChamado; texto?: string; className?: string; id?: string;
+}) {
+  const sobre = useSobre();
+  const como = comoAbrirChamado(eu.mostra, sobre.data?.whatsapp);
+  if (como === 'portal') {
+    const state = assunto.titulo || assunto.produtoId ? { titulo: assunto.titulo, produtoId: assunto.produtoId ?? null } : undefined;
+    return <Link to="/portal/chamados/novo" state={state} className={className} id={id}><Plus size={16} aria-hidden /> {texto}</Link>;
+  }
+  if (como !== 'whatsapp') return null;
+  const mensagem = mensagemParaAbrirChamado({ nome: eu.nome, empresa: eu.cliente.nome, sobre: assunto.sobre, link: assunto.link });
+  return (
+    <a href={linkWhatsApp(mensagem, sobre.data!.whatsapp)} target="_blank" rel="noreferrer" className={className} id={id} data-abre="whatsapp"
+      aria-label={`${texto} pelo WhatsApp do suporte`} title="Abre o WhatsApp do suporte com a mensagem pronta">
+      <MessageCircle size={16} aria-hidden /> {texto}
+    </a>
+  );
+}
+
+/**
+ * "Não achou?": o suporte por extenso e os botões. Com `abrir`, vem o Abrir chamado: pelo formulário, ele fica ao lado do
+ * WhatsApp; quando o Abrir chamado já é o WhatsApp, é o único botão (dois botões para o mesmo lugar só confundem).
+ */
+export function CartaoSuporte({ mensagem, titulo = 'Não achou o que procurava?', texto = 'A gente responde e, se precisar, faz junto com você.', abrir }: {
+  mensagem: string; titulo?: string; texto?: string; abrir?: { eu: EuPortal; assunto?: AssuntoDoChamado };
+}) {
+  const sobre = useSobre();
+  const como = abrir ? comoAbrirChamado(abrir.eu.mostra, sobre.data?.whatsapp) : null;
+  if (!sobre.data?.whatsapp && !sobre.data?.email && !como) return null;
   return (
     <section className="mt-8 p-superficie p-5 flex flex-col sm:flex-row sm:items-center gap-4">
       <span className="p-azulejo" aria-hidden><MessageCircle size={20} /></span>
@@ -221,8 +271,8 @@ export function CartaoSuporte({ mensagem, titulo = 'Não achou o que procurava?'
         <ContatoDoSuporte sobre={sobre.data} className="mt-0.5" />
       </div>
       <div className="flex flex-wrap gap-2 shrink-0">
-        {acao}
-        <BotaoSuporte sobre={sobre.data} mensagem={mensagem} className={acao ? 'btn-secondary' : 'btn-primary'} />
+        {abrir && como && <BotaoAbrirChamado eu={abrir.eu} assunto={abrir.assunto} />}
+        {como !== 'whatsapp' && <BotaoSuporte sobre={sobre.data} mensagem={mensagem} className={como ? 'btn-secondary' : 'btn-primary'} />}
       </div>
     </section>
   );

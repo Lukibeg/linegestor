@@ -12,7 +12,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronDown, ChevronRight, ImagePlus, MessageSquareText, MessagesSquare, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, ImagePlus, MessageSquareText, MessagesSquare, X } from 'lucide-react';
 import { DICA_SITUACAO_NO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, PortalAbrirChamadoSchema, type ChamadoDoPortal } from '@gestor/shared';
 import { api } from '../api/index.js';
 import { ApiError, type EuPortal } from '../api/types.js';
@@ -20,7 +20,28 @@ import { mensagemErro, Spinner, useToast } from '../components/ui/index.js';
 import { useTituloDaAba } from './comum.js';
 import { useInicio } from './Inicio.js';
 import { erroDaImagem, quando, separarChamados, temRespostaNova } from './logica.js';
-import { Carregando, CartaoSuporte, Conversa, Erro, erroDoPortal, Situacao, Vazio, Voltar } from './pecas.js';
+import { BotaoAbrirChamado, Carregando, CartaoSuporte, Conversa, Erro, erroDoPortal, Pilula, Situacao, useComoAbrirChamado, Vazio, Voltar } from './pecas.js';
+
+// ---------- o alto dos Meus chamados (a lista e o relatório) ----------
+
+/** O título, o Abrir chamado e as abas da página: os chamados (a lista) e o relatório (08/12). */
+export function CabecalhoDosChamados({ eu, aba }: { eu: EuPortal; aba: 'lista' | 'relatorio' }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div className="min-w-0 mr-auto">
+          <h1 className="p-titulo">Meus chamados</h1>
+          <p className="p-texto mt-1">Os pedidos da sua empresa para o suporte da Ingline, e em que pé cada um está.</p>
+        </div>
+        <BotaoAbrirChamado eu={eu} id="portal-abrir-chamado" />
+      </div>
+      <nav className="mt-4 flex gap-2" aria-label="Os chamados ou o relatório" id="portal-abas-dos-chamados">
+        <Pilula para="/portal/chamados" ativo={aba === 'lista'}>Chamados</Pilula>
+        <Pilula para="/portal/chamados/relatorio" ativo={aba === 'relatorio'}>Relatório</Pilula>
+      </nav>
+    </>
+  );
+}
 
 // ---------- a lista ----------
 
@@ -32,21 +53,17 @@ export function Chamados({ eu }: { eu: EuPortal }) {
   // os encerrados aparecem de dez em dez (um cliente antigo tem dezenas)
   const [quantos, setQuantos] = useState(DE_QUANTOS);
   useTituloDaAba('Meus chamados', eu.portal.titulo);
-  const abrir = eu.mostra.abrirChamado && <Link to="/portal/chamados/novo" className="btn-primary" id="portal-abrir-chamado"><Plus size={16} aria-hidden /> Abrir chamado</Link>;
+  const como = useComoAbrirChamado(eu);
   const { abertos, encerrados } = separarChamados(lista.data?.items ?? []);
   return (
     <>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div className="min-w-0 mr-auto">
-          <h1 className="p-titulo">Meus chamados</h1>
-          <p className="p-texto mt-1">Os pedidos da sua empresa para o suporte da Ingline, e em que pé cada um está.</p>
-        </div>
-        {abrir}
-      </div>
+      <CabecalhoDosChamados eu={eu} aba="lista" />
       {lista.isLoading ? <Carregando /> : lista.isError ? <Erro e={lista.error} onTentar={() => void lista.refetch()} /> : !lista.data?.items.length ? (
         <div className="mt-6"><Vazio icone={<MessagesSquare size={20} />} titulo="Nenhum chamado ainda"
-          texto={eu.mostra.abrirChamado ? 'Quando precisar do suporte, abra um chamado: você acompanha a resposta por aqui, sem depender de mensagem.' : 'Quando a equipe abrir um chamado para a sua empresa, ele aparece aqui.'}
-          acao={abrir || undefined} /></div>
+          texto={como === 'portal' ? 'Quando precisar do suporte, abra um chamado: você acompanha a resposta por aqui, sem depender de mensagem.'
+            : como === 'whatsapp' ? 'Quando precisar do suporte, abra um chamado pelo WhatsApp: a equipe registra, e você acompanha cada passo por aqui.'
+              : 'Quando a equipe abrir um chamado para a sua empresa, ele aparece aqui.'}
+          acao={como ? <BotaoAbrirChamado eu={eu} /> : undefined} /></div>
       ) : (
         <>
           <section className="mt-6" aria-labelledby="chamados-abertos">
@@ -155,7 +172,7 @@ export function Chamado({ eu }: { eu: EuPortal }) {
             onEnviar={async (texto) => { await api.portal.comentar(c.codigo, texto); await depois(); }} />
         </div>
       </section>
-      {encerrado && eu.mostra.abrirChamado && <div className="mt-4"><Link to="/portal/chamados/novo" className="btn-secondary"><Plus size={16} aria-hidden /> Abrir um chamado novo</Link></div>}
+      {encerrado && <div className="mt-4 empty:hidden"><BotaoAbrirChamado eu={eu} texto="Abrir um chamado novo" className="btn-secondary" assunto={{ sobre: `sobre o mesmo assunto do ${c.codigo}, que já foi encerrado` }} /></div>}
     </article>
   );
 }

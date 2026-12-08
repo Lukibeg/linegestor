@@ -9,13 +9,15 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BookOpen, Building2, ChevronRight, MessagesSquare, Plus, Rocket, ShieldCheck } from 'lucide-react';
+import { BookOpen, Building2, ChevronRight, MessagesSquare, Rocket, ShieldCheck } from 'lucide-react';
 import type { ResumoDoPortal } from '@gestor/shared';
 import { api } from '../api/index.js';
 import type { EuPortal, InicioPortal } from '../api/types.js';
 import { primeiroNome, useResumo, useTituloDaAba } from './comum.js';
 import { andamentoDasFases, fraseDosChamados } from './logica.js';
-import { AzulejoDoProduto, CaixaDeBusca, CapaDeTutorial, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Petala, Secao, Situacao, Vazio } from './pecas.js';
+import {
+  AzulejoDoProduto, BotaoAbrirChamado, CaixaDeBusca, CapaDeTutorial, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Petala, Secao, Situacao, useComoAbrirChamado, Vazio,
+} from './pecas.js';
 
 export const useInicio = () => useQuery({ queryKey: ['portal', 'inicio'], queryFn: () => api.portal.inicio(), staleTime: 60_000 });
 
@@ -45,8 +47,7 @@ export function Inicio({ eu }: { eu: EuPortal }) {
 
       {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : <Tutoriais d={q.data!} equipe={eu.equipe} />}
 
-      <CartaoSuporte mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso de ajuda com…`}
-        acao={eu.mostra.abrirChamado ? <Link to="/portal/chamados/novo" className="btn-primary"><Plus size={16} aria-hidden /> Abrir chamado</Link> : undefined} />
+      <CartaoSuporte mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso de ajuda com…`} abrir={{ eu }} />
     </>
   );
 }
@@ -59,7 +60,7 @@ function Acontecendo({ eu, r }: { eu: EuPortal; r: ResumoDoPortal }) {
   const colunas = partes === 3 ? 'lg:grid-cols-3' : partes === 2 ? 'lg:grid-cols-2' : '';
   return (
     <section className={`mt-5 sm:mt-6 p-superficie grid grid-cols-1 ${colunas} divide-y lg:divide-y-0 lg:divide-x divide-line`} aria-label="O que está acontecendo com a sua empresa" id="portal-acontecendo">
-      {r.chamados && <ParteDosChamados c={r.chamados} abrir={eu.mostra.abrirChamado} />}
+      {r.chamados && <ParteDosChamados c={r.chamados} eu={eu} />}
       {implantacao && <ParteDaImplantacao i={implantacao} />}
       {r.empresa && <ParteDaEmpresa e={r.empresa} nome={eu.cliente.nome} />}
     </section>
@@ -79,11 +80,12 @@ function Parte({ icone, titulo, children, acoes, id }: { icone: React.ReactNode;
   );
 }
 
-function ParteDosChamados({ c, abrir }: { c: NonNullable<ResumoDoPortal['chamados']>; abrir: boolean }) {
+function ParteDosChamados({ c, eu }: { c: NonNullable<ResumoDoPortal['chamados']>; eu: EuPortal }) {
   const frase = fraseDosChamados(c);
+  const como = useComoAbrirChamado(eu);
   return (
     <Parte id="portal-resumo-chamados" icone={<MessagesSquare size={18} />} titulo="Chamados" acoes={<>
-      {abrir && <Link to="/portal/chamados/novo" className="btn-primary btn-sm"><Plus size={15} aria-hidden /> Abrir chamado</Link>}
+      <BotaoAbrirChamado eu={eu} className="btn-primary btn-sm" />
       <Link to="/portal/chamados" className="btn-secondary btn-sm">Ver os chamados</Link>
     </>}>
       <p className="p-subtitulo">{frase.titulo}</p>
@@ -97,7 +99,8 @@ function ParteDosChamados({ c, abrir }: { c: NonNullable<ResumoDoPortal['chamado
           <ChevronRight size={17} className="text-muted shrink-0" aria-hidden />
         </Link>
       )}
-      {!c.abertos && <p className="p-texto mt-1">{abrir ? 'Precisou de alguma coisa? Abra um chamado e acompanhe por aqui.' : 'Quando a equipe abrir um chamado para a sua empresa, ele aparece aqui.'}</p>}
+      {!c.abertos && <p className="p-texto mt-1">{como === 'portal' ? 'Precisou de alguma coisa? Abra um chamado e acompanhe por aqui.'
+        : como === 'whatsapp' ? 'Precisou de alguma coisa? Abra um chamado pelo WhatsApp e acompanhe por aqui.' : 'Quando a equipe abrir um chamado para a sua empresa, ele aparece aqui.'}</p>}
     </Parte>
   );
 }

@@ -78,10 +78,10 @@ import { planoDoHistorico, type ChamadoDoHistorico } from './demo-atendimento-hi
 import { PROPOSTA_PDF_DEMO } from './proposta-demo-midia.js';
 import { CATALOGO_DA_NIA_DEMO, respostaDaNiaDemo } from './demo-nia.js';
 import {
-  camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal, PortalAbrirChamadoSchema, PortalComentarioSchema, situacaoNoPortal,
-  TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
-  type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PortalAbrirChamado, type PortalAjustes, type PortalNaFicha,
-  type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal,
+  assuntoDoPrimeiroNivel, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
+  PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
+  type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PeriodoDoRelatorioDoPortal, type PortalAbrirChamado,
+  type PortalAjustes, type PortalNaFicha, type RelatorioDosChamadosNoPortal, type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal,
 } from '@gestor/shared';
 import {
   AjustesDaNiaAcoesSchema, base64DoConteudo, problemaDosAnexosDaNia, camposDeTextoDoCard, campoDoTipo, enderecoDaNia, folhasDoAssunto, idsDasListasDaNia, NiaAplicarSchema, NiaProporSchema,
@@ -398,6 +398,8 @@ type Instancia = {
  */
 export type AcessoDoPortalDemo = {
   listar: (s: SessaoDoPortalDemo) => { items: ChamadoDoPortal[] };
+  /** o relatório dos Meus chamados (08/12) */
+  relatorio: (s: SessaoDoPortalDemo, dias: PeriodoDoRelatorioDoPortal) => RelatorioDosChamadosNoPortal;
   ler: (s: SessaoDoPortalDemo, codigo: string) => ChamadoDoPortalInteiro;
   abrir: (s: SessaoDoPortalDemo, d: PortalAbrirChamado) => { id: string; codigo: string; resumo: string };
   comentar: (s: SessaoDoPortalDemo, codigo: string, texto: string) => { id: string; chamadoId: string; resumo: string };
@@ -3499,6 +3501,22 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   function listarDoPortal(s: SessaoDoPortalDemo): { items: ChamadoDoPortal[] } {
     return { items: chamadosDoCliente(s, exigirNoPortal(s, 'chamados')) };
   }
+  /**
+   * O relatório dos Meus chamados (08/12), como o do servidor: os chamados da empresa nos painéis dos Meus chamados abertos no
+   * período — no tempo, por assunto (o de cima) e por tipo; o assunto e o tipo só contam no painel que usa o campo.
+   */
+  function relatorioDoPortal(s: SessaoDoPortalDemo, dias: PeriodoDoRelatorioDoPortal, agora: Date = agoraReal()): RelatorioDosChamadosNoPortal {
+    const ajustes = exigirNoPortal(s, 'chamados');
+    const todos = paineis();
+    const dos = todos.filter((p) => ondeDoPainel(p, todos, ajustes) === 'chamados');
+    const usa = (painelId: string, campo: 'assunto' | 'tipo') => { const p = dos.find((x) => x.id === painelId); return !!p && campoLigado(p.ajustes, campo); };
+    const linhas = A.chamados.filter((t) => t.clienteId === s.cliente.id && dos.some((p) => p.id === t.painelId) && t.tipoChamado === 'chamado' && !t.deletedAt);
+    return relatorioDosChamadosNoPortal(linhas.map((t) => ({
+      abertoEm: t.criadoEm,
+      assunto: usa(t.painelId, 'assunto') ? assuntoDoPrimeiroNivel(t.assuntoId, A.assuntos) : null,
+      tipo: usa(t.painelId, 'tipo') ? t.tipo : null,
+    })), { dias, agora, usaAssunto: dos.some((p) => campoLigado(p.ajustes, 'assunto')), usaTipo: dos.some((p) => campoLigado(p.ajustes, 'tipo')) });
+  }
   /** Um chamado: a situação, o relato (só do que ele abriu pelo portal) e a conversa. */
   function lerDoPortal(s: SessaoDoPortalDemo, codigo: string): ChamadoDoPortalInteiro {
     const ajustes = exigirNoPortal(s, 'chamados');
@@ -4886,12 +4904,19 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         return;
       }
       const d = ex.dados;
-      // aberto pela cliente, no portal (2.5): pela mesma função que o portal da prévia chama
+      // aberto pela cliente, no portal (2.5): pela mesma função que o portal da prévia chama. O formulário nasce desligado desde
+      // 08/12 (o botão leva para o WhatsApp): o exemplo é de quando ele estava ligado, e a prévia volta ao de fábrica logo depois
       if (ex.abre === 'portal') {
-        const r = abrirPeloPortal(clienteDoPortal(), PortalAbrirChamadoSchema.parse({
-          titulo: d.titulo, relato: d.relato, produtoId: d.produtos?.[0] ? produtoDo(d.produtos[0]) : null, telefone: d.contato?.[1] ?? null,
-        }), quando);
-        codigoDa.set(ex.chave, r.codigo); idDoExemplo.set(ex.chave, r.id);
+        const ajustes = S.ajustesPortal;
+        S.ajustesPortal = { ...ajustes, mostrar: { ...ajustes.mostrar, abrirChamado: true } };
+        try {
+          const r = abrirPeloPortal(clienteDoPortal(), PortalAbrirChamadoSchema.parse({
+            titulo: d.titulo, relato: d.relato, produtoId: d.produtos?.[0] ? produtoDo(d.produtos[0]) : null, telefone: d.contato?.[1] ?? null,
+          }), quando);
+          codigoDa.set(ex.chave, r.codigo); idDoExemplo.set(ex.chave, r.id);
+        } finally {
+          S.ajustesPortal = ajustes;
+        }
         return;
       }
       const robo = ex.abre === 'robo';
@@ -6292,6 +6317,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     // o portal do cliente (2.5): o demo-portal.ts confere a sessão do portal e escreve a auditoria; as regras são as daqui
     portal: {
       listar: (s) => { preparar(); return listarDoPortal(s); },
+      relatorio: (s, dias) => { preparar(); return relatorioDoPortal(s, dias); },
       ler: (s, codigo) => { preparar(); return lerDoPortal(s, codigo); },
       abrir: (s, d) => { preparar(); return abrirPeloPortal(s, d); },
       comentar: (s, codigo, texto) => { preparar(); return comentarPeloPortal(s, codigo, texto); },

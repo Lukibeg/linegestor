@@ -14,8 +14,11 @@
  */
 import { z } from 'zod';
 import { TIPOS_DE_CAMPO_NO_PORTAL, type CampoPersonalizado, type ComentarioDoPortal, type EtapaPainel, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
+import { diaLocal } from './atendimento-prazos.js';
+import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
 import { campoAparece } from './implantacao.js';
+import { mesCurto, somarMeses } from './relatorios.js';
 import { PaginacaoSchema } from './schemas.js';
 
 // ---------- os arquivos ----------
@@ -218,20 +221,24 @@ export function situacaoDoAcesso(u: { ativo: boolean; temSenha: boolean }, naBas
 /**
  * O que o portal mostra além dos tutoriais (2.5): os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa. Cada um
  * liga e desliga nos Ajustes do portal (Base dos clientes › Ajustes); desligado, some do menu e o servidor recusa o pedido.
+ *
+ * O `abrirChamado` é o **formulário** do portal. Desde 08/12 nasce desligado (o Luan: "por enquanto não quero que tenha a
+ * opção de abrir chamados pelo portal… quando clicar em abrir chamado vai ser direcionado para nosso WhatsApp"): com ele
+ * desligado, o botão Abrir chamado continua no portal e abre o WhatsApp do suporte, com a mensagem pronta.
  */
 export const SECOES_DO_PORTAL = ['chamados', 'abrirChamado', 'implantacao', 'empresa'] as const;
 export type SecaoDoPortal = (typeof SECOES_DO_PORTAL)[number];
 export type MostraDoPortal = Record<SecaoDoPortal, boolean>;
 export const NOME_SECAO_DO_PORTAL: Record<SecaoDoPortal, { titulo: string; dica: string }> = {
   chamados: { titulo: 'Meus chamados', dica: 'O cliente vê os chamados da empresa dele: o código, o título, a situação e as mensagens trocadas pelo portal. Nunca as anotações, a descrição, a solução nem os anexos.' },
-  abrirChamado: { titulo: 'Abrir chamado pelo portal', dica: 'O cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do painel dos Meus chamados.' },
+  abrirChamado: { titulo: 'Abrir chamado pelo formulário do portal', dica: 'Ligado: o cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do painel dos Meus chamados. Desligado: o botão Abrir chamado abre o WhatsApp do suporte, com a mensagem pronta.' },
   implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, preenche os campos marcados "O cliente preenche no portal" e troca mensagens com a equipe.' },
   empresa: { titulo: 'Minha empresa', dica: 'Os produtos e módulos ativos, os números, os aparelhos e os contatos cadastrados — só para ler.' },
 };
 /** O painel dos Meus chamados enquanto ninguém escolher outro: o Suporte (o id é fixo desde a migração 0015). */
 export const PAINEL_DOS_CHAMADOS_DO_PORTAL = 'painel-suporte';
 const MostrarSchema = z.object({
-  chamados: z.boolean().default(true), abrirChamado: z.boolean().default(true), implantacao: z.boolean().default(true), empresa: z.boolean().default(true),
+  chamados: z.boolean().default(true), abrirChamado: z.boolean().default(false), implantacao: z.boolean().default(true), empresa: z.boolean().default(true),
 });
 
 export const PortalAjustesSchema = z.object({
@@ -263,13 +270,14 @@ export const AJUSTES_PORTAL_PADRAO: PortalAjustes = {
   titulo: 'Central de ajuda Ingline',
   boasVindas: 'Passo a passo, vídeos e manuais dos seus produtos. Procure do seu jeito, ou fale com a gente.',
   whatsapp: '(71) 3034-8350', email: null, horario: null,
-  mostrar: { chamados: true, abrirChamado: true, implantacao: true, empresa: true },
+  // o formulário do Abrir chamado nasce desligado (08/12): o botão leva para o WhatsApp
+  mostrar: { chamados: true, abrirChamado: false, implantacao: true, empresa: true },
   paineisDosChamados: [PAINEL_DOS_CHAMADOS_DO_PORTAL],
 };
 
 /**
  * Os ajustes como estão guardados, completados com o padrão: o que foi salvo antes do 2.5 não tem o "mostrar" nem os painéis
- * (lê com tudo ligado e o Suporte), e o guardado pela metade ganha o que falta.
+ * (lê como o de fábrica: tudo ligado menos o formulário do Abrir chamado, e o Suporte), e o guardado pela metade ganha o que falta.
  */
 export function ajustesDoPortalCompletos(guardado: unknown): PortalAjustes {
   if (!guardado || typeof guardado !== 'object' || Array.isArray(guardado)) return AJUSTES_PORTAL_PADRAO;
@@ -424,6 +432,112 @@ export type ResumoDoPortal = {
   implantacao: { codigo: string; titulo: string; etapa: string; fases: FaseNoPortal[]; pendentes: number; encerrada: boolean } | null;
   empresa: { produtos: number; numeros: number } | null;
 };
+
+// ---------- o relatório dos Meus chamados (08/12) ----------
+
+/**
+ * O relatório que o cliente vê nos Meus chamados (08/12, o Luan: "um pequeno relatório de chamados como o que temos interno,
+ * mas não precisa ter todas as informações… chamados por [dia], que é o que aparece logo acima, chamados por assunto, por tipo
+ * de chamado"). Só os chamados da empresa dele nos painéis dos Meus chamados, pelo dia em que foram abertos (no horário de
+ * Brasília) — os três gráficos do alto da Visão do relatório interno, sem o "por cliente". As mesmas contas no servidor e na prévia.
+ *
+ * O período: os últimos 30 dias (uma coluna por dia), os últimos 3 meses (uma por semana, de segunda a domingo: 13 semanas)
+ * ou os últimos 12 meses (uma por mês, de janeiro a dezembro quando estamos em dezembro).
+ */
+export const PERIODOS_DO_RELATORIO_DO_PORTAL = [30, 90, 365] as const;
+export type PeriodoDoRelatorioDoPortal = (typeof PERIODOS_DO_RELATORIO_DO_PORTAL)[number];
+export const NOME_DO_PERIODO_DO_RELATORIO: Record<PeriodoDoRelatorioDoPortal, string> = { 30: 'Últimos 30 dias', 90: 'Últimos 3 meses', 365: 'Últimos 12 meses' };
+export const PortalRelatorioSchema = z.object({
+  dias: z.coerce.number().int().refine((d) => (PERIODOS_DO_RELATORIO_DO_PORTAL as readonly number[]).includes(d), 'Período inválido').default(90)
+    .transform((d) => d as PeriodoDoRelatorioDoPortal),
+});
+/** O assunto ou o tipo que a equipe ainda não escolheu (ou que o painel não pede). */
+export const NAO_CLASSIFICADO_NO_PORTAL = 'Não classificado';
+
+export type ChamadoParaORelatorioDoPortal = { abertoEm: string; assunto: string | null; tipo: string | null };
+export type ContaNoRelatorioDoPortal = { nome: string; n: number };
+export type RelatorioDosChamadosNoPortal = {
+  dias: PeriodoDoRelatorioDoPortal; de: string; ate: string;
+  /** os chamados abertos no período */
+  total: number;
+  /** os chamados no tempo; `destaque`: a coluna de hoje (do dia, da semana ou do mês) */
+  serie: { titulo: string; sub: string; pontos: Array<{ id: string; rotulo: string; n: number; destaque: boolean }> };
+  /** nulo: nenhum painel dos Meus chamados usa o campo (o gráfico não aparece) */
+  assuntos: ContaNoRelatorioDoPortal[] | null;
+  tipos: ContaNoRelatorioDoPortal[] | null;
+};
+
+const rotuloDoDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+/** A segunda-feira da semana de `dia` (AAAA-MM-DD). */
+function segundaDe(dia: string): string {
+  const semana = new Date(`${dia}T12:00:00Z`).getUTCDay(); // 0 = domingo
+  return somarDias(dia, -((semana + 6) % 7));
+}
+
+/** O primeiro e o último dia (AAAA-MM-DD, de Brasília) do período. */
+export function periodoDoRelatorioDoPortal(dias: PeriodoDoRelatorioDoPortal, agora: Date = new Date()): { de: string; ate: string } {
+  const ate = diaLocal(agora);
+  if (dias === 30) return { de: somarDias(ate, -29), ate };
+  if (dias === 90) return { de: somarDias(segundaDe(ate), -12 * 7), ate };
+  return { de: `${somarMeses(ate.slice(0, 7), -11)}-01`, ate };
+}
+
+/** O assunto de cima ("Ramal", e não "Ramal › Configuração › Identidade"): o cliente vê o assunto grande. Nulo: sem assunto (ou um que saiu). */
+export function assuntoDoPrimeiroNivel(id: string | null | undefined, assuntos: ReadonlyArray<{ id: string; paiId: string | null; nome: string }>): string | null {
+  if (!id) return null;
+  const porId = new Map(assuntos.map((a) => [a.id, a]));
+  let atual = porId.get(id);
+  for (let n = 0; atual?.paiId && n < 5; n++) {
+    const pai = porId.get(atual.paiId);
+    if (!pai) break;
+    atual = pai;
+  }
+  return atual?.nome ?? null;
+}
+
+/** Do maior para o menor (no empate, pelo nome); o não classificado por último. */
+function contarNoRelatorio(valores: ReadonlyArray<string | null>): ContaNoRelatorioDoPortal[] {
+  const conta = new Map<string, number>();
+  let sem = 0;
+  for (const v of valores) {
+    const k = v?.trim();
+    if (k) conta.set(k, (conta.get(k) ?? 0) + 1); else sem++;
+  }
+  const out = [...conta].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR'));
+  return sem ? [...out, { nome: NAO_CLASSIFICADO_NO_PORTAL, n: sem }] : out;
+}
+
+export function relatorioDosChamadosNoPortal(
+  chamados: readonly ChamadoParaORelatorioDoPortal[],
+  o: { dias: PeriodoDoRelatorioDoPortal; agora?: Date; usaAssunto: boolean; usaTipo: boolean },
+): RelatorioDosChamadosNoPortal {
+  const { dias } = o;
+  const { de, ate } = periodoDoRelatorioDoPortal(dias, o.agora);
+  const no = chamados.map((c) => ({ c, dia: diaLocal(c.abertoEm) })).filter((x) => x.dia >= de && x.dia <= ate);
+  const coluna = (dia: string) => (dias === 30 ? dia : dias === 90 ? segundaDe(dia) : dia.slice(0, 7));
+  const conta = new Map<string, number>();
+  for (const x of no) { const k = coluna(x.dia); conta.set(k, (conta.get(k) ?? 0) + 1); }
+  const pontos: RelatorioDosChamadosNoPortal['serie']['pontos'] = [];
+  let serie: Omit<RelatorioDosChamadosNoPortal['serie'], 'pontos'>;
+  if (dias === 30) {
+    for (let d = de; d <= ate; d = somarDias(d, 1)) pontos.push({ id: d, rotulo: rotuloDoDia(d), n: conta.get(d) ?? 0, destaque: d === ate });
+    serie = { titulo: 'Chamados abertos, por dia', sub: `De ${rotuloDoDia(de)} a ${rotuloDoDia(ate)}. A coluna de hoje fica destacada.` };
+  } else if (dias === 90) {
+    const esta = segundaDe(ate);
+    for (let w = de; w <= ate; w = somarDias(w, 7)) pontos.push({ id: w, rotulo: rotuloDoDia(w), n: conta.get(w) ?? 0, destaque: w === esta });
+    serie = { titulo: 'Chamados abertos, por semana', sub: 'Cada coluna é uma semana, de segunda a domingo, com o dia em que ela começa. A última é a desta semana.' };
+  } else {
+    const ultimo = ate.slice(0, 7);
+    for (let m = de.slice(0, 7); m <= ultimo; m = somarMeses(m, 1)) pontos.push({ id: m, rotulo: mesCurto(m), n: conta.get(m) ?? 0, destaque: m === ultimo });
+    serie = { titulo: 'Chamados abertos, por mês', sub: `De ${mesCurto(de.slice(0, 7))} a ${mesCurto(ultimo)}. O mês de agora ainda está correndo.` };
+  }
+  return {
+    dias, de, ate, total: no.length,
+    serie: { ...serie, pontos },
+    assuntos: o.usaAssunto ? contarNoRelatorio(no.map((x) => x.c.assunto)) : null,
+    tipos: o.usaTipo ? contarNoRelatorio(no.map((x) => x.c.tipo)) : null,
+  };
+}
 
 // =====================================================================
 //  OS AVISOS DO PORTAL (2.5)

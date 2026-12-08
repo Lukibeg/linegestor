@@ -10,7 +10,8 @@ import { CampoGravarSchema, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVI
 import {
   AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
   EmailAjustesSchema, faltaNoEmail, fasesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
-  PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca,
+  PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, assuntoDoPrimeiroNivel, periodoDoRelatorioDoPortal,
+  relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca,
 } from './portal.js';
 
 describe('a situação que o cliente vê', () => {
@@ -33,18 +34,20 @@ describe('a situação que o cliente vê', () => {
 });
 
 describe('o que o portal mostra (os ajustes)', () => {
-  it('de fábrica, tudo ligado e os Meus chamados no Suporte', () => {
-    expect(AJUSTES_PORTAL_PADRAO.mostrar).toEqual({ chamados: true, abrirChamado: true, implantacao: true, empresa: true });
+  it('de fábrica, tudo ligado menos o formulário do Abrir chamado (08/12: o botão leva para o WhatsApp), e os Meus chamados no Suporte', () => {
+    expect(AJUSTES_PORTAL_PADRAO.mostrar).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: true });
     expect(AJUSTES_PORTAL_PADRAO.paineisDosChamados).toEqual([PAINEL_DOS_CHAMADOS_DO_PORTAL]);
     expect(PAINEL_DOS_CHAMADOS_DO_PORTAL).toBe('painel-suporte');
   });
-  it('o que foi guardado antes do 2.5 (sem o "mostrar") lê com tudo ligado; o guardado pela metade completa', () => {
+  it('o que foi guardado antes do 2.5 (sem o "mostrar") lê como o de fábrica; o guardado pela metade completa', () => {
     const antigo = ajustesDoPortalCompletos({ titulo: 'Ajuda da Ingline', whatsapp: '(71) 3034-8350' });
     expect(antigo.titulo).toBe('Ajuda da Ingline');
     expect(antigo.mostrar).toEqual(AJUSTES_PORTAL_PADRAO.mostrar);
     expect(antigo.paineisDosChamados).toEqual(['painel-suporte']);
     const metade = ajustesDoPortalCompletos({ mostrar: { empresa: false }, paineisDosChamados: ['p1', 7, 'p2'] });
-    expect(metade.mostrar).toEqual({ chamados: true, abrirChamado: true, implantacao: true, empresa: false });
+    expect(metade.mostrar).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: false });
+    // quem já ligou o formulário continua com ele
+    expect(ajustesDoPortalCompletos({ mostrar: { abrirChamado: true } }).mostrar.abrirChamado).toBe(true);
     expect(metade.paineisDosChamados).toEqual(['p1', 'p2']);
     expect(ajustesDoPortalCompletos(null)).toEqual(AJUSTES_PORTAL_PADRAO);
     expect(ajustesDoPortalCompletos('lixo')).toEqual(AJUSTES_PORTAL_PADRAO);
@@ -52,6 +55,7 @@ describe('o que o portal mostra (os ajustes)', () => {
   it('a tela antiga (sem os campos novos) continua salvando; sem painel, os Meus chamados não ligam', () => {
     const r = PortalAjustesSchema.parse({ titulo: 'Central de ajuda' });
     expect(r.mostrar.chamados).toBe(true);
+    expect(r.mostrar.abrirChamado).toBe(false);
     expect(r.paineisDosChamados).toEqual(['painel-suporte']);
     expect(PortalAjustesSchema.safeParse({ titulo: 'Central de ajuda', paineisDosChamados: [] }).success).toBe(false);
     expect(PortalAjustesSchema.safeParse({ titulo: 'Central de ajuda', paineisDosChamados: [], mostrar: { chamados: false } }).success).toBe(true);
@@ -59,9 +63,11 @@ describe('o que o portal mostra (os ajustes)', () => {
     expect(PortalAjustesSchema.parse({ titulo: 'Central de ajuda', paineisDosChamados: ['a', 'a', 'b'] }).paineisDosChamados).toEqual(['a', 'b']);
   });
   it('a equipe (o login do Gestor) só vê os tutoriais; sem os Meus chamados, não há Abrir chamado', () => {
-    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, false)).toEqual({ chamados: true, abrirChamado: true, implantacao: true, empresa: true });
+    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, false)).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: true });
+    const comFormulario = { ...AJUSTES_PORTAL_PADRAO, mostrar: { ...AJUSTES_PORTAL_PADRAO.mostrar, abrirChamado: true } };
+    expect(mostraDoPortal(comFormulario, false).abrirChamado).toBe(true);
     expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, true)).toEqual({ chamados: false, abrirChamado: false, implantacao: false, empresa: false });
-    const semChamados = { ...AJUSTES_PORTAL_PADRAO, mostrar: { ...AJUSTES_PORTAL_PADRAO.mostrar, chamados: false } };
+    const semChamados = { ...AJUSTES_PORTAL_PADRAO, mostrar: { ...AJUSTES_PORTAL_PADRAO.mostrar, chamados: false, abrirChamado: true } };
     expect(mostraDoPortal(semChamados, false)).toMatchObject({ chamados: false, abrirChamado: false, implantacao: true });
   });
 });
@@ -241,5 +247,92 @@ describe('o e-mail de envio', () => {
     expect(faltaNoEmail({ ...pronto, temSenha: false })).toMatch(/senha/);
     // o servidor que não pede usuário (um relay interno) não pede senha
     expect(faltaNoEmail({ ...pronto, usuario: '', temSenha: false })).toBeNull();
+  });
+});
+
+describe('o relatório dos Meus chamados (08/12)', () => {
+  // terça, 08/12/2026, 10h em Salvador (13h no relógio do mundo)
+  const agora = new Date('2026-12-08T13:00:00Z');
+  const ch = (abertoEm: string, assunto: string | null = null, tipo: string | null = null) => ({ abertoEm, assunto, tipo });
+  const usa = { usaAssunto: true, usaTipo: true };
+
+  it('o período: só 30 dias, 3 meses ou 12 meses; sem nada, 3 meses', () => {
+    expect(PortalRelatorioSchema.parse({}).dias).toBe(90);
+    expect(PortalRelatorioSchema.parse({ dias: '30' }).dias).toBe(30);
+    expect(PortalRelatorioSchema.parse({ dias: '365' }).dias).toBe(365);
+    expect(PortalRelatorioSchema.safeParse({ dias: '45' }).success).toBe(false);
+  });
+
+  it('30 dias: uma coluna por dia, de 09/11 até hoje, pelo dia em que o chamado foi aberto no horário daqui', () => {
+    expect(periodoDoRelatorioDoPortal(30, agora)).toEqual({ de: '2026-11-09', ate: '2026-12-08' });
+    const r = relatorioDosChamadosNoPortal([
+      ch('2026-11-09T02:00:00Z'), // 08/11, 23h aqui: fica de fora
+      ch('2026-11-09T03:00:00Z'), // 09/11, meia-noite aqui: entra
+      ch('2026-12-08T12:00:00Z'), ch('2026-12-08T12:30:00Z'),
+    ], { dias: 30, agora, ...usa });
+    expect(r.total).toBe(3);
+    expect(r.serie.titulo).toBe('Chamados abertos, por dia');
+    expect(r.serie.pontos).toHaveLength(30);
+    expect(r.serie.pontos[0]).toEqual({ id: '2026-11-09', rotulo: '09/11', n: 1, destaque: false });
+    expect(r.serie.pontos.at(-1)).toEqual({ id: '2026-12-08', rotulo: '08/12', n: 2, destaque: true });
+  });
+
+  it('3 meses: uma coluna por semana, de segunda a domingo; 13 semanas, a última é a de hoje', () => {
+    expect(periodoDoRelatorioDoPortal(90, agora)).toEqual({ de: '2026-09-14', ate: '2026-12-08' });
+    const r = relatorioDosChamadosNoPortal([
+      ch('2026-09-14T15:00:00Z'), ch('2026-09-20T15:00:00Z'), // a primeira semana: segunda e domingo
+      ch('2026-09-21T15:00:00Z'), // a segunda
+      ch('2026-12-07T15:00:00Z'), // a de hoje (segunda, 07/12)
+      ch('2026-09-13T15:00:00Z'), // o domingo antes: fora
+    ], { dias: 90, agora, ...usa });
+    expect(r.total).toBe(4);
+    expect(r.serie.titulo).toBe('Chamados abertos, por semana');
+    expect(r.serie.pontos).toHaveLength(13);
+    expect(r.serie.pontos[0]).toMatchObject({ id: '2026-09-14', rotulo: '14/09', n: 2, destaque: false });
+    expect(r.serie.pontos[1]).toMatchObject({ id: '2026-09-21', n: 1 });
+    expect(r.serie.pontos.at(-1)).toMatchObject({ id: '2026-12-07', rotulo: '07/12', n: 1, destaque: true });
+  });
+
+  it('12 meses: uma coluna por mês, de janeiro até o mês de hoje', () => {
+    expect(periodoDoRelatorioDoPortal(365, agora)).toEqual({ de: '2026-01-01', ate: '2026-12-08' });
+    const r = relatorioDosChamadosNoPortal([
+      ch('2026-01-01T03:00:00Z'), ch('2026-03-15T15:00:00Z'), ch('2026-03-20T15:00:00Z'), ch('2026-12-01T15:00:00Z'),
+      ch('2025-12-31T15:00:00Z'), // o ano passado: fora
+    ], { dias: 365, agora, ...usa });
+    expect(r.total).toBe(4);
+    expect(r.serie.titulo).toBe('Chamados abertos, por mês');
+    expect(r.serie.pontos.map((p) => p.rotulo)).toEqual(['jan/26', 'fev/26', 'mar/26', 'abr/26', 'mai/26', 'jun/26', 'jul/26', 'ago/26', 'set/26', 'out/26', 'nov/26', 'dez/26']);
+    expect(r.serie.pontos.map((p) => p.n)).toEqual([1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    expect(r.serie.pontos.at(-1)?.destaque).toBe(true);
+  });
+
+  it('por assunto e por tipo: do maior para o menor (empate, pelo nome); o não classificado vai por último', () => {
+    const r = relatorioDosChamadosNoPortal([
+      ch('2026-12-01T15:00:00Z', 'Ramal', 'Incidente'), ch('2026-12-02T15:00:00Z', 'Ramal', 'Dúvida'),
+      ch('2026-12-03T15:00:00Z', 'Filas', 'Incidente'), ch('2026-12-04T15:00:00Z', 'Equipamentos', 'Incidente'),
+      ch('2026-12-05T15:00:00Z', null, null), ch('2026-12-05T16:00:00Z', null, null), ch('2026-12-05T17:00:00Z', null, 'Requisição'),
+      ch('2026-01-05T15:00:00Z', 'URA', 'Mudança'), // fora dos 30 dias: não conta em nada
+    ], { dias: 30, agora, ...usa });
+    expect(r.total).toBe(7);
+    expect(r.assuntos).toEqual([{ nome: 'Ramal', n: 2 }, { nome: 'Equipamentos', n: 1 }, { nome: 'Filas', n: 1 }, { nome: 'Não classificado', n: 3 }]);
+    expect(r.tipos).toEqual([{ nome: 'Incidente', n: 3 }, { nome: 'Dúvida', n: 1 }, { nome: 'Requisição', n: 1 }, { nome: 'Não classificado', n: 2 }]);
+  });
+
+  it('o painel que não usa o assunto (ou o tipo) não tem esse gráfico; sem chamado no período, tudo zerado', () => {
+    const r = relatorioDosChamadosNoPortal([ch('2026-12-01T15:00:00Z', 'Ramal', 'Incidente')], { dias: 30, agora, usaAssunto: false, usaTipo: true });
+    expect(r.assuntos).toBeNull();
+    expect(r.tipos).toEqual([{ nome: 'Incidente', n: 1 }]);
+    const vazio = relatorioDosChamadosNoPortal([], { dias: 365, agora, ...usa });
+    expect(vazio.total).toBe(0);
+    expect(vazio.assuntos).toEqual([]);
+    expect(vazio.serie.pontos.every((p) => p.n === 0)).toBe(true);
+  });
+
+  it('o assunto que o cliente vê é o de cima ("Ramal", e não "Ramal › Configuração › Identidade")', () => {
+    const assuntos = [{ id: 'r', paiId: null, nome: 'Ramal' }, { id: 'rc', paiId: 'r', nome: 'Configuração' }, { id: 'rci', paiId: 'rc', nome: 'Identidade' }];
+    expect(assuntoDoPrimeiroNivel('rci', assuntos)).toBe('Ramal');
+    expect(assuntoDoPrimeiroNivel('r', assuntos)).toBe('Ramal');
+    expect(assuntoDoPrimeiroNivel('sumiu', assuntos)).toBeNull();
+    expect(assuntoDoPrimeiroNivel(null, assuntos)).toBeNull();
   });
 });

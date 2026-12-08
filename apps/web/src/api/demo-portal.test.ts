@@ -6,7 +6,7 @@
  * Os testes rodam em ordem e dividem o mesmo estado (a prévia é uma só na memória).
  */
 import { describe, expect, it } from 'vitest';
-import { chamadoEmAbertoNoPortal, didFormatado, numeroWhatsApp, senhaSugerida } from '@gestor/shared';
+import { chamadoEmAbertoNoPortal, diaLocal, didFormatado, numeroWhatsApp, periodoDoRelatorioDoPortal, senhaSugerida } from '@gestor/shared';
 import { demoApi } from './demo.js';
 import { diagnosticoDosChamadosDemo } from './demo-atendimento.js';
 import { ApiError, type ChamadoCriarEntrada, type OpcoesAtendimento } from './types.js';
@@ -140,7 +140,9 @@ describe('os exemplos do portal na prévia', () => {
 
 describe('o que o portal mostra na prévia', () => {
   it('o cliente vê o que os ajustes ligam; a equipe, só os tutoriais', async () => {
-    expect((await noPortal(MARIA)).mostra).toEqual({ chamados: true, abrirChamado: true, implantacao: true, empresa: true });
+    // de fábrica, o formulário do Abrir chamado fica desligado (08/12: o botão leva para o WhatsApp do suporte)
+    expect((await noPortal(MARIA)).mostra).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: true });
+    expect(await status(portal.abrirChamado({ titulo: 'Chamado com o formulário desligado', relato: 'Era para ir pelo WhatsApp do suporte.' }))).toBe(403);
     // a equipe, com o login do Gestor, não é cliente
     const daEquipe = await noPortal('operador@gestor.local');
     expect(daEquipe).toMatchObject({ equipe: true, mostra: { chamados: false, abrirChamado: false, implantacao: false, empresa: false } });
@@ -925,5 +927,43 @@ describe('o "Isso resolveu?", as buscas e o Uso na prévia', () => {
     expect(ano.dias).toBe(365);
     expect(ano.buscas.reduce((n, b) => n + b.vezes, 0)).toBeGreaterThan(uso.buscas.reduce((n, b) => n + b.vezes, 0));
     expect(await status(admin.uso(7))).toBe(400);
+  }, DEMORA);
+});
+
+describe('o relatório dos Meus chamados na prévia (08/12)', () => {
+  it('os chamados da empresa no período: no tempo, por assunto (o de cima) e por tipo — os mesmos da lista', async () => {
+    await ligarTudo();
+    for (const login of [MARIA, CARLOS]) {
+      await noPortal(login);
+      const lista = (await portal.chamados()).items;
+      for (const dias of [30, 90, 365] as const) {
+        const r = await portal.relatorioDosChamados(dias);
+        const { de, ate } = periodoDoRelatorioDoPortal(dias);
+        const doPeriodo = lista.filter((c) => diaLocal(c.abertoEm) >= de && diaLocal(c.abertoEm) <= ate).length;
+        expect(r).toMatchObject({ dias, de, ate, total: doPeriodo });
+        expect(r.serie.pontos.reduce((n, p) => n + p.n, 0)).toBe(doPeriodo);
+        expect(r.serie.pontos).toHaveLength(dias === 30 ? 30 : dias === 90 ? 13 : 12);
+        // o assunto que o cliente vê é o de cima; o assunto e o tipo somam o total
+        expect(r.assuntos!.every((a) => !a.nome.includes('›'))).toBe(true);
+        expect(r.assuntos!.reduce((n, a) => n + a.n, 0)).toBe(doPeriodo);
+        expect(r.tipos!.reduce((n, a) => n + a.n, 0)).toBe(doPeriodo);
+      }
+    }
+    // a Clínica Aurora tem chamados classificados nos últimos 12 meses (o gráfico não sai vazio)
+    await noPortal(MARIA);
+    const ano = await portal.relatorioDosChamados(365);
+    expect(ano.total).toBeGreaterThan(0);
+    expect(ano.assuntos!.some((a) => a.nome !== 'Não classificado')).toBe(true);
+  }, DEMORA);
+
+  it('só para o cliente, com os Meus chamados ligados, e só nos períodos da tela', async () => {
+    await noPortal('operador@gestor.local');
+    expect(await status(portal.relatorioDosChamados(90))).toBe(403);
+    await noPortal(MARIA);
+    expect(await status(portal.relatorioDosChamados(45 as 90))).toBe(400);
+    await mudarAjustes({ chamados: false });
+    await noPortal(MARIA);
+    expect(await status(portal.relatorioDosChamados(90))).toBe(403);
+    await ligarTudo();
   }, DEMORA);
 });

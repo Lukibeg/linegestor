@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, ChevronRight, Copy, Plus, Search, Share2, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Copy, Search, Share2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { api } from '../api/index.js';
 import { ApiError, type EuPortal, type TutorialAchado, type TutorialDoCliente } from '../api/types.js';
 import { mensagemErro, useToast } from '../components/ui/index.js';
@@ -18,7 +18,7 @@ import { data as dataCurta } from '../lib/format.js';
 import { CorpoDoTutorial, linkDoPortal, mapaDeArquivos, temCorpo, VideoDoTutorial } from './Corpo.js';
 import { BotaoSuporte, ContatoDoSuporte, linkDoSuporte, useSobre, useTituloDaAba } from './comum.js';
 import { useInicio } from './Inicio.js';
-import { CaixaDeBusca, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, Secao, Vazio } from './pecas.js';
+import { BotaoAbrirChamado, CaixaDeBusca, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, Pilula, Secao, useComoAbrirChamado, Vazio } from './pecas.js';
 
 // ---------- a lista: tudo, ou um produto ----------
 
@@ -44,12 +44,7 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
     return [...m.entries()].sort(([a, ga], [b, gb]) => ordem(a) - ordem(b) || ga.nome.localeCompare(gb.nome, 'pt-BR')).map(([chave, g]) => ({ chave, ...g }));
   }, [lista.data, id, produto?.nome]);
 
-  const pilula = (para: string, nome: string, n: number | null, ativo: boolean) => (
-    <Link key={para} to={para} aria-current={ativo ? 'page' : undefined}
-      className={`inline-flex items-center gap-1.5 shrink-0 min-h-[40px] px-4 rounded-full text-[14px] font-semibold ${ativo ? 'bg-accent-soft text-accent-ink' : 'bg-surface text-ink-2 shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-surface-2'}`}>
-      {nome}{n != null && <span className={`tnum text-[12.5px] ${ativo ? '' : 'text-muted'}`}>{n}</span>}
-    </Link>
-  );
+  const pilula = (para: string, nome: string, n: number | null, ativo: boolean) => <Pilula key={para} para={para} ativo={ativo} n={n}>{nome}</Pilula>;
 
   return (
     <>
@@ -85,7 +80,7 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
       )}
 
       <CartaoSuporte mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Tenho uma dúvida${produto ? ` sobre ${produto.nome}` : ''}.`}
-        acao={eu.mostra.abrirChamado ? <Link to="/portal/chamados/novo" className="btn-primary"><Plus size={16} aria-hidden /> Abrir chamado</Link> : undefined} />
+        abrir={{ eu, assunto: produto && id !== 'geral' ? { sobre: `sobre o ${produto.nome}` } : {} }} />
     </>
   );
 }
@@ -117,7 +112,7 @@ export function Busca({ eu }: { eu: EuPortal }) {
             <Vazio icone={<Search size={20} />} titulo={`Nada para “${q}”`}
               texto="Tente outras palavras: o nome do botão, o que aparece na tela, ou o que você quer fazer. Se não achar, a equipe ajuda."
               acao={<>
-                {eu.mostra.abrirChamado && <Link to="/portal/chamados/novo" state={{ titulo: q }} className="btn-primary"><Plus size={16} aria-hidden /> Abrir chamado</Link>}
+                <BotaoAbrirChamado eu={eu} assunto={{ titulo: q, sobre: `sobre “${q}” (não achei nos tutoriais)` }} />
                 <Link to="/portal/tutoriais" className="btn-secondary">Ver todos os tutoriais</Link>
               </>} />
           </div>
@@ -208,6 +203,7 @@ function Resolveu({ eu, t, link, caminho }: { eu: EuPortal; t: TutorialDoCliente
   const qc = useQueryClient();
   const toast = useToast();
   const sobre = useSobre();
+  const como = useComoAbrirChamado(eu);
   // o que a pessoa acabou de responder (antes de o servidor confirmar) vale sobre o que estava guardado
   const [agora, setAgora] = useState<{ de: number; resolveu: boolean | null } | null>(null);
   const resposta = agora && agora.de === t.numero ? agora.resolveu : t.minhaAvaliacao;
@@ -237,16 +233,17 @@ function Resolveu({ eu, t, link, caminho }: { eu: EuPortal; t: TutorialDoCliente
           <div className="flex-1 min-w-0">
             <h2 className="p-h3">A gente ajuda</h2>
             <p className="p-texto mt-0.5">
-              {eu.mostra.abrirChamado ? 'Abra um chamado: ele já vai com o nome deste tutorial, e você acompanha a resposta por aqui.'
-                : sobre.data?.whatsapp ? <>Chame o suporte no WhatsApp <b className="text-ink whitespace-nowrap">{sobre.data.whatsapp}</b>. Pelo botão, a mensagem já vai com o nome deste tutorial.</>
+              {como === 'portal' ? 'Abra um chamado: ele já vai com o nome deste tutorial, e você acompanha a resposta por aqui.'
+                : como === 'whatsapp' ? <>Abra um chamado pelo WhatsApp do suporte, <b className="text-ink whitespace-nowrap">{sobre.data?.whatsapp}</b>: pelo botão, a mensagem já vai com o nome deste tutorial.</>
                   : 'Fale com o suporte da Ingline.'}
             </p>
-            {!eu.mostra.abrirChamado && !linkDoSuporte(sobre.data, ajuda) && <ContatoDoSuporte sobre={sobre.data} className="mt-1" />}
+            {!como && !linkDoSuporte(sobre.data, ajuda) && <ContatoDoSuporte sobre={sobre.data} className="mt-1" />}
             {mudar}
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
-            {eu.mostra.abrirChamado && <Link to="/portal/chamados/novo" state={{ titulo: `Preciso de ajuda com: ${t.titulo}`, produtoId: t.produto?.id ?? null }} className="btn-primary" id="portal-resolveu-abrir"><Plus size={16} aria-hidden /> Abrir chamado</Link>}
-            <BotaoSuporte sobre={sobre.data} mensagem={ajuda} className={eu.mostra.abrirChamado ? 'btn-secondary' : 'btn-primary'}>Falar no WhatsApp</BotaoSuporte>
+            <BotaoAbrirChamado eu={eu} id="portal-resolveu-abrir"
+              assunto={{ titulo: `Preciso de ajuda com: ${t.titulo}`, produtoId: t.produto?.id ?? null, sobre: `sobre o tutorial “${t.titulo}”, que não resolveu`, link }} />
+            {como !== 'whatsapp' && <BotaoSuporte sobre={sobre.data} mensagem={ajuda} className={como ? 'btn-secondary' : 'btn-primary'}>Falar no WhatsApp</BotaoSuporte>}
           </div>
         </div>
       )}
