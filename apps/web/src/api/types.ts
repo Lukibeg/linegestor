@@ -499,7 +499,7 @@ export type {
   MostraDoPortal, SecaoDoPortal, SituacaoNoPortal, ChamadoDoPortal, ChamadoDoPortalInteiro, ComentarioDoPortal, PortalNaFicha, FaseNoPortal, CampoNoPortal, ImplantacaoNoPortal,
   EmpresaNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
-  UsoDoPortal, TutorialNoUso, BuscaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
+  UsoDoPortal, TutorialNoUso, BuscaNoUso, QuemNoTutorial, RespostaNoUso, VisitaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
 } from '@gestor/shared';
 import type { TipoDeArtigoDoPortal } from '@gestor/shared';
 import type { SituacaoAcesso as _SitAcesso, TipoArquivoPortal as _TipoArq, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';

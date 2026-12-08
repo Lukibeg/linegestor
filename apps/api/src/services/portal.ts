@@ -23,7 +23,8 @@ import type { Readable } from 'node:stream';
 import argon2 from 'argon2';
 import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
-  clientLogos, clients, newId, portalArticles, portalFeedback, portalFiles, portalSearches, portalSessions, portalUsers, productModules, products, secrets, settings,
+  clientLogos, clients, newId, portalArticles, portalFeedback, portalFiles, portalSearches, portalSessions, portalUsers, portalViews, productModules, products, secrets,
+  settings,
   subscriptionModules, subscriptions, users, type Db,
 } from '@gestor/db';
 import {
@@ -683,7 +684,7 @@ export async function noticiasDoCliente(db: Db, s: SessaoPortal) {
 /** A notícia inteira, se este cliente pode ver. Conta a visita (a da equipe não conta). */
 export async function noticiaDoCliente(db: Db, s: SessaoPortal, numero: number) {
   const t = await tutorialVisivelOu404(db, s, numero, 'noticia');
-  if (!s.equipe) await db.update(portalArticles).set({ views: sql`${portalArticles.views} + 1` }).where(eq(portalArticles.id, t.id));
+  await contarVisita(db, s, t.id);
   const [cat, arquivos] = await Promise.all([nomesDoCatalogo(db), arquivosDoTutorial(db, t.id)]);
   const descritos = arquivos.map((f) => descricaoDoArquivo(f, 'portal'));
   return { ...cartaoDaNoticia(t, cat, 'portal'), texto: t.body, arquivos: descritos, videoPrincipal: videoPrincipalDe(t, descritos) };
@@ -717,6 +718,18 @@ export async function tutoriaisDoCliente(db: Db, s: SessaoPortal, f: { q?: strin
   return { items: achados.map((x) => ({ ...cartao(x.artigo.t, cat), trecho: x.trecho })), total: achados.length };
 }
 
+/**
+ * A visita de uma pessoa do cliente: soma no total do texto e na linha dela em `portal_views` (08/12: quem viu, quantas vezes,
+ * a primeira e a última). A da equipe (o login do Gestor) não conta.
+ */
+async function contarVisita(db: Db, s: SessaoPortal, articleId: string) {
+  if (s.equipe) return;
+  const agora = new Date();
+  await db.update(portalArticles).set({ views: sql`${portalArticles.views} + 1` }).where(eq(portalArticles.id, articleId));
+  await db.insert(portalViews).values({ id: newId(), articleId, portalUserId: s.usuario.id, clientId: s.cliente.id, times: 1, firstAt: agora, lastAt: agora })
+    .onConflictDoUpdate({ target: [portalViews.articleId, portalViews.portalUserId], set: { times: sql`${portalViews.times} + 1`, lastAt: agora, clientId: s.cliente.id } });
+}
+
 /** O tutorial (ou a notícia) publicado, se este cliente pode ver. A notícia não abre como tutorial, nem o contrário. */
 async function tutorialVisivelOu404(db: Db, s: SessaoPortal, numero: number, tipo: TipoDeArtigoDoPortal = 'tutorial') {
   const [t] = await db.select().from(portalArticles)
@@ -731,7 +744,7 @@ async function tutorialVisivelOu404(db: Db, s: SessaoPortal, numero: number, tip
  */
 export async function tutorialDoCliente(db: Db, s: SessaoPortal, numero: number) {
   const t = await tutorialVisivelOu404(db, s, numero);
-  if (!s.equipe) await db.update(portalArticles).set({ views: sql`${portalArticles.views} + 1` }).where(eq(portalArticles.id, t.id));
+  await contarVisita(db, s, t.id);
   const [cat, arquivos, minha] = await Promise.all([
     nomesDoCatalogo(db), arquivosDoTutorial(db, t.id),
     s.equipe ? Promise.resolve([]) : db.select({ resolveu: portalFeedback.helped }).from(portalFeedback)

@@ -15,6 +15,7 @@
 import {
   AvisoDoPortalGravarSchema, avisoValePara, destinatariosDoAviso, EmailAjustesSchema, EmailTestarSchema, faltaNoEmail, mensagemDoAvisoDoPortal, numeroDoCaminho, PortalAbrirChamadoSchema,
   PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalRelatorioSchema, PortalUsoSchema, PublicoDoAvisoSchema, resumoDasBuscas, situacaoDoAviso, termoDaBusca,
+  arrumarQuemNoTutorial, tutoriaisNoUso, type QuemNoTutorial,
   type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type ContatoParaAviso, type DestinatariosDoAviso, type EmailAjustesTela, type EmailGuardado, type EmpresaNoPortal,
   type EnvioDoAviso, type EnvioDoCanal, type PortalAjustes, type PublicoDoAviso, type TomDoAviso, type TutorialNoUso, type UsoDoPortal,
 } from '@gestor/shared';
@@ -36,7 +37,7 @@ export type EstadoDoPortalDemo = {
   devices: Array<{ modelId: string; clientId: string | null; deletedAt: string | null }>;
   contatos: Array<{ id: string; clientId: string; nome: string; whatsapp: string | null; email: string | null; cargo: string | null; ativo: boolean }>;
   acessosPortal: Array<{ id: string; clienteId: string; nome: string; login: string; ativo: boolean; ultimoAcesso: string | null }>;
-  tutoriais: Array<{ id: string; numero: number; titulo: string; produtoId: string | null; views: number; deletedAt: string | null }>;
+  tutoriais: Array<{ id: string; numero: number; titulo: string; produtoId: string | null; views: number; deletedAt: string | null; tipo: 'tutorial' | 'noticia' }>;
   ajustesPortal: PortalAjustes;
   audit: Array<{ id: string; action: string; entityType: string; entityId: string | null; summary: string; before: unknown; after: unknown; userName: string | null; userId: string | null; createdAt: string }>;
 };
@@ -88,11 +89,13 @@ const diasAtras = (dias: number, hora = 10, minuto = 0) => { const d = new Date(
 
 export type PortalNovoDemo = {
   cliente: Pick<Api['portal'], 'avaliar' | 'avisos' | 'resumo' | 'chamados' | 'relatorioDosChamados' | 'chamado' | 'abrirChamado' | 'comentar' | 'implantacao' | 'preencher' | 'empresa'>;
-  equipe: Pick<Api['portalAdmin'], 'paineis' | 'avisos' | 'destinatariosDoAviso' | 'criarAviso' | 'atualizarAviso' | 'encerrarAviso' | 'removerAviso' | 'uso' | 'email' | 'salvarEmail' | 'testarEmail'>;
+  equipe: Pick<Api['portalAdmin'], 'paineis' | 'avisos' | 'destinatariosDoAviso' | 'criarAviso' | 'atualizarAviso' | 'encerrarAviso' | 'removerAviso' | 'uso' | 'quemNoTutorial' | 'email' | 'salvarEmail' | 'testarEmail'>;
   /** guarda a busca que a pessoa do cliente enviou (a da equipe, a de uma letra só e a repetida logo em seguida não entram) */
   registrarBusca: (s: SessaoDoPortalDemo, q: string, resultados: number) => void;
   /** o que esta pessoa respondeu no "Isso resolveu?" de um tutorial (nulo: ainda não respondeu; a equipe não responde) */
   minhaAvaliacao: (s: SessaoDoPortalDemo, tutorialId: string) => boolean | null;
+  /** a pessoa do cliente abriu o tutorial ou a notícia (08/12: quem viu); a equipe não conta */
+  registrarVisita: (s: SessaoDoPortalDemo, tutorialId: string) => void;
 };
 
 export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
@@ -103,6 +106,8 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     /** o "Isso resolveu?": uma resposta por pessoa e tutorial (a última) */
     avaliacoes: [] as Array<{ tutorialId: string; portalUserId: string; clienteId: string; resolveu: boolean; em: string }>,
     buscas: [] as Array<{ q: string; termo: string; resultados: number; portalUserId: string; clienteId: string; em: string }>,
+    /** quem viu (08/12): uma linha por pessoa e texto, com as vezes, a primeira e a última */
+    visitas: [] as Array<{ tutorialId: string; portalUserId: string; clienteId: string; vezes: number; primeira: string; ultima: string }>,
     /** a conta de e-mail de exemplo (a senha não existe: só a marca de que há uma guardada) */
     email: {
       ativo: true, servidor: 'smtp.exemplo.com.br', porta: 587, seguranca: 'starttls', usuario: 'avisos@exemplo.com.br',
@@ -237,21 +242,28 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     if (s.equipe) return null;
     return P.avaliacoes.find((a) => a.tutorialId === tutorialId && a.portalUserId === s.usuario.id)?.resolveu ?? null;
   }
+  function registrarVisita(s: SessaoDoPortalDemo, tutorialId: string) {
+    semear();
+    if (s.equipe) return;
+    const agora = new Date().toISOString();
+    const ja = P.visitas.find((v) => v.tutorialId === tutorialId && v.portalUserId === s.usuario.id);
+    if (ja) Object.assign(ja, { vezes: ja.vezes + 1, ultima: agora, clienteId: s.cliente.id });
+    else P.visitas.push({ tutorialId, portalUserId: s.usuario.id, clienteId: s.cliente.id, vezes: 1, primeira: agora, ultima: agora });
+  }
+  const nomeDoProduto = (id: string | null) => (id ? S.products.find((p) => p.id === id)?.name ?? null : null);
+  /** Os tutoriais (a notícia não tem "Isso resolveu?"), fora da lixeira. */
+  const tutoriaisVivos = () => S.tutoriais.filter((t) => !t.deletedAt && t.tipo !== 'noticia');
   function usoDoPortal(dias: number): UsoDoPortal {
     semear();
     const desde = new Date(Date.now() - dias * DIA);
     const depois = (em: string | null) => !!em && Date.parse(em) > desde.getTime();
     const entraram = S.acessosPortal.filter((a) => depois(a.ultimoAcesso));
-    const porTutorial = new Map<string, { sim: number; nao: number }>();
-    for (const a of P.avaliacoes.filter((x) => depois(x.em))) {
-      const conta = porTutorial.get(a.tutorialId) ?? { sim: 0, nao: 0 };
-      if (a.resolveu) conta.sim++; else conta.nao++;
-      porTutorial.set(a.tutorialId, conta);
-    }
-    // só os tutoriais com resposta no período (o que está na lixeira não entra)
-    const tutoriais: TutorialNoUso[] = S.tutoriais.filter((t) => !t.deletedAt && porTutorial.has(t.id)).map((t) => ({
-      numero: t.numero, titulo: t.titulo, produto: t.produtoId ? S.products.find((p) => p.id === t.produtoId)?.name ?? null : null, visualizacoes: t.views, ...porTutorial.get(t.id)!,
-    })).sort((a, b) => b.nao - a.nao || (b.sim + b.nao) - (a.sim + a.nao) || a.numero - b.numero);
+    // os tutoriais com resposta ou com alguém que viu no período, como o servidor
+    const tutoriais: TutorialNoUso[] = tutoriaisNoUso(
+      tutoriaisVivos().map((t) => ({ id: t.id, numero: t.numero, titulo: t.titulo, produto: nomeDoProduto(t.produtoId), visualizacoes: t.views })),
+      P.avaliacoes.filter((a) => depois(a.em)).map((a) => ({ tutorialId: a.tutorialId, resolveu: a.resolveu })),
+      P.visitas.filter((v) => depois(v.ultima)).map((v) => ({ tutorialId: v.tutorialId, portalUserId: v.portalUserId })),
+    );
     return {
       dias,
       pessoasQueEntraram: entraram.length, clientesQueEntraram: new Set(entraram.map((a) => a.clienteId)).size,
@@ -259,6 +271,24 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       tutoriais,
       buscas: resumoDasBuscas(P.buscas.filter((b) => depois(b.em))),
     };
+  }
+
+  /** O detalhe de um tutorial no Uso (08/12), como o servidor: quem respondeu e quem viu, no período. */
+  function quemNoTutorial(numero: number, dias: number): QuemNoTutorial {
+    semear();
+    const t = tutoriaisVivos().find((x) => x.numero === numero);
+    if (!t) throw naoAchado('Tutorial');
+    const desde = Date.now() - dias * DIA;
+    const pessoa = (portalUserId: string) => {
+      const a = S.acessosPortal.find((x) => x.id === portalUserId);
+      const c = a ? S.clients.find((x) => x.id === a.clienteId) : undefined;
+      return { nome: a?.nome ?? '—', login: a?.login ?? '—', cliente: c?.tradeName ?? '—' };
+    };
+    const arrumado = arrumarQuemNoTutorial(
+      P.avaliacoes.filter((a) => a.tutorialId === t.id && Date.parse(a.em) > desde).map((a) => ({ ...pessoa(a.portalUserId), resolveu: a.resolveu, em: a.em })),
+      P.visitas.filter((v) => v.tutorialId === t.id && Date.parse(v.ultima) > desde).map((v) => ({ ...pessoa(v.portalUserId), vezes: v.vezes, primeira: v.primeira, ultima: v.ultima })),
+    );
+    return { numero: t.numero, titulo: t.titulo, produto: nomeDoProduto(t.produtoId), dias, ...arrumado };
   }
 
   // =====================================================================
@@ -310,6 +340,14 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     avaliou(maria, 1, true, 12); avaliou(maria, 2, true, 5); avaliou(maria, 4, false, 3); avaliou(maria, 5, false, 8);
     avaliou(carlos, 2, true, 6); avaliou(carlos, 4, false, 6); avaliou(carlos, 6, true, 15); avaliou(carlos, 8, true, 10);
     avaliou(joana, 2, true, 41); avaliou(joana, 7, false, 40); avaliou(pedro, 1, false, 95);
+    // quem viu (08/12): quem respondeu também abriu, umas vezes antes; e quem só olhou
+    const viu = (login: string, numero: number, vezes: number, primeira: number, ultima: number) => {
+      const a = acesso(login); const t = tutorial(numero);
+      if (a && t) P.visitas.push({ tutorialId: t.id, portalUserId: a.id, clienteId: a.clienteId, vezes, primeira: diasAtras(primeira, 9), ultima: diasAtras(ultima, 10, 30) });
+    };
+    viu(maria, 1, 2, 30, 12); viu(maria, 2, 4, 20, 5); viu(maria, 4, 3, 9, 3); viu(maria, 5, 1, 8, 8); viu(maria, 3, 2, 11, 2);
+    viu(carlos, 2, 1, 6, 6); viu(carlos, 4, 2, 7, 6); viu(carlos, 6, 1, 15, 15); viu(carlos, 8, 2, 12, 10); viu(carlos, 3, 1, 4, 4);
+    viu(joana, 2, 1, 41, 41); viu(joana, 7, 3, 44, 40); viu(pedro, 1, 1, 95, 95);
     // o que os clientes procuram e não acham: os próximos tutoriais a escrever
     buscou(maria, 'segunda via do boleto', 0, 2); buscou(carlos, 'Segunda via do boleto', 0, 9); buscou(joana, 'segunda via boleto', 0, 45);
     buscou(maria, 'URA de feriado', 0, 6); buscou(carlos, 'ura de feriado', 0, 20);
@@ -494,6 +532,12 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       ctx.requirePerm('records.read');
       return usoDoPortal(dados.dias);
     },
+    async quemNoTutorial(numero, dias) {
+      await ctx.wait(80);
+      const dados = ler(PortalUsoSchema, { dias });
+      ctx.requirePerm('records.read');
+      return quemNoTutorial(numero, dados.dias);
+    },
     async email() { await ctx.wait(40); ctx.requirePerm('records.read'); return emailParaTela(); },
     /** Grava os ajustes; a senha só muda quando vem (vazia: fica a guardada) — na prévia, só a marca de que há uma. */
     async salvarEmail(d) {
@@ -520,5 +564,5 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     },
   };
 
-  return { cliente, equipe, registrarBusca, minhaAvaliacao };
+  return { cliente, equipe, registrarBusca, minhaAvaliacao, registrarVisita };
 }

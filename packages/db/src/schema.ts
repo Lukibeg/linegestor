@@ -1580,6 +1580,25 @@ export const portalFeedback = pgTable(
 );
 
 /**
+ * QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ver quem marcou como resolveu e não resolveu, quem
+ * visualizou"): uma linha por pessoa e texto, com quantas vezes ela abriu e a primeira e a última vez. A equipe (o login do Gestor)
+ * não conta. O total de sempre continua em `portal_articles.views` (as visitas de antes desta tabela não têm dono).
+ */
+export const portalViews = pgTable(
+  'portal_views',
+  {
+    id: id(),
+    articleId: text('article_id').notNull().references(() => portalArticles.id, { onDelete: 'cascade' }),
+    portalUserId: text('portal_user_id').notNull().references(() => portalUsers.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').references(() => clients.id, { onDelete: 'set null' }),
+    times: integer('times').notNull().default(1),
+    firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('portal_views_uq').on(t.articleId, t.portalUserId), index('portal_views_last_idx').on(t.lastAt)],
+);
+
+/**
  * Uma BUSCA feita no portal por uma pessoa do cliente (2.5): o que ela escreveu e quantos tutoriais achou. Serve ao relatório
  * de Uso: o que os clientes procuram e não acham (os próximos tutoriais a escrever). A da equipe não entra.
  */

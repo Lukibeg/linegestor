@@ -295,6 +295,13 @@
       "when": 1796739184258,
       "tag": "0041_portal_noticias",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796743814762,
+      "tag": "0042_portal_quem_viu",
+      "breakpoints": true
     }
   ]
 }

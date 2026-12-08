@@ -295,6 +295,7 @@ export const realApi: Api = {
     encerrarAviso: (id) => http('POST', `/portal-admin/avisos/${id}/encerrar`),
     removerAviso: (id) => http('DELETE', `/portal-admin/avisos/${id}`),
     uso: (dias) => http('GET', `/portal-admin/uso${qs({ dias })}`),
+    quemNoTutorial: (numero, dias) => http('GET', `/portal-admin/uso/tutoriais/${numero}${qs({ dias })}`),
     email: () => http('GET', '/portal-admin/email'),
     salvarEmail: (d) => http('PUT', '/portal-admin/email', d),
     testarEmail: (para) => http('POST', '/portal-admin/email/testar', { para }),

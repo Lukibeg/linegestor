@@ -292,6 +292,8 @@ export type Api = {
     removerAviso(id: string): Promise<{ ok: boolean }>;
     /** o relatório de Uso (2.5): quem entrou, os tutoriais que não resolvem e o que os clientes procuram e não acham */
     uso(dias?: number): Promise<T.UsoDoPortal>;
+    /** quem respondeu o "Isso resolveu?" de um tutorial e quem o abriu, no período (08/12) */
+    quemNoTutorial(numero: number, dias: number): Promise<T.QuemNoTutorial>;
     /** o e-mail de envio dos avisos (2.5): a senha nunca volta */
     email(): Promise<T.EmailAjustesTela>;
     salvarEmail(d: T.EmailAjustesEntrada): Promise<T.EmailAjustesTela>;

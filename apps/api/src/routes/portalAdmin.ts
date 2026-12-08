@@ -17,7 +17,7 @@ import { BadRequest } from '../plugins/errors.js';
 import * as email from '../services/email.js';
 import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
-import { usoDoPortal } from '../services/portalUso.js';
+import { quemNoTutorial, usoDoPortal } from '../services/portalUso.js';
 import { mandarArquivo } from './portalArquivo.js';
 
 const Numero = z.object({ numero: z.coerce.number().int().min(1) });
@@ -223,6 +223,12 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     ...ver,
     schema: { ...tag, summary: 'O relatório de Uso do portal: quem entrou, os tutoriais que não resolvem ("Isso resolveu?") e o que os clientes procuram e não acham', querystring: PortalUsoSchema },
   }, async (req) => usoDoPortal(app.db, req.query.dias));
+
+  // quem respondeu o "Isso resolveu?" e quem viu um tutorial, no período (08/12)
+  app.get('/uso/tutoriais/:numero', {
+    ...ver,
+    schema: { ...tag, summary: 'Quem respondeu o "Isso resolveu?" de um tutorial e quem o abriu, no período (a pessoa, a empresa, quando, quantas vezes)', params: Numero, querystring: PortalUsoSchema },
+  }, async (req) => quemNoTutorial(app.db, req.params.numero, req.query.dias));
 
   app.put('/ajustes', { preHandler: app.requirePermission('admin.manage'), schema: { ...tag, summary: 'Mudar os ajustes do portal', body: PortalAjustesSchema } },
     async (req) => {

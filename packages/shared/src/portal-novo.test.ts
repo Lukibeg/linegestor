@@ -13,6 +13,7 @@ import {
   PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, assuntoDoPrimeiroNivel, periodoDoRelatorioDoPortal,
   relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca,
   caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
+  arrumarQuemNoTutorial, tutoriaisNoUso,
 } from './portal.js';
 
 describe('a situação que o cliente vê', () => {
@@ -360,5 +361,39 @@ describe('as notícias do portal (08/12: o feed no lugar do "Em destaque")', () 
     expect(faltaParaPublicarTutorial({ titulo: 'Novidade', texto: '' }, 'noticia')).toBe('Para publicar, escreva o texto da notícia (ou ponha um vídeo).');
     expect(faltaParaPublicarTutorial({ titulo: 'Novidade', texto: 'O texto.' }, 'noticia')).toBeNull();
     expect(faltaParaPublicarTutorial({ titulo: 'Como fazer', texto: '' })).toBe('Para publicar, escreva o passo a passo (ou ponha um vídeo).');
+  });
+});
+
+describe('o Uso: quem respondeu e quem viu cada tutorial (08/12)', () => {
+  const artigos = [
+    { id: 'a', numero: 1, titulo: 'Abrir chamado', produto: null, visualizacoes: 40 },
+    { id: 'b', numero: 2, titulo: 'Transferir', produto: 'LinePBX', visualizacoes: 12 },
+    { id: 'c', numero: 3, titulo: 'Ramal no celular', produto: 'LinePBX', visualizacoes: 7 },
+    { id: 'd', numero: 4, titulo: 'Ninguém viu', produto: null, visualizacoes: 3 },
+  ];
+  it('entram os tutoriais com resposta ou com alguém que viu no período; primeiro os que mais ouviram "não"', () => {
+    const r = tutoriaisNoUso(artigos,
+      [{ tutorialId: 'a', resolveu: true }, { tutorialId: 'b', resolveu: false }, { tutorialId: 'b', resolveu: true }, { tutorialId: 'c', resolveu: false }],
+      [{ tutorialId: 'b', portalUserId: 'p1' }, { tutorialId: 'b', portalUserId: 'p2' }, { tutorialId: 'c', portalUserId: 'p1' }, { tutorialId: 'a', portalUserId: 'p1' },
+        { tutorialId: 'e', portalUserId: 'p1' }]);
+    expect(r.map((t) => [t.numero, t.nao, t.sim, t.pessoas])).toEqual([[2, 1, 1, 2], [3, 1, 0, 1], [1, 0, 1, 1]]);
+    expect(r[0]).toMatchObject({ titulo: 'Transferir', produto: 'LinePBX', visualizacoes: 12 });
+    // só quem viu, sem resposta, também entra (depois dos que têm resposta)
+    const soViram = tutoriaisNoUso(artigos, [{ tutorialId: 'a', resolveu: true }], [{ tutorialId: 'c', portalUserId: 'p1' }, { tutorialId: 'c', portalUserId: 'p2' }]);
+    expect(soViram.map((t) => [t.numero, t.sim, t.nao, t.pessoas])).toEqual([[1, 1, 0, 0], [3, 0, 0, 2]]);
+  });
+  it('o detalhe: primeiro quem disse "não", depois o mais recente; quem viu, do mais recente para o mais antigo', () => {
+    const r = arrumarQuemNoTutorial(
+      [
+        { nome: 'Carlos', login: 'carlos', cliente: 'Hospital', resolveu: true, em: '2026-12-07T10:00:00Z' },
+        { nome: 'Maria', login: 'maria', cliente: 'Aurora', resolveu: false, em: '2026-12-01T10:00:00Z' },
+        { nome: 'Joana', login: 'joana', cliente: 'Norte', resolveu: false, em: '2026-12-05T10:00:00Z' },
+      ],
+      [
+        { nome: 'Maria', login: 'maria', cliente: 'Aurora', vezes: 3, primeira: '2026-11-20T10:00:00Z', ultima: '2026-12-01T10:00:00Z' },
+        { nome: 'Carlos', login: 'carlos', cliente: 'Hospital', vezes: 1, primeira: '2026-12-07T09:00:00Z', ultima: '2026-12-07T09:00:00Z' },
+      ]);
+    expect(r.respostas.map((x) => x.nome)).toEqual(['Joana', 'Maria', 'Carlos']);
+    expect(r.visitas.map((x) => x.nome)).toEqual(['Carlos', 'Maria']);
   });
 });

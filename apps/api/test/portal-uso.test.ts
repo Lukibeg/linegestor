@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { portalFeedback, portalSearches, settings } from '@gestor/db';
+import { portalFeedback, portalSearches, portalViews, settings } from '@gestor/db';
 import { makeApp, type App } from './helpers.js';
 import { montarCenario, SUP, type Cenario } from './portal-apoio.js';
 
@@ -126,12 +126,38 @@ describe('o relatório de Uso', () => {
     expect((await c.leitor.get('/portal-admin/uso?dias=7')).statusCode).toBe(400);
   });
 
+  it('quem respondeu e quem viu cada tutorial (08/12): a pessoa, a empresa, quando e quantas vezes; a equipe não conta', async () => {
+    // até aqui: a Maria abriu o do LinePBX duas vezes e respondeu "sim"; respondeu "não" no Geral sem abrir; a equipe abriu um
+    const uso = (await c.leitor.get('/portal-admin/uso')).json();
+    expect(uso.tutoriais.map((t: any) => [t.numero, t.nao, t.sim, t.pessoas])).toEqual([[c.numeros.geral, 1, 0, 0], [c.numeros.linepbx, 0, 1, 1]]);
+    // a Joana só olhou o do LineChat: entra na tabela pelo "quem viu"
+    expect((await c.joana.get(`/portal/tutoriais/${c.numeros.linechat}`)).statusCode).toBe(200);
+    const depois = (await c.leitor.get('/portal-admin/uso')).json();
+    expect(depois.tutoriais.find((t: any) => t.numero === c.numeros.linechat)).toMatchObject({ sim: 0, nao: 0, pessoas: 1 });
+
+    const r = await c.leitor.get(`/portal-admin/uso/tutoriais/${c.numeros.linepbx}`);
+    expect(r.statusCode, r.body).toBe(200);
+    const quem = r.json();
+    expect(quem).toMatchObject({ numero: c.numeros.linepbx, titulo: 'Como transferir uma ligação', produto: 'LinePBX', dias: 30 });
+    expect(quem.respostas).toEqual([{ nome: 'Maria Souza', login: 'maria@aurora.com.br', cliente: 'Clínica Aurora', resolveu: true, em: expect.any(String) }]);
+    expect(quem.visitas).toEqual([{ nome: 'Maria Souza', login: 'maria@aurora.com.br', cliente: 'Clínica Aurora', vezes: 2, primeira: expect.any(String), ultima: expect.any(String) }]);
+    const geral = (await c.leitor.get(`/portal-admin/uso/tutoriais/${c.numeros.geral}?dias=90`)).json();
+    expect(geral).toMatchObject({ dias: 90, visitas: [], respostas: [{ nome: 'Maria Souza', resolveu: false }] });
+    expect((await c.leitor.get('/portal-admin/uso/tutoriais/9999')).statusCode).toBe(404);
+    expect((await c.leitor.get(`/portal-admin/uso/tutoriais/${c.numeros.geral}?dias=7`)).statusCode).toBe(400);
+    expect((await c.maria.get(`/portal-admin/uso/tutoriais/${c.numeros.geral}`)).statusCode).toBe(401);
+  });
+
   it('o que saiu do período não entra', async () => {
     await app.db.update(portalSearches).set({ createdAt: new Date(Date.now() - 40 * 86_400_000) }).where(eq(portalSearches.term, 'celular'));
     await app.db.update(portalFeedback).set({ updatedAt: new Date(Date.now() - 40 * 86_400_000) }).where(eq(portalFeedback.helped, true));
+    await app.db.update(portalViews).set({ lastAt: new Date(Date.now() - 40 * 86_400_000) });
     const uso = (await c.leitor.get('/portal-admin/uso')).json();
     expect(uso.buscas.map((b: any) => b.termo)).toEqual(['siga me']);
     expect(uso.tutoriais.map((t: any) => t.numero)).toEqual([c.numeros.geral]);
+    const quem = (await c.leitor.get(`/portal-admin/uso/tutoriais/${c.numeros.linepbx}`)).json();
+    expect([quem.respostas, quem.visitas]).toEqual([[], []]);
+    expect((await c.leitor.get(`/portal-admin/uso/tutoriais/${c.numeros.linepbx}?dias=90`)).json().visitas).toHaveLength(1);
     expect((await c.leitor.get('/portal-admin/uso?dias=90')).json().buscas).toHaveLength(2);
   });
 });

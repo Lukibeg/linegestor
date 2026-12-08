@@ -4142,6 +4142,8 @@ export const demoApi: Api = {
       if (!t) throw new ApiError(404, 'Notícia não encontrada');
       // a visita da equipe não conta
       if (!u) t.views += 1;
+      // quem viu (08/12): a pessoa do cliente (a equipe não conta)
+      portalNovoDemo.registrarVisita(sessaoParaOsChamados(sessaoPortalDemo()), t.id);
       const arquivos = arquivosDoTutorialDemo(t);
       return { ...cartaoDaNoticiaDemo(t), texto: t.texto, arquivos, videoPrincipal: arquivos.find((a) => a.id === t.videoPrincipalId) ?? null };
     },
@@ -4165,6 +4167,8 @@ export const demoApi: Api = {
       if (!t) throw notFound('Tutorial');
       // a visita da equipe não conta: o número é o dos clientes
       if (!u) t.views += 1;
+      // quem viu (08/12): a pessoa do cliente (a equipe não conta)
+      portalNovoDemo.registrarVisita(sessaoParaOsChamados(sessaoPortalDemo()), t.id);
       const arquivos = arquivosDoTutorialDemo(t);
       return {
         ...cartaoDemo(t), texto: t.texto, publicadoEm: t.publicadoEm, arquivos, videoPrincipal: arquivos.find((a) => a.id === t.videoPrincipalId) ?? null,

@@ -3,7 +3,8 @@
  *
  *  - Quem entrou no período, os chamados abertos pelo portal e as mensagens que os clientes mandaram.
  *  - "Isso resolveu?": as respostas dos clientes em cada tutorial, com os que mais dizem "não" primeiro — os que pedem
- *    para ser reescritos.
+ *    para ser reescritos. Desde 08/12 (o Luan: "quero poder ver quem marcou como resolveu e não resolveu, quem visualizou"),
+ *    cada tutorial abre o detalhe: quem respondeu e quem abriu, com a empresa, quando e quantas vezes.
  *  - As buscas: o que os clientes procuraram, com as que não acharam nada primeiro — os próximos tutoriais a escrever.
  *
  * A equipe (o login do Gestor) dentro do portal não conta em nada disto.
@@ -11,10 +12,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Eye, ThumbsDown, ThumbsUp, Users } from 'lucide-react';
 import { PERIODOS_DO_USO, type BuscaNoUso, type TutorialNoUso } from '@gestor/shared';
 import { api } from '../../api/index.js';
-import { Carregando, Chip, Kpi, mensagemErro } from '../../components/ui/index.js';
-import { plural, relativo } from '../../lib/format.js';
+import { Carregando, Chip, Kpi, mensagemErro, Modal } from '../../components/ui/index.js';
+import { data, plural, relativo } from '../../lib/format.js';
 import { naoResolveuEmCem } from './contas.js';
 
 type Periodo = (typeof PERIODOS_DO_USO)[number];
@@ -23,6 +25,8 @@ const NOME_DO_PERIODO: Record<Periodo, string> = { 30: '30 dias', 90: '90 dias',
 export function UsoDoPortal() {
   const [dias, setDias] = useState<Periodo>(30);
   const uso = useQuery({ queryKey: ['portal-admin', 'uso', dias], queryFn: () => api.portalAdmin.uso(dias), placeholderData: (a) => a });
+  // o tutorial aberto no detalhe (quem respondeu e quem viu)
+  const [aberto, setAberto] = useState<TutorialNoUso | null>(null);
   if (uso.isLoading) return <Carregando />;
   if (uso.isError || !uso.data) return <p className="text-bad text-sm">{mensagemErro(uso.error)}</p>;
   const u = uso.data;
@@ -56,17 +60,18 @@ export function UsoDoPortal() {
       <section className="card min-w-0" aria-labelledby="uso-tutoriais">
         <div className="p-4 pb-2">
           <h2 className="font-display font-semibold text-[15px]" id="uso-tutoriais">O tutorial resolveu?</h2>
-          <p className="text-[13px] text-muted">As respostas ao “Isso resolveu?” no fim de cada tutorial. Quem mais ouviu “não” vem primeiro.</p>
+          <p className="text-[13px] text-muted">As respostas ao “Isso resolveu?” no fim de cada tutorial, e quem o abriu. Quem mais ouviu “não” vem primeiro. Clique em “Ver quem” para saber quem respondeu e quem viu.</p>
         </div>
         {u.tutoriais.length ? (
           <div className="overflow-x-auto">
             <table className="table">
-              <thead><tr><th>Tutorial</th><th className="!text-right">Não resolveu</th><th className="!text-right">Resolveu</th><th>De cada 100, não resolveu</th><th className="!text-right" title="O total de vezes que o tutorial foi aberto (desde sempre, não só no período)">Visualizações</th></tr></thead>
-              <tbody>{u.tutoriais.map((t) => <LinhaDoTutorial key={t.numero} t={t} />)}</tbody>
+              <thead><tr><th>Tutorial</th><th className="!text-right">Não resolveu</th><th className="!text-right">Resolveu</th><th>De cada 100, não resolveu</th><th className="!text-right whitespace-nowrap" title="Quantas pessoas dos clientes abriram o tutorial no período">Quem viu</th><th className="!text-right" title="O total de vezes que o tutorial foi aberto (desde sempre, não só no período)">Visualizações</th><th><span className="sr-only">Detalhe</span></th></tr></thead>
+              <tbody>{u.tutoriais.map((t) => <LinhaDoTutorial key={t.numero} t={t} onVer={() => setAberto(t)} />)}</tbody>
             </table>
           </div>
-        ) : <p className="px-4 pb-4 text-[13.5px] text-muted">Ninguém respondeu o “Isso resolveu?” neste período.</p>}
+        ) : <p className="px-4 pb-4 text-[13.5px] text-muted">Ninguém respondeu o “Isso resolveu?” nem abriu um tutorial neste período.</p>}
       </section>
+      {aberto && <QuemNoTutorial t={aberto} dias={dias} onFechar={() => setAberto(null)} />}
 
       <section className="card min-w-0" aria-labelledby="uso-buscas">
         <div className="p-4 pb-2">
@@ -86,7 +91,7 @@ export function UsoDoPortal() {
   );
 }
 
-function LinhaDoTutorial({ t }: { t: TutorialNoUso }) {
+function LinhaDoTutorial({ t, onVer }: { t: TutorialNoUso; onVer: () => void }) {
   const cem = naoResolveuEmCem(t);
   const total = t.sim + t.nao;
   return (
@@ -107,8 +112,53 @@ function LinhaDoTutorial({ t }: { t: TutorialNoUso }) {
           <span className="text-[12px] text-muted whitespace-nowrap">em {plural(total, 'resposta', 'respostas')}</span>
         </div>
       </td>
+      <td className={`text-right tnum ${t.pessoas ? '' : 'text-muted'}`}>{t.pessoas}</td>
       <td className="text-right tnum text-muted">{t.visualizacoes}</td>
+      <td className="text-right"><button type="button" className="btn-ghost btn-sm whitespace-nowrap" onClick={onVer} data-ver-quem={t.numero}><Users size={14} aria-hidden /> Ver quem</button></td>
     </tr>
+  );
+}
+
+/** O detalhe de um tutorial: quem respondeu o "Isso resolveu?" (primeiro quem disse "não") e quem abriu, no período. */
+function QuemNoTutorial({ t, dias, onFechar }: { t: TutorialNoUso; dias: Periodo; onFechar: () => void }) {
+  const q = useQuery({ queryKey: ['portal-admin', 'uso', 'quem', t.numero, dias], queryFn: () => api.portalAdmin.quemNoTutorial(t.numero, dias) });
+  const d = q.data;
+  return (
+    <Modal open onClose={onFechar} largura="max-w-2xl" titulo={<span className="min-w-0">{t.titulo}<span className="block text-[12.5px] font-normal text-muted">{t.produto ?? 'Geral'}, nos últimos {NOME_DO_PERIODO[dias]}</span></span>}>
+      {q.isLoading ? <Carregando /> : q.isError || !d ? <p className="text-bad text-sm">{mensagemErro(q.error)}</p> : (
+        <div className="flex flex-col gap-5" id="uso-quem">
+          <section aria-labelledby="uso-quem-respondeu">
+            <h3 className="font-display font-semibold text-[14.5px] mb-2" id="uso-quem-respondeu">Quem respondeu “Isso resolveu?” <span className="text-muted tnum">{d.respostas.length}</span></h3>
+            {d.respostas.length ? (
+              <ul className="divide-y divide-line border border-line rounded-lg">
+                {d.respostas.map((r) => (
+                  <li key={r.login} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                    <span className="min-w-0 flex-1"><span className="font-medium">{r.nome}</span> <span className="text-muted text-[13px]">· {r.cliente}</span></span>
+                    {r.resolveu ? <Chip tone="ok"><ThumbsUp size={12} aria-hidden /> Resolveu</Chip> : <Chip tone="bad"><ThumbsDown size={12} aria-hidden /> Não resolveu</Chip>}
+                    <span className="text-[12.5px] text-muted whitespace-nowrap" title={data(r.em, true)}>{relativo(r.em)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-[13.5px] text-muted">Ninguém respondeu neste período.</p>}
+          </section>
+          <section aria-labelledby="uso-quem-viu">
+            <h3 className="font-display font-semibold text-[14.5px] mb-2" id="uso-quem-viu">Quem viu <span className="text-muted tnum">{d.visitas.length}</span></h3>
+            {d.visitas.length ? (
+              <ul className="divide-y divide-line border border-line rounded-lg">
+                {d.visitas.map((v) => (
+                  <li key={v.login} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                    <span className="min-w-0 flex-1"><span className="font-medium">{v.nome}</span> <span className="text-muted text-[13px]">· {v.cliente}</span></span>
+                    <span className="text-[13px] tnum inline-flex items-center gap-1"><Eye size={13} className="text-muted" aria-hidden /> {plural(v.vezes, 'vez', 'vezes')}</span>
+                    <span className="text-[12.5px] text-muted whitespace-nowrap" title={`Primeira vez: ${data(v.primeira, true)}`}>a última {relativo(v.ultima)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-[13.5px] text-muted">Ninguém dos clientes abriu neste período.</p>}
+          </section>
+          <p className="text-[12px] text-muted">A equipe, quando entra no portal com o login do Gestor, não aparece aqui. Quem viu é contado desde a versão 2.5; o total da coluna Visualizações inclui as de antes.</p>
+        </div>
+      )}
+    </Modal>
   );
 }
 

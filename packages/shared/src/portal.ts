@@ -707,14 +707,48 @@ export function resumoDasBuscas(linhas: ReadonlyArray<{ q: string; termo: string
 
 export const PERIODOS_DO_USO = [30, 90, 365] as const;
 export const PortalUsoSchema = z.object({ dias: z.coerce.number().int().refine((d) => (PERIODOS_DO_USO as readonly number[]).includes(d), 'Período inválido').default(30) });
-export type TutorialNoUso = { numero: number; titulo: string; produto: string | null; visualizacoes: number; sim: number; nao: number };
+/** `pessoas` (08/12): quantas pessoas dos clientes viram o tutorial no período (as visualizações são o total, de sempre). */
+export type TutorialNoUso = { numero: number; titulo: string; produto: string | null; visualizacoes: number; sim: number; nao: number; pessoas: number };
+
+/**
+ * A tabela "O tutorial resolveu?" do Uso: os tutoriais com resposta ou com alguém que viu no período (08/12: o Luan quer ver
+ * "quem visualizou"). Primeiro os que mais ouviram "não", depois os com mais respostas, depois os mais vistos. As respostas e as
+ * visitas chegam já do período; o tutorial que não está em `artigos` (o da lixeira, a notícia) não entra.
+ */
+export function tutoriaisNoUso(
+  artigos: ReadonlyArray<{ id: string; numero: number; titulo: string; produto: string | null; visualizacoes: number }>,
+  respostas: ReadonlyArray<{ tutorialId: string; resolveu: boolean }>,
+  visitas: ReadonlyArray<{ tutorialId: string; portalUserId: string }>,
+): TutorialNoUso[] {
+  const conta = new Map<string, { sim: number; nao: number; quem: Set<string> }>();
+  const de = (id: string) => { let c = conta.get(id); if (!c) { c = { sim: 0, nao: 0, quem: new Set() }; conta.set(id, c); } return c; };
+  for (const r of respostas) { const c = de(r.tutorialId); if (r.resolveu) c.sim++; else c.nao++; }
+  for (const v of visitas) de(v.tutorialId).quem.add(v.portalUserId);
+  return artigos.filter((a) => conta.has(a.id)).map((a) => {
+    const c = conta.get(a.id)!;
+    return { numero: a.numero, titulo: a.titulo, produto: a.produto, visualizacoes: a.visualizacoes, sim: c.sim, nao: c.nao, pessoas: c.quem.size };
+  }).sort((a, b) => b.nao - a.nao || (b.sim + b.nao) - (a.sim + a.nao) || b.pessoas - a.pessoas || a.numero - b.numero);
+}
+
+/** Quem respondeu o "Isso resolveu?" de um tutorial (a última resposta de cada pessoa) e quem o viu, no período. */
+export type RespostaNoUso = { nome: string; login: string; cliente: string; resolveu: boolean; em: string };
+export type VisitaNoUso = { nome: string; login: string; cliente: string; vezes: number; primeira: string; ultima: string };
+export type QuemNoTutorial = { numero: number; titulo: string; produto: string | null; dias: number; respostas: RespostaNoUso[]; visitas: VisitaNoUso[] };
+/** A ordem do detalhe: primeiro quem disse "não" (do mais recente para o mais antigo), depois quem disse "sim"; quem viu, do mais recente. */
+export function arrumarQuemNoTutorial(respostas: readonly RespostaNoUso[], visitas: readonly VisitaNoUso[]): { respostas: RespostaNoUso[]; visitas: VisitaNoUso[] } {
+  const recente = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
+  return {
+    respostas: [...respostas].sort((a, b) => Number(a.resolveu) - Number(b.resolveu) || recente(a.em, b.em) || a.nome.localeCompare(b.nome, 'pt-BR')),
+    visitas: [...visitas].sort((a, b) => recente(a.ultima, b.ultima) || a.nome.localeCompare(b.nome, 'pt-BR')),
+  };
+}
 /** O relatório de Uso (Base dos clientes › Uso), dos últimos `dias`. As visualizações são o total de cada tutorial (não têm data). */
 export type UsoDoPortal = {
   dias: number;
   /** quem entrou no período: as pessoas e as empresas delas */
   pessoasQueEntraram: number; clientesQueEntraram: number;
   chamadosPeloPortal: number; mensagensDoCliente: number;
-  /** os tutoriais com resposta no "Isso resolveu?": primeiro os que mais disseram "não" */
+  /** os tutoriais com resposta no "Isso resolveu?" ou com alguém que viu (08/12): primeiro os que mais disseram "não" */
   tutoriais: TutorialNoUso[];
   buscas: BuscaNoUso[];
 };

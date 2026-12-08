@@ -917,7 +917,7 @@ describe('o "Isso resolveu?", as buscas e o Uso na prévia', () => {
     // os que mais disseram "não" primeiro; as buscas sem resultado primeiro
     expect(uso.tutoriais.length).toBeGreaterThan(1);
     expect(uso.tutoriais.map((t) => t.nao)).toEqual([...uso.tutoriais.map((t) => t.nao)].sort((a, b) => b - a));
-    expect(uso.tutoriais.every((t) => t.sim + t.nao > 0 && t.visualizacoes >= 0)).toBe(true);
+    expect(uso.tutoriais.every((t) => t.sim + t.nao + t.pessoas > 0 && t.visualizacoes >= 0)).toBe(true);
     expect(uso.buscas.map((b) => b.semResultado)).toEqual([...uso.buscas.map((b) => b.semResultado)].sort((a, b) => b - a));
     expect(uso.buscas[0]!.semResultado).toBeGreaterThan(0);
     expect(uso.chamadosPeloPortal).toBeGreaterThanOrEqual(2);
@@ -1013,5 +1013,39 @@ describe('as notícias na prévia (08/12: o feed no lugar do "Em destaque")', ()
     await equipe('admin');
     expect(await resumosDaAuditoria()).toContain(`Publicou a notícia ${r.numero} "Nova central em São Paulo"`);
     expect((await demoApi.admin.trash()).find((x) => x.id && x.label.includes('Nova central'))?.label).toBe(`Notícia ${r.numero} · Nova central em São Paulo`);
+  }, DEMORA);
+});
+
+describe('o Uso na prévia: quem respondeu e quem viu cada tutorial (08/12)', () => {
+  it('os exemplos: quem disse "não" primeiro, com a empresa; quem viu, com quantas vezes', async () => {
+    await equipe('leitor');
+    const uso = await admin.uso(30);
+    const celular = uso.tutoriais.find((t) => t.titulo === 'Usar o seu ramal no celular')!;
+    expect(celular.nao).toBeGreaterThanOrEqual(2);
+    expect(celular.pessoas).toBeGreaterThanOrEqual(2);
+    const quem = await admin.quemNoTutorial(celular.numero, 30);
+    expect(quem).toMatchObject({ numero: celular.numero, titulo: 'Usar o seu ramal no celular', produto: 'LinePBX', dias: 30 });
+    expect(quem.respostas.slice(0, 2).every((r) => !r.resolveu)).toBe(true);
+    expect(quem.respostas.map((r) => r.cliente)).toEqual(expect.arrayContaining(['Clínica Aurora', 'Hospital Vale Verde']));
+    expect(quem.visitas.length).toBeGreaterThanOrEqual(2);
+    expect(quem.visitas.every((v) => v.vezes >= 1 && v.ultima >= v.primeira)).toBe(true);
+    expect(await status(admin.quemNoTutorial(9999, 30))).toBe(404);
+    expect(await status(admin.quemNoTutorial(celular.numero, 7))).toBe(400);
+  }, DEMORA);
+
+  it('a pessoa do cliente que abre o tutorial entra em "quem viu" (e soma as vezes); a equipe, não', async () => {
+    await equipe('leitor');
+    const numero = (await admin.uso(30)).tutoriais.find((t) => t.titulo === 'Como transferir uma ligação')!.numero;
+    const antes = (await admin.quemNoTutorial(numero, 30)).visitas.find((v) => v.login === CARLOS)?.vezes ?? 0;
+    await noPortal(CARLOS);
+    await portal.tutorial(String(numero));
+    await portal.tutorial(String(numero));
+    await noPortal('operador@gestor.local');
+    await portal.tutorial(String(numero));
+    await equipe('leitor');
+    const quem = await admin.quemNoTutorial(numero, 30);
+    expect(quem.visitas.find((v) => v.login === CARLOS)).toMatchObject({ nome: 'Carlos Lima', cliente: 'Hospital Vale Verde', vezes: antes + 2 });
+    expect(quem.visitas.some((v) => v.login.endsWith('@gestor.local'))).toBe(false);
+    expect(quem.visitas[0]!.login).toBe(CARLOS);
   }, DEMORA);
 });

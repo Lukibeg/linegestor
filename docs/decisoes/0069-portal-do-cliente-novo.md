@@ -120,6 +120,12 @@ Na prévia, o Luan pediu três mudanças:
    ficaram as notícias) e foi para o **alto da página Tutoriais** e da página de cada produto: os marcados no editor, com a capa
    desenhada, até seis (`destaquesDosTutoriais`). O tutorial em destaque continua também na lista de baixo, que é o índice
    completo.
+5. Num comentário no Uso: *"quero poder ver quem marcomo como resolvel e n recolver quem visualizou etc"*. Cada visita de uma
+   pessoa do cliente a um tutorial (ou notícia) passa a ficar numa linha dela (migração **0042**: `portal_views`, com as vezes, a
+   primeira e a última; a equipe não conta). Na aba Uso, a tabela ganhou a coluna **Quem viu** (pessoas no período) e passou a
+   listar também o tutorial que só foi visto; cada linha tem **Ver quem**, que abre quem respondeu o "Isso resolveu?" (primeiro
+   o "não") e quem abriu, com a empresa, quando e quantas vezes (`GET /portal-admin/uso/tutoriais/:numero`). As visitas de
+   antes da 0042 não têm dono: ficam só no total.
 
 ## Por quê
 
@@ -139,7 +145,8 @@ Na prévia, o Luan pediu três mudanças:
   três com teste.
 - **O que vai no portal, o cliente vê.** Qualquer campo novo que o portal passe a mostrar de um chamado precisa de um teste que
   prove que a anotação, a descrição e a solução continuam de fora (`apps/api/test/portal-chamados.test.ts`).
-- As migrações são a **0040** (só soma: quatro tabelas e duas colunas) e a **0041** (a coluna do tipo: tutorial ou notícia). No servidor falta **preencher a conta de e-mail** e **marcar
+- As migrações são a **0040** (só soma: quatro tabelas e duas colunas), a **0041** (a coluna do tipo: tutorial ou notícia) e a
+  **0042** (quem viu: `portal_views`). No servidor falta **preencher a conta de e-mail** e **marcar
   os campos da Curadoria** que o cliente preenche.
 - Ficou para depois, de propósito: avisar o cliente por e-mail ou WhatsApp quando a equipe responde no portal; um modelo de
   WhatsApp só para os avisos (hoje, pelo modelo aprovado, o aviso vai nas variáveis do modelo dos chamados); restaurar um aviso da
