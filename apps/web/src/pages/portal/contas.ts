@@ -2,7 +2,7 @@
  * As contas das telas da Base dos clientes › Avisos e Uso (Patch 2.5), separadas das telas para terem teste: o que a tela diz
  * do envio de um aviso, a frase de cada canal, a conta de a quem vai e para quem é o aviso.
  */
-import type { AvisoDoPortalNaEquipe, DestinatariosDoAviso, EnvioDoCanal } from '@gestor/shared';
+import type { AvisoDoPortalNaEquipe, DestinatariosDoAviso, EnvioDoCanal, QuemNoTutorial, RespostaNoUso, VisitaNoUso } from '@gestor/shared';
 
 /**
  * O envio de um aviso por e-mail e pelo WhatsApp sai em segundo plano no servidor: a lista mostra "enviando" até o fim ficar
@@ -58,6 +58,19 @@ export function quandoDoAviso(a: Pick<AvisoDoPortalNaEquipe, 'desde' | 'fim' | '
 export function naoResolveuEmCem(t: { sim: number; nao: number }): number {
   const total = t.sim + t.nao;
   return total ? Math.round((t.nao / total) * 100) : 0;
+}
+
+/**
+ * Os números da tabela do Uso (08/12, o Luan: "quando eu clicar no número já abra o modal com quem marcou"): o "Não resolveu"
+ * abre quem marcou que não resolveu, o "Resolveu" quem marcou que resolveu, e o "Quem viu" quem abriu o tutorial.
+ */
+export type ListaDoUso = 'nao' | 'sim' | 'viu';
+export function listaDoUso(q: QuemNoTutorial, qual: 'viu'): VisitaNoUso[];
+export function listaDoUso(q: QuemNoTutorial, qual: 'nao' | 'sim'): RespostaNoUso[];
+export function listaDoUso(q: QuemNoTutorial, qual: ListaDoUso): RespostaNoUso[] | VisitaNoUso[];
+export function listaDoUso(q: QuemNoTutorial, qual: ListaDoUso): RespostaNoUso[] | VisitaNoUso[] {
+  if (qual === 'viu') return q.visitas;
+  return q.respostas.filter((r) => r.resolveu === (qual === 'sim'));
 }
 
 /**

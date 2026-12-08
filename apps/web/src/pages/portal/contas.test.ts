@@ -3,8 +3,8 @@
  * parou no meio), a frase de cada canal, a conta de a quem vai e para quem é o aviso.
  */
 import { describe, expect, it } from 'vitest';
-import type { AvisoDoPortalNaEquipe, EnvioDoAviso } from '@gestor/shared';
-import { contaDosDestinatarios, estadoDoEnvio, naoResolveuEmCem, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal } from './contas.js';
+import type { AvisoDoPortalNaEquipe, EnvioDoAviso, QuemNoTutorial } from '@gestor/shared';
+import { contaDosDestinatarios, estadoDoEnvio, listaDoUso, naoResolveuEmCem, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal } from './contas.js';
 
 const AGORA = new Date('2026-12-07T15:00:00.000Z');
 const haMinutos = (n: number) => new Date(AGORA.getTime() - n * 60_000).toISOString();
@@ -74,6 +74,26 @@ describe('o tutorial que não resolve', () => {
     expect(naoResolveuEmCem({ sim: 2, nao: 0 })).toBe(0);
     expect(naoResolveuEmCem({ sim: 0, nao: 0 })).toBe(0);
     expect(naoResolveuEmCem({ sim: 1, nao: 2 })).toBe(67);
+  });
+});
+
+describe('o número da tabela do Uso abre quem está nele (08/12)', () => {
+  const pessoa = (nome: string, cliente: string) => ({ nome, login: nome.toLowerCase(), cliente });
+  const q: QuemNoTutorial = {
+    numero: 7, titulo: 'Usar o seu ramal no celular', produto: 'LinePBX', dias: 30,
+    respostas: [
+      { ...pessoa('Carlos', 'Hospital Vale Verde'), resolveu: false, em: '2026-12-08T10:00:00.000Z' },
+      { ...pessoa('Maria', 'Clínica Aurora'), resolveu: true, em: '2026-12-07T10:00:00.000Z' },
+      { ...pessoa('Joana', 'Distribuidora Norte'), resolveu: true, em: '2026-12-06T10:00:00.000Z' },
+    ],
+    visitas: [{ ...pessoa('Maria', 'Clínica Aurora'), vezes: 3, primeira: '2026-12-01T10:00:00.000Z', ultima: '2026-12-07T09:00:00.000Z' }],
+  };
+  it('o "resolveu" mostra só quem marcou que resolveu; o "não resolveu", só quem marcou que não', () => {
+    expect(listaDoUso(q, 'sim').map((p) => p.nome)).toEqual(['Maria', 'Joana']);
+    expect(listaDoUso(q, 'nao').map((p) => p.nome)).toEqual(['Carlos']);
+  });
+  it('o "quem viu" mostra quem abriu, com quantas vezes', () => {
+    expect(listaDoUso(q, 'viu')).toEqual([{ nome: 'Maria', login: 'maria', cliente: 'Clínica Aurora', vezes: 3, primeira: '2026-12-01T10:00:00.000Z', ultima: '2026-12-07T09:00:00.000Z' }]);
   });
 });
 
