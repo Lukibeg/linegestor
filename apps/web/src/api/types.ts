@@ -501,12 +501,15 @@ export type {
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
   UsoDoPortal, TutorialNoUso, BuscaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
 } from '@gestor/shared';
+import type { TipoDeArtigoDoPortal } from '@gestor/shared';
 import type { SituacaoAcesso as _SitAcesso, TipoArquivoPortal as _TipoArq, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
 
 export type ProdutoDoPortal = { id: string; nome: string; cor: string };
 /** O cartão do tutorial: a lista da equipe e as do cliente. `caminho` é o link (/portal/a/12-…). */
 export type CartaoTutorial = {
   id: string; numero: number; titulo: string; resumo: string | null;
+  /** tutorial ou notícia (08/12); o `caminho` da notícia é /portal/noticias/14-… */
+  tipo: TipoDeArtigoDoPortal;
   produto: ProdutoDoPortal | null; modulo: { id: string; nome: string } | null;
   destaque: boolean; atualizadoEm: string; caminho: string;
   /** tem o vídeo principal (1.9) */
@@ -536,10 +539,22 @@ export type EuPortal = { nome: string; login: string; equipe: boolean; cliente: 
 /** O que o "Entrar" responde: quem entrou, ou que falta o código de 6 dígitos (a equipe que usa o código no Gestor). */
 export type EntradaPortal = EuPortal | { precisaCodigo: true };
 export type SobrePortal = { titulo: string; whatsapp: string | null; email: string | null; horario: string | null };
+/**
+ * O Início: os produtos (com quantos tutoriais), as três notícias mais recentes (08/12, no lugar dos destaques) e os
+ * tutoriais novos. `total`: os tutoriais que a pessoa vê.
+ */
 export type InicioPortal = {
   portal: _AjustesPortal; produtos: Array<ProdutoDoPortal & { tutoriais: number }>; geral: number;
-  destaques: CartaoTutorial[]; recentes: CartaoTutorial[]; total: number;
+  noticias: NoticiaNoPortal[]; recentes: CartaoTutorial[]; total: number;
 };
+/** Uma notícia no feed (08/12): a data em que foi publicada e a capa (a primeira imagem do texto; nula: o portal desenha). */
+export type NoticiaNoPortal = {
+  id: string; numero: number; titulo: string; resumo: string | null; caminho: string;
+  produto: ProdutoDoPortal | null; modulo: { id: string; nome: string } | null; temVideo: boolean;
+  publicadaEm: string; capa: { id: string; url: string } | null;
+};
+/** A notícia inteira: o texto, os arquivos e o vídeo do alto. */
+export type NoticiaDoCliente = NoticiaNoPortal & { texto: string | null; arquivos: ArquivoDoPortal[]; videoPrincipal: ArquivoDoPortal | null };
 export type TutorialAchado = CartaoTutorial & { trecho: Array<{ texto: string; achado: boolean }> | null };
 /** `minhaAvaliacao` (2.5): o que esta pessoa respondeu no "Isso resolveu?" (nulo: ainda não respondeu) */
 export type TutorialDoCliente = CartaoTutorial & { texto: string | null; publicadoEm: string | null; arquivos: ArquivoDoPortal[]; videoPrincipal: ArquivoDoPortal | null; minhaAvaliacao: boolean | null };

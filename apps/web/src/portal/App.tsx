@@ -30,6 +30,7 @@ import { ConviteAntigo, Entrar } from './Entrada.js';
 import { Implantacao } from './Implantacao.js';
 import { Inicio } from './Inicio.js';
 import { RelatorioDosChamados } from './Relatorio.js';
+import { NoticiaPagina, Noticias } from './Noticias.js';
 import { avisosAVista, destinoAtual, destinosDoMenu, dispensar, gravarDispensados, lerDispensados, type IdDoDestino } from './logica.js';
 import { Carregando } from './pecas.js';
 import { Busca, TutorialPagina, Tutoriais } from './Tutoriais.js';
@@ -61,6 +62,8 @@ export function PortalApp() {
       <Route path="produto/:id" element={<Logado pagina={(eu) => <Tutoriais eu={eu} />} />} />
       <Route path="busca" element={<Logado pagina={(eu) => <Busca eu={eu} />} />} />
       <Route path="a/:caminho" element={<Logado pagina={(eu) => <TutorialPagina eu={eu} />} />} />
+      <Route path="noticias" element={<Logado pagina={(eu) => <Noticias eu={eu} />} />} />
+      <Route path="noticias/:caminho" element={<Logado pagina={(eu) => <NoticiaPagina eu={eu} />} />} />
       <Route path="chamados" element={<Logado pagina={se((eu) => eu.mostra.chamados, (eu) => <Chamados eu={eu} />)} />} />
       <Route path="chamados/novo" element={<Logado pagina={se((eu) => eu.mostra.abrirChamado, (eu) => <Abrir eu={eu} />)} />} />
       <Route path="chamados/relatorio" element={<Logado pagina={se((eu) => eu.mostra.chamados, (eu) => <RelatorioDosChamados eu={eu} />)} />} />

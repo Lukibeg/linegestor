@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { chamadoEmAbertoNoPortal, diaLocal, didFormatado, numeroWhatsApp, periodoDoRelatorioDoPortal, senhaSugerida } from '@gestor/shared';
 import { demoApi } from './demo.js';
 import { diagnosticoDosChamadosDemo } from './demo-atendimento.js';
-import { ApiError, type ChamadoCriarEntrada, type OpcoesAtendimento } from './types.js';
+import { ApiError, type ChamadoCriarEntrada, type OpcoesAtendimento, type TutorialGravar } from './types.js';
 
 const api = demoApi.atendimento;
 const portal = demoApi.portal;
@@ -965,5 +965,53 @@ describe('o relatório dos Meus chamados na prévia (08/12)', () => {
     await noPortal(MARIA);
     expect(await status(portal.relatorioDosChamados(90))).toBe(403);
     await ligarTudo();
+  }, DEMORA);
+});
+
+describe('as notícias na prévia (08/12: o feed no lugar do "Em destaque")', () => {
+  it('os exemplos: o Início mostra as três mais recentes que a pessoa vê, com a capa da primeira imagem do texto', async () => {
+    await noPortal(MARIA);
+    const inicio = await portal.inicio();
+    expect(inicio).not.toHaveProperty('destaques');
+    expect(inicio.noticias.map((x) => x.titulo)).toEqual(['O relatório chegou aos Meus chamados', 'Atendimento no fim de ano', 'LinePBX: a URA ficou mais rápida']);
+    expect(inicio.noticias[0]!.capa?.url).toMatch(/^data:image\/svg\+xml/);
+    expect(inicio.noticias[1]!.capa).toBeNull();
+    expect(inicio.noticias[0]!.caminho).toMatch(/^\/portal\/noticias\/\d+-o-relatorio-chegou-aos-meus-chamados$/);
+    // a notícia não é tutorial: fora dos novos e da lista
+    const titulos = new Set(inicio.noticias.map((x) => x.titulo));
+    expect(inicio.recentes.some((x) => titulos.has(x.titulo))).toBe(false);
+    expect((await portal.tutoriais({})).items.some((x) => titulos.has(x.titulo))).toBe(false);
+    // a lista inteira: da mais recente para a mais antiga
+    const todas = (await portal.noticias()).items;
+    expect(todas.slice(0, 3).map((x) => x.numero)).toEqual(inicio.noticias.map((x) => x.numero));
+    // a matéria inteira; o tutorial não abre como notícia, nem o contrário
+    const materia = await portal.noticia(inicio.noticias[0]!.caminho.split('/').pop()!);
+    expect(materia.texto).toMatch(/\[print:/);
+    expect(materia.arquivos.map((a) => a.id)).toEqual([materia.capa!.id]);
+    expect(await status(portal.tutorial(String(materia.numero)))).toBe(404);
+    expect(await status(portal.noticia(String(inicio.recentes[0]!.numero)))).toBe(404);
+  }, DEMORA);
+
+  it('a equipe escreve a notícia como o tutorial: o rascunho não aparece; publicada, sobe para o alto do feed; na lixeira, sai', async () => {
+    await equipe('operador');
+    const antes = (await admin.tutoriais({ tipo: 'noticia' })).items.length;
+    expect(antes).toBe(4);
+    expect((await admin.tutoriais({})).items.every((x) => x.tipo === 'tutorial')).toBe(true);
+    const r = await admin.criar({ tipo: 'noticia', titulo: 'Nova central em São Paulo', texto: 'Inauguramos a central de São Paulo.', publicar: false } as TutorialGravar);
+    expect(r.caminho).toBe(`/portal/noticias/${r.numero}-nova-central-em-sao-paulo`);
+    expect((await erroDe(admin.criar({ tipo: 'noticia', titulo: 'Sem texto', publicar: true } as TutorialGravar))).message).toBe('Para publicar, escreva o texto da notícia (ou ponha um vídeo).');
+    await noPortal(MARIA);
+    expect((await portal.noticias()).items.map((x) => x.numero)).not.toContain(r.numero);
+    await equipe('operador');
+    await admin.atualizar(r.numero, { tipo: 'noticia', titulo: 'Nova central em São Paulo', texto: 'Inauguramos a central de São Paulo.', publicar: true, versao: r.versao } as TutorialGravar);
+    await noPortal(MARIA);
+    expect((await portal.inicio()).noticias[0]!.numero).toBe(r.numero);
+    await equipe('operador');
+    await admin.remover(r.numero);
+    await noPortal(MARIA);
+    expect((await portal.noticias()).items.map((x) => x.numero)).not.toContain(r.numero);
+    await equipe('admin');
+    expect(await resumosDaAuditoria()).toContain(`Publicou a notícia ${r.numero} "Nova central em São Paulo"`);
+    expect((await demoApi.admin.trash()).find((x) => x.id && x.label.includes('Nova central'))?.label).toBe(`Notícia ${r.numero} · Nova central em São Paulo`);
   }, DEMORA);
 });

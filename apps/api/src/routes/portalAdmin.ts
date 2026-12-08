@@ -10,7 +10,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import multipart from '@fastify/multipart';
 import { z } from 'zod';
 import {
-  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoTutorial, EmailAjustesSchema, EmailTestarSchema, LIMITES_PORTAL, PortalAjustesSchema,
+  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoArtigo, EmailAjustesSchema, EmailTestarSchema, LIMITES_PORTAL, PortalAjustesSchema,
   PortalUsoSchema, PublicoDoAvisoSchema, TIPOS_ARQUIVO_PORTAL, TutorialGravarSchema, TutoriaisListarSchema,
 } from '@gestor/shared';
 import { BadRequest } from '../plugins/errors.js';
@@ -37,17 +37,19 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------- os tutoriais ----------
 
-  app.get('/tutoriais', { ...ver, schema: { ...tag, summary: 'Os tutoriais: busca, produto e situação', querystring: TutoriaisListarSchema } },
+  app.get('/tutoriais', { ...ver, schema: { ...tag, summary: 'Os tutoriais (ou as notícias, com tipo=noticia): busca, produto e situação', querystring: TutoriaisListarSchema } },
     async (req) => svc.listarTutoriais(app.db, req.query));
 
   app.get('/tutoriais/:numero', { ...ver, schema: { ...tag, summary: 'Um tutorial inteiro (inclusive o rascunho)', params: Numero } },
     async (req) => svc.lerTutorial(app.db, req.params.numero));
 
-  app.post('/tutoriais', { ...escrever, schema: { ...tag, summary: 'Escrever um tutorial (rascunho, ou já publicado)', body: TutorialGravarSchema } },
+  app.post('/tutoriais', { ...escrever, schema: { ...tag, summary: 'Escrever um tutorial ou uma notícia (rascunho, ou já publicado)', body: TutorialGravarSchema } },
     async (req, reply) => {
       const t = await svc.criarTutorial(app.db, req.body, quem(req));
-      await app.audit(req, { action: 'create', entityType: 'portal', entityId: t.id, summary: `${t.status === 'publicado' ? 'Publicou' : 'Escreveu o rascunho do'} tutorial ${t.number} "${t.title}" no portal` });
-      return reply.status(201).send({ numero: t.number, versao: t.version, situacao: t.status, caminho: caminhoDoTutorial(t.number, t.title) });
+      const noticia = t.kind === 'noticia';
+      const oQue = t.status === 'publicado' ? `Publicou ${noticia ? 'a notícia' : 'o tutorial'}` : `Escreveu o rascunho ${noticia ? 'da notícia' : 'do tutorial'}`;
+      await app.audit(req, { action: 'create', entityType: 'portal', entityId: t.id, summary: `${oQue} ${t.number} "${t.title}"${noticia ? '' : ' no portal'}` });
+      return reply.status(201).send({ numero: t.number, versao: t.version, situacao: t.status, caminho: caminhoDoArtigo(noticia ? 'noticia' : 'tutorial', t.number, t.title) });
     });
 
   app.put('/tutoriais/:numero', { ...escrever, schema: { ...tag, summary: 'Melhorar um tutorial (quem salvou no meio não é atropelado)', params: Numero, body: TutorialGravarSchema } },
@@ -55,16 +57,16 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       const { antes, depois } = await svc.atualizarTutorial(app.db, req.params.numero, req.body, quem(req));
       const acao = antes.status !== depois.status ? (depois.status === 'publicado' ? 'Publicou' : 'Tirou do portal (voltou a rascunho)') : 'Editou';
       await app.audit(req, {
-        action: 'update', entityType: 'portal', entityId: depois.id, summary: `${acao} o tutorial ${depois.number} "${depois.title}"`,
+        action: 'update', entityType: 'portal', entityId: depois.id, summary: `${acao} ${svc.nomeDoArtigo(depois)} "${depois.title}"`,
         before: { title: antes.title, status: antes.status, productId: antes.productId }, after: { title: depois.title, status: depois.status, productId: depois.productId },
       });
-      return { numero: depois.number, versao: depois.version, situacao: depois.status, caminho: caminhoDoTutorial(depois.number, depois.title) };
+      return { numero: depois.number, versao: depois.version, situacao: depois.status, caminho: caminhoDoArtigo(depois.kind === 'noticia' ? 'noticia' : 'tutorial', depois.number, depois.title) };
     });
 
   app.delete('/tutoriais/:numero', { ...escrever, schema: { ...tag, summary: 'Mandar o tutorial para a lixeira (sai do portal na hora)', params: Numero } },
     async (req) => {
       const t = await svc.apagarTutorial(app.db, req.params.numero);
-      await app.audit(req, { action: 'delete', entityType: 'portal', entityId: t.id, summary: `Mandou o tutorial ${t.number} "${t.title}" para a lixeira` });
+      await app.audit(req, { action: 'delete', entityType: 'portal', entityId: t.id, summary: `Mandou ${svc.nomeDoArtigo(t)} "${t.title}" para a lixeira` });
       return { ok: true };
     });
 

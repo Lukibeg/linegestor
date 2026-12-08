@@ -18,6 +18,7 @@ import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
 import { campoAparece } from './implantacao.js';
+import { printsDoTexto } from './base.js';
 import { mesCurto, somarMeses } from './relatorios.js';
 import { PaginacaoSchema } from './schemas.js';
 
@@ -47,6 +48,17 @@ export function problemaDoArquivo(tipo: TipoArquivoPortal, mime: string, bytes: 
 
 export const SITUACOES_TUTORIAL = ['rascunho', 'publicado'] as const;
 
+/**
+ * O que é o texto (08/12): o tutorial (o passo a passo) ou a notícia — o feed do Início do portal, no lugar do "Em destaque"
+ * (o Luan: "uma espécie de feed de notícias que a gente vai publicando como atualizações, alguma notícia ou matéria"). Os dois
+ * são o mesmo texto (o editor, os prints, o vídeo, quem vê, o rascunho, a lixeira); a notícia não entra na lista nem na busca
+ * dos tutoriais, nem no "Isso resolveu?".
+ */
+export const TIPOS_DE_ARTIGO_DO_PORTAL = ['tutorial', 'noticia'] as const;
+export type TipoDeArtigoDoPortal = (typeof TIPOS_DE_ARTIGO_DO_PORTAL)[number];
+/** Quantas notícias o Início mostra (as mais recentes); as outras, em "Ver todas". */
+export const NOTICIAS_NO_INICIO = 3;
+
 export const TutorialGravarSchema = z.object({
   titulo: z.string().trim().min(3, 'Escreva o título do jeito que o cliente procuraria ("Como transferir uma ligação")').max(160),
   /** uma frase: aparece na lista e no começo do tutorial */
@@ -64,6 +76,8 @@ export const TutorialGravarSchema = z.object({
   videoPrincipalId: z.string().min(1).nullable().optional(),
   /** a versão que a pessoa abriu: se outra pessoa salvou no meio, o servidor avisa */
   versao: z.number().int().min(0).optional(),
+  /** tutorial ou notícia (08/12): só vale ao criar — o tutorial não vira notícia depois */
+  tipo: z.enum(TIPOS_DE_ARTIGO_DO_PORTAL).default('tutorial'),
 });
 export type TutorialGravar = z.infer<typeof TutorialGravarSchema>;
 
@@ -72,13 +86,20 @@ export const TutoriaisListarSchema = PaginacaoSchema.extend({
   /** o id do produto, ou "geral" */
   produto: z.string().optional(),
   situacao: z.enum(['todos', 'publicados', 'rascunhos']).default('todos'),
+  /** os tutoriais ou as notícias (08/12) */
+  tipo: z.enum(TIPOS_DE_ARTIGO_DO_PORTAL).default('tutorial'),
 });
 export type TutoriaisListarQuery = z.infer<typeof TutoriaisListarSchema>;
 
 /** O que falta para publicar (null = pode). Só o vídeo principal também basta. */
-export function faltaParaPublicarTutorial(t: { titulo: string; texto?: string | null; resumo?: string | null; videoPrincipal?: string | null }): string | null {
+export function faltaParaPublicarTutorial(
+  t: { titulo: string; texto?: string | null; resumo?: string | null; videoPrincipal?: string | null },
+  tipo: TipoDeArtigoDoPortal = 'tutorial',
+): string | null {
   if (!t.titulo.trim()) return 'Escreva o título antes de publicar.';
-  if (!(t.texto ?? '').trim() && !(t.resumo ?? '').trim() && !t.videoPrincipal) return 'Para publicar, escreva o passo a passo (ou ponha um vídeo).';
+  if (!(t.texto ?? '').trim() && !(t.resumo ?? '').trim() && !t.videoPrincipal) {
+    return tipo === 'noticia' ? 'Para publicar, escreva o texto da notícia (ou ponha um vídeo).' : 'Para publicar, escreva o passo a passo (ou ponha um vídeo).';
+  }
   return null;
 }
 
@@ -98,6 +119,11 @@ export function slugDoTitulo(titulo: string): string {
 
 /** O caminho do tutorial no portal: /portal/a/12-como-transferir-uma-ligacao */
 export const caminhoDoTutorial = (numero: number, titulo: string) => `/portal/a/${numero}-${slugDoTitulo(titulo)}`;
+/** O caminho da notícia no portal (08/12): /portal/noticias/14-o-relatorio-chegou */
+export const caminhoDaNoticia = (numero: number, titulo: string) => `/portal/noticias/${numero}-${slugDoTitulo(titulo)}`;
+export const caminhoDoArtigo = (tipo: TipoDeArtigoDoPortal, numero: number, titulo: string) => (tipo === 'noticia' ? caminhoDaNoticia(numero, titulo) : caminhoDoTutorial(numero, titulo));
+/** A capa da notícia no feed (08/12): a primeira imagem do texto (o vídeo e o arquivo não contam). Sem imagem, o portal desenha a capa. */
+export const capaDoTexto = (texto: string | null | undefined): string | null => printsDoTexto(texto)[0] ?? null;
 
 /** "12-como-transferir…", "12" → 12; o resto do endereço é só enfeite (o título pode mudar). */
 export function numeroDoCaminho(p: string | null | undefined): number | null {

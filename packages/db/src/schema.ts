@@ -1469,7 +1469,12 @@ export const portalArticles = pgTable(
     productId: text('product_id').references(() => products.id),
     /** De qual módulo do produto (nulo = o produto inteiro) */
     moduleId: text('module_id').references(() => productModules.id),
-    /** Em destaque na página inicial do portal */
+    /**
+     * tutorial | noticia (08/12): a notícia é o feed do Início do portal (no lugar do "Em destaque" dos tutoriais), com o mesmo
+     * texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado.
+     */
+    kind: text('kind').notNull().default('tutorial'),
+    /** Em destaque na página inicial do portal (até 08/12; o Início passou a mostrar as notícias e isto ficou sem uso) */
     featured: boolean('featured').notNull().default(false),
     /** O vídeo principal (1.9): fica no topo do tutorial, logo acima do passo a passo */
     mainVideoId: text('main_video_id').references((): AnyPgColumn => portalFiles.id),

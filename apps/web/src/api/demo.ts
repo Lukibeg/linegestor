@@ -28,14 +28,14 @@ import {
   RascunhoIaSchema, type ProvedorIa,
 } from '@gestor/shared';
 import {
-  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AJUSTES_PORTAL_PADRAO, arquivosDoTexto, caminhoDoTutorial, clienteNaBase, faltaParaPublicarTutorial, motivoForaDaBase,
+  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AJUSTES_PORTAL_PADRAO, arquivosDoTexto, caminhoDoArtigo, capaDoTexto, clienteNaBase, faltaParaPublicarTutorial, motivoForaDaBase, NOTICIAS_NO_INICIO,
   numeroDoCaminho, NOME_DA_EQUIPE_NO_PORTAL, PortalAjustesSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema, PortalTrocarSenhaSchema, problemaDoArquivo, situacaoDoAcesso,
   TIPOS_IMAGEM_PORTAL, TutoriaisListarSchema, TutorialGravarSchema, tutorialValePara, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar,
 } from '@gestor/shared';
 import type { Api } from './index.js';
 import { acessoDoEnvioDemo, acessoDoPortalDemo, chamadosDoContatoDemo, criarAtendimentoDemo, lixeiraDosChamadosDemo, restaurarChamadoDaLixeiraDemo, type CadastroDaPrevia, type SessaoDoPortalDemo } from './demo-atendimento.js';
 import { criarPortalDemo } from './demo-portal.js';
-import { mostraDoPortal } from '@gestor/shared';
+import { mostraDoPortal, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import type { AssinaturaNoCadastro } from '@gestor/shared';
 import {
   MovimentacoesDosCircuitosSchema, linhaDaMovimentacao, movimentacaoBate, movimentacaoDaLixeiraDoCircuito, movimentacaoDaLixeiraDosDids,
@@ -50,7 +50,7 @@ import { CARGOS_DE_FABRICA, ContatoGravarSchema, MAX_CONTATOS_DO_CLIENTE, cargoD
 import { NOTA_DEMO } from './novidades-demo.js';
 import { PDF_MANUAL_RAMAL, VIDEO_TRANSFERIR } from './portal-demo-midia.js';
 import { RECIBO_FOTO_DEMO, RECIBO_PDF_DEMO } from './recibo-demo-midia.js';
-import { ApiError, type AjustesIa, type ModeloIa, type RespostaIa, type AcessoPortal, type ArquivoDoPortal, type CartaoTutorial, type EuPortal, type TutorialNaLista, type Artigo, type ArtigoNaLista, type LigacaoMostrada, type TextoVersao, type AjustesLineChat, type AuditItem, type LeiturasNovidade, type Novidade, type NovidadeItem, type NovidadePendente, type VideoNovidade, type RegistroEnvio, type Projeto, type ProjetoResumo, type OpcaoEtapa, type EtapaProjeto, type ProjetoDoCliente, type SituacaoProjeto, type AnexoProjeto, type Circuit, type ClientDeviceLogin, type ClientFull, type ClientListItem, type ClientUnit, type Device, type Did, type DeviceModel, type InventorySummary, type Me, type Movement, type Product, type ReciboDeEntrega, type ProductModule, type Subscription, type SubscriptionModule } from './types.js';
+import { ApiError, type AjustesIa, type ModeloIa, type RespostaIa, type AcessoPortal, type ArquivoDoPortal, type CartaoTutorial, type EuPortal, type NoticiaNoPortal, type TutorialNaLista, type Artigo, type ArtigoNaLista, type LigacaoMostrada, type TextoVersao, type AjustesLineChat, type AuditItem, type LeiturasNovidade, type Novidade, type NovidadeItem, type NovidadePendente, type VideoNovidade, type RegistroEnvio, type Projeto, type ProjetoResumo, type OpcaoEtapa, type EtapaProjeto, type ProjetoDoCliente, type SituacaoProjeto, type AnexoProjeto, type Circuit, type ClientDeviceLogin, type ClientFull, type ClientListItem, type ClientUnit, type Device, type Did, type DeviceModel, type InventorySummary, type Me, type Movement, type Product, type ReciboDeEntrega, type ProductModule, type Subscription, type SubscriptionModule } from './types.js';
 
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 let seq = 1000;
@@ -129,6 +129,8 @@ type TutorialRow = {
   publicadoEm: string | null; criadoEm: string; atualizadoEm: string; deletedAt: string | null;
   /** o vídeo principal (1.9): no topo do tutorial */
   videoPrincipalId: string | null;
+  /** tutorial ou notícia (08/12: o feed do Início do portal) */
+  tipo: TipoDeArtigoDoPortal;
 };
 type ArqPortalRow = { id: string; tutorialId: string | null; tipo: TipoArquivoPortal; nome: string; mimeType: string; tamanho: number; url: string; porId: string | null; criadoEm: string; deletedAt: string | null };
 /** Um acesso ao portal: o login e a senha do suporte (1.9). Na prévia a senha fica em texto — é a cópia "do cofre". */
@@ -1998,6 +2000,24 @@ const PRINT_CHAT = svgDemo(560, 250, [
   '<rect x="484" y="196" width="60" height="36" rx="10" fill="#f59e0b"/><text x="514" y="219" font-size="11" text-anchor="middle" fill="#111827" font-weight="bold">Transferir</text>',
 ].join(''));
 
+/** A capa da notícia de exemplo do relatório (08/12): as colunas dos chamados do mês, desenhadas. */
+const CAPA_RELATORIO = svgDemo(720, 360, [
+  '<defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef0ff"/><stop offset="1" stop-color="#f6efff"/></linearGradient></defs>',
+  '<rect width="720" height="360" fill="url(#f)"/>',
+  '<rect x="60" y="56" width="600" height="250" rx="22" fill="#ffffff"/>',
+  '<text x="92" y="100" font-size="20" font-weight="bold" fill="#191f52">Chamados abertos, por semana</text>',
+  ...[38, 64, 30, 88, 72, 110, 54, 96, 124, 80].map((h, i) => `<rect x="${96 + i * 54}" y="${276 - h}" width="38" height="${h}" rx="6" fill="${i === 9 ? '#2444ff' : '#a5adff'}"/>`),
+  '<line x1="92" y1="278" x2="628" y2="278" stroke="#d9dcf2" stroke-width="2"/>',
+].join(''));
+/** A capa da notícia de exemplo da URA (08/12): o caminho da ligação, desenhado. */
+const CAPA_URA = svgDemo(720, 360, [
+  '<rect width="720" height="360" fill="#10173a"/>',
+  '<circle cx="610" cy="70" r="140" fill="#7134f2" opacity="0.35"/>',
+  ...[['Ligação entra', 70], ['Menu da URA', 260], ['Atendente', 450]].map(([t, x]) => `<rect x="${x}" y="150" width="170" height="64" rx="16" fill="#ffffff"/><text x="${Number(x) + 85}" y="189" font-size="17" text-anchor="middle" font-weight="bold" fill="#191f52">${t}</text>`),
+  '<path d="M240 182 h20 M430 182 h20" stroke="#a5adff" stroke-width="5" stroke-linecap="round"/>',
+  '<text x="70" y="290" font-size="22" font-weight="bold" fill="#ffffff">2 segundos mais rápido em cada etapa</text>',
+].join(''));
+
 function semearPortal() {
   if (S.portalSemeado) return;
   S.portalSemeado = true;
@@ -2013,12 +2033,12 @@ function semearPortal() {
   const manual = arquivo('arquivo', 'Manual rápido do ramal.pdf', 'application/pdf', Math.round(PDF_MANUAL_RAMAL.length * 0.75), PDF_MANUAL_RAMAL, 20);
   const fop2 = arquivo('imagem', 'fop2-painel.png', 'image/png', 28_000, PRINT_FOP2, 15);
   const chat = arquivo('imagem', 'linechat-conversas.png', 'image/png', 26_000, PRINT_CHAT, 6);
-  const tutorial = (o: Pick<TutorialRow, 'titulo' | 'resumo' | 'texto' | 'produtoId' | 'moduloId'> & { destaque?: boolean; publicado?: boolean; autor: string; dias: number; views: number; editado?: number; video?: string }) => {
+  const tutorial = (o: Pick<TutorialRow, 'titulo' | 'resumo' | 'texto' | 'produtoId' | 'moduloId'> & { destaque?: boolean; publicado?: boolean; autor: string; dias: number; views: number; editado?: number; video?: string; tipo?: TipoDeArtigoDoPortal }) => {
     const t: TutorialRow = {
       id: id(), numero: S.proximoTutorial++, titulo: o.titulo, resumo: o.resumo, texto: o.texto, produtoId: o.produtoId, moduloId: o.moduloId,
       destaque: !!o.destaque, situacao: o.publicado === false ? 'rascunho' : 'publicado', versao: o.editado != null ? 2 : 1, views: o.views,
       autorId: o.autor, atualizadoPorId: o.autor, publicadoEm: o.publicado === false ? null : daysAgo(o.dias, 10), criadoEm: daysAgo(o.dias, 9),
-      atualizadoEm: o.editado != null ? daysAgo(o.editado, 16) : daysAgo(o.dias, 10), deletedAt: null, videoPrincipalId: o.video ?? null,
+      atualizadoEm: o.editado != null ? daysAgo(o.editado, 16) : daysAgo(o.dias, 10), deletedAt: null, videoPrincipalId: o.video ?? null, tipo: o.tipo ?? 'tutorial',
     };
     S.tutoriais.push(t);
     for (const a of S.arqPortal) if (!a.tutorialId && (arquivosDoTexto(t.texto).includes(a.id) || a.id === t.videoPrincipalId)) a.tutorialId = t.id;
@@ -2065,6 +2085,29 @@ function semearPortal() {
     texto: '1. Entre no LineReports e clique em "Gravações".\n2. Escolha o dia e, se quiser, escreva o número de quem ligou.\n3. Clique no ▶ para ouvir, ou no botão de baixar para guardar o áudio.\n\nA gravação fica guardada pelo tempo do seu contrato.',
     autor: 'u1', dias: 18, views: 7,
   });
+  // as notícias (08/12): o feed do Início do portal — a mais nova com a capa do relatório; uma só do LinePBX, outra só do LineChat
+  const capaRelatorio = arquivo('imagem', 'relatorio-dos-chamados.png', 'image/png', 34_000, CAPA_RELATORIO, 1);
+  const capaUra = arquivo('imagem', 'ura-mais-rapida.png', 'image/png', 29_000, CAPA_URA, 12);
+  tutorial({
+    tipo: 'noticia', titulo: 'O relatório chegou aos Meus chamados', resumo: 'Agora você vê os chamados da sua empresa no tempo, por assunto e por tipo.', produtoId: null, moduloId: null,
+    texto: `Em Meus chamados, a aba Relatório mostra quantos chamados a sua empresa abriu nos últimos 30 dias, 3 meses ou 12 meses.\n[print:${capaRelatorio}]\nTambém dá para ver os assuntos que mais aparecem (Ramal, Filas, Operadora…) e o tipo de cada chamado: incidente, requisição, mudança.\nSe algum número parecer estranho, fale com a gente pelo WhatsApp.`,
+    autor: 'u1', dias: 1, views: 9,
+  });
+  tutorial({
+    tipo: 'noticia', titulo: 'Atendimento no fim de ano', resumo: 'Nos dias 24 e 31 de dezembro, o suporte atende das 8h às 14h.', produtoId: null, moduloId: null,
+    texto: 'Nos dias 24 e 31 de dezembro o suporte atende das 8h às 14h. Nos dias 25 de dezembro e 1º de janeiro, só o plantão, para o que parar a operação.\nO plantão atende pelo mesmo WhatsApp de sempre.',
+    autor: 'u3', dias: 6, views: 22,
+  });
+  tutorial({
+    tipo: 'noticia', titulo: 'LinePBX: a URA ficou mais rápida', resumo: 'A atualização de novembro tirou a espera entre as etapas do menu.', produtoId: 'plinepbx', moduloId: null,
+    texto: `Quem liga para a sua empresa passa pelo menu da URA mais depressa: cada etapa ficou cerca de 2 segundos mais rápida.\n[print:${capaUra}]\nNão é preciso fazer nada: a atualização já está no seu LinePBX.`,
+    autor: 'u2', dias: 12, views: 15,
+  });
+  tutorial({
+    tipo: 'noticia', titulo: 'LineChat: respostas prontas no celular', resumo: 'As respostas prontas agora aparecem também no aplicativo.', produtoId: 'plinechat', moduloId: null,
+    texto: 'No aplicativo do LineChat, toque no raio ao lado da caixa de texto para escolher uma resposta pronta.', autor: 'u1', dias: 20, views: 4,
+  });
+
   tutorial({
     titulo: 'URA de feriado: como pedir a mensagem', resumo: null, produtoId: 'plinepbx', moduloId: null,
     texto: '1. Mande o texto da mensagem com 5 dias de antecedência.\n2. [completar: o modelo de texto que a locutora usa]', publicado: false, autor: 'u3', dias: 2, views: 0,
@@ -2097,10 +2140,22 @@ const situacaoClienteDemo = (clienteId: string) => {
 };
 const produtoDemo = (pid: string | null) => { const p = pid ? S.products.find((x) => x.id === pid) : null; return p ? { id: p.id, nome: p.name, cor: p.color } : null; };
 const cartaoDemo = (t: TutorialRow): CartaoTutorial => ({
-  id: t.id, numero: t.numero, titulo: t.titulo, resumo: t.resumo, produto: produtoDemo(t.produtoId),
+  id: t.id, numero: t.numero, titulo: t.titulo, resumo: t.resumo, tipo: t.tipo, produto: produtoDemo(t.produtoId),
   modulo: t.moduloId ? { id: t.moduloId, nome: S.modules.find((m) => m.id === t.moduloId)?.name ?? '—' } : null,
-  destaque: t.destaque, atualizadoEm: t.atualizadoEm, caminho: caminhoDoTutorial(t.numero, t.titulo), temVideo: !!t.videoPrincipalId,
+  destaque: t.destaque, atualizadoEm: t.atualizadoEm, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo), temVideo: !!t.videoPrincipalId,
 });
+/** Do publicado por último para o mais antigo (como o servidor). */
+const doMaisRecenteDemo = (a: TutorialRow, b: TutorialRow) => (b.publicadoEm ?? b.atualizadoEm).localeCompare(a.publicadoEm ?? a.atualizadoEm) || b.numero - a.numero;
+/** O cartão da notícia no feed (08/12): a data e a capa (a primeira imagem do texto; na prévia, o próprio arquivo embutido). */
+const cartaoDaNoticiaDemo = (t: TutorialRow): NoticiaNoPortal => {
+  const c = cartaoDemo(t);
+  const capa = capaDoTexto(t.texto);
+  const arquivo = capa ? S.arqPortal.find((a) => a.id === capa && !a.deletedAt) : undefined;
+  return {
+    id: c.id, numero: c.numero, titulo: c.titulo, resumo: c.resumo, caminho: c.caminho, produto: c.produto, modulo: c.modulo, temVideo: c.temVideo,
+    publicadaEm: t.publicadoEm ?? t.atualizadoEm, capa: arquivo ? { id: arquivo.id, url: arquivo.url } : null,
+  };
+};
 const tutorialNaListaDemo = (t: TutorialRow): TutorialNaLista => ({
   ...cartaoDemo(t), situacao: t.situacao, visualizacoes: t.views, autor: nomeDaPessoaDemo(t.autorId), atualizadoPor: nomeDaPessoaDemo(t.atualizadoPorId),
 });
@@ -2119,6 +2174,8 @@ const acessoDemo = (a: AcessoRow): AcessoPortal => {
     ultimoAcesso: a.ultimoAcesso, acessos: a.acessos, criadoPor: nomeDaPessoaDemo(a.criadoPorId), criadoEm: a.criadoEm,
   };
 };
+/** "o tutorial 12" ou "a notícia 14" (a auditoria). */
+const nomeDoArtigoDemo = (t: TutorialRow) => (t.tipo === 'noticia' ? `a notícia ${t.numero}` : `o tutorial ${t.numero}`);
 function tutorialDemoOu404(numero: number | string): TutorialRow {
   const n = typeof numero === 'number' ? numero : numeroDoCaminho(numero);
   const t = tutoriaisVivos().find((x) => x.numero === n);
@@ -2196,8 +2253,8 @@ function entrarComoEquipeDemo(u: UserRow, como?: 'codigo' | 'recuperacao'): EuPo
 }
 /** Senha nova ou usuário desativado no Gestor: a sessão do portal dele cai. */
 const derrubarPortalDaEquipeDemo = (idUsuario: string) => { if (S.portalSessao === PREFIXO_EQUIPE + idUsuario) S.portalSessao = null; };
-const visiveisDemo = (ativos: { produtos: string[]; modulos: string[] }) =>
-  tutoriaisVivos().filter((t) => t.situacao === 'publicado' && tutorialValePara({ produtoId: t.produtoId, moduloId: t.moduloId }, ativos));
+const visiveisDemo = (ativos: { produtos: string[]; modulos: string[] }, tipo: TipoDeArtigoDoPortal = 'tutorial') =>
+  tutoriaisVivos().filter((t) => t.tipo === tipo && t.situacao === 'publicado' && tutorialValePara({ produtoId: t.produtoId, moduloId: t.moduloId }, ativos));
 // o portal do cliente novo (2.5): os avisos, o e-mail de envio, o Uso, a Minha empresa e a ponte para os chamados — o módulo
 // mora em demo-portal.ts (e as regras dos chamados do cliente, em demo-atendimento.ts)
 const portalNovoDemo = criarPortalDemo({
@@ -3835,7 +3892,7 @@ export const demoApi: Api = {
       const p = TutoriaisListarSchema.safeParse(q ?? {});
       if (!p.success) throw bad(p.error.issues[0]?.message ?? 'Filtro inválido');
       const f = p.data;
-      const rows = tutoriaisVivos().slice().sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm))
+      const rows = tutoriaisVivos().filter((t) => t.tipo === f.tipo).sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm))
         .filter((t) => f.situacao === 'publicados' ? t.situacao === 'publicado' : f.situacao === 'rascunhos' ? t.situacao === 'rascunho' : true)
         .filter((t) => !f.produto || (f.produto === 'geral' ? !t.produtoId : t.produtoId === f.produto));
       const achados = buscarArtigos(rows.map(paraBuscaPortalDemo), f.q);
@@ -3854,20 +3911,24 @@ export const demoApi: Api = {
       const p = TutorialGravarSchema.safeParse(d0);
       if (!p.success) throw bad(p.error.issues[0]?.message ?? 'Dados inválidos');
       const d = p.data;
-      const campos = { titulo: d.titulo.trim(), resumo: limpoPortalDemo(d.resumo), texto: limpoPortalDemo(d.texto), destaque: d.destaque };
+      // a notícia não fica "em destaque" (08/12), como no servidor
+      const campos = { titulo: d.titulo.trim(), resumo: limpoPortalDemo(d.resumo), texto: limpoPortalDemo(d.texto), destaque: d.tipo === 'tutorial' && d.destaque };
       const video = d.videoPrincipalId ?? null;
-      if (d.publicar) { const falta = faltaParaPublicarTutorial({ ...campos, videoPrincipal: video }); if (falta) throw bad(falta); }
+      if (d.publicar) { const falta = faltaParaPublicarTutorial({ ...campos, videoPrincipal: video }, d.tipo); if (falta) throw bad(falta); }
       const { produtoId, moduloId } = conferirProdutoDemo(d);
       semearPortal();
       const t: TutorialRow = {
         id: id(), numero: S.proximoTutorial++, ...campos, produtoId, moduloId, situacao: d.publicar ? 'publicado' : 'rascunho', versao: 1, views: 0,
         autorId: S.me!.id, atualizadoPorId: S.me!.id, publicadoEm: d.publicar ? now() : null, criadoEm: now(), atualizadoEm: now(), deletedAt: null, videoPrincipalId: null,
+        tipo: d.tipo,
       };
       t.videoPrincipalId = ligarVideoPrincipalDemo(t, video);
       ligarArquivosDemo(t);
       S.tutoriais.push(t);
-      audit('create', 'portal', `${d.publicar ? 'Publicou' : 'Escreveu o rascunho do'} tutorial ${t.numero} "${t.titulo}" no portal`, t.id);
-      return { numero: t.numero, versao: t.versao, situacao: t.situacao, caminho: caminhoDoTutorial(t.numero, t.titulo) };
+      const noticia = t.tipo === 'noticia';
+      const oQue = d.publicar ? `Publicou ${noticia ? 'a notícia' : 'o tutorial'}` : `Escreveu o rascunho ${noticia ? 'da notícia' : 'do tutorial'}`;
+      audit('create', 'portal', `${oQue} ${t.numero} "${t.titulo}"${noticia ? '' : ' no portal'}`, t.id);
+      return { numero: t.numero, versao: t.versao, situacao: t.situacao, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo) };
     },
     async atualizar(numero, d0) {
       await wait(220); requirePerm('portal.write');
@@ -3876,24 +3937,25 @@ export const demoApi: Api = {
       if (!p.success) throw bad(p.error.issues[0]?.message ?? 'Dados inválidos');
       const d = p.data;
       if (d.versao != null && d.versao !== t.versao) throw new ApiError(409, `${nomeDaPessoaDemo(t.atualizadoPorId) ?? 'Outra pessoa'} salvou este tutorial enquanto você editava. Copie o que você escreveu, abra o tutorial de novo e junte as duas mudanças.`);
-      const campos = { titulo: d.titulo.trim(), resumo: limpoPortalDemo(d.resumo), texto: limpoPortalDemo(d.texto), destaque: d.destaque };
+      // o tipo não muda (o tutorial não vira notícia)
+      const campos = { titulo: d.titulo.trim(), resumo: limpoPortalDemo(d.resumo), texto: limpoPortalDemo(d.texto), destaque: t.tipo === 'tutorial' && d.destaque };
       // sem o campo, o vídeo principal fica como estava; nulo tira (como o servidor)
       const video = d.videoPrincipalId === undefined ? t.videoPrincipalId : d.videoPrincipalId;
-      if (d.publicar) { const falta = faltaParaPublicarTutorial({ ...campos, videoPrincipal: video }); if (falta) throw bad(falta); }
+      if (d.publicar) { const falta = faltaParaPublicarTutorial({ ...campos, videoPrincipal: video }, t.tipo); if (falta) throw bad(falta); }
       const { produtoId, moduloId } = conferirProdutoDemo(d);
       ligarArquivosDemo({ ...t, texto: campos.texto });
       const videoPrincipalId = ligarVideoPrincipalDemo(t, video);
       const antes = t.situacao;
       Object.assign(t, campos, { videoPrincipalId, produtoId, moduloId, situacao: d.publicar ? 'publicado' : 'rascunho', publicadoEm: t.publicadoEm ?? (d.publicar ? now() : null), versao: t.versao + 1, atualizadoPorId: S.me!.id, atualizadoEm: now() });
       const acao = antes !== t.situacao ? (t.situacao === 'publicado' ? 'Publicou' : 'Tirou do portal (voltou a rascunho)') : 'Editou';
-      audit('update', 'portal', `${acao} o tutorial ${t.numero} "${t.titulo}"`, t.id);
-      return { numero: t.numero, versao: t.versao, situacao: t.situacao, caminho: caminhoDoTutorial(t.numero, t.titulo) };
+      audit('update', 'portal', `${acao} ${nomeDoArtigoDemo(t)} "${t.titulo}"`, t.id);
+      return { numero: t.numero, versao: t.versao, situacao: t.situacao, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo) };
     },
     async remover(numero) {
       await wait(); requirePerm('portal.write');
       const t = tutorialDemoOu404(numero);
       t.deletedAt = now();
-      audit('delete', 'portal', `Mandou o tutorial ${t.numero} "${t.titulo}" para a lixeira`, t.id);
+      audit('delete', 'portal', `Mandou ${nomeDoArtigoDemo(t)} "${t.titulo}" para a lixeira`, t.id);
       return { ok: true };
     },
     async subir(tipo, file, progresso) {
@@ -4061,10 +4123,27 @@ export const demoApi: Api = {
         portal: S.ajustesPortal,
         produtos: produtos.map((p) => ({ id: p.id, nome: p.name, cor: p.color, tutoriais: rows.filter((t) => t.produtoId === p.id).length })),
         geral: rows.filter((t) => !t.produtoId).length,
-        destaques: rows.filter((t) => t.destaque).sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm)).slice(0, 6).map(cartaoDemo),
-        recentes: [...rows].sort((a, b) => (b.publicadoEm ?? b.atualizadoEm).localeCompare(a.publicadoEm ?? a.atualizadoEm)).slice(0, 6).map(cartaoDemo),
+        // as notícias (08/12), no lugar dos destaques
+        noticias: visiveisDemo(ativos, 'noticia').sort(doMaisRecenteDemo).slice(0, NOTICIAS_NO_INICIO).map(cartaoDaNoticiaDemo),
+        recentes: [...rows].sort(doMaisRecenteDemo).slice(0, 6).map(cartaoDemo),
         total: rows.length,
       };
+    },
+    async noticias() {
+      await wait(70);
+      const { ativos } = sessaoPortalDemo();
+      return { items: visiveisDemo(ativos, 'noticia').sort(doMaisRecenteDemo).map(cartaoDaNoticiaDemo) };
+    },
+    async noticia(numero) {
+      await wait(80);
+      const { ativos, u } = sessaoPortalDemo();
+      const n = numeroDoCaminho(numero);
+      const t = visiveisDemo(ativos, 'noticia').find((x) => x.numero === n);
+      if (!t) throw new ApiError(404, 'Notícia não encontrada');
+      // a visita da equipe não conta
+      if (!u) t.views += 1;
+      const arquivos = arquivosDoTutorialDemo(t);
+      return { ...cartaoDaNoticiaDemo(t), texto: t.texto, arquivos, videoPrincipal: arquivos.find((a) => a.id === t.videoPrincipalId) ?? null };
     },
     async tutoriais(q) {
       await wait(80);
@@ -4072,7 +4151,7 @@ export const demoApi: Api = {
       const rows = visiveisDemo(ativos).filter((t) => !q.produto || (q.produto === 'geral' ? !t.produtoId : t.produtoId === q.produto));
       const achados = buscarArtigos(rows.map(paraBuscaPortalDemo), q.q);
       if (q.q?.trim()) achados.sort((a, b) => b.pontos - a.pontos);
-      else achados.sort((a, b) => Number(b.artigo.t.destaque) - Number(a.artigo.t.destaque) || a.artigo.t.titulo.localeCompare(b.artigo.t.titulo, 'pt-BR'));
+      else achados.sort((a, b) => a.artigo.t.titulo.localeCompare(b.artigo.t.titulo, 'pt-BR'));
       // a busca que a pessoa enviou fica guardada para o relatório de Uso (2.5); a lista que filtra enquanto ela digita, não
       if (q.registrar && q.q?.trim()) portalNovoDemo.registrarBusca(sessaoParaOsChamados(sessaoPortalDemo()), q.q, achados.length);
       return { items: achados.map((x) => ({ ...cartaoDemo(x.artigo.t), trecho: x.trecho })), total: achados.length };
@@ -4188,7 +4267,7 @@ export const demoApi: Api = {
         ...S.notas.filter((c) => c.deletedAt).map((c) => ({ type: 'releaseNote', id: c.id, label: c.title, deletedAt: c.deletedAt! })),
         ...S.modules.filter((c) => c.deletedAt).map((c) => ({ type: 'productModule', id: c.id, label: `${S.products.find((p) => p.id === c.productId)?.name} › ${c.name}`, deletedAt: c.deletedAt! })),
         ...S.artigos.filter((c) => c.deletedAt).map((c) => ({ type: 'knowledgeArticle', id: c.id, label: `${codigoDoArtigo(c.numero)} · ${c.titulo}`, deletedAt: c.deletedAt! })),
-        ...S.tutoriais.filter((c) => c.deletedAt).map((c) => ({ type: 'portalArticle', id: c.id, label: `Tutorial ${c.numero} · ${c.titulo}`, deletedAt: c.deletedAt! })),
+        ...S.tutoriais.filter((c) => c.deletedAt).map((c) => ({ type: 'portalArticle', id: c.id, label: `${c.tipo === 'noticia' ? 'Notícia' : 'Tutorial'} ${c.numero} · ${c.titulo}`, deletedAt: c.deletedAt! })),
         ...lixeiraDosChamadosDemo(),
         ...calendarioDemo.lixeira(),
         ...simuladorDemo.lixeira(),

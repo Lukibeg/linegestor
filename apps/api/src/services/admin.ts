@@ -319,7 +319,7 @@ export async function listTrash(db: Db) {
     db.select({ id: projects.id, label: projects.name, deletedAt: projects.deletedAt }).from(projects).where(isNotNull(projects.deletedAt)),
     db.select({ id: productModules.id, modulo: productModules.name, produto: products.name, deletedAt: productModules.deletedAt }).from(productModules).innerJoin(products, eq(products.id, productModules.productId)).where(isNotNull(productModules.deletedAt)),
     db.select({ id: knowledgeArticles.id, numero: knowledgeArticles.number, titulo: knowledgeArticles.title, deletedAt: knowledgeArticles.deletedAt }).from(knowledgeArticles).where(isNotNull(knowledgeArticles.deletedAt)),
-    db.select({ id: portalArticles.id, numero: portalArticles.number, titulo: portalArticles.title, deletedAt: portalArticles.deletedAt }).from(portalArticles).where(isNotNull(portalArticles.deletedAt)),
+    db.select({ id: portalArticles.id, numero: portalArticles.number, titulo: portalArticles.title, tipo: portalArticles.kind, deletedAt: portalArticles.deletedAt }).from(portalArticles).where(isNotNull(portalArticles.deletedAt)),
     db.select({ id: tickets.id, codigo: tickets.code, titulo: tickets.title, deletedAt: tickets.deletedAt }).from(tickets).where(isNotNull(tickets.deletedAt)),
     db.select({ id: calendarEvents.id, titulo: calendarEvents.title, inicio: calendarEvents.startsOn, fim: calendarEvents.endsOn, serieId: calendarEvents.seriesId, deletedAt: calendarEvents.deletedAt }).from(calendarEvents)
       // a data que saiu porque a regra da repetição mudou (2.4.6) não foi excluída por alguém: não entra na lixeira
@@ -336,7 +336,7 @@ export async function listTrash(db: Db) {
     ...pj.map((x) => ({ type: 'project', ...x })),
     ...pm.map((x) => ({ type: 'productModule', id: x.id, label: `${x.produto} › ${x.modulo}`, deletedAt: x.deletedAt })),
     ...ka.map((x) => ({ type: 'knowledgeArticle', id: x.id, label: `BC-${x.numero} · ${x.titulo}`, deletedAt: x.deletedAt })),
-    ...pa.map((x) => ({ type: 'portalArticle', id: x.id, label: `Tutorial ${x.numero} · ${x.titulo}`, deletedAt: x.deletedAt })),
+    ...pa.map((x) => ({ type: 'portalArticle', id: x.id, label: `${x.tipo === 'noticia' ? 'Notícia' : 'Tutorial'} ${x.numero} · ${x.titulo}`, deletedAt: x.deletedAt })),
     ...tk.map((x) => ({ type: 'ticket', id: x.id, label: `${x.codigo} · ${x.titulo}`, deletedAt: x.deletedAt })),
     // as datas de uma repetição que foram juntas para a lixeira são uma linha só (2.4.6)
     ...lixeiraDoCalendario(ev.map((x) => ({ ...x, deletedAt: x.deletedAt! }))).map((x) => ({ type: 'calendarEvent', ...x })),

@@ -288,6 +288,13 @@
       "when": 1796652942187,
       "tag": "0040_portal_chamados_avisos_e_uso",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796739184258,
+      "tag": "0041_portal_noticias",
+      "breakpoints": true
     }
   ]
 }

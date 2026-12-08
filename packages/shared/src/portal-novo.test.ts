@@ -12,6 +12,7 @@ import {
   EmailAjustesSchema, faltaNoEmail, fasesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
   PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, assuntoDoPrimeiroNivel, periodoDoRelatorioDoPortal,
   relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca,
+  caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
 } from './portal.js';
 
 describe('a situação que o cliente vê', () => {
@@ -334,5 +335,30 @@ describe('o relatório dos Meus chamados (08/12)', () => {
     expect(assuntoDoPrimeiroNivel('r', assuntos)).toBe('Ramal');
     expect(assuntoDoPrimeiroNivel('sumiu', assuntos)).toBeNull();
     expect(assuntoDoPrimeiroNivel(null, assuntos)).toBeNull();
+  });
+});
+
+describe('as notícias do portal (08/12: o feed no lugar do "Em destaque")', () => {
+  it('o tutorial e a notícia são o mesmo texto; o tipo vem ao criar (sem nada, tutorial) e a lista da equipe separa os dois', () => {
+    expect(TutorialGravarSchema.parse({ titulo: 'Como transferir uma ligação' }).tipo).toBe('tutorial');
+    expect(TutorialGravarSchema.parse({ titulo: 'O relatório chegou aos Meus chamados', tipo: 'noticia' }).tipo).toBe('noticia');
+    expect(TutorialGravarSchema.safeParse({ titulo: 'Um texto qualquer', tipo: 'aviso' }).success).toBe(false);
+    expect(TutoriaisListarSchema.parse({}).tipo).toBe('tutorial');
+    expect(TutoriaisListarSchema.parse({ tipo: 'noticia' }).tipo).toBe('noticia');
+  });
+  it('o endereço da notícia é /portal/noticias/<número>-<título>', () => {
+    expect(caminhoDaNoticia(14, 'O relatório chegou aos Meus chamados!')).toBe('/portal/noticias/14-o-relatorio-chegou-aos-meus-chamados');
+    expect(caminhoDoArtigo('noticia', 14, 'Novidade')).toBe('/portal/noticias/14-novidade');
+    expect(caminhoDoArtigo('tutorial', 3, 'Como transferir')).toBe('/portal/a/3-como-transferir');
+  });
+  it('a capa é a primeira imagem do texto (o vídeo e o arquivo não contam)', () => {
+    expect(capaDoTexto('Intro\n[video:v1]\n[arquivo:a1]\n[print:img1]\nmais\n[print:img2]')).toBe('img1');
+    expect(capaDoTexto('Sem imagem nenhuma.')).toBeNull();
+    expect(capaDoTexto(null)).toBeNull();
+  });
+  it('para publicar a notícia, o texto (ou um vídeo)', () => {
+    expect(faltaParaPublicarTutorial({ titulo: 'Novidade', texto: '' }, 'noticia')).toBe('Para publicar, escreva o texto da notícia (ou ponha um vídeo).');
+    expect(faltaParaPublicarTutorial({ titulo: 'Novidade', texto: 'O texto.' }, 'noticia')).toBeNull();
+    expect(faltaParaPublicarTutorial({ titulo: 'Como fazer', texto: '' })).toBe('Para publicar, escreva o passo a passo (ou ponha um vídeo).');
   });
 });

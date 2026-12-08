@@ -29,7 +29,7 @@ export function Pilula({ para, ativo, children, n }: { para: string; ativo: bool
 // ---------- a marca ----------
 
 /**
- * A pétala do símbolo da Ingline, como enfeite (a faixa do Início, a capa do tutorial em destaque). `giro` em graus;
+ * A pétala do símbolo da Ingline, como enfeite (a faixa do Início, a capa desenhada da notícia). `giro` em graus;
  * `opacidade` de 0 a 1. É decoração: o leitor de tela não a lê.
  */
 export function Petala({ tamanho, giro = 0, opacidade = 1, cor, className = '', style }: { tamanho: number; giro?: number; opacidade?: number; cor?: string; className?: string; style?: React.CSSProperties }) {
@@ -143,25 +143,6 @@ export function LinhaDeTutorial({ t, trecho, semProduto = false }: { t: CartaoTu
         )}
       </span>
       <ChevronRight size={18} className="text-muted shrink-0" aria-hidden />
-    </li>
-  );
-}
-
-/**
- * Um tutorial em destaque: a capa desenhada (a cor do produto num brilho e na pétala; o título dentro) e o resumo embaixo. O
- * cartão inteiro é o link.
- */
-export function CapaDeTutorial({ t }: { t: CartaoTutorial }) {
-  const cor = t.produto?.cor ?? '#7134f2';
-  return (
-    <li className="relative group">
-      <div className="p-capa" style={{ ['--p-cor' as string]: cor }}>
-        <Petala tamanho={170} giro={8} opacidade={0.42} cor={cor} style={{ right: -22, top: -40 }} />
-        {t.temVideo && <span className="p-capa-play"><PlayCircle size={16} aria-hidden style={{ color: cor }} /> Com vídeo</span>}
-        <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2"><span aria-hidden className="w-2 h-2 rounded-full" style={{ background: cor }} />{ondeFica(t)}</span>
-        <Link to={t.caminho} className="block mt-1 font-display font-extrabold text-[18px] leading-[23px] tracking-[-0.2px] text-ink group-hover:text-accent after:absolute after:inset-0 after:rounded-[16px] max-w-[26ch]">{t.titulo}</Link>
-      </div>
-      {t.resumo && <p className="text-[14px] text-ink-2 line-clamp-2 mt-2">{t.resumo}</p>}
     </li>
   );
 }

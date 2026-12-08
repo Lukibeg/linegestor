@@ -18,7 +18,7 @@ import {
   mostraDoPortal, numeroDoCaminho, PortalAbrirChamadoSchema, PortalRelatorioSchema, PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema,
   PortalTrocarSenhaSchema,
 } from '@gestor/shared';
-import { NotFound, Unauthorized } from '../plugins/errors.js';
+import { AppError, NotFound, Unauthorized } from '../plugins/errors.js';
 import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
 import * as pc from '../services/portalChamados.js';
@@ -155,8 +155,19 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------- o conteúdo ----------
 
-  app.get('/inicio', { preHandler: logado, schema: { ...tag, summary: 'A página inicial: os produtos, os destaques e os novos' } },
+  app.get('/inicio', { preHandler: logado, schema: { ...tag, summary: 'A página inicial: os produtos, as notícias (as três mais recentes) e os tutoriais novos' } },
     async (req) => svc.inicio(app.db, s(req)));
+
+  // as notícias (08/12): o feed do Início, a lista inteira e a matéria
+  app.get('/noticias', { preHandler: logado, schema: { ...tag, summary: 'As notícias que este cliente vê, da mais recente para a mais antiga' } },
+    async (req) => svc.noticiasDoCliente(app.db, s(req)));
+
+  app.get('/noticias/:numero', { preHandler: logado, schema: { ...tag, summary: 'Uma notícia inteira (pelo número, ou "14-o-relatorio-chegou…")', params: z.object({ numero: z.string() }) } },
+    async (req) => {
+      const n = numeroDoCaminho(req.params.numero);
+      if (n == null) throw new AppError(404, 'Notícia não encontrada');
+      return svc.noticiaDoCliente(app.db, s(req), n);
+    });
 
   app.get('/tutoriais', {
     preHandler: logado,

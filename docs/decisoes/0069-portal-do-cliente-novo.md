@@ -91,6 +91,31 @@ Na ideia 7: *"esse avisos tem q ter a opção de alem desses avisos ai pode envi
     acham. **A equipe dentro do portal não conta** em nada disso. Do "não" e da busca sem resultado o cliente abre um chamado já
     com o assunto.
 
+## O que mudou em 08/12 (antes de subir)
+
+Na prévia, o Luan pediu três mudanças:
+
+1. *"por enquanto n quero que tenha a opção de abrir chamados pelo portal, na verdade quero mas quando clicar em abrir chamado vai
+   ser direcionado para nosso whatsapp"*. O `mostrar.abrirChamado` passou a ser **o formulário** do Abrir chamado e **nasce
+   desligado**. Desligado, todo botão Abrir chamado do portal abre o WhatsApp do suporte (o dos Ajustes do portal) com a mensagem
+   pronta: quem é, a empresa e, quando a página sabe, o assunto (o tutorial que não resolveu, a busca sem resultado, o cadastro).
+   Onde o cartão já tinha o "Falar no WhatsApp" ao lado, fica um botão só. Ligado nos Ajustes, volta o formulário de antes (o
+   servidor só aceita o pedido com ele ligado). Sem o WhatsApp do suporte e sem o formulário, o botão não aparece (os Ajustes
+   avisam). O exemplo da prévia em que a Maria abriu um chamado pelo portal é de quando o formulário estava ligado.
+2. *"quero tbm que em meus chamados o cliente possa ter acesso a um pequeno relatórios de chamados como o que temos interno mas n
+   precis ter todas as informações coloque apenas as princiapais como chamados por nada que é o que aparecee logo acima, chamados
+   por assunto, por tipo de chamado"*. Os Meus chamados ganharam a aba **Relatório**: os chamados da empresa **no tempo** (o
+   gráfico do alto da Visão interna: por dia nos 30 dias, por semana nos 3 meses, por mês nos 12 meses), **por assunto** (o de
+   cima da árvore: "Ramal", e não "Ramal › Configuração › Identidade") e **por tipo de chamado**. O "não classificado" vai por
+   último. As contas em `relatorioDosChamadosNoPortal` (servidor e prévia). Entendi o "por nada" como o gráfico do alto da Visão.
+3. *"ao inves da parte de em destaque quero que tenha uma especie de feed de noticias que a gnt vai publicando como atualizções,
+   alguma noticia ou matéria"*. A **notícia** é o mesmo texto do tutorial com o tipo `noticia` (migração **0041**: a coluna
+   `portal_articles.kind`): o mesmo editor, os prints, o vídeo, quem vê (Geral ou um produto), o rascunho e a lixeira. A equipe
+   escreve em Base dos clientes › **Notícias**. O Início do portal mostra as **três mais recentes** no lugar do "Em destaque",
+   com a capa (a primeira imagem do texto; sem imagem, a desenhada) e a data; "Ver todas" abre a lista, e cada uma abre a matéria
+   inteira (`/portal/noticias/14-…`). A notícia não entra na lista nem na busca dos tutoriais, nem no "Isso resolveu?". O "Em
+   destaque" dos tutoriais saiu da tela (a coluna fica, sem uso). Não vai por e-mail nem WhatsApp: isso continua com os Avisos.
+
 ## Por quê
 
 - O portal só tinha os tutoriais: o cliente lia e, se não resolvia, ia para o WhatsApp — e a equipe não sabia o que ele tinha
@@ -109,10 +134,10 @@ Na ideia 7: *"esse avisos tem q ter a opção de alem desses avisos ai pode envi
   três com teste.
 - **O que vai no portal, o cliente vê.** Qualquer campo novo que o portal passe a mostrar de um chamado precisa de um teste que
   prove que a anotação, a descrição e a solução continuam de fora (`apps/api/test/portal-chamados.test.ts`).
-- A migração é a **0040** (só soma: quatro tabelas e duas colunas). No servidor falta **preencher a conta de e-mail** e **marcar
+- As migrações são a **0040** (só soma: quatro tabelas e duas colunas) e a **0041** (a coluna do tipo: tutorial ou notícia). No servidor falta **preencher a conta de e-mail** e **marcar
   os campos da Curadoria** que o cliente preenche.
 - Ficou para depois, de propósito: avisar o cliente por e-mail ou WhatsApp quando a equipe responde no portal; um modelo de
   WhatsApp só para os avisos (hoje, pelo modelo aprovado, o aviso vai nas variáveis do modelo dos chamados); restaurar um aviso da
-  lixeira; as Novidades para o cliente (a ideia 8).
+  lixeira. (As Novidades para o cliente, a ideia 8, viraram as notícias de 08/12.)
 - Para conferir a cara na prévia sem tela, a captura da página inteira reinicia a animação da pétala: peça o estado final das
   animações (`animations='disabled'` no Playwright).

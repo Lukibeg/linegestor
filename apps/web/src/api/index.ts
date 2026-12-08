@@ -312,6 +312,9 @@ export type Api = {
     tutoriais(q: { q?: string; produto?: string; registrar?: boolean }): Promise<{ items: T.TutorialAchado[]; total: number }>;
     /** pelo número, ou pelo pedaço do endereço ("12-como-transferir…") */
     tutorial(numero: string): Promise<T.TutorialDoCliente>;
+    /** as notícias (08/12): todas as que a pessoa vê, da mais recente para a mais antiga; e uma inteira (pelo número ou o caminho) */
+    noticias(): Promise<{ items: T.NoticiaNoPortal[] }>;
+    noticia(numero: string): Promise<T.NoticiaDoCliente>;
     /** o "Isso resolveu?" (2.5): guarda a última resposta desta pessoa */
     avaliar(numero: string, resolveu: boolean): Promise<{ ok: boolean }>;
     // 2.5: os avisos, os chamados, a implantação e a empresa (só para o cliente; a equipe, com o login do Gestor, recebe 403)

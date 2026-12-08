@@ -51,7 +51,8 @@ export function destinosDoMenu(mostra: MostraDoPortal, resumo?: ResumoDoPortal):
 /** O destino que a página de agora marca no menu (a busca e o tutorial são dos Tutoriais; a conta, de nenhum). */
 export function destinoAtual(pathname: string): IdDoDestino | null {
   const resto = pathname.replace(/^\/portal\/?/, '').split('/')[0] ?? '';
-  if (!resto) return 'inicio';
+  // as notícias (08/12) moram no Início: o feed é dele
+  if (!resto || resto === 'noticias') return 'inicio';
   if (resto === 'tutoriais' || resto === 'produto' || resto === 'busca' || resto === 'a') return 'tutoriais';
   if (resto === 'chamados' || resto === 'implantacao' || resto === 'empresa') return resto;
   return null;
@@ -192,6 +193,17 @@ export function quando(iso: string, agora: Date = new Date()): string {
   if (dias < 7) return `há ${dias} dias`;
   if (d.getFullYear() === agora.getFullYear()) return `${d.getDate()} de ${MESES[d.getMonth()]}`;
   return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+/** O dia da notícia (08/12): "Hoje", "Ontem", "2 de dezembro" e, de outro ano, "20 de dezembro de 2025" — a hora não importa. */
+export function diaDaNoticia(iso: string, agora: Date = new Date()): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  const meiaNoite = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.round((meiaNoite(agora) - meiaNoite(d)) / 86_400_000);
+  if (dias <= 0) return 'Hoje';
+  if (dias === 1) return 'Ontem';
+  return `${d.getDate()} de ${MESES[d.getMonth()]}${d.getFullYear() === agora.getFullYear() ? '' : ` de ${d.getFullYear()}`}`;
 }
 
 // ---------- o erro como o cliente lê ----------

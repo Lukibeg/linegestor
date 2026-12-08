@@ -3,7 +3,8 @@
  *
  * A faixa azul-marinho com a saudação e a busca é o único lugar ousado do portal. Logo abaixo, o que está acontecendo com a
  * empresa da pessoa: os chamados em aberto (e se algum espera a resposta dela), a implantação que está andando (e quantas
- * respostas faltam) e o cadastro. Depois, os tutoriais em destaque, os produtos e os novos.
+ * respostas faltam) e o cadastro. Depois, as notícias (08/12: o feed que a equipe publica, no lugar dos tutoriais em
+ * destaque), os produtos e os tutoriais novos.
  *
  * A equipe (o login do Gestor) vê só os tutoriais: os chamados, a implantação e a empresa são de um cliente.
  */
@@ -16,8 +17,9 @@ import type { EuPortal, InicioPortal } from '../api/types.js';
 import { primeiroNome, useResumo, useTituloDaAba } from './comum.js';
 import { andamentoDasFases, fraseDosChamados } from './logica.js';
 import {
-  AzulejoDoProduto, BotaoAbrirChamado, CaixaDeBusca, CapaDeTutorial, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Petala, Secao, Situacao, useComoAbrirChamado, Vazio,
+  AzulejoDoProduto, BotaoAbrirChamado, CaixaDeBusca, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Petala, Secao, Situacao, useComoAbrirChamado, Vazio,
 } from './pecas.js';
+import { FeedDeNoticias } from './Noticias.js';
 
 export const useInicio = () => useQuery({ queryKey: ['portal', 'inicio'], queryFn: () => api.portal.inicio(), staleTime: 60_000 });
 
@@ -45,7 +47,7 @@ export function Inicio({ eu }: { eu: EuPortal }) {
 
       {!eu.equipe && (resumo.data ? <Acontecendo eu={eu} r={resumo.data} /> : resumo.isError ? null : (eu.mostra.chamados || eu.mostra.empresa) && <div className="mt-5 p-superficie min-h-[150px] grid place-items-center"><Carregando /></div>)}
 
-      {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : <Tutoriais d={q.data!} equipe={eu.equipe} />}
+      {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : <><FeedDeNoticias itens={q.data!.noticias} /><Tutoriais d={q.data!} equipe={eu.equipe} /></>}
 
       <CartaoSuporte mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso de ajuda com…`} abrir={{ eu }} />
     </>
@@ -136,32 +138,24 @@ function ParteDaEmpresa({ e, nome }: { e: NonNullable<ResumoDoPortal['empresa']>
   );
 }
 
-/** Os tutoriais do Início: os em destaque (com a capa), os produtos e os novos. */
+/** Os tutoriais do Início: os produtos e os novos. */
 function Tutoriais({ d, equipe }: { d: InicioPortal; equipe: boolean }) {
   const produtos = d.produtos.filter((p) => p.tutoriais > 0);
-  const destaques = d.destaques.slice(0, 3);
-  const emDestaque = new Set(destaques.map((t) => t.id));
-  const novos = d.recentes.filter((t) => !emDestaque.has(t.id)).slice(0, 4);
+  const novos = d.recentes.slice(0, 4);
   if (!d.total) {
     return <div className="mt-8"><Vazio icone={<BookOpen size={20} />} titulo="Os tutoriais aparecem aqui" texto="Assim que a equipe publicar o passo a passo dos seus produtos, ele aparece nesta página." /></div>;
   }
   const verTodos = <Link to="/portal/tutoriais" className="link font-semibold text-[14px] min-h-[44px] inline-flex items-center">Ver todos os {d.total} tutoriais</Link>;
   return (
     <>
-      {destaques.length > 0 && (
-        <Secao titulo="Em destaque" id="portal-destaques" acao={verTodos}>
-          {/* um, dois ou três: a grade acompanha (dois destaques não deixam um buraco de terceiro) */}
-          <ul className={`grid grid-cols-1 gap-x-5 gap-y-6 ${destaques.length === 1 ? 'sm:max-w-[520px]' : destaques.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
-            {destaques.map((t) => <CapaDeTutorial key={t.id} t={t} />)}
-          </ul>
-        </Secao>
-      )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8">
-        <Secao titulo={equipe ? 'Os produtos' : 'Seus produtos'} id="portal-produtos" acao={destaques.length ? undefined : verTodos}>
+        {/* o "Ver todos" fica embaixo da lista: no alto, ele desalinharia o título com o "Novos por aqui" ao lado */}
+        <Secao titulo={equipe ? 'Os produtos' : 'Seus produtos'} id="portal-produtos">
           <ul className="p-superficie p-lista">
             {produtos.map((p) => <LinhaDeProduto key={p.id} id={p.id} nome={p.nome} cor={p.cor} n={p.tutoriais} />)}
             {d.geral > 0 && <LinhaDeProduto id="geral" nome="Geral" cor={null} n={d.geral} dica="O suporte e as dúvidas de todos os produtos" />}
           </ul>
+          <p className="mt-2">{verTodos}</p>
         </Secao>
         {novos.length > 0 && (
           <Secao titulo="Novos por aqui" id="portal-novos">

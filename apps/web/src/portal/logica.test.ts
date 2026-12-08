@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
 import {
-  andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
+  andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
   lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
 } from './logica.js';
 
@@ -41,6 +41,9 @@ describe('o menu do portal', () => {
     expect(destinoAtual('/portal/chamados/novo')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/SUP-440')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/relatorio')).toBe('chamados');
+    // as notícias (08/12) moram no Início
+    expect(destinoAtual('/portal/noticias')).toBe('inicio');
+    expect(destinoAtual('/portal/noticias/14-o-relatorio-chegou')).toBe('inicio');
     expect(destinoAtual('/portal/implantacao')).toBe('implantacao');
     expect(destinoAtual('/portal/empresa')).toBe('empresa');
     expect(destinoAtual('/portal/conta')).toBeNull();
@@ -224,5 +227,17 @@ describe('o Abrir chamado (08/12: com o formulário desligado, o botão leva par
     expect(mensagemParaAbrirChamado({ nome: 'Carlos Lima', empresa: 'Hospital Vale Verde', sobre: 'sobre o tutorial “Como transferir uma ligação”', link: 'https://ajuda.exemplo/portal/a/2' }))
       .toBe('Olá! Sou Carlos Lima, da empresa Hospital Vale Verde. Quero abrir um chamado sobre o tutorial “Como transferir uma ligação”.\nhttps://ajuda.exemplo/portal/a/2');
     expect(mensagemParaAbrirChamado({ nome: 'Maria Souza', empresa: 'Clínica Aurora', sobre: '  ' })).toBe('Olá! Sou Maria Souza, da empresa Clínica Aurora. Quero abrir um chamado.');
+  });
+});
+
+describe('o dia da notícia (08/12): o dia, sem a hora', () => {
+  const AGORA = new Date(2026, 11, 8, 10, 0, 0);
+  const em = (ano: number, mes: number, dia: number, h = 12) => new Date(ano, mes - 1, dia, h, 0, 0).toISOString();
+  it('hoje, ontem, o dia e o mês; de outro ano, com o ano', () => {
+    expect(diaDaNoticia(em(2026, 12, 8, 8), AGORA)).toBe('Hoje');
+    expect(diaDaNoticia(em(2026, 12, 7, 23), AGORA)).toBe('Ontem');
+    expect(diaDaNoticia(em(2026, 12, 2), AGORA)).toBe('2 de dezembro');
+    expect(diaDaNoticia(em(2025, 12, 20), AGORA)).toBe('20 de dezembro de 2025');
+    expect(diaDaNoticia('', AGORA)).toBe('');
   });
 });
