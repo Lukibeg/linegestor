@@ -113,8 +113,13 @@ Na prévia, o Luan pediu três mudanças:
    `portal_articles.kind`): o mesmo editor, os prints, o vídeo, quem vê (Geral ou um produto), o rascunho e a lixeira. A equipe
    escreve em Base dos clientes › **Notícias**. O Início do portal mostra as **três mais recentes** no lugar do "Em destaque",
    com a capa (a primeira imagem do texto; sem imagem, a desenhada) e a data; "Ver todas" abre a lista, e cada uma abre a matéria
-   inteira (`/portal/noticias/14-…`). A notícia não entra na lista nem na busca dos tutoriais, nem no "Isso resolveu?". O "Em
-   destaque" dos tutoriais saiu da tela (a coluna fica, sem uso). Não vai por e-mail nem WhatsApp: isso continua com os Avisos.
+   inteira (`/portal/noticias/14-…`). A notícia não entra na lista nem na busca dos tutoriais, nem no "Isso resolveu?". Não vai
+   por e-mail nem WhatsApp: isso continua com os Avisos.
+4. No mesmo dia, num comentário na página Tutoriais: *"aqui dentro do turoriais de fato eu quero que tenha um "destaque" pq eu
+   colocaria por exemplo o tutorial geral com todo o passeio pelo módulo"*. O **"Em destaque" dos tutoriais** saiu do Início (lá
+   ficaram as notícias) e foi para o **alto da página Tutoriais** e da página de cada produto: os marcados no editor, com a capa
+   desenhada, até seis (`destaquesDosTutoriais`). O tutorial em destaque continua também na lista de baixo, que é o índice
+   completo.
 
 ## Por quê
 

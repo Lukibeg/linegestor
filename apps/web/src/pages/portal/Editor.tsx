@@ -15,17 +15,18 @@
  * logo acima do passo a passo — e só com ele já dá para publicar.
  *
  * A **notícia** (08/12: o feed do Início do portal, no lugar dos tutoriais "em destaque") usa este mesmo editor: o título, o
- * resumo, o texto com prints, o vídeo e quem vê. A primeira imagem do texto vira a capa no feed. O "Em destaque" saiu.
+ * resumo, o texto com prints, o vídeo e quem vê. A primeira imagem do texto vira a capa no feed. O "Em destaque" é só do
+ * tutorial: desde 08/12 ele aparece no alto da página Tutoriais (e da do produto), e não mais no Início.
  */
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, Eye, FileUp, Film, ImagePlus, ListOrdered, Monitor, Paperclip, Pencil, Smartphone, SquareTerminal, Trash2 } from 'lucide-react';
+import { CheckCircle2, Eye, FileUp, Film, ImagePlus, ListOrdered, Monitor, Paperclip, Pencil, Smartphone, SquareTerminal, Star, Trash2 } from 'lucide-react';
 import { arquivosDoTexto, faltaParaPublicarTutorial, problemaDoArquivo, type TipoArquivoPortal, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import type { ArquivoDoPortal, OpcoesPortal, Tutorial, TutorialGravar } from '../../api/types.js';
 import { Pagina } from '../../components/layout/AppShell.js';
-import { Campo, Carregando, Chip, Confirmar, mensagemErro, Modal, Spinner, Vazio, useToast } from '../../components/ui/index.js';
+import { Campo, Carregando, Chip, Confirmar, mensagemErro, Modal, Spinner, Toggle, Vazio, useToast } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
 import { relativo } from '../../lib/format.js';
 import { Voltar } from '../../lib/voltar.js';
@@ -307,6 +308,17 @@ function Formulario() {
           </div>
           <aside className="flex flex-col gap-4">
             <QuemVe f={f} opcoes={opcoes.data} mudar={mudar} noticia={noticia} />
+            {!noticia && (
+              <section className="card p-4" id="tutorial-destaque">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <span className="mt-0.5"><Toggle checked={f.destaque} onChange={(v) => mudar({ destaque: v })} /></span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-[14px]"><Star size={14} className="inline -mt-0.5 mr-1 text-signal" />Em destaque</span>
+                    <span className="block text-[12.5px] text-muted">Aparece com a capa no alto da página Tutoriais e na do produto dele. Bom para o tutorial que apresenta o produto ou o módulo inteiro.</span>
+                  </span>
+                </label>
+              </section>
+            )}
             {noticia && (
               <section className="card p-4 flex flex-col gap-1" id="noticia-capa">
                 <h2 className="font-display font-semibold text-[15px]">A capa</h2>

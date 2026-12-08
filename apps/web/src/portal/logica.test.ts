@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
 import {
-  andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
+  andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
   lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
 } from './logica.js';
 
@@ -239,5 +239,14 @@ describe('o dia da notícia (08/12): o dia, sem a hora', () => {
     expect(diaDaNoticia(em(2026, 12, 2), AGORA)).toBe('2 de dezembro');
     expect(diaDaNoticia(em(2025, 12, 20), AGORA)).toBe('20 de dezembro de 2025');
     expect(diaDaNoticia('', AGORA)).toBe('');
+  });
+});
+
+describe('o destaque da página Tutoriais (08/12: "o tutorial geral com todo o passeio pelo módulo")', () => {
+  const t = (id: string, destaque: boolean) => ({ id, destaque });
+  it('os marcados, na ordem da lista, até seis; sem marcado, nada', () => {
+    expect(destaquesDosTutoriais([t('a', false), t('b', true), t('c', false), t('d', true)]).map((x) => x.id)).toEqual(['b', 'd']);
+    expect(destaquesDosTutoriais([t('a', false)])).toEqual([]);
+    expect(destaquesDosTutoriais(Array.from({ length: 9 }, (_, i) => t(`x${i}`, true)))).toHaveLength(6);
   });
 });

@@ -149,6 +149,17 @@
 .p-azulejo { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--marca); color: #ffffff; }
 .p-azulejo-claro { background: var(--accent-soft); color: var(--accent); }
 
+/* ---------- a capa do tutorial em destaque (desenhada, sem imagem): quieta, com a cor do produto num brilho e na pétala ---------- */
+/* a altura é mínima, e não uma proporção: com proporção, a altura mínima viraria largura mínima e empurraria a tela estreita para o lado */
+.p-capa { position: relative; overflow: hidden; isolation: isolate; min-height: 160px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink);
+  display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; }
+.p-capa::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(75% 120% at 100% 0%, var(--p-cor, #7134f2), transparent 70%); opacity: 0.22; }
+.p-capa .p-petala { animation: none; }
+.p-capa-play { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--surface); color: var(--ink);
+  box-shadow: var(--sombra); font-size: 12.5px; font-weight: 700; }
+li:has(> .p-capa):hover .p-capa { border-color: var(--line-strong); }
+@media (min-width: 640px) { .p-capa { min-height: 200px; } }
+
 /* ---------- a capa da notícia (08/12): a primeira imagem do texto, ou a desenhada com a cor do produto ---------- */
 .p-noticia-capa { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 16 / 9; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
 .p-noticia-capa::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(75% 120% at 100% 0%, var(--p-cor, #7134f2), transparent 70%); opacity: 0.22; }

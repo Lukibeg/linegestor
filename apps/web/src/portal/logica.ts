@@ -27,6 +27,16 @@ export function mensagemParaAbrirChamado(d: { nome: string; empresa: string; sob
   return `Olá! Sou ${d.nome}, da empresa ${d.empresa}. Quero abrir um chamado${sobre ? ` ${sobre}` : ''}.${d.link ? `\n${d.link}` : ''}`;
 }
 
+// ---------- o destaque dos Tutoriais (08/12) ----------
+
+/**
+ * Os tutoriais em destaque da página Tutoriais (e da página do produto): os marcados "Em destaque" no editor, na ordem da lista,
+ * até seis (o Luan: "dentro do Tutoriais eu quero que tenha um destaque… o tutorial geral com todo o passeio pelo módulo").
+ */
+export function destaquesDosTutoriais<T extends { destaque: boolean }>(itens: readonly T[], max = 6): T[] {
+  return itens.filter((t) => t.destaque).slice(0, max);
+}
+
 // ---------- o menu ----------
 
 export type IdDoDestino = 'inicio' | 'tutoriais' | 'chamados' | 'implantacao' | 'empresa';

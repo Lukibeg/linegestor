@@ -18,7 +18,10 @@ import { data as dataCurta } from '../lib/format.js';
 import { CorpoDoTutorial, linkDoPortal, mapaDeArquivos, temCorpo, VideoDoTutorial } from './Corpo.js';
 import { BotaoSuporte, ContatoDoSuporte, linkDoSuporte, useSobre, useTituloDaAba } from './comum.js';
 import { useInicio } from './Inicio.js';
-import { BotaoAbrirChamado, CaixaDeBusca, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, Pilula, Secao, useComoAbrirChamado, Vazio } from './pecas.js';
+import {
+  BotaoAbrirChamado, CaixaDeBusca, CapaDeTutorial, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, Pilula, Secao, useComoAbrirChamado, Vazio,
+} from './pecas.js';
+import { destaquesDosTutoriais } from './logica.js';
 
 // ---------- a lista: tudo, ou um produto ----------
 
@@ -43,6 +46,7 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
     const ordem = (chave: string) => (id ? (chave === '' ? -1 : 0) : chave === 'geral' ? 1 : 0);
     return [...m.entries()].sort(([a, ga], [b, gb]) => ordem(a) - ordem(b) || ga.nome.localeCompare(gb.nome, 'pt-BR')).map(([chave, g]) => ({ chave, ...g }));
   }, [lista.data, id, produto?.nome]);
+  const destaques = useMemo(() => destaquesDosTutoriais(lista.data?.items ?? []), [lista.data]);
 
   const pilula = (para: string, nome: string, n: number | null, ativo: boolean) => <Pilula key={para} para={para} ativo={ativo} n={n}>{nome}</Pilula>;
 
@@ -66,6 +70,15 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
           acao={id ? <Link to="/portal/tutoriais" className="btn-secondary">Ver todos os tutoriais</Link> : undefined} /></div>
       ) : (
         <div className={lista.isPlaceholderData ? 'opacity-60' : ''}>
+          {/* o destaque (08/12): o que a equipe marcou, no alto — "o tutorial geral com todo o passeio pelo módulo" */}
+          {destaques.length > 0 && (
+            <Secao titulo="Em destaque" id="portal-destaques" className="!mt-6">
+              {/* um, dois ou três por linha: a grade acompanha (dois destaques não deixam o buraco de um terceiro) */}
+              <ul className={`grid grid-cols-1 gap-x-5 gap-y-6 ${destaques.length === 1 ? 'sm:max-w-[520px]' : destaques.length === 2 || destaques.length === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
+                {destaques.map((t) => <CapaDeTutorial key={t.id} t={t} />)}
+              </ul>
+            </Secao>
+          )}
           {grupos.map((g) => (
             <section key={g.chave} className="mt-6" aria-label={g.nome}>
               {(grupos.length > 1 || !id) && (

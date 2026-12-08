@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Copy, Eye, ExternalLink, MessageCircle, Pencil, Plus, Search, X } from 'lucide-react';
+import { Copy, Eye, ExternalLink, MessageCircle, Pencil, Plus, Search, Star, X } from 'lucide-react';
 import { linkWhatsApp, mensagemDoTutorial, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import { api, IS_DEMO } from '../../api/index.js';
 import type { TutorialNaLista } from '../../api/types.js';
@@ -160,6 +160,7 @@ function ItemTutorial({ t, pode }: { t: TutorialNaLista; pode: boolean }) {
         <span className="font-mono text-[12px] text-muted">#{t.numero}</span>
         <EtiquetaProduto t={t} />
         {t.situacao === 'rascunho' ? <Chip tone="muted">rascunho · o cliente não vê</Chip> : <Chip tone="ok">publicado</Chip>}
+        {t.destaque && <Chip tone="signal"><Star size={11} className="fill-current" /> em destaque nos Tutoriais</Chip>}
       </div>
       <Link to={`/portal-do-cliente/${t.numero}`} className="font-display font-semibold text-[16px] hover:text-accent after:absolute after:inset-0">{t.titulo}</Link>
       {t.trecho?.length ? <Trecho pedacos={t.trecho} /> : t.resumo ? <p className="text-[13.5px] text-ink-2 line-clamp-2">{t.resumo}</p> : null}
