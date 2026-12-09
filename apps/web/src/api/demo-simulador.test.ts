@@ -62,9 +62,9 @@ describe('os exemplos e quem vê', () => {
     expect(tabela.filter((c) => c.tipo === 'aparelho').every((c) => c.valor === null)).toBe(true);
     // a tabela da Helena (o LineChat) vem de fábrica, com os usuários por faixas
     expect(tabela.find((c) => c.id === 'helena-usuarios')!.faixas).toEqual([{ ate: 3, valor: 0 }, { ate: 20, valor: 1_990 }, { ate: 100, valor: 1_490 }, { ate: null, valor: 1_290 }]);
-    // a Clínica Vida: a licença, 5 usuários, 2 canais e 1 conexão Z-API = R$ 289,50 da Helena por mês
+    // a Clínica Vida: a licença, 5 usuários, 2 canais oficiais e 1 não oficial (o 3º número e a conexão) = R$ 319,40 da Helena por mês
     const vida = await api.ler(lista.find((s) => s.nome.startsWith('Clínica Vida'))!.id);
-    expect(contasDoCenario(vida.cenarios[0]!, AJUSTES_DO_SIMULADOR_DEMO).custoMensalFixo).toBe(28_950);
+    expect(contasDoCenario(vida.cenarios[0]!, AJUSTES_DO_SIMULADOR_DEMO).custoMensalFixo).toBe(31_940);
     // a Padaria Estrela: os três cenários lado a lado contam diferente
     const estrela = await api.ler(lista[0]!.id);
     const contas = estrela.cenarios.map((c) => contasDoCenario(c, AJUSTES_DO_SIMULADOR_DEMO));
@@ -82,14 +82,14 @@ describe('os exemplos e quem vê', () => {
       const c = s.cenarios[0]!;
       return quadroDoLineChat(c, contasDoCenario(c, AJUSTES_DO_SIMULADOR_DEMO), AJUSTES_DO_SIMULADOR_DEMO)!;
     };
-    // a Clínica Vida: 5 usuários, 2 canais oficiais e 1 não oficial = R$ 289,50 (com a licença)
+    // a Clínica Vida: 5 usuários, 2 canais oficiais e 1 não oficial = R$ 319,40 (com a licença; o não oficial paga o número e a conexão)
     const vida = await quadro('Clínica Vida');
     expect(vida.campos.map((x) => [x.rotulo, x.qtd])).toEqual([
       ['Usuários', 5], ['Canais oficiais', 2], ['Canais não oficiais', 1], ['Agentes de IA', 0], ['Contatos ativos no mês', 0], ['Transcrição de áudio (usuários)', 0],
     ]);
-    expect(vida.total).toBe(28_950);
-    // a licença traz 3 usuários, 1 canal oficial e 5.000 contatos ativos no mês (as faixas de preço zero)
-    expect(textoDosInclusos(vida)).toBe('3 usuários, 1 canal oficial e 5.000 contatos ativos no mês');
+    expect(vida.total).toBe(31_940);
+    // a licença traz 3 usuários, 1 canal (oficial ou não) e 5.000 contatos ativos no mês (as faixas de preço zero)
+    expect(textoDosInclusos(vida)).toBe('3 usuários, 1 canal (oficial ou não) e 5.000 contatos ativos no mês');
     // a Academia (de antes de 21/10): os 12.000 contatos custam R$ 315,00, no campo dos contatos
     const academia = await quadro('Academia');
     expect(academia.campos.find((x) => x.custoId === 'helena-contatos')).toMatchObject({ qtd: 12_000, custo: 31_500, incluso: false });

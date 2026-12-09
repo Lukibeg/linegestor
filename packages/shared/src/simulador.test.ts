@@ -498,18 +498,19 @@ describe('o custo por faixas e a tabela da Helena (20/10)', () => {
     expect(textoDasFaixasDePreco([{ ate: null, valor: 900 }]).replace(/\u00a0/g, ' ')).toBe('cada um, R$ 9,00 cada');
   });
 
-  it('o exemplo da planilha: a licença, 5 usuários e 5 conexões Z-API dão R$ 539,20 por mês', () => {
+  // até 09/12 eram R$ 539,20: o não oficial pagava só a conexão; na Helena ele também é um número (os números 2 a 6)
+  it('a licença, 5 usuários, 1 canal oficial e 5 não oficiais dão R$ 678,70 por mês', () => {
     const a = AJUSTES_DO_SIMULADOR_PADRAO;
     const c = cenarioNovo(a, { modelo: MODELO_DA_HELENA });
     c.linhas = c.linhas.map((l) => (l.custoId === 'helena-usuarios' ? { ...l, qtd: 5 } : l.custoId === 'helena-zapi' ? { ...l, qtd: 5 } : l));
     const k = contasDoCenario(c, a);
-    expect(k.custoMensalFixo).toBe(53_920);
+    expect(k.custoMensalFixo).toBe(67_870);
     expect(k.faltam).toEqual([]);
     // o modelo (21/10): a licença, os usuários, os canais oficiais, os não oficiais (a Z-API) e os agentes de IA
-    expect(k.linhas.map((l) => l.custo)).toEqual([14_990, 3_980, 0, 34_950, 0]);
+    expect(k.linhas.map((l) => l.custo)).toEqual([14_990, 3_980, 0, 4 * 2_990 + 1_990 + 34_950, 0]);
     // com 8.000 contatos ativos (o custo da tabela, fora do modelo desde 21/10): 3.000 × R$ 0,045 = R$ 135,00 a mais
     c.linhas = [...c.linhas, linhaDaTabela(a.custos.find((x) => x.id === 'helena-contatos')!, { qtd: 8_000 })];
-    expect(contasDoCenario(c, a).custoMensalFixo).toBe(53_920 + 13_500);
+    expect(contasDoCenario(c, a).custoMensalFixo).toBe(67_870 + 13_500);
     // a linha que entra da tabela leva as faixas e a unidade
     expect(c.linhas.find((l) => l.custoId === 'helena-usuarios')).toMatchObject({ faixas: usuarios, unidade: 'usuário', valor: null });
   });
@@ -576,20 +577,46 @@ describe('o LineChat simples: as quatro quantidades e o total (21/10)', () => {
   const a = AJUSTES_DO_SIMULADOR_PADRAO;
   const qtd = (c: CenarioDaSimulacao, q: Record<string, number>) => ({ ...c, linhas: c.linhas.map((l) => (l.custoId && q[l.custoId] !== undefined ? { ...l, qtd: q[l.custoId]! } : l)) });
 
-  it('o quadro: a licença entra sozinha, cada quantidade com o custo dela e o total como na planilha (R$ 539,20)', () => {
+  it('o quadro: a licença entra sozinha, cada quantidade com o custo dela e o total como na planilha (R$ 678,70)', () => {
     const c = qtd({ ...cenarioNovo(a, { modelo: MODELO_DA_HELENA }), mensalidade: 99_000 }, { 'helena-usuarios': 5, 'helena-zapi': 5 });
     const k = contasDoCenario(c, a);
     const q = quadroDoLineChat(c, k, a)!;
     expect(q.licenca?.custo).toBe(14_990);
     expect(q.campos.map((x) => [x.rotulo, x.qtd, x.custo, x.incluso])).toEqual([
-      ['Usuários', 5, 3_980, false], ['Canais oficiais', 1, 0, true], ['Canais não oficiais', 5, 34_950, false], ['Agentes de IA', 0, 0, false],
+      // os não oficiais: os números 2 a 6 (R$ 139,50) e as 5 conexões (R$ 349,50)
+      ['Usuários', 5, 3_980, false], ['Canais oficiais', 1, 0, true], ['Canais não oficiais', 5, 48_900, false], ['Agentes de IA', 0, 0, false],
       // 2.4.8: os contatos ativos e a transcrição também são campos (sem linha, começam com zero)
       ['Contatos ativos no mês', 0, 0, false], ['Transcrição de áudio (usuários)', 0, 0, false],
     ]);
-    expect(q.total).toBe(53_920);
+    expect(q.total).toBe(67_870);
     // o total do quadro é o que ele soma nos custos mensais
     expect(q.total).toBe(k.custoMensalFixo);
     expect(q.linhas).toHaveLength(5);
+  });
+
+  it('o canal não oficial também é um número da Helena: paga o número e a conexão Z-API (a planilha de jan/2026, 09/12)', () => {
+    // a planilha: 22 usuários, 11 números de WhatsApp (todos pela Z-API) e 11 conexões Z-API = R$ 1.525,90 por mês
+    const c = qtd({ ...cenarioNovo(a, { modelo: MODELO_DA_HELENA }), mensalidade: 200_000 }, { 'helena-usuarios': 22, 'helena-canais': 0, 'helena-zapi': 11 });
+    const k = contasDoCenario(c, a);
+    const q = quadroDoLineChat(c, k, a)!;
+    const campo = (id: string) => q.campos.find((x) => x.custoId === id)!;
+    expect(campo('helena-usuarios').custo).toBe(36_810);
+    // os 11 números (o 1º vem na licença): 4 × R$ 29,90 + 6 × R$ 19,90 = R$ 239,00; as 11 conexões: R$ 768,90
+    expect(campo('helena-zapi')).toMatchObject({ qtd: 11, custo: 23_900 + 76_890, partes: { numeros: 23_900, conexao: 76_890 } });
+    expect(campo('helena-canais')).toMatchObject({ qtd: 0, custo: 0, partes: null });
+    expect(q.total).toBe(152_590);
+    expect(k.custoMensalFixo).toBe(152_590);
+  });
+
+  it('com canais oficiais, os não oficiais são os números seguintes: o incluso e as faixas contam todos juntos', () => {
+    // 1 oficial (o incluso) e 3 não oficiais: os números 2, 3 e 4, a R$ 29,90 cada, mais as 3 conexões
+    const c = qtd(cenarioNovo(a, { modelo: MODELO_DA_HELENA }), { 'helena-canais': 1, 'helena-zapi': 3 });
+    const q = quadroDoLineChat(c, contasDoCenario(c, a), a)!;
+    expect(q.campos.find((x) => x.custoId === 'helena-canais')).toMatchObject({ custo: 0, incluso: true });
+    expect(q.campos.find((x) => x.custoId === 'helena-zapi')).toMatchObject({ custo: 3 * 2_990 + 3 * 6_990, partes: { numeros: 3 * 2_990, conexao: 3 * 6_990 } });
+    // 1 só não oficial e nenhum oficial: ele é o canal da licença, e paga só a conexão
+    const um = qtd(cenarioNovo(a, { modelo: MODELO_DA_HELENA }), { 'helena-canais': 0, 'helena-zapi': 1 });
+    expect(quadroDoLineChat(um, contasDoCenario(um, a), a)!.campos.find((x) => x.custoId === 'helena-zapi')).toMatchObject({ custo: 6_990, partes: { numeros: 0, conexao: 6_990 } });
   });
 
   it('o custo do mês e o mês a mês juntam o Helena numa linha só, "Helena", com o total (2.3); o resto continua um a um', () => {
@@ -597,7 +624,7 @@ describe('o LineChat simples: as quatro quantidades e o total (21/10)', () => {
     const comNuvem: CenarioDaSimulacao = { ...c, linhas: [...c.linhas, linha({ id: 'nuvem', nome: 'Máquina em nuvem', tipo: 'mensal', qtd: 1, valor: 25_000 })] };
     const k = contasDoCenario(comNuvem, a);
     expect(k.partesDoCustoMensal.map((p) => p.rotulo)).toEqual(['Helena', 'Máquina em nuvem', 'Imposto']);
-    expect(k.partesDoCustoMensal[0]).toMatchObject({ rotulo: 'Helena', valor: 53_920 });
+    expect(k.partesDoCustoMensal[0]).toMatchObject({ rotulo: 'Helena', valor: 67_870 });
     expect(k.partesDoCustoMensal.reduce((t, p) => t + p.valor, 0)).toBe(k.custoMensal);
     const mes2 = k.meses[1]!;
     expect(mes2.sai.map((x) => x.rotulo)).toEqual(['Helena', 'Máquina em nuvem', 'Imposto']);
@@ -676,7 +703,7 @@ describe('o LineChat simples: mudar as quantidades (21/10)', () => {
     expect(mudarQuantidadeDoLineChat(vazio, a, 'helena-agentes', 0)).toBe(vazio.linhas);
     // o que vem na licença, numa frase
     const q = quadroDoLineChat(c, contasDoCenario(c, a), a)!;
-    expect(textoDosInclusos(q)).toBe('3 usuários, 1 canal oficial e 5.000 contatos ativos no mês');
+    expect(textoDosInclusos(q)).toBe('3 usuários, 1 canal (oficial ou não) e 5.000 contatos ativos no mês');
   });
 });
 

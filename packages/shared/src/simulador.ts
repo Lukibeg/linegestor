@@ -297,7 +297,7 @@ export const CUSTOS_DA_HELENA: CustoDaTabela[] = [
 ];
 /**
  * O modelo do LineChat: a licença e as quatro quantidades do quadro do LineChat (`LINECHAT_DO_SIMULADOR`), com o que
- * vem na licença (3 usuários e 1 canal oficial). Os contatos ativos e a transcrição saíram do modelo em 21/10 (o
+ * vem na licença (3 usuários e 1 canal). Os contatos ativos e a transcrição saíram do modelo em 21/10 (o
  * Luan só quer as quatro quantidades); desde o 2.4.8 são campos do quadro, que começam vazios (a linha entra
  * quando a pessoa põe uma quantidade).
  */
@@ -333,7 +333,8 @@ export const LINECHAT_DO_SIMULADOR = {
    */
   campos: [
     { custoId: 'helena-usuarios', rotulo: 'Usuários', um: 'usuário', varios: 'usuários' },
-    { custoId: 'helena-canais', rotulo: 'Canais oficiais', um: 'canal oficial', varios: 'canais oficiais' },
+    // o canal da licença pode ser oficial ou não (09/12: o não oficial também é um número da Helena)
+    { custoId: 'helena-canais', rotulo: 'Canais oficiais', um: 'canal (oficial ou não)', varios: 'canais (oficiais ou não)' },
     { custoId: 'helena-zapi', rotulo: 'Canais não oficiais', um: 'canal não oficial', varios: 'canais não oficiais' },
     { custoId: 'helena-agentes', rotulo: 'Agentes de IA', um: 'agente de IA', varios: 'agentes de IA' },
     { custoId: 'helena-contatos', rotulo: 'Contatos ativos no mês', um: 'contato ativo no mês', varios: 'contatos ativos no mês' },
@@ -342,6 +343,27 @@ export const LINECHAT_DO_SIMULADOR = {
 } as const;
 
 const IDS_DO_LINECHAT: readonly string[] = [LINECHAT_DO_SIMULADOR.licenca, ...LINECHAT_DO_SIMULADOR.campos.map((x) => x.custoId)];
+/**
+ * O canal não oficial também é um número para a Helena (o Luan, 09/12, com o simulador dela ao lado: "os valores estão
+ * batendo errado com o simulador do helena"). Na planilha de jan/2026, todo número de WhatsApp ou conta de Instagram
+ * (oficial ou não) paga as faixas dos números (o 1º vem na licença), e o não oficial paga, além disso, a conexão Z-API
+ * — a nota dela: "caso seja o segundo canal adicional, terá o valor da Conexão Z-API + Número de WhatsApp Adicional".
+ * Os oficiais são os primeiros números; os não oficiais, os seguintes. Isto é o que os não oficiais pagam pelos
+ * números (centavos), pelas faixas da linha dos canais oficiais: 11 não oficiais e nenhum oficial = R$ 239,00. Sem a
+ * linha dos canais no cenário, nada (não há faixas para contar).
+ */
+export const CANAIS_DA_HELENA = { numeros: 'helena-canais', conexao: 'helena-zapi' } as const;
+export function numerosDosNaoOficiais(linhas: ReadonlyArray<Pick<LinhaDoCenario, 'custoId' | 'tipo' | 'qtd' | 'valor' | 'faixas'>>): number {
+  const mensais = linhas.filter((l) => l.tipo === 'mensal');
+  const numeros = mensais.filter((l) => l.custoId === CANAIS_DA_HELENA.numeros);
+  const naoOficiais = mensais.filter((l) => l.custoId === CANAIS_DA_HELENA.conexao).reduce((t, l) => t + l.qtd, 0);
+  if (!numeros.length || naoOficiais <= 0) return 0;
+  const oficiais = numeros.reduce((t, l) => t + l.qtd, 0);
+  const faixas = comFaixas('mensal', numeros[0]!.faixas);
+  const custo = (q: number) => (faixas ? custoPorFaixas(q, faixas) : q * (numeros[0]!.valor ?? 0));
+  return custo(oficiais + naoOficiais) - custo(oficiais);
+}
+
 /** O custo da tabela é da Helena (o LineChat)? Na tabela da simulação, eles entram juntos, pelo item do LineChat (2.4.8). */
 export const ehCustoDoLineChat = (custoId: string) => IDS_DO_LINECHAT.includes(custoId);
 /** A linha é do quadro do LineChat (um custo da tabela da Helena)? */
@@ -356,7 +378,7 @@ export type CampoDoLineChat = {
   /** o nome de um e de vários ("canal oficial", "canais oficiais"), para a frase do que vem na licença */
   um: string;
   varios: string;
-  /** quantos vêm inclusos (a primeira faixa, quando é de preço zero: os 3 usuários e o 1 canal oficial da licença) */
+  /** quantos vêm inclusos (a primeira faixa, quando é de preço zero: os 3 usuários e o 1 canal da licença) */
   inclusos: number;
   /** a linha do cenário (a primeira com o custo); nula = entra quando a pessoa puser uma quantidade */
   linhaId: string | null;
@@ -369,6 +391,8 @@ export type CampoDoLineChat = {
   falta: boolean;
   /** o custo não está na tabela de custos (quem cuida tirou): o campo fica parado */
   foraDaTabela: boolean;
+  /** só nos canais não oficiais: o custo dividido entre os números e a conexão Z-API (`numerosDosNaoOficiais`) */
+  partes: { numeros: number; conexao: number } | null;
 };
 /** O quadro do LineChat de um cenário. */
 export type QuadroDoLineChat = {
@@ -400,9 +424,12 @@ export function quadroDoLineChat(c: CenarioDaSimulacao, k: Pick<ContasDoCenario,
     // o incluso vem das faixas da linha (a que está no cenário) ou, sem ela, da tabela
     const faixas = ls[0]?.faixas ?? a?.custos.find((y) => y.id === x.custoId)?.faixas ?? null;
     const inclusos = faixas?.[0] && faixas[0].valor === 0 ? faixas[0].ate ?? 0 : 0;
+    // os não oficiais: o que pagam pelos números e o que pagam pela conexão (a conta já soma os dois na linha)
+    const numeros = x.custoId === CANAIS_DA_HELENA.conexao && ls.length ? numerosDosNaoOficiais(c.linhas) : null;
     return {
       custoId: x.custoId, rotulo: x.rotulo, um: x.um, varios: x.varios, inclusos, linhaId: ls[0]?.id ?? null, qtd, custo: v, incluso: qtd > 0 && v === 0,
       falta: ls.some((l) => custoDa.get(l.id)?.falta), foraDaTabela: !ls.length && !!a && !a.custos.some((y) => y.id === x.custoId),
+      partes: numeros === null ? null : { numeros, conexao: v - numeros },
     };
   });
   return {
@@ -424,7 +451,7 @@ export function linhasParaOLineChat(a: Pick<AjustesDoSimulador, 'custos' | 'mode
   return linhasDoModelo(a, modelo).filter((l) => !l.custoId || !ja.has(l.custoId) || (!ehLinhaDoLineChat(l) && !ehPercentual(l.tipo)));
 }
 
-/** O que vem na licença base, numa frase: "3 usuários e 1 canal oficial" (vazio, se nada vem incluso). */
+/** O que vem na licença base, numa frase: "3 usuários e 1 canal (oficial ou não)" (vazio, se nada vem incluso). */
 export function textoDosInclusos(q: Pick<QuadroDoLineChat, 'campos'>): string {
   const partes = q.campos.filter((x) => x.inclusos > 0).map((x) => `${x.inclusos.toLocaleString('pt-BR')} ${x.inclusos === 1 ? x.um : x.varios}`);
   return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0] ?? '';
@@ -1258,6 +1285,8 @@ export function contasDoCenario(c: CenarioDaSimulacao, faixas: FaixasDoSinal, co
   const mensais: Array<{ nome: string; custo: number; produto: string | null; helena: boolean }> = [];
   // as linhas de percentual só têm o custo depois de saber a mensalidade e a ativação (fica para o fim)
   const conta: Array<Omit<LinhaNaConta, 'custo'> & { custo: number; sobre: 'mensal' | 'entrada' | null; pct: number }> = [];
+  // os canais não oficiais da Helena também são números (09/12): a primeira linha deles leva o custo desses números
+  const primeiraNaoOficial = c.linhas.find((l) => l.tipo === 'mensal' && l.custoId === CANAIS_DA_HELENA.conexao)?.id;
   for (const l of c.linhas) {
     const qtd = quantidadeDaLinha(l);
     const valor = l.valor ?? 0;
@@ -1281,7 +1310,7 @@ export function contasDoCenario(c: CenarioDaSimulacao, faixas: FaixasDoSinal, co
       deUmaVez.push({ nome: l.nome, total: custo, vezes: 1, produto: l.produto ?? null });
       conta.push({ id: l.id, qtd, custo, quando: 'uma-vez', receita: 0, falta, sobre: null, pct: 0, parcelas: 1 });
     } else if (l.tipo === 'mensal') {
-      const custo = faixas ? custoPorFaixas(qtd, faixas) : qtd * valor;
+      const custo = (faixas ? custoPorFaixas(qtd, faixas) : qtd * valor) + (l.id === primeiraNaoOficial ? numerosDosNaoOficiais(c.linhas) : 0);
       custoMensalFixo += custo;
       if (custo) mensais.push({ nome: l.nome || 'Custo sem nome', custo, produto: l.produto ?? null, helena: ehLinhaDoLineChat(l) });
       conta.push({ id: l.id, qtd, custo, quando: 'por-mes', receita: 0, falta, sobre: null, pct: 0, parcelas: 1 });

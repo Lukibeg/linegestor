@@ -156,7 +156,8 @@ function GrupoDeCustos({ grupo, c, k, ajustes, podeEditar, nomeDoProduto, mudarL
 /**
  * O quadro do LineChat: as quantidades (usuários, canais oficiais, canais não oficiais, agentes de IA e, desde o 2.4.8,
  * os contatos ativos no mês e os usuários com transcrição de áudio), o custo de cada uma em letra pequena e o total do
- * mês em destaque, como na planilha da Helena. A licença base entra sozinha.
+ * mês em destaque, como na planilha da Helena. A licença base entra sozinha. O canal não oficial também é um número
+ * (09/12): o custo dele junta o número e a conexão Z-API, e a linha de baixo mostra as duas partes.
  */
 function QuadroLineChat({ q, c, ajustes, mudar, podeEditar }: {
   q: QuadroDoLineChat; c: CenarioDaSimulacao; ajustes: AjustesDoSimulador; mudar: (m: Partial<CenarioDaSimulacao>) => void; podeEditar: boolean;
@@ -189,6 +190,12 @@ function QuadroLineChat({ q, c, ajustes, mudar, podeEditar }: {
             <span className={`block mt-1 text-[11.5px] tabular-nums ${f.foraDaTabela ? 'text-signal' : 'text-muted'}`} data-campo="custo">
               {f.foraDaTabela ? 'fora da tabela de custos' : custoDoCampo(f.custo, f.incluso)}
             </span>
+            {/* o não oficial também é um número da Helena (09/12): o que vai para os números e o que vai para a conexão */}
+            {!f.foraDaTabela && f.partes && f.partes.numeros > 0 && (
+              <span className="block text-[11px] text-muted tabular-nums" data-campo="partes">
+                {reais(f.partes.numeros)} dos números + {reais(f.partes.conexao)} da conexão Z-API
+              </span>
+            )}
           </label>
         ))}
       </div>
