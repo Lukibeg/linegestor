@@ -6,6 +6,7 @@ import {
   type DadosObrigatorios, type EtapaPainel,
 } from './atendimento.js';
 import { reais } from './formatos.js';
+import type { MargemDaNegociacao } from './simulador.js';
 import {
   FiltroDoRelatorioDeVendasSchema, passagensDosEventos, passagensNoPainel, periodoDeComparacao, periodosDoRelatorio, relatorioDeVendas, type NegociacaoParaRelatorio,
 } from './vendas.js';
@@ -211,6 +212,29 @@ describe('o relatório de vendas', () => {
     // a mensalidade não muda por causa da ativação
     expect(r.meses.at(-1)).toMatchObject({ ganho: 1_500_000, qtd: 2 });
   });
+  it('o lucro (09/12): a sobra por mês da simulação principal das ganhas, no período, no anterior e mês a mês, e quantas estão sem simulação', () => {
+    const margem = (sobraMensal: number): MargemDaNegociacao => ({ simulacaoId: 's', simulacao: 'Simulação', mensalTotal: 1_000_000, sobraMensal });
+    // a aberta (d) tem simulação, mas não foi ganha: não entra no lucro
+    const margens = new Map<string, MargemDaNegociacao>([['a', margem(400_000)], ['g', margem(-50_000)], ['d', margem(999)]]);
+    const com = relatorioDeVendas(painel, todas, { de: '2026-10-01', ate: '2026-10-16' }, { margens, faixas: { verde: 40, vermelho: 20 } });
+    // o período: a ganha a (com simulação) e a b (sem)
+    expect(com.lucro!.periodo).toEqual({ valor: 400_000, comSimulacao: 1, ganhas: 2, ids: ['a', 'b'], semSimulacao: ['b'] });
+    // o mesmo pedaço de setembro: a g, que deu prejuízo
+    expect(com.lucro!.anterior).toEqual({ valor: -50_000, comSimulacao: 1, ganhas: 1, ids: ['g'], semSimulacao: [] });
+    // mês a mês: outubro, setembro e agosto (sem ganhas)
+    expect(com.meses.at(-1)!.lucro).toEqual({ valor: 400_000, comSimulacao: 1, sem: 1 });
+    expect(com.meses.at(-2)!.lucro).toEqual({ valor: -50_000, comSimulacao: 1, sem: 0 });
+    expect(com.meses.at(-3)!.lucro).toEqual({ valor: 0, comSimulacao: 0, sem: 0 });
+    // a ativação mês a mês não tem lucro
+    expect(com.mesesDaAtivacao.at(-1)!.lucro).toBeUndefined();
+    // na janela, cada negociação leva o lucro dela (nulo = sem simulação)
+    const lucroDe = new Map(com.negociacoes.map((x) => [x.codigo, x.lucro]));
+    expect([lucroDe.get('COM-a'), lucroDe.get('COM-b'), lucroDe.get('COM-g')]).toEqual([400_000, null, -50_000]);
+    // montado sem as simulações, não há lucro
+    expect(r.lucro).toBeNull();
+    expect(r.meses.at(-1)!.lucro).toBeUndefined();
+  });
+
   it('o funil: até onde chegaram as que entraram no período, onde se perderam e quantas foram ganhas', () => {
     expect(r.funil.map((f) => [f.nome, f.chegaram, f.perdidas])).toEqual([
       ['Lead', ['a', 'b', 'c', 'd', 'e'], []],
