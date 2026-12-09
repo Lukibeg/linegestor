@@ -48,8 +48,9 @@ describe('os exemplos e quem vê', () => {
     expect(lista.map((s) => [s.nome, s.cenarios, s.principal.sinal, s.negociacao?.codigo ?? null])).toEqual([
       ['Padaria Estrela — 40 ramais', 3, 'verde', com],
       ['Hotel Beira Mar — URA, filas e LineChat', 1, 'verde', com],
-      ['Clínica Vida — LineChat, 5 atendentes', 1, 'amarelo', null],
-      ['Academia Movimento — LineChat, 12 atendentes', 1, 'vermelho', com],
+      // sem a Z-API do não oficial (09/12), a Clínica Vida passou de amarelo a verde e a Academia, de vermelho a amarelo
+      ['Clínica Vida — LineChat, 5 atendentes', 1, 'verde', null],
+      ['Academia Movimento — LineChat, 12 atendentes', 1, 'amarelo', com],
       ['Construtora Horizonte — renovação da telefonia', 1, 'verde', com],
       ['Ótica Visão Clara — 15 ramais', 1, 'verde', com],
       ['Escola Mundo Kids — contraproposta', 1, 'vermelho', com],
@@ -62,9 +63,9 @@ describe('os exemplos e quem vê', () => {
     expect(tabela.filter((c) => c.tipo === 'aparelho').every((c) => c.valor === null)).toBe(true);
     // a tabela da Helena (o LineChat) vem de fábrica, com os usuários por faixas
     expect(tabela.find((c) => c.id === 'helena-usuarios')!.faixas).toEqual([{ ate: 3, valor: 0 }, { ate: 20, valor: 1_990 }, { ate: 100, valor: 1_490 }, { ate: null, valor: 1_290 }]);
-    // a Clínica Vida: a licença, 5 usuários, 2 canais oficiais e 1 não oficial (o 3º número e a conexão) = R$ 319,40 da Helena por mês
+    // a Clínica Vida: a licença, 5 usuários, 2 canais oficiais e 1 não oficial (o 3º número, sem a Z-API) = R$ 249,50 da Helena por mês
     const vida = await api.ler(lista.find((s) => s.nome.startsWith('Clínica Vida'))!.id);
-    expect(contasDoCenario(vida.cenarios[0]!, AJUSTES_DO_SIMULADOR_DEMO).custoMensalFixo).toBe(31_940);
+    expect(contasDoCenario(vida.cenarios[0]!, AJUSTES_DO_SIMULADOR_DEMO).custoMensalFixo).toBe(24_950);
     // a Padaria Estrela: os três cenários lado a lado contam diferente
     const estrela = await api.ler(lista[0]!.id);
     const contas = estrela.cenarios.map((c) => contasDoCenario(c, AJUSTES_DO_SIMULADOR_DEMO));
@@ -82,12 +83,12 @@ describe('os exemplos e quem vê', () => {
       const c = s.cenarios[0]!;
       return quadroDoLineChat(c, contasDoCenario(c, AJUSTES_DO_SIMULADOR_DEMO), AJUSTES_DO_SIMULADOR_DEMO)!;
     };
-    // a Clínica Vida: 5 usuários, 2 canais oficiais e 1 não oficial = R$ 319,40 (com a licença; o não oficial paga o número e a conexão)
+    // a Clínica Vida: 5 usuários, 2 canais oficiais e 1 não oficial = R$ 249,50 (com a licença; o não oficial paga só o número)
     const vida = await quadro('Clínica Vida');
     expect(vida.campos.map((x) => [x.rotulo, x.qtd])).toEqual([
       ['Usuários', 5], ['Canais oficiais', 2], ['Canais não oficiais', 1], ['Agentes de IA', 0], ['Contatos ativos no mês', 0], ['Transcrição de áudio (usuários)', 0],
     ]);
-    expect(vida.total).toBe(31_940);
+    expect(vida.total).toBe(24_950);
     // a licença traz 3 usuários, 1 canal (oficial ou não) e 5.000 contatos ativos no mês (as faixas de preço zero)
     expect(textoDosInclusos(vida)).toBe('3 usuários, 1 canal (oficial ou não) e 5.000 contatos ativos no mês');
     // a Academia (de antes de 21/10): os 12.000 contatos custam R$ 315,00, no campo dos contatos
