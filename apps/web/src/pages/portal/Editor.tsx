@@ -413,7 +413,7 @@ function CampoTopico({ f, mudar, produtoNome }: { f: Form; mudar: (o: Partial<Fo
   const doProduto = (topicos.data ?? []).filter((t) => t.produtoId === (f.produtoId || null));
   return (
     <Campo label="Tópico" dica={`a parte ${produtoNome === 'Geral' ? 'dos tutoriais gerais' : `do ${produtoNome}`} onde o tutorial aparece no portal`}>
-      <EscolherComBusca id="tutorial-topico" largura="w-full" valor={f.topicoId} onChange={(id) => mudar({ topicoId: id })}
+      <EscolherComBusca id="tutorial-topico" className="input w-full" largura="w-[300px]" valor={f.topicoId} onChange={(id) => mudar({ topicoId: id })}
         vazio={`Sem tópico (vai para ${NOME_SEM_TOPICO})`} placeholder="Escolha o tópico" procurar="Procurar ou escrever um novo…"
         opcoes={doProduto.map((t) => ({ id: t.id, nome: t.nome, dica: t.tutoriais ? `${t.tutoriais} ${t.tutoriais === 1 ? 'tutorial' : 'tutoriais'}` : undefined }))}
         criar={can('portal.write') ? {
