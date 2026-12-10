@@ -58,7 +58,7 @@ function exigirCliente(s: SessaoPortal) {
 }
 
 /** A sessão é de um cliente e os ajustes do portal ligam esta parte. */
-async function exigir(db: Db, s: SessaoPortal, secao: SecaoDoPortal): Promise<PortalAjustes> {
+export async function exigir(db: Db, s: SessaoPortal, secao: SecaoDoPortal): Promise<PortalAjustes> {
   exigirCliente(s);
   const ajustes = await lerAjustes(db);
   if (!mostraDoPortal(ajustes, false)[secao]) throw new Forbidden('Esta parte do portal não está disponível. Fale com o suporte da Ingline.');
@@ -472,15 +472,19 @@ export async function empresa(app: App, s: SessaoPortal): Promise<EmpresaNoPorta
 
 /** O que o Início mostra de cada parte: os chamados em aberto, a implantação que está andando e o tamanho da empresa no cadastro. */
 export async function resumo(app: App, s: SessaoPortal): Promise<ResumoDoPortal> {
-  if (s.equipe) return { chamados: null, implantacao: null, empresa: null };
+  if (s.equipe) return { chamados: null, implantacao: null, empresa: null, equipamentos: null };
   const db = app.db;
   const ajustes = await lerAjustes(db);
   const mostra = mostraDoPortal(ajustes, false);
   const ctx = mostra.chamados || mostra.implantacao ? await carregarContexto(db) : null;
-  const [chamados, cards, numeros] = await Promise.all([
+  const [chamados, cards, numeros, aparelhos] = await Promise.all([
     mostra.chamados ? chamadosDoCliente(db, s, ctx!, ajustes) : Promise.resolve(null),
     mostra.implantacao ? cardsDoCliente(db, s, ctx!, ajustes) : Promise.resolve([]),
     mostra.empresa ? numerosDoCliente(db, s.cliente.id) : Promise.resolve(null),
+    // os Equipamentos (2.6): quantos aparelhos da Ingline estão com a empresa — sem nenhum, a página nem entra no menu
+    mostra.equipamentos
+      ? db.select({ n: sql<number>`count(*)::int` }).from(devices).where(and(eq(devices.clientId, s.cliente.id), isNull(devices.deletedAt))).then(([r]) => Number(r?.n ?? 0))
+      : Promise.resolve(0),
   ]);
   const abertos = chamados?.filter((x) => chamadoEmAbertoNoPortal(x.situacao)) ?? [];
   const card = cards[0];
@@ -488,5 +492,6 @@ export async function resumo(app: App, s: SessaoPortal): Promise<ResumoDoPortal>
     chamados: chamados ? { abertos: abertos.length, aguardandoVoce: abertos.filter((x) => x.situacao === 'aguardando_voce').length, ultimo: abertos[0] ?? null } : null,
     implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: card.campos.length - card.preenchidos, encerrada: card.encerrada } : null,
     empresa: numeros ? { produtos: s.ativos.produtos.length, numeros: numeros.length } : null,
+    equipamentos: aparelhos > 0 ? { total: aparelhos } : null,
   };
 }

@@ -102,7 +102,7 @@ describe('os Meus chamados', () => {
     expect((await c.equipe.get(`/portal/chamados/${cod.aurora}`)).statusCode).toBe(403);
     expect((await c.equipe.get('/portal/implantacao')).statusCode).toBe(403);
     expect((await c.equipe.get('/portal/empresa')).statusCode).toBe(403);
-    expect((await c.equipe.get('/portal/resumo')).json()).toEqual({ chamados: null, implantacao: null, empresa: null });
+    expect((await c.equipe.get('/portal/resumo')).json()).toEqual({ chamados: null, implantacao: null, empresa: null, equipamentos: null });
   });
 
   it('a situação segue o responsável, a espera e a etapa — nunca o nome da etapa', async () => {

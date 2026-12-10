@@ -39,8 +39,8 @@ describe('o campo que o cliente preenche no portal', () => {
 
 describe('o que o portal mostra', () => {
   it('o cliente vê o que os ajustes ligam (o formulário do Abrir chamado nasce desligado); a equipe, só os tutoriais', async () => {
-    expect((await c.maria.get('/portal/eu')).json().mostra).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: true });
-    expect((await c.equipe.get('/portal/eu')).json().mostra).toEqual({ chamados: false, abrirChamado: false, implantacao: false, empresa: false });
+    expect((await c.maria.get('/portal/eu')).json().mostra).toEqual({ chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: true });
+    expect((await c.equipe.get('/portal/eu')).json().mostra).toEqual({ chamados: false, abrirChamado: false, implantacao: false, equipamentos: false, empresa: false });
     const ajustes = (await c.s.get('/portal-admin/ajustes')).json();
     expect(ajustes.paineisDosChamados).toEqual([SUP]);
     // quem não administra não muda
@@ -48,7 +48,7 @@ describe('o que o portal mostra', () => {
     const salvo = await c.s.put('/portal-admin/ajustes', { ...ajustes, mostrar: { ...ajustes.mostrar, empresa: false, chamados: false, abrirChamado: true } });
     expect(salvo.statusCode).toBe(200);
     // sem os Meus chamados, não há o formulário do Abrir chamado (nem ligado)
-    expect((await c.maria.get('/portal/eu')).json().mostra).toEqual({ chamados: false, abrirChamado: false, implantacao: true, empresa: false });
+    expect((await c.maria.get('/portal/eu')).json().mostra).toEqual({ chamados: false, abrirChamado: false, implantacao: true, equipamentos: true, empresa: false });
     // um painel que não existe não entra
     expect((await c.s.put('/portal-admin/ajustes', { ...ajustes, paineisDosChamados: ['nao-existe'] })).statusCode).toBe(400);
     expect((await c.s.put('/portal-admin/ajustes', ajustes)).statusCode).toBe(200);
@@ -59,7 +59,7 @@ describe('o que o portal mostra', () => {
     const [antes] = await app.db.select().from(settings).where(eq(settings.id, 'portal'));
     await app.db.update(settings).set({ value: JSON.stringify({ titulo: 'Ajuda da Ingline', whatsapp: '(71) 3034-8350' }) }).where(eq(settings.id, 'portal'));
     const lido = (await c.s.get('/portal-admin/ajustes')).json();
-    expect(lido).toMatchObject({ titulo: 'Ajuda da Ingline', mostrar: { chamados: true, abrirChamado: false, implantacao: true, empresa: true }, paineisDosChamados: [SUP] });
+    expect(lido).toMatchObject({ titulo: 'Ajuda da Ingline', mostrar: { chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: true }, paineisDosChamados: [SUP] });
     expect((await c.maria.get('/portal/eu')).json().mostra.implantacao).toBe(true);
     await app.db.update(settings).set({ value: antes!.value }).where(eq(settings.id, 'portal'));
   });

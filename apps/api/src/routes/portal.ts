@@ -22,8 +22,9 @@ import { AppError, NotFound, Unauthorized } from '../plugins/errors.js';
 import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
 import * as pc from '../services/portalChamados.js';
+import * as pe from '../services/portalEquipamentos.js';
 import * as duasEtapas from '../services/twofactor.js';
-import { mandarArquivo } from './portalArquivo.js';
+import { contentDisposition, mandarArquivo } from './portalArquivo.js';
 
 export const COOKIE_PORTAL = 'gestor_portal';
 
@@ -255,6 +256,28 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/empresa', { preHandler: logado, schema: { ...tag, summary: 'A Minha empresa: os produtos e módulos ativos, os números, os aparelhos e os contatos do cadastro (só para ler)' } },
     async (req) => pc.empresa(app, s(req)));
+
+  // ---------- os Equipamentos (2.6) ----------
+  // Os aparelhos da Ingline com a empresa. A foto e o recibo conferem que são dela: o de outra empresa responde 404.
+  const Id = z.object({ id: z.string().trim().min(1).max(60) });
+
+  app.get('/equipamentos', { preHandler: logado, schema: { ...tag, summary: 'Os Equipamentos: os aparelhos da Ingline com a empresa, por modelo (o MAC ou a série, a unidade, desde quando, como chegou) e os recibos de entrega' } },
+    async (req) => pe.equipamentos(app, s(req)));
+
+  app.get('/equipamentos/modelos/:id/foto', { preHandler: logado, schema: { ...tag, summary: 'A foto de um modelo que a empresa tem', params: Id } },
+    async (req, reply) => {
+      const f = await pe.fotoDoModeloParaCliente(app, s(req), req.params.id);
+      return reply.header('Content-Type', f.mimeType).header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=86400')
+        .header('Last-Modified', f.updatedAt.toUTCString()).send(f.buffer);
+    });
+
+  app.get('/equipamentos/recibos/:id', { preHandler: logado, schema: { ...tag, summary: 'Um recibo de entrega para a empresa: a foto abre na tela; o PDF baixa', params: Id } },
+    async (req, reply) => {
+      const r = await pe.reciboParaCliente(app, s(req), req.params.id);
+      // como no Inventário: a foto (tipo conferido pelos bytes quando entrou, nunca SVG) abre; o PDF baixa
+      return reply.header('Content-Type', r.mimeType).header('Content-Disposition', contentDisposition(r.imagem ? 'inline' : 'attachment', r.fileName))
+        .header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=86400').send(r.buffer);
+    });
 
   app.get('/logo', { preHandler: logado, schema: { ...tag, summary: 'A logo do cliente' } }, async (req, reply) => {
     const l = await svc.logoDoCliente(app.db, s(req).cliente.id);
