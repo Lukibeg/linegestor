@@ -6,7 +6,7 @@
  * Os testes rodam em ordem e dividem o mesmo estado (a prévia é uma só na memória).
  */
 import { describe, expect, it } from 'vitest';
-import { chamadoEmAbertoNoPortal, diaLocal, didFormatado, numeroWhatsApp, periodoDoRelatorioDoPortal, senhaSugerida } from '@gestor/shared';
+import { chamadoEmAbertoNoPortal, chamadosDoFiltro, diaLocal, didFormatado, numeroWhatsApp, periodoDoRelatorioDoPortal, senhaSugerida, type RamoDoAssuntoNoPortal } from '@gestor/shared';
 import { demoApi } from './demo.js';
 import { diagnosticoDosChamadosDemo } from './demo-atendimento.js';
 import { ApiError, type ChamadoCriarEntrada, type OpcoesAtendimento, type TutorialGravar } from './types.js';
@@ -951,10 +951,23 @@ describe('o relatório dos Meus chamados na prévia (08/12)', () => {
         expect(r).toMatchObject({ dias, de, ate, total: doPeriodo });
         expect(r.serie.pontos.reduce((n, p) => n + p.n, 0)).toBe(doPeriodo);
         expect(r.serie.pontos).toHaveLength(dias === 30 ? 30 : dias === 90 ? 13 : 12);
-        // o assunto que o cliente vê é o de cima; o assunto e o tipo somam o total
-        expect(r.assuntos!.every((a) => !a.nome.includes('›'))).toBe(true);
+        // o assunto em árvore, até o 3º nível (2.6): os filhos somam o ramo; o assunto e o tipo somam o total
         expect(r.assuntos!.reduce((n, a) => n + a.n, 0)).toBe(doPeriodo);
         expect(r.tipos!.reduce((n, a) => n + a.n, 0)).toBe(doPeriodo);
+        const conferir = (ramos: RamoDoAssuntoNoPortal[], nivel: number) => {
+          if (ramos.length) expect(nivel).toBeLessThanOrEqual(3);
+          for (const ramo of ramos) {
+            if (ramo.filhos.length) expect(ramo.filhos.reduce((n, f) => n + f.n, 0)).toBe(ramo.n);
+            conferir(ramo.filhos, nivel + 1);
+          }
+        };
+        conferir(r.assuntos!, 1);
+        // a lista (a janela de cada número): os mesmos chamados da lista, do mais novo para o mais velho
+        expect(r.chamados).toHaveLength(doPeriodo);
+        expect(r.chamados.every((c) => lista.some((l) => l.codigo === c.codigo))).toBe(true);
+        expect(r.chamados.map((c) => c.abertoEm)).toEqual([...r.chamados.map((c) => c.abertoEm)].sort().reverse());
+        for (const p of r.serie.pontos) expect(chamadosDoFiltro(r, { coluna: p.id })).toHaveLength(p.n);
+        for (const a of r.assuntos!) expect(chamadosDoFiltro(r, a.filtro)).toHaveLength(a.n);
       }
     }
     // a Clínica Aurora tem chamados classificados nos últimos 12 meses (o gráfico não sai vazio)
@@ -962,6 +975,8 @@ describe('o relatório dos Meus chamados na prévia (08/12)', () => {
     const ano = await portal.relatorioDosChamados(365);
     expect(ano.total).toBeGreaterThan(0);
     expect(ano.assuntos!.some((a) => a.nome !== 'Não classificado')).toBe(true);
+    // e chamados com assunto de 2º e 3º nível (o exemplo da árvore, 2.6)
+    expect(ano.assuntos!.some((a) => a.filhos.some((f) => f.filhos.length > 0))).toBe(true);
   }, DEMORA);
 
   it('só para o cliente, com os Meus chamados ligados, e só nos períodos da tela', async () => {
@@ -1055,5 +1070,62 @@ describe('o Uso na prévia: quem respondeu e quem viu cada tutorial (08/12)', ()
     expect(quem.visitas.find((v) => v.login === CARLOS)).toMatchObject({ nome: 'Carlos Lima', cliente: 'Hospital Vale Verde', vezes: antes + 2 });
     expect(quem.visitas.some((v) => v.login.endsWith('@gestor.local'))).toBe(false);
     expect(quem.visitas[0]!.login).toBe(CARLOS);
+  }, DEMORA);
+});
+
+describe('os tópicos dos tutoriais na prévia (2.6)', () => {
+  const doLinePBX = 'plinepbx';
+  it('os exemplos: o LinePBX e o LineChat com os seus tópicos, na ordem; o tutorial aparece com o tópico no portal', async () => {
+    await equipe('leitor');
+    const topicos = await admin.topicos();
+    expect(topicos.filter((t) => t.produtoId === doLinePBX).map((t) => t.nome)).toEqual(['Ligações', 'Equipamento', 'FOP2', 'Omniboard']);
+    expect(topicos.filter((t) => t.produtoId === 'plinechat').map((t) => t.nome)).toEqual(['Atendimento', 'Campanhas', 'Supervisão']);
+    expect(topicos.every((t) => t.tutoriais > 0)).toBe(true);
+    await noPortal(MARIA);
+    const lista = (await portal.tutoriais({ produto: doLinePBX })).items;
+    expect(lista.find((t) => t.titulo === 'Como transferir uma ligação')?.topico?.nome).toBe('Ligações');
+  }, DEMORA);
+
+  it('criar, renomear, ordenar, tirar e restaurar — como o servidor', async () => {
+    await equipe('operador');
+    const novo = await admin.criarTopico({ produtoId: doLinePBX, nome: '  Gravações ' });
+    expect(novo).toMatchObject({ nome: 'Gravações', produtoId: doLinePBX, ordem: 4, tutoriais: 0 });
+    expect((await erroDe(admin.criarTopico({ produtoId: doLinePBX, nome: 'equipamento' }))).message).toBe('Já existe o tópico “Equipamento” no LinePBX.');
+    expect((await erroDe(admin.renomearTopico(novo.id, 'LIGAÇÕES'))).status).toBe(409);
+    expect((await admin.renomearTopico(novo.id, 'Gravações e relatórios')).nome).toBe('Gravações e relatórios');
+    const ids = (await admin.topicos()).filter((t) => t.produtoId === doLinePBX).map((t) => t.id);
+    const invertida = await admin.ordenarTopicos({ produtoId: doLinePBX, ids: [...ids].reverse() });
+    expect(invertida[0]!.id).toBe(novo.id);
+    expect((await erroDe(admin.ordenarTopicos({ produtoId: doLinePBX, ids: [novo.id] }))).message).toBe('A lista de tópicos mudou enquanto você arrumava. Abra de novo.');
+    await admin.ordenarTopicos({ produtoId: doLinePBX, ids });
+    await admin.removerTopico(novo.id);
+    expect((await admin.topicos()).some((t) => t.id === novo.id)).toBe(false);
+    await equipe('admin');
+    expect((await demoApi.admin.trash()).find((x) => x.id === novo.id)?.label).toBe('Tópico "Gravações e relatórios" (LinePBX)');
+    await demoApi.admin.restore('portalTopic', novo.id);
+    expect((await admin.topicos()).some((t) => t.id === novo.id)).toBe(true);
+    await admin.removerTopico(novo.id);
+  }, DEMORA);
+
+  it('o tutorial com o tópico: o de outro produto é recusado; nulo tira; sem o campo, fica; na lixeira, vai para Outros', async () => {
+    await equipe('operador');
+    const topicos = await admin.topicos();
+    const equipamento = topicos.find((t) => t.nome === 'Equipamento')!;
+    const campanhas = topicos.find((t) => t.nome === 'Campanhas')!;
+    const d: TutorialGravar = { titulo: 'Gravar uma mensagem na URA', texto: '1. Ligue para o ramal 9000.', produtoId: doLinePBX, publicar: true, destaque: false, tipo: 'tutorial', topicoId: equipamento.id };
+    const g = await admin.criar(d);
+    expect((await admin.tutorial(g.numero)).topico?.id).toBe(equipamento.id);
+    expect((await erroDe(admin.atualizar(g.numero, { ...d, topicoId: campanhas.id }))).message).toBe('O tópico escolhido não é deste produto.');
+    const { topicoId: _, ...semOCampo } = d;
+    await admin.atualizar(g.numero, semOCampo);
+    expect((await admin.tutorial(g.numero)).topico?.id).toBe(equipamento.id);
+    await admin.atualizar(g.numero, { ...d, topicoId: null });
+    expect((await admin.tutorial(g.numero)).topico).toBeNull();
+    await admin.atualizar(g.numero, d);
+    const outro = await admin.criarTopico({ produtoId: doLinePBX, nome: 'Temporário' });
+    await admin.atualizar(g.numero, { ...d, topicoId: outro.id });
+    await admin.removerTopico(outro.id);
+    expect((await admin.tutorial(g.numero)).topico).toBeNull();
+    await admin.remover(g.numero);
   }, DEMORA);
 });

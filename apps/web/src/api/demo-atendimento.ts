@@ -78,7 +78,7 @@ import { planoDoHistorico, type ChamadoDoHistorico } from './demo-atendimento-hi
 import { PROPOSTA_PDF_DEMO } from './proposta-demo-midia.js';
 import { CATALOGO_DA_NIA_DEMO, respostaDaNiaDemo } from './demo-nia.js';
 import {
-  assuntoDoPrimeiroNivel, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
+  caminhoDoAssuntoNoPortal, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
   PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
   type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PeriodoDoRelatorioDoPortal, type PortalAbrirChamado,
   type PortalAjustes, type PortalNaFicha, type RelatorioDosChamadosNoPortal, type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal,
@@ -3503,7 +3503,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   }
   /**
    * O relatório dos Meus chamados (08/12), como o do servidor: os chamados da empresa nos painéis dos Meus chamados abertos no
-   * período — no tempo, por assunto (o de cima) e por tipo; o assunto e o tipo só contam no painel que usa o campo.
+   * período — no tempo, por assunto (até o 3º nível, 2.6) e por tipo, com a lista dos chamados de cada número (2.6); o assunto e
+   * o tipo só contam no painel que usa o campo.
    */
   function relatorioDoPortal(s: SessaoDoPortalDemo, dias: PeriodoDoRelatorioDoPortal, agora: Date = agoraReal()): RelatorioDosChamadosNoPortal {
     const ajustes = exigirNoPortal(s, 'chamados');
@@ -3511,11 +3512,15 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const dos = todos.filter((p) => ondeDoPainel(p, todos, ajustes) === 'chamados');
     const usa = (painelId: string, campo: 'assunto' | 'tipo') => { const p = dos.find((x) => x.id === painelId); return !!p && campoLigado(p.ajustes, campo); };
     const linhas = A.chamados.filter((t) => t.clienteId === s.cliente.id && dos.some((p) => p.id === t.painelId) && t.tipoChamado === 'chamado' && !t.deletedAt);
-    return relatorioDosChamadosNoPortal(linhas.map((t) => ({
-      abertoEm: t.criadoEm,
-      assunto: usa(t.painelId, 'assunto') ? assuntoDoPrimeiroNivel(t.assuntoId, A.assuntos) : null,
-      tipo: usa(t.painelId, 'tipo') ? t.tipo : null,
-    })), { dias, agora, usaAssunto: dos.some((p) => campoLigado(p.ajustes, 'assunto')), usaTipo: dos.some((p) => campoLigado(p.ajustes, 'tipo')) });
+    return relatorioDosChamadosNoPortal(linhas.map((t) => {
+      const naLista = chamadoNaListaDoPortal(t);
+      return {
+        codigo: naLista.codigo, titulo: naLista.titulo, situacao: naLista.situacao, abertoEm: t.criadoEm,
+        // o assunto até o 3º nível (2.6)
+        assunto: usa(t.painelId, 'assunto') ? caminhoDoAssuntoNoPortal(t.assuntoId, A.assuntos) : null,
+        tipo: usa(t.painelId, 'tipo') ? t.tipo : null,
+      };
+    }), { dias, agora, usaAssunto: dos.some((p) => campoLigado(p.ajustes, 'assunto')), usaTipo: dos.some((p) => campoLigado(p.ajustes, 'tipo')) });
   }
   /** Um chamado: a situação, o relato (só do que ele abriu pelo portal) e a conversa. */
   function lerDoPortal(s: SessaoDoPortalDemo, codigo: string): ChamadoDoPortalInteiro {

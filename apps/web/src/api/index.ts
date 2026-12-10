@@ -264,6 +264,14 @@ export type Api = {
     /** `versao` é a que a pessoa abriu: se outra pessoa salvou no meio, vem erro 409 */
     atualizar(numero: number, d: T.TutorialGravar): Promise<T.GravadoTutorial>;
     remover(numero: number): Promise<{ ok: boolean }>;
+    // os tópicos dos tutoriais (2.6): uma lista por produto (e do Geral), na ordem da equipe
+    topicos(): Promise<T.TopicoDoPortal[]>;
+    criarTopico(d: T.TopicoCriar): Promise<T.TopicoDoPortal>;
+    renomearTopico(id: string, nome: string): Promise<T.TopicoDoPortal>;
+    /** a lista inteira dos tópicos do produto, na ordem nova; devolve os tópicos do produto */
+    ordenarTopicos(d: { produtoId: string | null; ids: string[] }): Promise<T.TopicoDoPortal[]>;
+    /** para a lixeira: os tutoriais dele vão para "Outros" até restaurar */
+    removerTopico(id: string): Promise<{ ok: boolean }>;
     /** sobe um arquivo (o vídeo até 300 MB); `progresso` recebe de 0 a 1 */
     subir(tipo: T.TipoArquivoPortal, arquivo: File, progresso?: (p: number) => void): Promise<T.ArquivoDoPortal>;
     espaco(): Promise<T.EspacoPortal>;
