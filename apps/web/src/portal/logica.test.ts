@@ -7,6 +7,7 @@ import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, Mostr
 import {
   andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
   lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
+  gruposDosTutoriais,
 } from './logica.js';
 
 const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, empresa: true };
@@ -248,5 +249,35 @@ describe('o destaque da página Tutoriais (08/12: "o tutorial geral com todo o p
     expect(destaquesDosTutoriais([t('a', false), t('b', true), t('c', false), t('d', true)]).map((x) => x.id)).toEqual(['b', 'd']);
     expect(destaquesDosTutoriais([t('a', false)])).toEqual([]);
     expect(destaquesDosTutoriais(Array.from({ length: 9 }, (_, i) => t(`x${i}`, true)))).toHaveLength(6);
+  });
+});
+
+describe('os tutoriais agrupados no portal (2.6: por produto e, dentro, pelos tópicos)', () => {
+  const pbx = { id: 'p1', nome: 'LinePBX', cor: '#1d4ed8' };
+  const chat = { id: 'p2', nome: 'LineChat', cor: '#16a34a' };
+  const equipamento = { id: 't1', nome: 'Equipamento', ordem: 0 };
+  const web = { id: 't2', nome: 'LinePBX Web', ordem: 1 };
+  const t = (titulo: string, produto: typeof pbx | null, topico: typeof equipamento | null) => ({ titulo, produto, topico });
+  const itens = [
+    t('Como transferir', pbx, null), t('O telefone da mesa', pbx, equipamento), t('Entrar na fila', pbx, web), t('Ramal no celular', pbx, equipamento),
+    t('Responder uma conversa', chat, null), t('Abrir um chamado', null, null),
+  ];
+  const resumo = (g: ReturnType<typeof gruposDosTutoriais<(typeof itens)[number]>>) =>
+    g.map((x) => [x.nome, x.topicos.map((y) => [y.nome, y.itens.map((i) => i.titulo)])]);
+
+  it('a página Todos: um grupo por produto, pelo nome, o Geral por último; dentro, os tópicos na ordem e "Outros" no fim', () => {
+    expect(resumo(gruposDosTutoriais(itens, true))).toEqual([
+      ['LineChat', [['', ['Responder uma conversa']]]],
+      ['LinePBX', [['Equipamento', ['O telefone da mesa', 'Ramal no celular']], ['LinePBX Web', ['Entrar na fila']], ['Outros', ['Como transferir']]]],
+      ['Geral', [['', ['Abrir um chamado']]]],
+    ]);
+  });
+
+  it('a página do produto: um grupo só, com os tópicos; sem tópico nenhum, uma lista só, sem subtítulo', () => {
+    const doPbx = itens.filter((i) => i.produto?.id === 'p1');
+    expect(resumo(gruposDosTutoriais(doPbx, false))).toEqual([
+      ['', [['Equipamento', ['O telefone da mesa', 'Ramal no celular']], ['LinePBX Web', ['Entrar na fila']], ['Outros', ['Como transferir']]]],
+    ]);
+    expect(resumo(gruposDosTutoriais(itens.filter((i) => i.produto?.id === 'p2'), false))).toEqual([['', [['', ['Responder uma conversa']]]]]);
   });
 });

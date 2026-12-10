@@ -159,7 +159,7 @@ function Tutoriais({ d, equipe }: { d: InicioPortal; equipe: boolean }) {
         </Secao>
         {novos.length > 0 && (
           <Secao titulo="Novos por aqui" id="portal-novos">
-            <ul className="p-superficie p-lista">{novos.map((t) => <LinhaDeTutorial key={t.id} t={t} />)}</ul>
+            <ul className="p-cartoes">{novos.map((t) => <LinhaDeTutorial key={t.id} t={t} />)}</ul>
           </Secao>
         )}
       </div>

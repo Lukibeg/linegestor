@@ -5,6 +5,7 @@
 import {
   chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, valorPreenchido,
   type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ProdutoNoPortal, type ResumoDoPortal,
+  NOME_SEM_TOPICO, type TopicoNoCartao,
 } from '@gestor/shared';
 
 // ---------- o Abrir chamado (08/12) ----------
@@ -35,6 +36,41 @@ export function mensagemParaAbrirChamado(d: { nome: string; empresa: string; sob
  */
 export function destaquesDosTutoriais<T extends { destaque: boolean }>(itens: readonly T[], max = 6): T[] {
   return itens.filter((t) => t.destaque).slice(0, max);
+}
+
+/** Um grupo de tutoriais no portal (2.6): o produto (nome vazio na página de um produto só) e os tópicos dele. */
+export type GrupoDeTutoriais<T> = { chave: string; nome: string; cor: string | null; topicos: Array<{ chave: string; nome: string; itens: T[] }> };
+
+/**
+ * Os tutoriais agrupados (2.6, o Luan: "quero que fique separado por produto, que é o que já tem hoje […] e dentro dos produtos
+ * tem os tópicos"). Com `porProduto` (a página Todos): um grupo por produto, pelo nome, com o Geral por último; sem (a página de
+ * um produto, ou a do Geral): um grupo só. Dentro, os tópicos na ordem da equipe e os sem tópico no fim, em "Outros"; sem tópico
+ * nenhum, uma lista só (o `nome` vazio: a tela não põe subtítulo). A ordem dos itens é a que veio.
+ */
+export function gruposDosTutoriais<T extends { produto: { id: string; nome: string; cor: string } | null; topico: TopicoNoCartao | null }>(
+  itens: readonly T[], porProduto: boolean,
+): GrupoDeTutoriais<T>[] {
+  const produtos = new Map<string, { nome: string; cor: string | null; itens: T[] }>();
+  for (const t of itens) {
+    const chave = porProduto ? t.produto?.id ?? 'geral' : '';
+    if (!produtos.has(chave)) produtos.set(chave, { nome: porProduto ? t.produto?.nome ?? 'Geral' : '', cor: porProduto ? t.produto?.cor ?? null : null, itens: [] });
+    produtos.get(chave)!.itens.push(t);
+  }
+  const topicosDe = (lista: T[]) => {
+    if (!lista.some((t) => t.topico)) return [{ chave: '', nome: '', itens: lista }];
+    const m = new Map<string, { topico: TopicoNoCartao | null; itens: T[] }>();
+    for (const t of lista) {
+      const k = t.topico?.id ?? '';
+      if (!m.has(k)) m.set(k, { topico: t.topico, itens: [] });
+      m.get(k)!.itens.push(t);
+    }
+    return [...m.values()]
+      .sort((a, b) => (a.topico ? 0 : 1) - (b.topico ? 0 : 1) || (a.topico?.ordem ?? 0) - (b.topico?.ordem ?? 0) || (a.topico?.nome ?? '').localeCompare(b.topico?.nome ?? '', 'pt-BR'))
+      .map((g) => ({ chave: g.topico?.id ?? 'outros', nome: g.topico?.nome ?? NOME_SEM_TOPICO, itens: g.itens }));
+  };
+  return [...produtos.entries()]
+    .sort(([a, ga], [b, gb]) => Number(a === 'geral') - Number(b === 'geral') || ga.nome.localeCompare(gb.nome, 'pt-BR'))
+    .map(([chave, g]) => ({ chave, nome: g.nome, cor: g.cor, topicos: topicosDe(g.itens) }));
 }
 
 // ---------- o menu ----------
