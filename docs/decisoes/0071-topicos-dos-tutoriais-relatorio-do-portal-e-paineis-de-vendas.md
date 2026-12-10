@@ -1,4 +1,4 @@
-# 0071 — Os tópicos dos tutoriais, o relatório dos Meus chamados até o 3º nível e o painel de Vendas para quem está na lista
+# 0071 — Os tópicos dos tutoriais, o relatório dos Meus chamados até o 3º nível, os Equipamentos no portal e o painel de Vendas para quem está na lista
 
 **Data:** 10/12/2026 · **Patch:** 2.6 · **Situação:** aceita · **Revê:** a 0069 (o portal do cliente novo: a página do produto
 agrupava pelo módulo; o relatório mostrava só o assunto de cima) e a 0050 (o painel de Vendas era só de quem tem o Comercial)
@@ -41,9 +41,25 @@ elas vejam mesmo assim […] se ele tiver integrado em um painel de vendas, ele 
    quadro, a lista e a ficha. O painel aberto a todos continua só do Comercial (senão a equipe inteira veria). O relatório de
    vendas (403: *"O relatório de vendas é de quem tem o Comercial."*) e o Simulador continuam só do Comercial; a tela esconde o
    Relatório do painel e do cartão para quem não o tem.
+9. **A página Equipamentos do portal** (o Luan, 10/12, com o print da Minha empresa: *"a parte de equipamento aqui eu quero uma
+   página mais bacana […] ela deve ficar no painel superior como os outros e ter uma tela só pra ele"*). Uma seção a mais nos
+   ajustes (`equipamentos`, nasce ligada; a equipe com o login do Gestor não vê). Entra no menu entre a Implantação e a Empresa
+   **só quando a empresa tem aparelho** (`ResumoDoPortal.equipamentos`). As contas estão em
+   `packages/shared/src/portal-equipamentos.ts` (`equipamentosDoPortal`, `filtrarOsModelos`): um cartão por modelo, do que tem
+   mais para o que tem menos; o "desde" é a **última entrega** do aparelho para a empresa; a modalidade em palavras do cliente
+   (Comodato, Locação, **Comprado**). Os recibos são os das movimentações **para a empresa**, fora os tirados, com a data da
+   entrega. A foto (`/portal/equipamentos/modelos/:id/foto`) e o recibo (`/portal/equipamentos/recibos/:id`) respondem 404 para
+   o modelo que a empresa não tem e para o recibo de outra empresa. **Nunca saem** o valor, o IP, a anotação, o login nem a
+   senha do aparelho: a leitura pede campo a campo.
+10. **A barra do celular cabe cinco destinos** (`destinosDaBarra`). Com seis (a implantação andando e os equipamentos), a
+    Empresa — só para ler, a menos visitada — vai para o menu da logo; no computador, o menu do alto mostra os seis.
+11. **Pedir ajuda no aparelho**: o mesmo Abrir chamado das outras páginas (o WhatsApp do suporte ou o formulário, como os
+    ajustes mandam), com o modelo, o MAC ou a série e a unidade já escritos (`assuntoDoAparelho`).
 
 ## O que ficou para depois
 
 - Tópico dentro de tópico; tópico nas notícias; escolher a capa do tópico.
+- Nos Equipamentos: o cliente pedir a troca ou a devolução por ali (vira um chamado com o aparelho ligado); o histórico de
+  cada aparelho (as idas e voltas); os tutoriais ligados ao modelo, em vez da busca pelo nome.
 - Quem está na lista do painel de Vendas e tem a permissão de trabalhar nos chamados também trabalha nele (move, anota): se ele
   quiser só ver, é uma regra a mais.

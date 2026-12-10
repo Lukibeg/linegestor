@@ -132,7 +132,16 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 - **Implantação**: as fases do card de implantação da empresa e o formulário com o que a curadoria precisa (os campos marcados
   com "O cliente preenche no portal" em Painéis › Ajustes › Campos); o que ele escreve cai no campo do card. Tem uma conversa
   com a equipe.
-- **Minha empresa**: o cadastro da empresa na Ingline (produtos, números, aparelhos e contatos).
+- **Equipamentos** (2.6): a página dos aparelhos da Ingline com a empresa, no menu do alto entre a Implantação e a Empresa —
+  só para quem tem algum. Um cartão por modelo (a foto do Inventário, quantos, se estão em comodato, em locação ou foram
+  comprados, em que unidades); o cartão abre a lista, por unidade, com o MAC ou o número de série, desde quando o aparelho
+  está lá (a última entrega para a empresa) e o botão **Pedir ajuda**, que já leva o modelo, o MAC e a unidade para o WhatsApp
+  do suporte (ou para o formulário do chamado, se estiver ligado). A busca acha pelo MAC, com ou sem os dois-pontos, pela série,
+  pelo modelo e pela unidade. Embaixo, os **recibos de entrega** das movimentações para a empresa (a foto abre, o PDF baixa).
+  O cliente **nunca** vê o valor, o IP, a anotação, o login nem a senha do aparelho. No celular, quando a implantação está
+  andando, a barra de baixo fica com cinco destinos e a Empresa passa para o menu da logo.
+- **Minha empresa**: o cadastro da empresa na Ingline (produtos, números, aparelhos e contatos); a parte dos aparelhos tem o
+  link **Ver os equipamentos**.
 - **Avisos**: a faixa no alto de todas as páginas, quando a equipe publica um.
 - **A busca** não liga para acento e acha pedaço de palavra ("gravacao" acha "gravação").
 - **O tutorial**: o **vídeo principal** no topo (se tiver), o passo a passo com número grande, o print
@@ -176,7 +185,7 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 - **WhatsApp** e **e-mail** do suporte — o WhatsApp vira o botão "Falar com o suporte", o Abrir chamado (com o formulário
   desligado) e aparece quando o cliente diz que o tutorial não ajudou. Enquanto ninguém salvar os Ajustes, vale o
   **(71) 3034-8350**. O horário de atendimento saiu no 2.5 (não aparece no portal);
-- **O que o portal mostra** (Meus chamados, o formulário do Abrir chamado, Implantação, Minha empresa), os **painéis dos Meus
+- **O que o portal mostra** (Meus chamados, o formulário do Abrir chamado, Implantação, Equipamentos, Minha empresa), os **painéis dos Meus
   chamados** e a **conta de e-mail de envio** dos avisos (2.5);
 - **Tópicos dos tutoriais** (2.6): escolha o produto (ou o Geral) e cuide da lista dele — **Novo tópico**, o lápis para
   renomear (os tutoriais acompanham), as setas para mudar a ordem (é a ordem do portal) e a lixeira para tirar (os tutoriais
