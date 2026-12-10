@@ -105,10 +105,12 @@ export async function carregarPaineis(db: Db): Promise<{ paineis: Painel[]; toda
 }
 
 /**
- * Quem vê o painel: o painel de Vendas, só quem tem a permissão do Comercial (`sales.read`, 2.0.1 — sem
- * ela, nem quem cuida dos chamados o vê); quem cuida dos chamados vê todos os outros; num painel
- * "escolhidos", só as pessoas da lista; nos outros, quem vê chamados (os de Gestão) ou o Comercial (os de
- * Vendas). A integração (robô, n8n) vê todos.
+ * Quem vê o painel: o painel de Vendas, quem tem a permissão do Comercial (`sales.read`, 2.0.1 — sem
+ * ela, nem quem cuida dos chamados o vê) e, desde o 2.6, quem está na lista de um painel de Vendas de
+ * pessoas escolhidas (o Luan: "se ele tiver integrado em um painel de vendas, ele deve ver e visualizar
+ * esse painel"); quem cuida dos chamados vê todos os outros; num painel "escolhidos", só as pessoas da
+ * lista; nos outros, quem vê chamados (os de Gestão) ou o Comercial (os de Vendas). A integração (robô,
+ * n8n) vê todos.
  */
 export function podeVerPainel(p: Pick<Painel, 'acesso' | 'pessoas' | 'tipo'> & { donoId?: string | null }, a: Ator): boolean {
   if (a.tipo === 'integracao') return true;
@@ -116,7 +118,8 @@ export function podeVerPainel(p: Pick<Painel, 'acesso' | 'pessoas' | 'tipo'> & {
   // tem q ver todos"); quem só cuida dos chamados, não
   if (p.donoId) return a.id === p.donoId || ehAdministrador(a);
   const vendas = p.tipo === 'vendas';
-  if (vendas && !podeVerVendas(a)) return false;
+  // sem o Comercial, o painel de Vendas só aparece para quem está na lista dele (o "todos" continua do Comercial)
+  if (vendas && !podeVerVendas(a)) return p.acesso === 'escolhidos' && p.pessoas.includes(a.id);
   if (podeCuidar(a)) return true;
   if (!vendas && !podeVerChamados(a)) return false;
   return p.acesso === 'todos' || p.pessoas.includes(a.id);

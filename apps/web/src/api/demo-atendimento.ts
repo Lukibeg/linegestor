@@ -666,7 +666,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     // o painel pessoal (2.4.7): o dono e quem tem o perfil de administrador (como no servidor)
     if (p.donoId) return a.id === p.donoId || ehAdministrador(a);
     const vendas = p.tipo === 'vendas';
-    if (vendas && !podeVerVendas(a)) return false;
+    // 2.6: sem o Comercial, o painel de Vendas só aparece para quem está na lista dele (o "todos" continua do Comercial)
+    if (vendas && !podeVerVendas(a)) return p.acesso === 'escolhidos' && p.pessoas.includes(a.id);
     if (podeCuidar(a)) return true;
     if (!vendas && !podeVerChamados(a)) return false;
     return p.acesso === 'todos' || p.pessoas.includes(a.id);
@@ -2964,6 +2965,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const todos = paineis();
     const painel = todos.find((p) => p.id === f.painel) ?? todos.find((p) => p.sigla === f.painel.trim().toUpperCase());
     if (!painel || !podeVerPainel(painel, ator)) throw naoAchado('Painel');
+    // quem vê o painel de Vendas por estar na lista dele (2.6) vê o quadro, e não o relatório (como o servidor)
+    if (!podeVerVendas(ator)) throw proibido('O relatório de vendas é de quem tem o Comercial.');
     if (painel.tipo !== 'vendas') throw bad(`O painel ${painel.nome} não é de vendas: o relatório de vendas é dos painéis de Vendas.`);
     const linhas = A.chamados.filter((t) => !t.deletedAt && t.painelId === painel.id);
     const ids = new Set(linhas.map((t) => t.id));
