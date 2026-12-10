@@ -24,7 +24,8 @@ E a equipe também entra no portal, com o **mesmo e-mail e a mesma senha do Gest
 | **Passo a passo** | O texto, com os prints, os vídeos e os arquivos. **Obrigatório para publicar** (ou o resumo, ou o vídeo principal) |
 | **Vídeo principal** | Opcional. Fica no **topo** do tutorial, logo acima do passo a passo: é a primeira coisa que o cliente vê. Só com ele já dá para publicar |
 | **Quem vê** | Geral (todos os clientes), um produto, ou um módulo do produto (FOP2, Omniboard…) |
-| **Em destaque** | Aparece no começo da página inicial do portal |
+| **Tópico** (2.6) | A parte do produto onde o tutorial aparece no portal (Equipamento, Campanhas…). A lista é a do produto escolhido; o que não existe se inclui ali mesmo, escrevendo o nome. Sem tópico, o tutorial vai para **Outros**, no fim do produto. O tópico só organiza: quem vê continua sendo o produto e o módulo |
+| **Em destaque** | Aparece no alto da página Tutoriais e na do produto |
 
 O texto é simples, como o da base de conhecimento:
 
@@ -117,11 +118,15 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 - **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, os produtos dele e as **notícias**
   (as três mais recentes; cada uma abre a matéria inteira).
 - **Tutoriais**: no alto, os **Em destaque** (até seis, marcados no editor, como o tutorial geral com o passeio pelo módulo);
-  embaixo, todos.
+  embaixo, todos, **por produto e, dentro de cada um, pelos tópicos** (2.6), na ordem dos Ajustes, com os sem tópico no fim, em
+  **Outros**. Cada tutorial é um **cartão separado** (também na busca e nos novos do Início).
 - **Meus chamados**: os chamados da empresa no painel Suporte (troca-se nos Ajustes), com a situação em palavras dele
   (Recebido, Em atendimento, Aguardando você, Resolvido, Encerrado), quem abriu e a conversa com a equipe. Ele vê o título
   como a equipe escreveu, nunca as anotações, a descrição, a solução nem os anexos internos. A aba **Relatório** mostra os
-  chamados no tempo, por assunto e por tipo.
+  chamados no tempo, por assunto e por tipo. Desde o 2.6, o **assunto vem em árvore, até o 3º nível** (a seta abre o nível de
+  baixo; o que não desce aparece como "Sem detalhe"), e **clicar num número** — um assunto, um tipo ou uma coluna do gráfico —
+  abre a lista dos chamados daquele número, cada um levando ao chamado. Os nomes do 2º e do 3º nível são os da árvore de
+  assuntos dos painéis: o cliente vê do jeito que está nos Ajustes.
 - **Abrir chamado**: por enquanto, o botão abre o **WhatsApp do suporte** com a mensagem pronta (quem é, a empresa e o
   assunto). O formulário do portal existe e se liga nos Ajustes.
 - **Implantação**: as fases do card de implantação da empresa e o formulário com o que a curadoria precisa (os campos marcados
@@ -173,6 +178,10 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
   **(71) 3034-8350**. O horário de atendimento saiu no 2.5 (não aparece no portal);
 - **O que o portal mostra** (Meus chamados, o formulário do Abrir chamado, Implantação, Minha empresa), os **painéis dos Meus
   chamados** e a **conta de e-mail de envio** dos avisos (2.5);
+- **Tópicos dos tutoriais** (2.6): escolha o produto (ou o Geral) e cuide da lista dele — **Novo tópico**, o lápis para
+  renomear (os tutoriais acompanham), as setas para mudar a ordem (é a ordem do portal) e a lixeira para tirar (os tutoriais
+  dele vão para **Outros**; Administração › Lixeira restaura, e eles voltam). Mexe quem escreve no portal. Na atualização do
+  2.6, cada módulo que já tinha tutorial (o FOP2, o Omniboard) virou um tópico com o mesmo nome;
 - **Espaço usado**: quantos vídeos (no disco do servidor) e quantos prints e arquivos (no banco).
 
 ## 7.1 Notícias, avisos, o Uso e a ficha do chamado (2.5)

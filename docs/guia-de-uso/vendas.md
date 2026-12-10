@@ -20,6 +20,12 @@ Comercial em lugar nenhum** — nem o grupo do menu, nem o painel, nem os relat�
 seja de todos. O Administrador já vem com ela. Quem deve ver só o Comercial (e não os chamados do
 Suporte) fica com um papel sem o **Ver os chamados**.
 
+**Desde o 2.6**, há uma exceção: quem está na lista **Quem vê** de um painel de Vendas de **pessoas escolhidas** vê esse
+painel — o quadro, a lista e as negociações —, mesmo sem o **Ver o Comercial** (o Luan: *"se ele tiver integrado em um
+painel de vendas, ele deve ver e visualizar esse painel"*). O painel aberto a todos continua só do Comercial, e o
+**relatório de vendas** e o **Simulador** também. Quem tem a permissão de trabalhar nos chamados trabalha nele também
+(move e anota).
+
 1. **Painéis › Ajustes › Painéis › Novo painel** (ou o **Novo painel** da tela dos painéis).
 2. Em **O painel é de**, escolha **Negociações (Vendas)**. Isso não muda depois.
 3. Dê o nome (Comercial) e a sigla (COM): as negociações ficam COM-1, COM-2…
