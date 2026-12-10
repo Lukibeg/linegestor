@@ -1867,7 +1867,10 @@ describe('2.6: quem está no "Quem vê" de um painel de Vendas vê o painel, mes
     const dele = (await api.opcoes()).paineis.map((p) => p.id);
     expect(dele).toContain(escolhido.id);
     expect(dele).not.toContain(aberto.id);
-    expect((await api.quadro({ painel: escolhido.id })).colunas.length).toBeGreaterThan(0);
+    const quadro = await api.quadro({ painel: escolhido.id });
+    expect(quadro.colunas.length).toBeGreaterThan(0);
+    // o lucro das colunas vem do Simulador: é do Comercial
+    expect(quadro.colunas.every((c) => c.lucro === undefined)).toBe(true);
     const hoje = diaLocal(new Date());
     const rel = await erroDe(api.relatorioDeVendas({ painel: escolhido.id, de: hoje, ate: hoje }));
     expect(rel.status).toBe(403);

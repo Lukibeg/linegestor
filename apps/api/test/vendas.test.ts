@@ -640,7 +640,11 @@ describe('2.6: quem está no "Quem vê" de um painel de Vendas vê o painel, mes
     expect(daMarina).toContain(parceiros.id);
     expect(daMarina).not.toContain(aberto.id);
     expect(daMarina).not.toContain(com.id);
-    expect((await marina.get(`/atendimento/quadro?painel=${parceiros.id}`)).statusCode).toBe(200);
+    const quadro = await marina.get(`/atendimento/quadro?painel=${parceiros.id}`);
+    expect(quadro.statusCode).toBe(200);
+    // o lucro das colunas vem do Simulador: é do Comercial (a Camila vê; a Marina, não)
+    expect(quadro.json().colunas.every((c: any) => c.lucro === undefined)).toBe(true);
+    expect((await camila.get(`/atendimento/quadro?painel=${parceiros.id}`)).json().colunas.every((c: any) => c.lucro !== undefined)).toBe(true);
     const n = await camila.post('/atendimento/chamados', { painelId: parceiros.id, empresa: 'Loja Parceira', titulo: 'Parceria com a Loja' });
     expect(n.statusCode, n.body).toBe(201);
     expect((await marina.get(`/atendimento/chamados/${n.json().codigo}`)).statusCode).toBe(200);

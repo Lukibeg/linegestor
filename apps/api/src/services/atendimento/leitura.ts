@@ -39,6 +39,7 @@ import { margensDasNegociacoes } from '../simulador.js';
 import {
   camposDoPainel, carregarCartoes, carregarContexto, carregarPaineis, cartoesDe, chamadoVisivel, eventoParaTela, lerAjustesDaNia, lerModeloDaConversa, pessoaCurta, podeCuidar, podeTrabalhar, podeVerPainel,
   quemVeOPainel, type Ator, type Contexto, type LinhaChamado,
+  podeVerVendas,
 } from './contexto.js';
 import { whatsAppPronto } from './whatsapp.js';
 
@@ -189,8 +190,9 @@ export async function quadro(app: FastifyInstance, ator: Ator, f: FiltrosQuadro)
     // a soma da coluna é a da mensalidade que conta (2.4.12: menos o desconto sem prazo das Condições especiais)
     return { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0), ids: daqui.map((c) => c.id) };
   });
-  // o lucro de cada coluna do quadro de Vendas (2.4.11): a sobra por mês da simulação principal de cada negociação
-  const margens = painel.tipo === 'vendas' ? (await margensDasNegociacoes(app.db, colunas.flatMap((c) => c.ids))).margens : null;
+  // o lucro de cada coluna do quadro de Vendas (2.4.11): a sobra por mês da simulação principal de cada negociação. Vem do
+  // Simulador, que é do Comercial: quem vê o painel por estar na lista dele (2.6) vê o quadro sem o lucro
+  const margens = painel.tipo === 'vendas' && podeVerVendas(ator) ? (await margensDasNegociacoes(app.db, colunas.flatMap((c) => c.ids))).margens : null;
   return {
     painelId: painel.id,
     colunas: colunas.map(({ ids, ...c }) => {

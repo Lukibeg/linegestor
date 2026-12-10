@@ -2953,7 +2953,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       // a soma da coluna é a da mensalidade que conta (2.4.12, como o servidor: menos o desconto sem prazo)
       const coluna = { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0) };
       // o lucro de cada coluna do quadro de Vendas (2.4.11, como o servidor): a sobra por mês da simulação principal de cada negociação
-      if (painel.tipo !== 'vendas' || !margens) return coluna;
+      // vem do Simulador, que é do Comercial: quem vê o painel por estar na lista dele (2.6) vê o quadro sem o lucro
+      if (painel.tipo !== 'vendas' || !margens || !podeVerVendas(ator)) return coluna;
       const com = daqui.map((c) => margens.get(c.id)).filter((m): m is MargemDaNegociacao => !!m);
       return { ...coluna, lucro: { valor: com.reduce((t, m) => t + m.sobraMensal, 0), comSimulacao: com.length } };
     });
