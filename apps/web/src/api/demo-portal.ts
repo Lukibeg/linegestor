@@ -18,6 +18,7 @@ import {
   arrumarQuemNoTutorial, tutoriaisNoUso, type QuemNoTutorial,
   type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type ContatoParaAviso, type DestinatariosDoAviso, type EmailAjustesTela, type EmailGuardado, type EmpresaNoPortal,
   type EnvioDoAviso, type EnvioDoCanal, type PortalAjustes, type PublicoDoAviso, type TomDoAviso, type TutorialNoUso, type UsoDoPortal,
+  equipamentosDoPortal, MODALIDADES_NO_PORTAL, type AparelhoParaOPortal, type EquipamentosNoPortal, type ModalidadeNoPortal,
 } from '@gestor/shared';
 import type { Api } from './index.js';
 import { acessoDoPortalDemo, type SessaoDoPortalDemo } from './demo-atendimento.js';
@@ -33,8 +34,15 @@ export type EstadoDoPortalDemo = {
   clients: Array<{ id: string; tradeName: string; legalName: string; cnpj: string; archived: boolean; isInternal: boolean; deletedAt: string | null }>;
   products: Array<{ id: string; code: string; name: string; color: string; sortOrder: number; deletedAt: string | null }>;
   modules: Array<{ id: string; name: string }>;
-  models: Array<{ id: string; name: string }>;
-  devices: Array<{ modelId: string; clientId: string | null; deletedAt: string | null }>;
+  models: Array<{ id: string; name: string; categoryId: string | null; image: string | null }>;
+  categories: Array<{ id: string; name: string }>;
+  devices: Array<{
+    id: string; modelId: string; mac: string | null; macSecondary: string | null; serialNumber: string | null; clientId: string | null; unit: string | null;
+    currentModality: string | null; condition: string; deletedAt: string | null;
+  }>;
+  /** as movimentações do Inventário (o "desde" de cada aparelho e os recibos de entrega dos Equipamentos, 2.6) */
+  movements: Array<{ id: string; modality: string; toClientId: string | null; unit: string | null; createdAt: string; items: Array<{ deviceId: string }> }>;
+  recibos: Array<{ id: string; movementId: string; fileName: string; mimeType: string; conteudo: string; deletedAt: string | null }>;
   contatos: Array<{ id: string; clientId: string; nome: string; whatsapp: string | null; email: string | null; cargo: string | null; ativo: boolean }>;
   acessosPortal: Array<{ id: string; clienteId: string; nome: string; login: string; ativo: boolean; ultimoAcesso: string | null }>;
   tutoriais: Array<{ id: string; numero: number; titulo: string; produtoId: string | null; views: number; deletedAt: string | null; tipo: 'tutorial' | 'noticia' }>;
@@ -88,7 +96,7 @@ function ler<T>(esquema: Esquema<T>, v: unknown): T {
 const diasAtras = (dias: number, hora = 10, minuto = 0) => { const d = new Date(); d.setDate(d.getDate() - dias); d.setHours(hora, minuto, 0, 0); return d.toISOString(); };
 
 export type PortalNovoDemo = {
-  cliente: Pick<Api['portal'], 'avaliar' | 'avisos' | 'resumo' | 'chamados' | 'relatorioDosChamados' | 'chamado' | 'abrirChamado' | 'comentar' | 'implantacao' | 'preencher' | 'empresa'>;
+  cliente: Pick<Api['portal'], 'avaliar' | 'avisos' | 'resumo' | 'chamados' | 'relatorioDosChamados' | 'chamado' | 'abrirChamado' | 'comentar' | 'implantacao' | 'preencher' | 'empresa' | 'equipamentos'>;
   equipe: Pick<Api['portalAdmin'], 'paineis' | 'avisos' | 'destinatariosDoAviso' | 'criarAviso' | 'atualizarAviso' | 'encerrarAviso' | 'removerAviso' | 'uso' | 'quemNoTutorial' | 'email' | 'salvarEmail' | 'testarEmail'>;
   /** guarda a busca que a pessoa do cliente enviou (a da equipe, a de uma letra só e a repetida logo em seguida não entram) */
   registrarBusca: (s: SessaoDoPortalDemo, q: string, resultados: number) => void;
@@ -393,6 +401,45 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
   }
 
   // =====================================================================
+  //  OS EQUIPAMENTOS (2.6)
+  // =====================================================================
+
+  /** A sessão é de um cliente e os ajustes do portal ligam os Equipamentos (como o `exigir` do servidor). */
+  function sessaoParaOsEquipamentos(): SessaoDoPortalDemo {
+    const s = ctx.sessao();
+    if (s.equipe) throw new ApiError(403, 'Você entrou com o login da equipe: os chamados, a implantação e a empresa aparecem só para o cliente.');
+    if (!S.ajustesPortal.mostrar.equipamentos) throw new ApiError(403, 'Esta parte do portal não está disponível. Fale com o suporte da Ingline.');
+    return s;
+  }
+  /**
+   * Os aparelhos da Ingline com a empresa, por modelo, e os recibos das entregas para ela — como o `portalEquipamentos.ts` do
+   * servidor, campo a campo (sem o valor, o IP, a anotação nem o login). Aqui a foto e o recibo são o próprio arquivo.
+   */
+  function equipamentos(s: SessaoDoPortalDemo): EquipamentosNoPortal {
+    const id = s.cliente.id;
+    const meus = S.devices.filter((d) => d.clientId === id && !d.deletedAt);
+    const paraEla = S.movements.filter((m) => m.toClientId === id);
+    const desde = (deviceId: string) => paraEla.filter((m) => m.items.some((i) => i.deviceId === deviceId)).map((m) => m.createdAt).sort().pop() ?? null;
+    const aparelhos: AparelhoParaOPortal[] = meus.map((d) => {
+      const m = S.models.find((x) => x.id === d.modelId);
+      return {
+        id: d.id, modeloId: d.modelId, modelo: m?.name ?? '—', categoria: S.categories.find((c) => c.id === m?.categoryId)?.name ?? null, foto: m?.image ?? null,
+        mac: d.mac, macSecundario: d.macSecondary, serie: d.serialNumber, unidade: d.unit, modalidade: d.currentModality, condicao: d.condition, desde: desde(d.id),
+      };
+    });
+    const recibos = S.recibos.flatMap((r) => {
+      const m = paraEla.find((x) => x.id === r.movementId);
+      if (!m || r.deletedAt) return [];
+      return [{
+        id: r.id, nome: r.fileName, imagem: r.mimeType.startsWith('image/'), em: m.createdAt, unidade: m.unit?.trim() || null, aparelhos: m.items.length,
+        modalidade: (MODALIDADES_NO_PORTAL as readonly string[]).includes(m.modality) ? (m.modality as ModalidadeNoPortal) : null,
+        arquivo: r.conteudo,
+      }];
+    });
+    return equipamentosDoPortal(aparelhos, recibos);
+  }
+
+  // =====================================================================
   //  A API (o que as telas chamam)
   // =====================================================================
 
@@ -454,6 +501,7 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       return card;
     },
     async empresa() { await ctx.wait(80); return empresa(sessaoParaAEmpresa()); },
+    async equipamentos() { await ctx.wait(80); return equipamentos(sessaoParaOsEquipamentos()); },
   };
 
   const equipe: PortalNovoDemo['equipe'] = {

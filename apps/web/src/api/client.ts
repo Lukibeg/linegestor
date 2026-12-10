@@ -328,6 +328,7 @@ export const realApi: Api = {
     implantacao: () => http('GET', '/portal/implantacao'),
     preencher: (codigo, campos) => http('PUT', `/portal/implantacao/${encodeURIComponent(codigo)}/campos`, { campos }),
     empresa: () => http('GET', '/portal/empresa'),
+    equipamentos: () => http('GET', '/portal/equipamentos'),
   },
   atendimento: {
     opcoes: () => http('GET', '/atendimento/opcoes'),

@@ -59,7 +59,7 @@ const resumosDaAuditoria = async () => (await demoApi.admin.audit({ pageSize: 20
 const assuntoSimples = (op: OpcoesAtendimento) => op.assuntos.find((a) => a.painelId === painel(op, 'SUP').id && a.ativo && !a.checklist.length && a.paiId)!;
 
 /** Liga e desliga partes do portal (os Ajustes do portal, por quem administra). */
-async function mudarAjustes(mostrar: Partial<Record<'chamados' | 'abrirChamado' | 'implantacao' | 'empresa', boolean>>) {
+async function mudarAjustes(mostrar: Partial<Record<'chamados' | 'abrirChamado' | 'implantacao' | 'equipamentos' | 'empresa', boolean>>) {
   await equipe('admin');
   const a = await admin.ajustes();
   return admin.salvarAjustes({ ...a, mostrar: { ...a.mostrar, ...mostrar } });
@@ -141,22 +141,22 @@ describe('os exemplos do portal na prévia', () => {
 describe('o que o portal mostra na prévia', () => {
   it('o cliente vê o que os ajustes ligam; a equipe, só os tutoriais', async () => {
     // de fábrica, o formulário do Abrir chamado fica desligado (08/12: o botão leva para o WhatsApp do suporte)
-    expect((await noPortal(MARIA)).mostra).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: true });
+    expect((await noPortal(MARIA)).mostra).toEqual({ chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: true });
     expect(await status(portal.abrirChamado({ titulo: 'Chamado com o formulário desligado', relato: 'Era para ir pelo WhatsApp do suporte.' }))).toBe(403);
     // a equipe, com o login do Gestor, não é cliente
     const daEquipe = await noPortal('operador@gestor.local');
-    expect(daEquipe).toMatchObject({ equipe: true, mostra: { chamados: false, abrirChamado: false, implantacao: false, empresa: false } });
+    expect(daEquipe).toMatchObject({ equipe: true, mostra: { chamados: false, abrirChamado: false, implantacao: false, equipamentos: false, empresa: false } });
     expect(await status(portal.chamados())).toBe(403);
     expect(await status(portal.chamado('SUP-1'))).toBe(403);
     expect(await status(portal.implantacao())).toBe(403);
     expect(await status(portal.empresa())).toBe(403);
     expect(await status(portal.abrirChamado({ titulo: 'Chamado da equipe pelo portal', relato: 'A equipe não abre chamado por aqui.' }))).toBe(403);
-    expect(await portal.resumo()).toEqual({ chamados: null, implantacao: null, empresa: null });
+    expect(await portal.resumo()).toEqual({ chamados: null, implantacao: null, empresa: null, equipamentos: null });
 
     // desligado nos ajustes, some do menu e o pedido é recusado; sem os Meus chamados, não há Abrir chamado
     await mudarAjustes({ chamados: false, empresa: false });
     await noPortal(MARIA);
-    expect((await portal.eu()).mostra).toEqual({ chamados: false, abrirChamado: false, implantacao: true, empresa: false });
+    expect((await portal.eu()).mostra).toEqual({ chamados: false, abrirChamado: false, implantacao: true, equipamentos: true, empresa: false });
     expect(await status(portal.chamados())).toBe(403);
     expect(await status(portal.empresa())).toBe(403);
     expect(await status(portal.abrirChamado({ titulo: 'Chamado com o portal desligado', relato: 'Não era para abrir este chamado.' }))).toBe(403);
@@ -636,6 +636,61 @@ describe('a Minha empresa na prévia', () => {
     const doVale = await portal.empresa();
     expect(doVale.nome).toBe('Hospital Vale Verde');
     expect(doVale.numeros.some((n) => e.numeros.includes(n))).toBe(false);
+  }, DEMORA);
+});
+
+describe('os Equipamentos na prévia (2.6)', () => {
+  it('os aparelhos da empresa por modelo, com a foto, o "desde" e os recibos dela — e nada do que é só da equipe', async () => {
+    await equipe('admin');
+    const vale = await clientePeloNome('Hospital Vale Verde');
+    const cadastro = await api.cadastroDoCliente(vale.id);
+    await noPortal(CARLOS);
+    const e = await portal.equipamentos();
+    expect(e.total).toBe(cadastro.aparelhos.length);
+    expect(e.total).toBeGreaterThan(20);
+    expect(e.desativados).toBe(1);
+    expect(e.modelos.map((m) => [m.nome, m.quantidade])).toEqual([
+      ['Grandstream GXP1610', 20], ['Headset Genérico', 4], ['Base Grandstream DP752', 1], ['Grandstream DP722', 1],
+    ]);
+    const [gxp, hs, base, dect] = e.modelos;
+    expect(gxp!.foto).toMatch(/^data:image\//);
+    expect(dect!.foto).toBeNull();
+    expect(gxp!.categoria).toBeTruthy();
+    expect(gxp!.unidades).toEqual(['Ambulatório Centro', 'Matriz', 'Unidade Simões Filho']);
+    expect(gxp!.aparelhos.every((a) => a.identificacao?.tipo === 'mac' && /^00:0B:82(:[0-9A-F]{2}){3}$/.test(a.identificacao.texto))).toBe(true);
+    expect(gxp!.modalidades).toEqual([{ modalidade: 'locacao', n: 20 }]);
+    expect(gxp!.desativados).toBe(1);
+    expect(hs!.aparelhos.every((a) => a.identificacao === null)).toBe(true);
+    expect(base!.aparelhos[0]!.identificacao).toEqual({ tipo: 'serie', texto: 'DP752SN0007' });
+    // o "desde": a entrega dos GXP foi há 30 dias
+    expect(gxp!.aparelhos.every((a) => Math.round((Date.now() - Date.parse(a.desde!)) / 86_400_000) === 30)).toBe(true);
+    // os recibos: o do DP722 que foi para a Unidade Simões Filho (o da Distribuidora não é dele)
+    expect(e.recibos).toEqual([expect.objectContaining({ nome: 'recibo-dp722-simoes-filho.jpg', imagem: true, unidade: 'Unidade Simões Filho', aparelhos: 1, modalidade: 'comodato' })]);
+    expect(e.recibos[0]!.arquivo).toMatch(/^data:image\//);
+    const texto = JSON.stringify({ ...e, modelos: e.modelos.map((m) => ({ ...m, foto: null })), recibos: e.recibos.map((r) => ({ ...r, arquivo: null })) });
+    for (const nunca of ['10.0.', 'gxp#hvv2026', 'Sem uso desde', 'valueCents', '45000', '"ip"']) expect(texto).not.toContain(nunca);
+    expect((await portal.resumo()).equipamentos).toEqual({ total: e.total });
+    // cada empresa, os dela: a Clínica Aurora tem os dois headsets do comodato
+    await noPortal(MARIA);
+    const aurora = await portal.equipamentos();
+    expect(aurora).toMatchObject({ total: 2, modalidades: [{ modalidade: 'comodato', n: 2 }], recibos: [] });
+    expect(aurora.modelos.map((m) => m.nome)).toEqual(['Headset Genérico']);
+  }, DEMORA);
+
+  it('a equipe (o login do Gestor) não passa por cliente; desligada nos ajustes, nada responde', async () => {
+    await noPortal('admin@gestor.local');
+    expect(await status(portal.equipamentos())).toBe(403);
+    expect((await portal.resumo()).equipamentos).toBeNull();
+    await mudarAjustes({ equipamentos: false });
+    await noPortal(CARLOS);
+    expect((await portal.eu()).mostra.equipamentos).toBe(false);
+    expect(await status(portal.equipamentos())).toBe(403);
+    expect((await portal.resumo()).equipamentos).toBeNull();
+    // a Minha empresa continua com a conta dos aparelhos
+    expect((await portal.empresa()).aparelhos.length).toBeGreaterThan(0);
+    await mudarAjustes({ equipamentos: true });
+    await noPortal(CARLOS);
+    expect((await portal.equipamentos()).total).toBeGreaterThan(0);
   }, DEMORA);
 });
 

@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Building2, Mail, MessageCircle } from 'lucide-react';
+import { Building2, Mail, MessageCircle, Phone } from 'lucide-react';
 import { telefoneLegivel } from '@gestor/shared';
 import { api, logoSrc } from '../api/index.js';
 import type { EuPortal } from '../api/types.js';
@@ -77,7 +77,8 @@ export function Empresa({ eu }: { eu: EuPortal }) {
             </div>
           ) : <p className="p-texto p-superficie px-4 py-5">Nenhum número no cadastro.</p>}
         </Secao>
-        <Secao titulo="Aparelhos" id="portal-empresa-aparelhos">
+        <Secao titulo="Aparelhos" id="portal-empresa-aparelhos"
+          acao={eu.mostra.equipamentos && e.aparelhos.length > 0 ? <Link to="/portal/equipamentos" className="link font-semibold text-[14px] min-h-[44px] inline-flex items-center gap-1.5" id="portal-empresa-ver-equipamentos"><Phone size={15} aria-hidden /> Ver os equipamentos</Link> : undefined}>
           {e.aparelhos.length ? (
             <ul className="p-superficie p-lista">
               {e.aparelhos.map((a) => (

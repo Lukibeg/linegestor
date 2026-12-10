@@ -342,6 +342,8 @@ export type Api = {
     /** o formulário da implantação (pelo id do campo); devolve o card atualizado */
     preencher(codigo: string, campos: Record<string, unknown>): Promise<T.ImplantacaoNoPortal>;
     empresa(): Promise<T.EmpresaNoPortal>;
+    /** os Equipamentos (2.6): os aparelhos da Ingline com a empresa, por modelo, e os recibos de entrega */
+    equipamentos(): Promise<T.EquipamentosNoPortal>;
   };
   /**
    * Os chamados do Gestor (Patch 2.0, decisão 0047): os painéis, o quadro, a lista, o Meu dia, a

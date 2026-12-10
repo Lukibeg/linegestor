@@ -3728,16 +3728,19 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     .map((d) => d.number).sort((a, b) => a.localeCompare(b));
   /** O que o Início mostra de cada parte: os chamados em aberto, a implantação que está andando e o tamanho da empresa no cadastro. */
   function resumoDoPortal(s: SessaoDoPortalDemo): ResumoDoPortal {
-    if (s.equipe) return { chamados: null, implantacao: null, empresa: null };
+    if (s.equipe) return { chamados: null, implantacao: null, empresa: null, equipamentos: null };
     const ajustes = S.ajustesPortal;
     const mostra = mostraDoPortal(ajustes, false);
     const chamados = mostra.chamados ? chamadosDoCliente(s, ajustes) : null;
     const card = mostra.implantacao ? cardsDoCliente(s, ajustes)[0] : undefined;
     const abertos = chamados?.filter((x) => chamadoEmAbertoNoPortal(x.situacao)) ?? [];
+    const aparelhos = mostra.equipamentos ? S.devices.filter((d) => d.clientId === s.cliente.id && !d.deletedAt).length : 0;
     return {
       chamados: chamados ? { abertos: abertos.length, aguardandoVoce: abertos.filter((x) => x.situacao === 'aguardando_voce').length, ultimo: abertos[0] ?? null } : null,
       implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: card.campos.length - card.preenchidos, encerrada: card.encerrada } : null,
       empresa: mostra.empresa ? { produtos: s.ativos.produtos.length, numeros: numerosDoClienteNoPortal(s.cliente.id).length } : null,
+      // os Equipamentos (2.6): sem aparelho, a página nem entra no menu
+      equipamentos: aparelhos > 0 ? { total: aparelhos } : null,
     };
   }
   /**

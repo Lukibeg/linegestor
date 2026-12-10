@@ -7,8 +7,9 @@
  * acesso cai na hora — o servidor confere a cada pedido.
  *
  * Desde o 2.5 o portal tem a cara do site da Ingline (`tema.css`) e, além dos tutoriais, os Meus chamados, o Abrir chamado, a
- * Implantação e a Minha empresa — cada um aparece se os ajustes do portal ligam (`eu.mostra`). No computador o menu fica no
- * alto; no celular, numa barra embaixo, com até cinco destinos.
+ * Implantação, os Equipamentos (2.6) e a Minha empresa — cada um aparece se os ajustes do portal ligam (`eu.mostra`). No
+ * computador o menu fica no alto; no celular, numa barra embaixo, com até cinco destinos (o sexto, a Empresa, vai para o menu da
+ * logo).
  *
  * Esta parte é carregada sozinha (lazy, em App.tsx): o celular do cliente não baixa as telas da
  * equipe.
@@ -16,7 +17,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, BookOpen, Building2, CheckCircle2, Home, Info, LogOut, MessageCircle, MessagesSquare, Moon, Rocket, Sun, UserRound, Wrench, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Building2, CheckCircle2, Home, Info, LogOut, MessageCircle, MessagesSquare, Moon, Phone, Rocket, Sun, UserRound, Wrench, X } from 'lucide-react';
 import type { TomDoAviso } from '@gestor/shared';
 import { api, logoSrc } from '../api/index.js';
 import { ApiError, type EuPortal } from '../api/types.js';
@@ -26,12 +27,13 @@ import { ContatoDoSuporte, linkDoSuporte, useEu, useResumo, useSobre } from './c
 import { Abrir, Chamado, Chamados } from './Chamados.js';
 import { Conta } from './Conta.js';
 import { Empresa } from './Empresa.js';
+import { Equipamentos } from './Equipamentos.js';
 import { ConviteAntigo, Entrar } from './Entrada.js';
 import { Implantacao } from './Implantacao.js';
 import { Inicio } from './Inicio.js';
 import { RelatorioDosChamados } from './Relatorio.js';
 import { NoticiaPagina, Noticias } from './Noticias.js';
-import { avisosAVista, destinoAtual, destinosDoMenu, dispensar, gravarDispensados, lerDispensados, type IdDoDestino } from './logica.js';
+import { avisosAVista, destinoAtual, destinosDaBarra, destinosDoMenu, dispensar, gravarDispensados, lerDispensados, type Destino, type IdDoDestino } from './logica.js';
 import { Carregando } from './pecas.js';
 import { Busca, TutorialPagina, Tutoriais } from './Tutoriais.js';
 import './tema.css';
@@ -69,6 +71,7 @@ export function PortalApp() {
       <Route path="chamados/relatorio" element={<Logado pagina={se((eu) => eu.mostra.chamados, (eu) => <RelatorioDosChamados eu={eu} />)} />} />
       <Route path="chamados/:codigo" element={<Logado pagina={se((eu) => eu.mostra.chamados, (eu) => <Chamado eu={eu} />)} />} />
       <Route path="implantacao" element={<Logado pagina={se((eu) => eu.mostra.implantacao, (eu) => <Implantacao eu={eu} />)} />} />
+      <Route path="equipamentos" element={<Logado pagina={se((eu) => eu.mostra.equipamentos, (eu) => <Equipamentos eu={eu} />)} />} />
       <Route path="empresa" element={<Logado pagina={se((eu) => eu.mostra.empresa, (eu) => <Empresa eu={eu} />)} />} />
       <Route path="conta" element={<Logado pagina={(eu) => <Conta eu={eu} />} />} />
       <Route path="*" element={<Navigate to="/portal" replace />} />
@@ -119,7 +122,7 @@ function Logado({ pagina }: { pagina: (eu: EuPortal) => ReactNode }) {
   return <Moldura eu={eu.data}>{pagina(eu.data)}</Moldura>;
 }
 
-const ICONE_DO_DESTINO: Record<IdDoDestino, typeof Home> = { inicio: Home, tutoriais: BookOpen, chamados: MessagesSquare, implantacao: Rocket, empresa: Building2 };
+const ICONE_DO_DESTINO: Record<IdDoDestino, typeof Home> = { inicio: Home, tutoriais: BookOpen, chamados: MessagesSquare, implantacao: Rocket, equipamentos: Phone, empresa: Building2 };
 
 function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
   const { escuro, trocar } = useTema();
@@ -128,6 +131,8 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
   const { pathname } = useLocation();
   const whatsapp = linkDoSuporte(sobre.data, `Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso de ajuda com…`);
   const destinos = destinosDoMenu(eu.mostra, resumo.data);
+  // a barra do celular cabe cinco: o que sobra (a Empresa) vai para o menu da logo
+  const { naBarra, noMenuDaConta } = destinosDaBarra(destinos);
   const aqui = destinoAtual(pathname);
   // a bolinha do menu: um chamado espera a resposta da pessoa
   const esperando = (resumo.data?.chamados?.aguardandoVoce ?? 0) > 0;
@@ -157,7 +162,7 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
             </a>
           )}
           <button type="button" className="btn-ghost px-2.5" onClick={trocar} aria-label={escuro ? 'Tema claro' : 'Tema escuro'} title={escuro ? 'Tema claro' : 'Tema escuro'}>{escuro ? <Sun size={18} /> : <Moon size={18} />}</button>
-          <MenuDaConta eu={eu} />
+          <MenuDaConta eu={eu} extras={noMenuDaConta} />
         </div>
       </header>
       <FaixaDeAvisos />
@@ -170,7 +175,7 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
         </div>
       </footer>
       <nav className="p-barra" aria-label="Menu do portal" id="portal-barra">
-        {destinos.map((d) => {
+        {naBarra.map((d) => {
           const Icone = ICONE_DO_DESTINO[d.id];
           return (
             <Link key={d.id} to={d.para} aria-current={aqui === d.id ? 'page' : undefined}>
@@ -221,7 +226,7 @@ function FaixaDeAvisos() {
   );
 }
 
-function MenuDaConta({ eu }: { eu: EuPortal }) {
+function MenuDaConta({ eu, extras }: { eu: EuPortal; extras: Destino[] }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
@@ -252,6 +257,15 @@ function MenuDaConta({ eu }: { eu: EuPortal }) {
             <div className="p-miudo truncate">{eu.login}</div>
             <div className="p-miudo truncate">{eu.cliente.nome}</div>
           </div>
+          {/* no celular, o destino que não coube na barra de baixo (no computador ele está no menu do alto) */}
+          {extras.map((d) => {
+            const Icone = ICONE_DO_DESTINO[d.id];
+            return (
+              <Link key={d.id} to={d.para} role="menuitem" className="lg:hidden flex items-center gap-2.5 rounded-xl px-3 min-h-[44px] text-[14.5px] hover:bg-surface-2" onClick={() => setAberto(false)}>
+                <Icone size={16} aria-hidden /> {d.id === 'empresa' ? 'Minha empresa' : d.nome}
+              </Link>
+            );
+          })}
           <Link to="/portal/conta" role="menuitem" className="flex items-center gap-2.5 rounded-xl px-3 min-h-[44px] text-[14.5px] hover:bg-surface-2" onClick={() => setAberto(false)}><UserRound size={16} aria-hidden /> Minha conta</Link>
           <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 rounded-xl px-3 min-h-[44px] text-[14.5px] hover:bg-surface-2 text-left" onClick={() => sair.mutate()} disabled={sair.isPending}><LogOut size={16} aria-hidden /> Sair</button>
         </div>
