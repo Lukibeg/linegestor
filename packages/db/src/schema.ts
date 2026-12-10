@@ -1455,6 +1455,29 @@ export const portalSessions = pgTable(
  * vira passo, crases viram comando com Copiar, `[print:<id>]` é um print — e mais `[video:<id>]`
  * (o player) e `[arquivo:<id>]` (o botão de baixar). Sem produto = Geral (todos os clientes veem).
  */
+/**
+ * Um tópico dos tutoriais do portal (Patch 2.6): uma parte de um produto ("Equipamento", "LinePBX Web", "Campanhas"), na ordem
+ * que a equipe escolhe. Só organiza a lista do portal — quem vê o tutorial continua sendo o produto e o módulo. Um nível só.
+ * O nome não repete no mesmo produto (a regra fica no servidor: sem maiúscula, acento nem espaço a mais). Tirar manda para a
+ * lixeira: os tutoriais guardam o tópico e voltam para ele se for restaurado (até lá, ficam em "Outros").
+ */
+export const portalTopics = pgTable(
+  'portal_topics',
+  {
+    id: id(),
+    /** De qual produto (nulo = os tutoriais gerais) */
+    productId: text('product_id').references(() => products.id),
+    name: text('name').notNull(),
+    /** A ordem dentro do produto (0 primeiro) */
+    position: integer('position').notNull().default(0),
+    createdById: text('created_by_id').references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+  },
+  (t) => [index('portal_topics_product_idx').on(t.productId)],
+);
+
 export const portalArticles = pgTable(
   'portal_articles',
   {
@@ -1469,6 +1492,8 @@ export const portalArticles = pgTable(
     productId: text('product_id').references(() => products.id),
     /** De qual módulo do produto (nulo = o produto inteiro) */
     moduleId: text('module_id').references(() => productModules.id),
+    /** O tópico (2.6): a parte do produto onde o tutorial aparece no portal (nulo = "Outros"; a notícia não tem) */
+    topicId: text('topic_id').references(() => portalTopics.id),
     /**
      * tutorial | noticia (08/12): a notícia é o feed do Início do portal (no lugar do "Em destaque" dos tutoriais), com o mesmo
      * texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado.

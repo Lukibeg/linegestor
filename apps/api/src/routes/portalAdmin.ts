@@ -11,12 +11,14 @@ import multipart from '@fastify/multipart';
 import { z } from 'zod';
 import {
   AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoArtigo, EmailAjustesSchema, EmailTestarSchema, LIMITES_PORTAL, PortalAjustesSchema,
-  PortalUsoSchema, PublicoDoAvisoSchema, TIPOS_ARQUIVO_PORTAL, TutorialGravarSchema, TutoriaisListarSchema,
+  PortalUsoSchema, PublicoDoAvisoSchema, TIPOS_ARQUIVO_PORTAL, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, TutorialGravarSchema,
+  TutoriaisListarSchema,
 } from '@gestor/shared';
 import { BadRequest } from '../plugins/errors.js';
 import * as email from '../services/email.js';
 import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
+import * as topicos from '../services/portalTopicos.js';
 import { quemNoTutorial, usoDoPortal } from '../services/portalUso.js';
 import { mandarArquivo } from './portalArquivo.js';
 
@@ -67,6 +69,43 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const t = await svc.apagarTutorial(app.db, req.params.numero);
       await app.audit(req, { action: 'delete', entityType: 'portal', entityId: t.id, summary: `Mandou ${svc.nomeDoArtigo(t)} "${t.title}" para a lixeira` });
+      return { ok: true };
+    });
+
+  // ---------- os tópicos dos tutoriais (2.6) ----------
+
+  app.get('/topicos', { ...ver, schema: { ...tag, summary: 'Os tópicos dos tutoriais: de cada produto (e do Geral), na ordem da equipe, com quantos tutoriais cada um tem' } },
+    async () => topicos.listarTopicos(app.db));
+
+  app.post('/topicos', { ...escrever, schema: { ...tag, summary: 'Criar um tópico (entra no fim da ordem do produto)', body: TopicoCriarSchema } },
+    async (req, reply) => {
+      const t = await topicos.criarTopico(app.db, req.body, quem(req));
+      const onde = await topicos.ondeDoTopico(app.db, t.produtoId);
+      await app.audit(req, { action: 'create', entityType: 'portal', entityId: t.id, summary: `Criou o tópico “${t.nome}” (${onde.nome}) dos tutoriais do portal` });
+      return reply.status(201).send(t);
+    });
+
+  // antes do /topicos/:id: "ordem" não é um tópico
+  app.put('/topicos/ordem', { ...escrever, schema: { ...tag, summary: 'Mudar a ordem dos tópicos de um produto (a lista inteira, na ordem nova)', body: TopicosOrdemSchema } },
+    async (req) => {
+      const lista = await topicos.ordenarTopicos(app.db, req.body);
+      const onde = await topicos.ondeDoTopico(app.db, req.body.produtoId);
+      await app.audit(req, { action: 'update', entityType: 'portal', entityId: req.body.produtoId ?? 'geral', summary: `Mudou a ordem dos tópicos ${onde.no === 'nos tutoriais gerais' ? 'dos tutoriais gerais' : `do ${onde.nome}`}: ${lista.map((t) => t.nome).join(', ')}` });
+      return lista;
+    });
+
+  app.put('/topicos/:id', { ...escrever, schema: { ...tag, summary: 'Renomear um tópico (os tutoriais acompanham)', params: Id, body: TopicoRenomearSchema } },
+    async (req) => {
+      const { antes, depois } = await topicos.renomearTopico(app.db, req.params.id, req.body);
+      if (antes !== depois.nome) await app.audit(req, { action: 'update', entityType: 'portal', entityId: depois.id, summary: `Renomeou o tópico “${antes}” para “${depois.nome}”` });
+      return depois;
+    });
+
+  app.delete('/topicos/:id', { ...escrever, schema: { ...tag, summary: 'Mandar o tópico para a lixeira (os tutoriais dele vão para "Outros" até restaurar)', params: Id } },
+    async (req) => {
+      const t = await topicos.apagarTopico(app.db, req.params.id);
+      const onde = await topicos.ondeDoTopico(app.db, t.productId);
+      await app.audit(req, { action: 'delete', entityType: 'portal', entityId: t.id, summary: `Mandou o tópico “${t.name}” (${onde.nome}) para a lixeira` });
       return { ok: true };
     });
 

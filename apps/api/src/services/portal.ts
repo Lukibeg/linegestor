@@ -37,6 +37,7 @@ import { AppError, BadRequest, Conflict, Forbidden, NotFound, Unauthorized } fro
 import { carregarPaineis } from './atendimento/contexto.js';
 import { CONFIG_DIR } from './integracoes.js';
 import type { SecretsVault } from './secrets.js';
+import { conferirTopico, topicosNoCartao } from './portalTopicos.js';
 import { gravarVideoNoDisco } from './videoEmDisco.js';
 
 type Transacao = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -138,11 +139,12 @@ export async function opcoes(db: Db) {
 }
 
 async function nomesDoCatalogo(db: Db | Transacao) {
-  const [ps, ms] = await Promise.all([
+  const [ps, ms, topicos] = await Promise.all([
     db.select({ id: products.id, nome: products.name, cor: products.color }).from(products),
     db.select({ id: productModules.id, nome: productModules.name }).from(productModules),
+    topicosNoCartao(db),
   ]);
-  return { produtos: new Map(ps.map((p) => [p.id, p])), modulos: new Map(ms.map((m) => [m.id, m.nome])) };
+  return { produtos: new Map(ps.map((p) => [p.id, p])), modulos: new Map(ms.map((m) => [m.id, m.nome])), topicos };
 }
 
 async function nomesDePessoas(db: Db, ids: Array<string | null>) {
@@ -163,6 +165,8 @@ function cartao(t: LinhaTutorial, cat: Catalogo) {
     id: t.id, numero: t.number, titulo: t.title, resumo: t.summary, tipo: tipoDe(t),
     produto: p ? { id: p.id, nome: p.nome, cor: p.cor } : null,
     modulo: t.moduleId ? { id: t.moduleId, nome: cat.modulos.get(t.moduleId) ?? '—' } : null,
+    /** o tópico (2.6): a parte do produto onde o tutorial aparece no portal; nulo = "Outros" (e na notícia, e no tópico na lixeira) */
+    topico: tipoDe(t) === 'tutorial' && t.topicId ? cat.topicos.get(t.topicId) ?? null : null,
     destaque: t.featured, atualizadoEm: t.updatedAt.toISOString(), caminho: caminhoDoArtigo(tipoDe(t), t.number, t.title),
     /** tem o vídeo principal (1.9): a lista mostra o "vídeo" */
     temVideo: !!t.mainVideoId,
@@ -172,7 +176,10 @@ function cartao(t: LinhaTutorial, cat: Catalogo) {
 const paraBusca = (t: LinhaTutorial, cat: Catalogo) => ({
   t, numero: t.number, titulo: t.title, oQueAcontece: t.summary, comoResolver: textoPuro(t.body), porQueAcontece: null,
   palavrasDoCliente: [] as string[],
-  nomesLigados: [t.productId ? cat.produtos.get(t.productId)?.nome ?? '' : 'Geral', t.moduleId ? cat.modulos.get(t.moduleId) ?? '' : ''].filter(Boolean),
+  nomesLigados: [
+    t.productId ? cat.produtos.get(t.productId)?.nome ?? '' : 'Geral', t.moduleId ? cat.modulos.get(t.moduleId) ?? '' : '',
+    t.topicId ? cat.topicos.get(t.topicId)?.nome ?? '' : '',
+  ].filter(Boolean),
 });
 
 export async function listarTutoriais(db: Db, q: TutoriaisListarQuery) {
@@ -282,10 +289,11 @@ export async function criarTutorial(db: Db, d: TutorialGravar, quem: Quem) {
   const video = d.videoPrincipalId ?? null;
   if (d.publicar) { const falta = faltaParaPublicarTutorial({ titulo: campos.title, texto: campos.body, resumo: campos.summary, videoPrincipal: video }, d.tipo); if (falta) throw new BadRequest(falta); }
   const { produtoId, moduloId } = await conferirProduto(db, d);
+  const topicId = await conferirTopico(db, d.topicoId, produtoId, d.tipo, null);
   return db.transaction(async (tx) => {
     const id = newId();
     const [t] = await tx.insert(portalArticles).values({
-      id, ...campos, kind: d.tipo, productId: produtoId, moduleId: moduloId, status: d.publicar ? 'publicado' : 'rascunho',
+      id, ...campos, kind: d.tipo, productId: produtoId, moduleId: moduloId, topicId, status: d.publicar ? 'publicado' : 'rascunho',
       publishedAt: d.publicar ? new Date() : null, authorId: quem.id, updatedById: quem.id,
     }).returning();
     await ligarArquivos(tx, id, campos.body);
@@ -309,11 +317,12 @@ export async function atualizarTutorial(db: Db, numero: number, d: TutorialGrava
   const video = d.videoPrincipalId === undefined ? atual.mainVideoId : d.videoPrincipalId;
   if (publicar) { const falta = faltaParaPublicarTutorial({ titulo: campos.title, texto: campos.body, resumo: campos.summary, videoPrincipal: video }, tipoDe(atual)); if (falta) throw new BadRequest(falta); }
   const { produtoId, moduloId } = await conferirProduto(db, d);
+  const topicId = await conferirTopico(db, d.topicoId, produtoId, tipoDe(atual), atual.topicId);
   return db.transaction(async (tx) => {
     await ligarArquivos(tx, atual.id, campos.body);
     const mainVideoId = await ligarVideoPrincipal(tx, atual.id, video);
     const [t] = await tx.update(portalArticles).set({
-      ...campos, mainVideoId, productId: produtoId, moduleId: moduloId, status: publicar ? 'publicado' : 'rascunho',
+      ...campos, mainVideoId, productId: produtoId, moduleId: moduloId, topicId, status: publicar ? 'publicado' : 'rascunho',
       publishedAt: atual.publishedAt ?? (publicar ? new Date() : null),
       version: atual.version + 1, updatedById: quem.id, updatedAt: new Date(),
     }).where(eq(portalArticles.id, atual.id)).returning();
