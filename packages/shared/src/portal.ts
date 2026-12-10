@@ -74,6 +74,8 @@ export const TutorialGravarSchema = z.object({
   publicar: z.boolean().default(false),
   /** o vídeo principal (1.9): fica no topo do tutorial, antes do passo a passo; nulo = sem */
   videoPrincipalId: z.string().min(1).nullable().optional(),
+  /** o tópico (2.6): um da lista do produto; nulo = sem tópico ("Outros"); sem o campo, ao atualizar, fica como estava */
+  topicoId: z.string().min(1).nullable().optional(),
   /** a versão que a pessoa abriu: se outra pessoa salvou no meio, o servidor avisa */
   versao: z.number().int().min(0).optional(),
   /** tutorial ou notícia (08/12): só vale ao criar — o tutorial não vira notícia depois */
