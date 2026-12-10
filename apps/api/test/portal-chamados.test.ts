@@ -407,13 +407,18 @@ describe('a Minha empresa', () => {
 });
 
 describe('o relatório dos Meus chamados (08/12)', () => {
-  it('conta só os chamados da empresa nos Meus chamados, no período: no tempo, por assunto (o de cima) e por tipo', async () => {
-    // a árvore do Suporte: Ramal › Configuração
+  it('conta só os chamados da empresa nos Meus chamados, no período: no tempo, por assunto (até o 3º nível, 2.6) e por tipo, com a lista', async () => {
+    // a árvore do Suporte: Ramal › Configuração › Identidade › Tom (o 4º nível conta no 3º)
     const ramal = newId();
     const configuracao = newId();
-    await app.db.insert(ticketSubjects).values([{ id: ramal, panelId: SUP, name: 'Ramal' }, { id: configuracao, panelId: SUP, parentId: ramal, name: 'Configuração' }]);
+    const identidade = newId();
+    const tom = newId();
+    await app.db.insert(ticketSubjects).values([
+      { id: ramal, panelId: SUP, name: 'Ramal' }, { id: configuracao, panelId: SUP, parentId: ramal, name: 'Configuração' },
+      { id: identidade, panelId: SUP, parentId: configuracao, name: 'Identidade' }, { id: tom, panelId: SUP, parentId: identidade, name: 'Tom' },
+    ]);
     const novo = await abrirPelaEquipe({ clienteId: c.aurora, titulo: 'Ramal novo na recepção' });
-    await app.db.update(tickets).set({ subjectId: configuracao, type: 'Requisição' }).where(eq(tickets.code, novo));
+    await app.db.update(tickets).set({ subjectId: tom, type: 'Requisição' }).where(eq(tickets.code, novo));
     // um de dois meses atrás: fica fora dos 30 dias e entra nos 3 meses
     const antigo = await abrirPelaEquipe({ clienteId: c.aurora, titulo: 'Ramal antigo sem tom' });
     await app.db.update(tickets).set({ subjectId: ramal, type: 'Incidente', createdAt: new Date(Date.now() - 60 * 86_400_000) }).where(eq(tickets.code, antigo));
@@ -426,19 +431,30 @@ describe('o relatório dos Meus chamados (08/12)', () => {
     expect(trinta.serie.titulo).toBe('Chamados abertos, por dia');
     expect(trinta.serie.pontos).toHaveLength(30);
     expect(trinta.serie.pontos.at(-1)).toMatchObject({ destaque: true, n: meus.length - 1 });
-    // o assunto que o cliente vê é o de cima; o que ninguém classificou vai junto, por último
-    expect(trinta.assuntos).toEqual([{ nome: 'Ramal', n: 1 }, { nome: 'Não classificado', n: meus.length - 2 }]);
-    expect(trinta.tipos).toContainEqual({ nome: 'Requisição', n: 1 });
-    expect(JSON.stringify(trinta)).not.toContain('Configuração');
+    // o assunto em árvore, até o 3º nível; o que ninguém classificou vai junto, por último
+    const arvore = (ramos: any[]): unknown => ramos.map((r) => [r.nome, r.n, ...(r.filhos.length ? [arvore(r.filhos)] : [])]);
+    expect(arvore(trinta.assuntos)).toEqual([['Ramal', 1, [['Configuração', 1, [['Identidade', 1]]]]], ['Não classificado', meus.length - 2]]);
+    expect(JSON.stringify(trinta.assuntos)).not.toContain('Tom');
+    expect(trinta.tipos).toContainEqual({ nome: 'Requisição', n: 1, filtro: { tipo: 'Requisição' } });
+    // a lista (a janela): só os da Aurora, do mais novo para o mais velho, com o que a janela mostra
+    expect(trinta.chamados).toHaveLength(meus.length - 1);
+    expect(trinta.chamados.every((x: any) => meus.some((m) => m.codigo === x.codigo))).toBe(true);
+    expect(trinta.chamados.find((x: any) => x.codigo === novo)).toMatchObject({
+      titulo: 'Ramal novo na recepção', assunto: ['Ramal', 'Configuração', 'Identidade'], tipo: 'Requisição', situacao: expect.any(String),
+    });
+    const abertos = trinta.chamados.map((x: any) => x.abertoEm);
+    expect([...abertos].sort().reverse()).toEqual(abertos);
 
     const noventa = (await c.maria.get('/portal/chamados/relatorio')).json();
     expect(noventa).toMatchObject({ dias: 90, total: meus.length });
     expect(noventa.serie.pontos).toHaveLength(13);
-    expect(noventa.assuntos[0]).toEqual({ nome: 'Ramal', n: 2 });
-    expect(noventa.tipos).toContainEqual({ nome: 'Incidente', n: 1 });
+    expect(arvore([noventa.assuntos[0]])).toEqual([['Ramal', 2, [['Configuração', 1, [['Identidade', 1]]], ['Sem detalhe', 1]]]]);
+    expect(noventa.tipos).toContainEqual({ nome: 'Incidente', n: 1, filtro: { tipo: 'Incidente' } });
     // o da outra empresa não entra; o da Aurora em outro painel (o Desenvolvimento, a Implantação), também não
     const daNorte = (await c.joana.get('/portal/chamados/relatorio?dias=365')).json();
-    expect(daNorte.total).toBe((await c.joana.get('/portal/chamados')).json().items.length);
+    const daJoana = (await c.joana.get('/portal/chamados')).json().items as Array<{ codigo: string }>;
+    expect(daNorte.total).toBe(daJoana.length);
+    expect(daNorte.chamados.map((x: any) => x.codigo).sort()).toEqual(daJoana.map((x) => x.codigo).sort());
     expect(JSON.stringify(daNorte)).not.toContain('Ramal');
   });
 

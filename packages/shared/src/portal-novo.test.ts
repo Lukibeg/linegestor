@@ -10,8 +10,8 @@ import { CampoGravarSchema, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVI
 import {
   AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
   EmailAjustesSchema, faltaNoEmail, fasesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
-  PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, assuntoDoPrimeiroNivel, periodoDoRelatorioDoPortal,
-  relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca,
+  PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, caminhoDoAssuntoNoPortal, chamadosDoFiltro, periodoDoRelatorioDoPortal,
+  relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca, tituloDoFiltro,
   caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
   arrumarQuemNoTutorial, tutoriaisNoUso,
 } from './portal.js';
@@ -255,7 +255,13 @@ describe('o e-mail de envio', () => {
 describe('o relatório dos Meus chamados (08/12)', () => {
   // terça, 08/12/2026, 10h em Salvador (13h no relógio do mundo)
   const agora = new Date('2026-12-08T13:00:00Z');
-  const ch = (abertoEm: string, assunto: string | null = null, tipo: string | null = null) => ({ abertoEm, assunto, tipo });
+  // 2.6: o chamado inteiro (o código, o título e a situação vão para a janela), com o assunto como caminho ("Ramal" = ['Ramal'])
+  let seq = 0;
+  const ch = (abertoEm: string, assunto: string | string[] | null = null, tipo: string | null = null) => ({
+    codigo: `SUP-${++seq}`, titulo: `Chamado ${seq}`, situacao: 'recebido' as const, abertoEm,
+    assunto: assunto === null ? null : Array.isArray(assunto) ? assunto : [assunto], tipo,
+  });
+  const contas = (l: Array<{ nome: string; n: number }> | null) => l?.map(({ nome, n }) => ({ nome, n })) ?? null;
   const usa = { usaAssunto: true, usaTipo: true };
 
   it('o período: só 30 dias, 3 meses ou 12 meses; sem nada, 3 meses', () => {
@@ -316,26 +322,95 @@ describe('o relatório dos Meus chamados (08/12)', () => {
       ch('2026-01-05T15:00:00Z', 'URA', 'Mudança'), // fora dos 30 dias: não conta em nada
     ], { dias: 30, agora, ...usa });
     expect(r.total).toBe(7);
-    expect(r.assuntos).toEqual([{ nome: 'Ramal', n: 2 }, { nome: 'Equipamentos', n: 1 }, { nome: 'Filas', n: 1 }, { nome: 'Não classificado', n: 3 }]);
-    expect(r.tipos).toEqual([{ nome: 'Incidente', n: 3 }, { nome: 'Dúvida', n: 1 }, { nome: 'Requisição', n: 1 }, { nome: 'Não classificado', n: 2 }]);
+    expect(contas(r.assuntos)).toEqual([{ nome: 'Ramal', n: 2 }, { nome: 'Equipamentos', n: 1 }, { nome: 'Filas', n: 1 }, { nome: 'Não classificado', n: 3 }]);
+    expect(contas(r.tipos)).toEqual([{ nome: 'Incidente', n: 3 }, { nome: 'Dúvida', n: 1 }, { nome: 'Requisição', n: 1 }, { nome: 'Não classificado', n: 2 }]);
   });
 
   it('o painel que não usa o assunto (ou o tipo) não tem esse gráfico; sem chamado no período, tudo zerado', () => {
     const r = relatorioDosChamadosNoPortal([ch('2026-12-01T15:00:00Z', 'Ramal', 'Incidente')], { dias: 30, agora, usaAssunto: false, usaTipo: true });
     expect(r.assuntos).toBeNull();
-    expect(r.tipos).toEqual([{ nome: 'Incidente', n: 1 }]);
+    expect(contas(r.tipos)).toEqual([{ nome: 'Incidente', n: 1 }]);
     const vazio = relatorioDosChamadosNoPortal([], { dias: 365, agora, ...usa });
     expect(vazio.total).toBe(0);
     expect(vazio.assuntos).toEqual([]);
     expect(vazio.serie.pontos.every((p) => p.n === 0)).toBe(true);
   });
 
-  it('o assunto que o cliente vê é o de cima ("Ramal", e não "Ramal › Configuração › Identidade")', () => {
-    const assuntos = [{ id: 'r', paiId: null, nome: 'Ramal' }, { id: 'rc', paiId: 'r', nome: 'Configuração' }, { id: 'rci', paiId: 'rc', nome: 'Identidade' }];
-    expect(assuntoDoPrimeiroNivel('rci', assuntos)).toBe('Ramal');
-    expect(assuntoDoPrimeiroNivel('r', assuntos)).toBe('Ramal');
-    expect(assuntoDoPrimeiroNivel('sumiu', assuntos)).toBeNull();
-    expect(assuntoDoPrimeiroNivel(null, assuntos)).toBeNull();
+  it('o caminho do assunto vai até o 3º nível (o mais fundo conta no 3º); sem assunto, ou o que saiu da árvore, nulo (2.6)', () => {
+    const assuntos = [
+      { id: 'l', paiId: null, nome: 'Linechat' }, { id: 'la', paiId: 'l', nome: 'Atendimento' },
+      { id: 'lat', paiId: 'la', nome: 'Transferência' }, { id: 'latf', paiId: 'lat', nome: 'Fila' },
+    ];
+    expect(caminhoDoAssuntoNoPortal('latf', assuntos)).toEqual(['Linechat', 'Atendimento', 'Transferência']);
+    expect(caminhoDoAssuntoNoPortal('la', assuntos)).toEqual(['Linechat', 'Atendimento']);
+    expect(caminhoDoAssuntoNoPortal('l', assuntos)).toEqual(['Linechat']);
+    expect(caminhoDoAssuntoNoPortal('sumiu', assuntos)).toBeNull();
+    expect(caminhoDoAssuntoNoPortal(null, assuntos)).toBeNull();
+  });
+
+  // o pedido do Luan (10/12): "até o terceiro nível dos assuntos […] quando ela clica no por assunto, liste os chamados que
+  // geraram esses números" — e também nas colunas do gráfico
+  const LAT = ['Linechat', 'Atendimento', 'Transferência'];
+  const doisNiveis = () => relatorioDosChamadosNoPortal([
+    ch('2026-12-01T15:00:00Z', LAT, 'Incidente'), ch('2026-12-02T15:00:00Z', LAT, 'Incidente'),
+    ch('2026-12-03T15:00:00Z', ['Linechat', 'Atendimento'], 'Dúvida'), ch('2026-12-04T15:00:00Z', ['Linechat'], null),
+    ch('2026-12-07T15:00:00Z', ['Omniboard'], 'Incidente'), ch('2026-12-08T12:00:00Z', null, 'Requisição'),
+    ch('2026-10-01T15:00:00Z', LAT, 'Incidente'), // fora dos 30 dias
+  ], { dias: 30, agora, ...usa });
+  const arvore = (ramos: any[] | null): unknown => ramos?.map((r) => [r.nome, r.n, ...(r.filhos.length ? [arvore(r.filhos)] : [])]);
+
+  it('o assunto em árvore: os filhos de cada ramo, do maior para o menor, e o "Sem detalhe" no fim de quem tem filhos', () => {
+    const r = doisNiveis();
+    expect(arvore(r.assuntos)).toEqual([
+      ['Linechat', 4, [['Atendimento', 3, [['Transferência', 2], ['Sem detalhe', 1]]], ['Sem detalhe', 1]]],
+      ['Omniboard', 1],
+      ['Não classificado', 1],
+    ]);
+    expect(r.assuntos![0]!.filtro).toEqual({ assunto: ['Linechat'] });
+    expect(r.assuntos![0]!.filhos[1]!.filtro).toEqual({ assunto: ['Linechat'], exato: true });
+    expect(r.assuntos![2]!.filtro).toEqual({ assunto: null });
+    expect(r.tipos!.map((t) => [t.nome, t.n, t.filtro])).toEqual([
+      ['Incidente', 3, { tipo: 'Incidente' }], ['Dúvida', 1, { tipo: 'Dúvida' }], ['Requisição', 1, { tipo: 'Requisição' }], ['Não classificado', 1, { tipo: null }],
+    ]);
+  });
+
+  it('a lista dos chamados do período, do mais novo para o mais velho, cada um com a coluna dele; o filtro de cada número', () => {
+    const r = doisNiveis();
+    expect(r.chamados.map((c) => [c.titulo, c.coluna])).toEqual([
+      ['Chamado ' + (seq - 1), '2026-12-08'], ['Chamado ' + (seq - 2), '2026-12-07'], ['Chamado ' + (seq - 3), '2026-12-04'],
+      ['Chamado ' + (seq - 4), '2026-12-03'], ['Chamado ' + (seq - 5), '2026-12-02'], ['Chamado ' + (seq - 6), '2026-12-01'],
+    ]);
+    expect(r.chamados[0]).toMatchObject({ codigo: `SUP-${seq - 1}`, situacao: 'recebido', assunto: null, tipo: 'Requisição' });
+    const n = (f: Parameters<typeof chamadosDoFiltro>[1]) => chamadosDoFiltro(r, f).length;
+    expect(n({ assunto: ['Linechat', 'Atendimento'] })).toBe(3);
+    expect(n({ assunto: LAT })).toBe(2);
+    expect(n({ assunto: ['Linechat'], exato: true })).toBe(1);
+    expect(n({ assunto: null })).toBe(1);
+    expect(n({ tipo: 'Incidente' })).toBe(3);
+    expect(n({ tipo: null })).toBe(1);
+    expect(n({ coluna: '2026-12-07' })).toBe(1);
+    expect(chamadosDoFiltro(r, { assunto: ['Linechat', 'Atendimento'] }).map((c) => c.abertoEm)).toEqual(['2026-12-03T15:00:00Z', '2026-12-02T15:00:00Z', '2026-12-01T15:00:00Z']);
+  });
+
+  it('a lista por semana e por mês: a coluna é a segunda-feira (3 meses) ou o mês (12 meses)', () => {
+    const tres = relatorioDosChamadosNoPortal([ch('2026-12-08T12:00:00Z', 'Ramal'), ch('2026-11-25T15:00:00Z', 'Ramal')], { dias: 90, agora, ...usa });
+    expect(tres.chamados.map((c) => c.coluna)).toEqual(['2026-12-07', '2026-11-23']);
+    const doze = relatorioDosChamadosNoPortal([ch('2026-03-20T15:00:00Z', 'Ramal')], { dias: 365, agora, ...usa });
+    expect(doze.chamados[0]!.coluna).toBe('2026-03');
+  });
+
+  it('o título da janela', () => {
+    const r30 = doisNiveis();
+    expect(tituloDoFiltro(r30, { coluna: '2026-12-05' })).toBe('Dia 05/12');
+    expect(tituloDoFiltro(r30, { assunto: ['Linechat', 'Atendimento'] })).toBe('Linechat › Atendimento');
+    expect(tituloDoFiltro(r30, { assunto: ['Linechat'], exato: true })).toBe('Linechat (sem detalhe)');
+    expect(tituloDoFiltro(r30, { assunto: null })).toBe('Assunto não classificado');
+    expect(tituloDoFiltro(r30, { tipo: 'Incidente' })).toBe('Tipo: Incidente');
+    expect(tituloDoFiltro(r30, { tipo: null })).toBe('Tipo não classificado');
+    const r90 = relatorioDosChamadosNoPortal([], { dias: 90, agora, ...usa });
+    expect(tituloDoFiltro(r90, { coluna: '2026-11-23' })).toBe('Semana de 23/11');
+    const r365 = relatorioDosChamadosNoPortal([], { dias: 365, agora, ...usa });
+    expect(tituloDoFiltro(r365, { coluna: '2026-03' })).toBe('Mês: mar/26');
   });
 });
 
