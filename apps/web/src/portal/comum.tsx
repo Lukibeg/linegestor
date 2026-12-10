@@ -112,11 +112,13 @@ export function CorDoProduto({ cor, tamanho = 10 }: { cor?: string | null; taman
   return <span aria-hidden className="inline-block rounded-full shrink-0" style={{ width: tamanho, height: tamanho, background: cor ?? 'var(--accent)' }} />;
 }
 
-export function EtiquetaProduto({ t }: { t: Pick<CartaoTutorial, 'produto' | 'modulo'> }) {
+export function EtiquetaProduto({ t }: { t: Pick<CartaoTutorial, 'produto' | 'modulo'> & { topico?: CartaoTutorial['topico'] } }) {
+  // o tópico (2.6) diz mais que o módulo: "LinePBX › Equipamento"
+  const parte = t.topico?.nome ?? t.modulo?.nome;
   return (
     <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted min-w-0">
       <CorDoProduto cor={t.produto?.cor} tamanho={8} />
-      <span className="truncate">{t.produto?.nome ?? 'Geral'}{t.modulo ? ` › ${t.modulo.nome}` : ''}</span>
+      <span className="truncate">{t.produto?.nome ?? 'Geral'}{parte ? ` › ${parte}` : ''}</span>
     </span>
   );
 }

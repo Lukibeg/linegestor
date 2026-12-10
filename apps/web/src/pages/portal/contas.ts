@@ -84,3 +84,13 @@ export function paineisSemQuemAvisar(escolhidos: readonly string[], paineis: Rea
     return p && !p.ajustes.supervisores.length ? [{ id: p.id, nome: p.nome }] : [];
   });
 }
+
+/** A ordem dos tópicos nos Ajustes (2.6): subir (-1) ou descer (1) troca com o vizinho; o primeiro não sobe, o último não desce. */
+export function trocarDeLugar(ids: readonly string[], id: string, para: -1 | 1): string[] {
+  const i = ids.indexOf(id);
+  const j = i + para;
+  if (i < 0 || j < 0 || j >= ids.length) return [...ids];
+  const out = [...ids];
+  [out[i], out[j]] = [out[j]!, out[i]!];
+  return out;
+}

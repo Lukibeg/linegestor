@@ -22,11 +22,11 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEve
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CheckCircle2, Eye, FileUp, Film, ImagePlus, ListOrdered, Monitor, Paperclip, Pencil, Smartphone, SquareTerminal, Star, Trash2 } from 'lucide-react';
-import { arquivosDoTexto, faltaParaPublicarTutorial, problemaDoArquivo, type TipoArquivoPortal, type TipoDeArtigoDoPortal } from '@gestor/shared';
+import { arquivosDoTexto, faltaParaPublicarTutorial, NOME_SEM_TOPICO, problemaDoArquivo, type TipoArquivoPortal, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import type { ArquivoDoPortal, OpcoesPortal, Tutorial, TutorialGravar } from '../../api/types.js';
 import { Pagina } from '../../components/layout/AppShell.js';
-import { Campo, Carregando, Chip, Confirmar, mensagemErro, Modal, Spinner, Toggle, Vazio, useToast } from '../../components/ui/index.js';
+import { Campo, Carregando, Chip, Confirmar, EscolherComBusca, mensagemErro, Modal, Spinner, Toggle, Vazio, useToast } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
 import { relativo } from '../../lib/format.js';
 import { Voltar } from '../../lib/voltar.js';
@@ -34,13 +34,13 @@ import { CorpoDoTutorial, mapaDeArquivos, tamanhoDoArquivo, temCorpo, VideoDoTut
 import { EtiquetaProduto } from '../../portal/comum.js';
 import { MandarTutorial } from './Index.js';
 
-type Form = { titulo: string; resumo: string; texto: string; produtoId: string; moduloId: string; destaque: boolean; videoPrincipalId: string };
-const VAZIO: Form = { titulo: '', resumo: '', texto: '', produtoId: '', moduloId: '', destaque: false, videoPrincipalId: '' };
+type Form = { titulo: string; resumo: string; texto: string; produtoId: string; moduloId: string; topicoId: string; destaque: boolean; videoPrincipalId: string };
+const VAZIO: Form = { titulo: '', resumo: '', texto: '', produtoId: '', moduloId: '', topicoId: '', destaque: false, videoPrincipalId: '' };
 /** Um arquivo subindo; `principal` = o vídeo principal (não vai para o texto) */
 type Envio = { ref: string; nome: string; tipo: TipoArquivoPortal; progresso: number; principal?: boolean };
 
 const doTutorial = (t: Tutorial): Form => ({
-  titulo: t.titulo, resumo: t.resumo ?? '', texto: t.texto ?? '', produtoId: t.produto?.id ?? '', moduloId: t.modulo?.id ?? '', destaque: t.destaque,
+  titulo: t.titulo, resumo: t.resumo ?? '', texto: t.texto ?? '', produtoId: t.produto?.id ?? '', moduloId: t.modulo?.id ?? '', topicoId: t.topico?.id ?? '', destaque: t.destaque,
   videoPrincipalId: t.videoPrincipal?.id ?? '',
 });
 
@@ -144,6 +144,8 @@ function Formulario() {
       const d: TutorialGravar = {
         titulo: f.titulo, resumo: f.resumo || null, texto: f.texto || null, produtoId: f.produtoId || null, moduloId: f.moduloId || null,
         destaque: f.destaque, publicar, versao: versaoAberta.current, videoPrincipalId: f.videoPrincipalId || null, tipo,
+        // o tópico (2.6): a notícia não tem
+        ...(noticia ? {} : { topicoId: f.topicoId || null }),
       };
       return editando ? api.portalAdmin.atualizar(Number(numero), d) : api.portalAdmin.criar(d);
     },
@@ -379,7 +381,7 @@ function QuemVe({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: Opcoe
     <section className="card p-4 flex flex-col gap-3">
       <h2 className="font-display font-semibold text-[15px]">Quem vê</h2>
       <Campo label="Produto">
-        <select className="input" id="tutorial-produto" value={f.produtoId} onChange={(e) => mudar({ produtoId: e.target.value, moduloId: '' })}>
+        <select className="input" id="tutorial-produto" value={f.produtoId} onChange={(e) => mudar({ produtoId: e.target.value, moduloId: '', topicoId: '' })}>
           <option value="">Geral — todos os clientes</option>
           {opcoes?.produtos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
@@ -395,7 +397,34 @@ function QuemVe({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: Opcoe
       <p className="text-[12.5px] text-muted">
         {!produto ? 'Todo cliente com acesso ao portal vê.' : f.moduloId ? `Só os clientes com ${nomeDoAlvo(f, opcoes)} ligados veem.` : `Só os clientes com ${produto.nome} ativo veem.`}
       </p>
+      {!noticia && <CampoTopico f={f} mudar={mudar} produtoNome={produto?.nome ?? 'Geral'} />}
     </section>
+  );
+}
+
+/**
+ * O tópico do tutorial (2.6): a parte do produto onde ele aparece no portal ("Equipamento", "Campanhas"). A lista é a do produto
+ * escolhido (ou a do Geral); o que não existe se inclui ali mesmo, e já fica escolhido. Sem tópico, o tutorial vai para "Outros".
+ */
+function CampoTopico({ f, mudar, produtoNome }: { f: Form; mudar: (o: Partial<Form>) => void; produtoNome: string }) {
+  const qc = useQueryClient();
+  const { can } = useAuth();
+  const topicos = useQuery({ queryKey: ['portal-admin', 'topicos'], queryFn: () => api.portalAdmin.topicos() });
+  const doProduto = (topicos.data ?? []).filter((t) => t.produtoId === (f.produtoId || null));
+  return (
+    <Campo label="Tópico" dica={`a parte ${produtoNome === 'Geral' ? 'dos tutoriais gerais' : `do ${produtoNome}`} onde o tutorial aparece no portal`}>
+      <EscolherComBusca id="tutorial-topico" largura="w-full" valor={f.topicoId} onChange={(id) => mudar({ topicoId: id })}
+        vazio={`Sem tópico (vai para ${NOME_SEM_TOPICO})`} placeholder="Escolha o tópico" procurar="Procurar ou escrever um novo…"
+        opcoes={doProduto.map((t) => ({ id: t.id, nome: t.nome, dica: t.tutoriais ? `${t.tutoriais} ${t.tutoriais === 1 ? 'tutorial' : 'tutoriais'}` : undefined }))}
+        criar={can('portal.write') ? {
+          rotulo: 'Incluir o tópico',
+          fazer: async (nome) => {
+            const t = await api.portalAdmin.criarTopico({ produtoId: f.produtoId || null, nome });
+            await qc.invalidateQueries({ queryKey: ['portal-admin', 'topicos'] });
+            return t.id;
+          },
+        } : undefined} />
+    </Campo>
   );
 }
 
