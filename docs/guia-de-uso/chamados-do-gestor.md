@@ -57,7 +57,10 @@ O Comercial usa um painel de **Vendas** (as negociações, com o valor, o Ganho 
 - O **sininho** (**Avisos**), no rodapé do menu lateral, ao lado do seu nome (no celular, no alto): os
   avisos (recebeu um chamado, chegou na sua etapa, o prazo está vencendo, alguém citou você…) e, desde o
   2.0.2, os **lembretes do calendário** (com o ícone do calendário: o clique abre o evento). O tema e o
-  Sair também ficam ali — no computador, a barra de cima saiu, para sobrar espaço.
+  Sair também ficam ali — no computador, a barra de cima saiu, para sobrar espaço. Desde o 2.5, os avisos ficam em **abas**:
+  **Todos**, **Chamados**, **Citações** (quem citou você e as anotações nos chamados que você observa) e **Calendário**, cada
+  uma com o número de não lidos. O aviso **só sai da lista com o ✓**: abrir o chamado pelo aviso não marca mais como lido. Os
+  lidos ficam na parte **Lidos**, embaixo de cada aba.
 - O aviso que chega com o Gestor aberto também aparece num **cartão** perto do sininho (no celular,
   embaixo da barra de cima), com **Abrir o chamado**. O cartão **fica até você abrir o chamado ou
   fechar no X** (fechar não marca como lido: continua no sininho). O chamado aberto pelo cartão fica **na frente** dos cartões

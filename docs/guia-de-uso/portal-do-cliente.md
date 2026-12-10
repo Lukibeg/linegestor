@@ -111,8 +111,24 @@ sozinhos**, com as mesmas senhas.
 
 ## 5. O que o cliente vê
 
-- **Início**: "Olá, Maria!", a busca, os produtos dele (com quantos tutoriais cada um tem), os
-  tutoriais em destaque e os novos.
+Desde o 2.5, o portal tem a cara do site da Ingline (tema claro e escuro, a logo na tela de entrar), com o menu no alto e, no
+celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
+
+- **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, os produtos dele e as **notícias**
+  (as três mais recentes; cada uma abre a matéria inteira).
+- **Tutoriais**: no alto, os **Em destaque** (até seis, marcados no editor, como o tutorial geral com o passeio pelo módulo);
+  embaixo, todos.
+- **Meus chamados**: os chamados da empresa no painel Suporte (troca-se nos Ajustes), com a situação em palavras dele
+  (Recebido, Em atendimento, Aguardando você, Resolvido, Encerrado), quem abriu e a conversa com a equipe. Ele vê o título
+  como a equipe escreveu, nunca as anotações, a descrição, a solução nem os anexos internos. A aba **Relatório** mostra os
+  chamados no tempo, por assunto e por tipo.
+- **Abrir chamado**: por enquanto, o botão abre o **WhatsApp do suporte** com a mensagem pronta (quem é, a empresa e o
+  assunto). O formulário do portal existe e se liga nos Ajustes.
+- **Implantação**: as fases do card de implantação da empresa e o formulário com o que a curadoria precisa (os campos marcados
+  com "O cliente preenche no portal" em Painéis › Ajustes › Campos); o que ele escreve cai no campo do card. Tem uma conversa
+  com a equipe.
+- **Minha empresa**: o cadastro da empresa na Ingline (produtos, números, aparelhos e contatos).
+- **Avisos**: a faixa no alto de todas as páginas, quando a equipe publica um.
 - **A busca** não liga para acento e acha pedaço de palavra ("gravacao" acha "gravação").
 - **O tutorial**: o **vídeo principal** no topo (se tiver), o passo a passo com número grande, o print
   que abre na tela inteira, o vídeo que toca ali mesmo e o botão de baixar o arquivo. Na lista, o
@@ -152,10 +168,24 @@ portal** leva até lá (ou abra `/portal`).
 Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 
 - **Nome do portal** (aparece no topo e na mensagem com o acesso) e a frase de **boas-vindas**;
-- **WhatsApp**, **e-mail** e **horário do suporte** — o WhatsApp vira o botão "Falar com o suporte" e
-  aparece quando o cliente diz que o tutorial não ajudou. Enquanto ninguém salvar os Ajustes, vale o
-  **(71) 3034-8350**;
+- **WhatsApp** e **e-mail** do suporte — o WhatsApp vira o botão "Falar com o suporte", o Abrir chamado (com o formulário
+  desligado) e aparece quando o cliente diz que o tutorial não ajudou. Enquanto ninguém salvar os Ajustes, vale o
+  **(71) 3034-8350**. O horário de atendimento saiu no 2.5 (não aparece no portal);
+- **O que o portal mostra** (Meus chamados, o formulário do Abrir chamado, Implantação, Minha empresa), os **painéis dos Meus
+  chamados** e a **conta de e-mail de envio** dos avisos (2.5);
 - **Espaço usado**: quantos vídeos (no disco do servidor) e quantos prints e arquivos (no banco).
+
+## 7.1 Notícias, avisos, o Uso e a ficha do chamado (2.5)
+
+- **Notícias** (Base dos clientes › Notícias): atualizações e matérias para os clientes, no mesmo editor dos tutoriais. A capa
+  é a primeira imagem do texto; o Início do portal mostra as três mais recentes.
+- **Avisos** (Base dos clientes › Avisos): a faixa do alto do portal (uma manutenção, uma instabilidade), para todos, por
+  produto ou para clientes escolhidos, com começo e fim. Marcando e-mail ou WhatsApp, vai também para os contatos ativos dos
+  clientes do público; o aviso não é publicado se o canal não estiver pronto (a tela diz o que falta).
+- **Uso** (Base dos clientes › Uso): quem entrou, os chamados pelo portal, o "Isso resolveu?" e as buscas sem resultado. Na
+  tabela dos tutoriais, clicar num número (Não resolveu, Resolveu, Quem viu) abre quem está nele, com a empresa e quando.
+- **Na ficha do chamado**, a seção **Portal do cliente** mostra como o chamado aparece para o cliente, as mensagens dele e o
+  **Responder**. A mensagem do cliente avisa a equipe no sininho e tira a marca "aguardando o cliente".
 
 ## 8. Os vídeos e o backup
 

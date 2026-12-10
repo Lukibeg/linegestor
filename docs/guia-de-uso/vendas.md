@@ -137,14 +137,17 @@ botão **Relatório** no cartão do painel).
 - **O período**: Este mês, Mês passado, Este trimestre, Últimos 90 dias, Este ano, ou dois dias. Fica
   no endereço da página: dá para mandar o link do jeito que está.
 - **O período em números** (em mensalidades; a ativação tem o número dela):
-  - o **ganho**, a **ativação** (a soma das ativações das negociações ganhas no período, e quantas tinham
-    ativação), as **novas** (quantas entraram e quanto somam em propostas), o **perdido**, a
+  - o **ganho**, o **lucro** (2.5: a sobra por mês da simulação principal das negociações ganhas no período,
+    o mesmo do quadro; embaixo, quantas ganhas estão sem simulação e ficaram de fora), a **ativação** (a soma
+    das ativações das negociações ganhas no período, e quantas tinham ativação), as **novas** (quantas entraram e quanto somam em propostas), o **perdido**, a
     **conversão** (das que acabaram, quantas foram ganhas) e o **ticket médio** (a mensalidade média do
     ganho);
   - embaixo de cada número, a **seta**: quanto mudou em relação ao período anterior (no Este mês, o
     mesmo pedaço do mês passado). Verde é melhor.
 - **Os ganhos mês a mês**: o ganho de cada mês, nos 12 meses até o do fim do período, e quanto mudou
-  em relação ao mês anterior (verde subiu, laranja caiu). O mês de hoje, ainda pela metade (com \*),
+  em relação ao mês anterior (verde subiu, laranja caiu). Desde o 2.5, em cima de cada coluna vêm o
+  faturamento, o **lucro** do mês (em verde) e quantas ganhas do mês estão **sem simulação**; a parte verde
+  da coluna é o lucro, e do lado aparece o lucro dos 12 meses. O mês de hoje, ainda pela metade (com \*),
   é comparado com o mesmo pedaço do mês anterior. No celular, aparecem os 6 últimos.
 - **As ativações mês a mês**: o mesmo gráfico, só com a ativação das negociações ganhas em cada mês (as
   sem ativação não entram). Clicar num mês mostra as negociações com a ativação de cada uma.
@@ -158,7 +161,8 @@ botão **Relatório** no cartão do painel).
   entraram), quantas se perderam em cada uma e quantas foram ganhas.
 - **Clique em qualquer número** (o ganho, a ativação, as novas, o perdido, um mês, uma etapa do funil, as
   perdidas de uma etapa) para ver as negociações por trás dele; o código abre a negociação. Na janela da
-  ativação, cada negociação aparece com a ativação dela; nas outras, com a mensalidade.
+  ativação, cada negociação aparece com a ativação dela; nas outras, com a mensalidade e, na ganha, o lucro
+  dela (ou "sem simulação"). O **Lucro** abre as ganhas do período com o lucro de cada uma.
 
 ## 7. Do Comercial para o Suporte (e o contrário)
 
