@@ -15,6 +15,11 @@
  * os que tem hoje", "um gráfico desse mas sobre apenas ativação"): o quanto de ativação foi ganho no
  * período e mês a mês, pelo mesmo dia em que a negociação foi ganha.
  *
+ * O lucro (09/12, o Luan: "Eu quero também um relatório do lucro […] em cima faturamento, embaixo o lucro, embaixo quantos
+ * clientes faltam preencher", e "na parte do ganho ali em cima, do lado, o lucro também"): o mesmo do quadro de Vendas (2.4.11),
+ * a sobra por mês da simulação principal de cada negociação ganha. No período, no anterior e mês a mês, com as ganhas que ainda
+ * não têm simulação (o lucro delas fica de fora). Só quando o relatório é montado com as simulações.
+ *
  * As contas moram aqui: o servidor e a prévia usam as mesmas. O dia é o de Brasília; o ganho e a perda
  * contam no dia em que a negociação acabou (quem marca escolhe o dia, como o "Data de conclusão" do Helena).
  */
@@ -68,7 +73,14 @@ export type NegociacaoDoRelatorio = {
   etapa: string;
   resultado: ResultadoDaVenda | null; motivoPerda: string | null;
   criadoEm: string; fechadoEm: string | null;
+  /** o lucro por mês (a sobra da simulação principal, em centavos); nulo = sem simulação */
+  lucro: number | null;
 };
+
+/** O lucro de um grupo de ganhas (centavos): a soma das que têm simulação, quantas e quais ficaram sem. */
+export type LucroDasGanhas = { valor: number; comSimulacao: number; ganhas: number; ids: string[]; semSimulacao: string[] };
+/** O lucro de um mês do mês a mês: a soma, quantas ganhas com simulação e quantas sem. */
+export type LucroDoMes = { valor: number; comSimulacao: number; sem: number };
 
 /** Quantas e quanto (em centavos), com as negociações por trás (os ids, para a janela). */
 export type PecaDeVendas = { qtd: number; valor: number; ids: string[] };
@@ -122,10 +134,16 @@ export type RelatorioDeVendas = {
    * por produto. Nulo quando o relatório é montado sem as simulações.
    */
   margem: MargemDasGanhas | null;
+  /** o lucro das ganhas do período e do anterior (09/12); nulo quando o relatório é montado sem as simulações */
+  lucro: { periodo: LucroDasGanhas; anterior: LucroDasGanhas } | null;
 };
 
 /** Um mês do mês a mês: quanto foi ganho nele (em centavos), quantas e quais, e quanto no mês anterior. */
-export type MesDeVendas = { mes: string; nome: string; curto: string; ganho: number; qtd: number; ids: string[]; parcial: boolean; ate: string; antes: number };
+export type MesDeVendas = {
+  mes: string; nome: string; curto: string; ganho: number; qtd: number; ids: string[]; parcial: boolean; ate: string; antes: number;
+  /** só nos ganhos mês a mês, com as simulações (09/12): o lucro das ganhas do mês */
+  lucro?: LucroDoMes;
+};
 
 const dia = (iso: string) => diaLocal(new Date(iso));
 const noPeriodo = (d: string, de: string, ate: string) => d >= de && d <= ate;
@@ -236,6 +254,13 @@ export function relatorioDeVendas(
   });
   const funilGanhas = novas.filter((n) => n.resultado === 'ganho').map((n) => n.id);
 
+  // o lucro (09/12): a sobra por mês da simulação principal; a ganha sem simulação fica de fora (e é contada)
+  const margens = simulacoes?.margens;
+  const lucroDas = (ids: readonly string[]): LucroDasGanhas => {
+    const com = ids.filter((id) => margens?.has(id));
+    return { valor: com.reduce((t, id) => t + margens!.get(id)!.sobraMensal, 0), comSimulacao: com.length, ganhas: ids.length, ids: [...ids], semSimulacao: ids.filter((id) => !margens?.has(id)) };
+  };
+
   // o mês a mês: os 12 meses que terminam no mês do fim do período (o último, até o fim dele) — o da
   // mensalidade (os ganhos) e o da ativação, com as mesmas ganhas e os mesmos dias
   const ganhasEntre = (a: string, b: string) => negociacoes.filter((n) => n.resultado === 'ganho' && n.fechadoEm && noPeriodo(dia(n.fechadoEm), a, b));
@@ -252,7 +277,11 @@ export function relatorioDeVendas(
     const fimAntes = parcial ? (`${antes}-${fim.slice(8, 10)}` > fimDoMes(antes) ? fimDoMes(antes) : `${antes}-${fim.slice(8, 10)}`) : fimDoMes(antes);
     const doMesAntes = ganhasEntre(`${antes}-01`, fimAntes);
     const base = { mes, nome: nomeDoMes(mes), curto: mesCurto(mes), parcial, ate: fim };
-    meses.push({ ...base, ganho: peca(doMes).valor, qtd: doMes.length, ids: doMes.map((n) => n.id), antes: peca(doMesAntes).valor });
+    const doLucro = margens ? lucroDas(doMes.map((n) => n.id)) : null;
+    meses.push({
+      ...base, ganho: peca(doMes).valor, qtd: doMes.length, ids: doMes.map((n) => n.id), antes: peca(doMesAntes).valor,
+      ...(doLucro ? { lucro: { valor: doLucro.valor, comSimulacao: doLucro.comSimulacao, sem: doLucro.semSimulacao.length } } : {}),
+    });
     const ativacao = pecaDaAtivacao(doMes);
     mesesDaAtivacao.push({ ...base, ganho: ativacao.valor, qtd: ativacao.qtd, ids: ativacao.ids, antes: pecaDaAtivacao(doMesAntes).valor });
   }
@@ -262,13 +291,14 @@ export function relatorioDeVendas(
   const lista = [...ids].map((id) => porId.get(id)!).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).map((n): NegociacaoDoRelatorio => ({
     id: n.id, codigo: n.codigo, titulo: n.titulo, empresa: n.empresa, responsavel: n.responsavel, valor: n.valor, ativacao: n.ativacao,
     etapa: nomeDaEtapa(n.etapaId), resultado: n.resultado, motivoPerda: n.resultado === 'perdido' ? n.motivoPerda : null,
-    criadoEm: n.criadoEm, fechadoEm: n.fechadoEm,
+    criadoEm: n.criadoEm, fechadoEm: n.fechadoEm, lucro: margens?.get(n.id)?.sobraMensal ?? null,
   }));
 
   // a margem das ganhas do período (as que têm simulação ligada)
   const margem = simulacoes ? margemDasGanhas(numeros.ganhos.ids.map((id) => porId.get(id)!), simulacoes.margens, simulacoes.faixas) : null;
   // as ganhas com simulação também abrem na janela (já estão na lista: são as ganhas do período)
-  return { painelId: painel.id, periodo: { de, ate }, numeros, anterior, funil, funilGanhas, meses, mesesDaAtivacao, negociacoes: lista, margem };
+  const lucro = margens ? { periodo: lucroDas(numeros.ganhos.ids), anterior: lucroDas(anterior.numeros.ganhos.ids) } : null;
+  return { painelId: painel.id, periodo: { de, ate }, numeros, anterior, funil, funilGanhas, meses, mesesDaAtivacao, negociacoes: lista, margem, lucro };
 }
 
 /** O período padrão do relatório: do primeiro dia do mês até hoje (Brasília). */

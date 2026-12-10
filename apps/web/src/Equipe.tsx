@@ -33,6 +33,7 @@ import { PaineisDeChamados } from './pages/atendimento/Inicio.js';
 import { Quadro } from './pages/atendimento/Quadro.js';
 import { ListaDeChamados } from './pages/atendimento/Lista.js';
 import { RelatorioDoPainel } from './pages/atendimento/Relatorio.js';
+import { CalendarioDoPainel } from './pages/atendimento/CalendarioDoPainel.js';
 import { IrParaOComercial } from './pages/atendimento/Comercial.js';
 import { SimuladorLista } from './pages/comercial/simulador/Lista.js';
 import { SimulacaoDoComercial } from './pages/comercial/simulador/Simulacao.js';
@@ -128,6 +129,7 @@ const TelaDeBaixo = memo(function TelaDeBaixo() {
         <Route path="/atendimento/quadro" element={<Protegido><Quadro /></Protegido>} />
         <Route path="/atendimento/lista" element={<Protegido><ListaDeChamados /></Protegido>} />
         <Route path="/atendimento/relatorio" element={<Protegido><RelatorioDoPainel /></Protegido>} />
+        <Route path="/atendimento/calendario" element={<Protegido><CalendarioDoPainel /></Protegido>} />
         <Route path="/atendimento/novo" element={<Protegido><NovoChamado /></Protegido>} />
         <Route path="/atendimento/ajustes" element={<Protegido><AjustesAtendimento /></Protegido>} />
         <Route path="/atendimento/:codigo" element={<Protegido><FichaDoChamado /></Protegido>} />

@@ -18,6 +18,7 @@ import type { z } from 'zod';
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { newId, products, ticketFields, ticketPanels, ticketStages, ticketSubjects, tickets, users, type Db } from '@gestor/db';
 import {
+  TIPOS_DE_CAMPO_NO_PORTAL,
   AJUSTES_DO_PAINEL_DE_VENDAS, AJUSTES_PAINEL_PADRAO, CAMPOS_DO_PAINEL_DE_VENDAS, ajustesDoPainelCompletos, assuntoEDescendentes, caminhoDoAssunto, chaveDoCampo, CAMPOS_DO_SISTEMA, MODELO_DA_IMPLANTACAO, opcoesDaCaixinhaUnica, temOpcoesEscritas,
   ETAPAS_DO_PAINEL_DE_VENDAS, ETAPAS_DO_PAINEL_NOVO, etiquetasUnicas, MOTIVOS_DE_PERDA_PADRAO, NOME_TIPO_DE_PAINEL, problemaNasEtapasDoTipo,
   lerListaDeAssuntos, limparObrigatorios, MAX_CAMPOS_DO_PAINEL, MAX_NIVEL_ASSUNTO, MAX_OPCOES_DO_CAMPO, NOME_CAMPO_DO_SISTEMA, NOME_TIPO_CAMPO, TIPOS_QUE_GERAM_ITENS, nivelDoAssunto, nomeDoSistemaIgual,
@@ -659,7 +660,7 @@ export async function colarAssuntos(app: FastifyInstance, painelId: string, text
 const campoParaAuditoria = (c: CampoPersonalizado) => ({
   nome: c.nome, tipo: c.tipo, dica: c.dica, opcoes: c.tipo === 'modulos' ? [] : c.opcoes, ativo: c.ativo, incluirNaHora: c.incluirNaHora,
   ...(c.parte ? { parte: c.parte } : {}), ...(c.produtoId ? { produtoId: c.produtoId } : {}), ...(c.escolhidosEm ? { escolhidosEm: c.escolhidosEm } : {}), ...(c.anexos ? { anexos: true } : {}),
-  ...(c.largura ? { largura: c.largura } : {}), ...(c.origens?.length ? { origens: c.origens } : {}),
+  ...(c.largura ? { largura: c.largura } : {}), ...(c.origens?.length ? { origens: c.origens } : {}), ...(c.noPortal ? { noPortal: true } : {}),
 });
 
 /**
@@ -825,7 +826,7 @@ export async function criarCampo(app: FastifyInstance, painelId: string, d: Camp
     await tx.insert(ticketFields).values({
       id, panelId: painelId, name: d.nome, kind: d.tipo, help: d.dica, options: opcoes, active: d.ativo, inlineOptions: d.tipo === 'lista' && d.incluirNaHora,
       sortOrder: Math.max(-1, ...outros.map((c) => c.ordem)) + 1, section: d.parte, productId: d.produtoId, followsFieldId: d.tipo === 'modulos' ? d.escolhidosEm : null, acceptsAttachments: d.anexos, width: d.largura,
-      sourceFieldIds: d.tipo === 'checklist' ? d.origens : [],
+      sourceFieldIds: d.tipo === 'checklist' ? d.origens : [], portal: d.noPortal,
     });
     pedido = await gravarOndeEPedido(tx, p, id, d.ativo, d);
   });
@@ -851,7 +852,8 @@ export async function alterarCampo(app: FastifyInstance, id: string, d: CampoGra
     await tx.update(ticketFields).set({
       name: d.nome, kind: d.tipo, help: d.dica, options: opcoes, active: d.ativo, inlineOptions: antes.tipo === 'lista' && d.incluirNaHora, updatedAt: new Date(),
       section: d.parte, productId: d.produtoId, followsFieldId: antes.tipo === 'modulos' ? d.escolhidosEm : null, acceptsAttachments: d.anexos, width: d.largura,
-      sourceFieldIds: antes.tipo === 'checklist' ? d.origens : [],
+      // o tipo não muda: a marca do portal (2.5) vale pelo tipo que o campo já tem
+      sourceFieldIds: antes.tipo === 'checklist' ? d.origens : [], portal: d.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(antes.tipo),
     }).where(eq(ticketFields.id, id));
     pedido = await gravarOndeEPedido(tx, p, id, d.ativo, d);
   });

@@ -55,10 +55,12 @@ Com dois produtos ou mais, cada linha diz de qual produto veio (a instalação d
 **O LineChat** (2.0.3): com o produto **LineChat** no cenário (em Produtos, pelo modelo ou, desde o 2.4.8, pelo
 item **LineChat (Helena)** do **Da tabela** dos Custos mensais — a Helena é um item só ali), os Custos mensais
 abrem com o quadro do LineChat. É só pôr as quantidades — **Usuários**, **Canais oficiais** (WhatsApp oficial
-ou Instagram), **Canais não oficiais** (a conexão Z-API), **Agentes de IA**, **Contatos ativos no mês** e
+ou Instagram), **Canais não oficiais** (sem a conexão Z-API desde o 2.5), **Agentes de IA**, **Contatos ativos no mês** e
 **Transcrição de áudio** (os usuários com ela) —, e o quadro diz o custo de cada uma e o **total do mês**, como
-na planilha da Helena. A licença base entra sozinha (com 3 usuários, 1 canal oficial e 5.000 contatos ativos
-inclusos). As faixas de preço valem por trás, sem aparecer (mudam nos Ajustes, onde os sete custos da Helena
+na planilha da Helena. A licença base entra sozinha (com 3 usuários, 1 canal, oficial ou não, e 5.000 contatos
+ativos inclusos). Desde o 2.5, o canal não oficial é um número da Helena, como o oficial: os oficiais são os
+primeiros números e os não oficiais vêm depois, e todos pagam pelas faixas dos números. A conexão Z-API saiu
+(a Helena liberou o não oficial sem ela), também nas simulações já salvas. As faixas de preço valem por trás, sem aparecer (mudam nos Ajustes, onde os sete custos da Helena
 continuam um a um). Tirar o LineChat dos produtos tira o quadro; pôr de novo traz o modelo do LineChat.
 
 Cada linha tem o nome, o **tipo** (só os do grupo), a quantidade, o valor de cada um e o total:
@@ -214,8 +216,8 @@ Em **Comercial › Simulador › Ajustes**:
 
 **A tabela da Helena** (o LineChat em white label, revisão de 03/02/2026) já vem na tabela, com o modelo
 **LineChat (Helena)**: a licença base (R$ 149,90, com 3 usuários e 1 canal), os usuários e os canais oficiais
-por faixas, os canais não oficiais (a conexão Z-API, R$ 69,90) e os agentes de IA (R$ 50) — as quatro
+por faixas, os canais não oficiais (desde o 2.5, sem preço próprio: pagam o preço dos números) e os agentes de IA (R$ 50) — as quatro
 quantidades do quadro do LineChat. Os contatos ativos (por faixas, 5.000 inclusos) e a transcrição de áudio
-(R$ 3,99 por usuário) ficam na tabela, fora do modelo. Confere com a planilha: a licença, 5 usuários e 5
-canais não oficiais dão R$ 539,20 por mês. Quando a Helena reajustar, mude os valores e as faixas nos
+(R$ 3,99 por usuário) ficam na tabela, fora do modelo. Confere com o simulador da Helena (jan/2026, sem a
+Z-API): a licença, 22 usuários e 11 canais não oficiais dão R$ 757,00 por mês. Quando a Helena reajustar, mude os valores e as faixas nos
 Ajustes.

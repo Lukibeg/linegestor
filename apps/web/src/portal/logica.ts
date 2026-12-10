@@ -1,0 +1,228 @@
+/**
+ * As contas das páginas do portal do cliente (Patch 2.5), separadas das telas para terem teste: o menu, os avisos que a
+ * pessoa dispensou, a lista de chamados, as frases do Início, o formulário da implantação e a conferência do print.
+ */
+import {
+  chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, valorPreenchido,
+  type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ProdutoNoPortal, type ResumoDoPortal,
+} from '@gestor/shared';
+
+// ---------- o Abrir chamado (08/12) ----------
+
+export type ComoAbrirChamado = 'portal' | 'whatsapp';
+/**
+ * Para onde o botão Abrir chamado leva: o formulário do portal, quando os ajustes ligam; senão, o WhatsApp do suporte, com a
+ * mensagem pronta (08/12, o Luan: "por enquanto não quero que tenha a opção de abrir chamados pelo portal… quando clicar em
+ * abrir chamado vai ser direcionado para nosso WhatsApp"). Sem o formulário e sem um WhatsApp que dê para chamar, o botão não
+ * aparece: o contato do suporte continua escrito por extenso.
+ */
+export function comoAbrirChamado(mostra: Pick<MostraDoPortal, 'abrirChamado'>, whatsapp: string | null | undefined): ComoAbrirChamado | null {
+  if (mostra.abrirChamado) return 'portal';
+  return whatsapp && numeroWhatsApp(whatsapp) ? 'whatsapp' : null;
+}
+
+/** A mensagem pronta do WhatsApp: quem é, de que empresa e, quando a página sabe, sobre o quê (o tutorial, a busca, o cadastro). */
+export function mensagemParaAbrirChamado(d: { nome: string; empresa: string; sobre?: string | null; link?: string | null }): string {
+  const sobre = d.sobre?.trim();
+  return `Olá! Sou ${d.nome}, da empresa ${d.empresa}. Quero abrir um chamado${sobre ? ` ${sobre}` : ''}.${d.link ? `\n${d.link}` : ''}`;
+}
+
+// ---------- o destaque dos Tutoriais (08/12) ----------
+
+/**
+ * Os tutoriais em destaque da página Tutoriais (e da página do produto): os marcados "Em destaque" no editor, na ordem da lista,
+ * até seis (o Luan: "dentro do Tutoriais eu quero que tenha um destaque… o tutorial geral com todo o passeio pelo módulo").
+ */
+export function destaquesDosTutoriais<T extends { destaque: boolean }>(itens: readonly T[], max = 6): T[] {
+  return itens.filter((t) => t.destaque).slice(0, max);
+}
+
+// ---------- o menu ----------
+
+export type IdDoDestino = 'inicio' | 'tutoriais' | 'chamados' | 'implantacao' | 'empresa';
+export type Destino = { id: IdDoDestino; nome: string; para: string };
+
+/**
+ * Os destinos do menu (o de cima, no computador, e a barra de baixo, no celular: no máximo cinco). O Início e os Tutoriais
+ * existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, só enquanto a empresa tem uma
+ * andando — depois de concluída, ela sai do menu (a página continua abrindo pelo link da Minha empresa).
+ */
+export function destinosDoMenu(mostra: MostraDoPortal, resumo?: ResumoDoPortal): Destino[] {
+  const implantando = mostra.implantacao && !!resumo?.implantacao && !resumo.implantacao.encerrada;
+  return [
+    { id: 'inicio' as const, nome: 'Início', para: '/portal' },
+    { id: 'tutoriais' as const, nome: 'Tutoriais', para: '/portal/tutoriais' },
+    ...(mostra.chamados ? [{ id: 'chamados' as const, nome: 'Chamados', para: '/portal/chamados' }] : []),
+    ...(implantando ? [{ id: 'implantacao' as const, nome: 'Implantação', para: '/portal/implantacao' }] : []),
+    ...(mostra.empresa ? [{ id: 'empresa' as const, nome: 'Empresa', para: '/portal/empresa' }] : []),
+  ];
+}
+
+/** O destino que a página de agora marca no menu (a busca e o tutorial são dos Tutoriais; a conta, de nenhum). */
+export function destinoAtual(pathname: string): IdDoDestino | null {
+  const resto = pathname.replace(/^\/portal\/?/, '').split('/')[0] ?? '';
+  // as notícias (08/12) moram no Início: o feed é dele
+  if (!resto || resto === 'noticias') return 'inicio';
+  if (resto === 'tutoriais' || resto === 'produto' || resto === 'busca' || resto === 'a') return 'tutoriais';
+  if (resto === 'chamados' || resto === 'implantacao' || resto === 'empresa') return resto;
+  return null;
+}
+
+// ---------- os avisos (a faixa no alto) ----------
+
+const CHAVE_DOS_DISPENSADOS = 'portal.avisos.dispensados';
+type Guardador = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+
+/** Os avisos que esta pessoa ainda não fechou. */
+export const avisosAVista = (avisos: readonly AvisoDoPortal[], dispensados: readonly string[]): AvisoDoPortal[] => avisos.filter((a) => !dispensados.includes(a.id));
+
+/** A lista depois de fechar um aviso: sem repetir, e só com os que ainda estão no ar (a lista não cresce para sempre). */
+export function dispensar(dispensados: readonly string[], id: string, noAr: readonly string[]): string[] {
+  return [...new Set([...dispensados, id])].filter((x) => noAr.includes(x));
+}
+
+/** O que este navegador lembra (cada pessoa, no aparelho dela). Sem armazenamento, ou com ele quebrado, só não lembra. */
+export function lerDispensados(storage: Pick<Guardador, 'getItem'> | null | undefined): string[] {
+  try {
+    const lido: unknown = JSON.parse(storage?.getItem(CHAVE_DOS_DISPENSADOS) ?? '[]');
+    return Array.isArray(lido) ? lido.filter((x): x is string => typeof x === 'string') : [];
+  } catch { return []; }
+}
+export function gravarDispensados(storage: Pick<Guardador, 'setItem'> | null | undefined, ids: readonly string[]): void {
+  try { storage?.setItem(CHAVE_DOS_DISPENSADOS, JSON.stringify(ids)); } catch { /* sem armazenamento: o aviso volta na próxima visita */ }
+}
+
+// ---------- os chamados ----------
+
+/**
+ * A lista em duas partes: em aberto (o que espera a resposta da pessoa no alto; o resto na ordem do servidor, pela última
+ * mexida) e os resolvidos e encerrados, do que acabou por último para o mais antigo.
+ */
+export function separarChamados(items: readonly ChamadoDoPortal[]): { abertos: ChamadoDoPortal[]; encerrados: ChamadoDoPortal[] } {
+  const abertos = items.filter((c) => chamadoEmAbertoNoPortal(c.situacao));
+  const fim = (c: ChamadoDoPortal) => c.encerradoEm ?? c.atualizadoEm;
+  return {
+    abertos: [...abertos.filter((c) => c.situacao === 'aguardando_voce'), ...abertos.filter((c) => c.situacao !== 'aguardando_voce')],
+    encerrados: items.filter((c) => !chamadoEmAbertoNoPortal(c.situacao)).sort((a, b) => (fim(a) < fim(b) ? 1 : fim(a) > fim(b) ? -1 : 0)),
+  };
+}
+
+/** "A equipe respondeu": a última mensagem é da equipe e o chamado ainda está em aberto. */
+export const temRespostaNova = (c: Pick<ChamadoDoPortal, 'ultimaDe' | 'situacao'>): boolean => c.ultimaDe === 'equipe' && chamadoEmAbertoNoPortal(c.situacao);
+
+// ---------- o Início ----------
+
+/** A frase dos chamados no Início, e o destaque quando algum espera a pessoa. */
+export function fraseDosChamados(r: NonNullable<ResumoDoPortal['chamados']>): { titulo: string; destaque: string | null } {
+  const titulo = r.abertos === 0 ? 'Nenhum chamado em aberto' : `${r.abertos} ${r.abertos === 1 ? 'chamado' : 'chamados'} em aberto`;
+  const destaque = r.aguardandoVoce > 0 ? `${r.aguardandoVoce} ${r.aguardandoVoce === 1 ? 'espera' : 'esperam'} a sua resposta` : null;
+  return { titulo, destaque };
+}
+
+/** O andamento da implantação: quantas fases já foram, de quantas, e a de agora. */
+export function andamentoDasFases(fases: readonly FaseNoPortal[]): { feitas: number; total: number; atual: string | null } {
+  return { feitas: fases.filter((f) => f.momento === 'feita').length, total: fases.length, atual: fases.find((f) => f.momento === 'atual')?.nome ?? null };
+}
+
+// ---------- o formulário da implantação ----------
+
+/** O valor de cada campo como a tela edita: o texto (o número e a data também são texto), o sim ou não, e as opções marcadas. */
+export type ValorNaTela = string | boolean | string[] | null;
+export type ValoresDoFormulario = Record<string, ValorNaTela>;
+
+function valorNaTela(c: Pick<CampoNoPortal, 'tipo' | 'valor'>): ValorNaTela {
+  const v = c.valor;
+  switch (c.tipo) {
+    case 'sim_nao': return typeof v === 'boolean' ? v : null;
+    case 'lista_varios': return Array.isArray(v) ? [...v] : typeof v === 'string' && v ? [v] : [];
+    case 'numero': return typeof v === 'number' ? String(v).replace('.', ',') : typeof v === 'string' ? v : '';
+    case 'lista': return Array.isArray(v) ? v[0] ?? '' : typeof v === 'string' ? v : '';
+    default: return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+  }
+}
+export const valoresIniciais = (campos: readonly CampoNoPortal[]): ValoresDoFormulario => Object.fromEntries(campos.map((c) => [c.id, valorNaTela(c)]));
+
+/** Para comparar: o texto sem o espaço em volta, as opções marcadas sem contar a ordem. */
+const paraComparar = (v: ValorNaTela | undefined): string => (Array.isArray(v) ? JSON.stringify([...v].sort()) : typeof v === 'string' ? `t:${v.trim()}` : JSON.stringify(v ?? null));
+/** O que vai para o servidor: o vazio vai como nulo (tira o valor do campo). */
+const paraMandar = (v: ValorNaTela | undefined): unknown => (Array.isArray(v) ? (v.length ? v : null) : typeof v === 'string' ? v.trim() || null : v ?? null);
+
+/** Só os campos que a pessoa mudou (pelo id do campo), prontos para o servidor. */
+export function oQueMudou(campos: readonly CampoNoPortal[], valores: ValoresDoFormulario): Record<string, unknown> {
+  const antes = valoresIniciais(campos);
+  return Object.fromEntries(campos.filter((c) => c.id in valores && paraComparar(valores[c.id]) !== paraComparar(antes[c.id])).map((c) => [c.id, paraMandar(valores[c.id])]));
+}
+
+/** Quantos campos estão preenchidos na tela, do jeito que o servidor conta (o "não" conta; o texto em branco, não). */
+export const preenchidosNoFormulario = (campos: readonly CampoNoPortal[], valores: ValoresDoFormulario): number =>
+  campos.filter((c) => valorPreenchido(c.id in valores ? valores[c.id] : valorNaTela(c))).length;
+
+/** Os campos em blocos por produto (o do LinePBX, o do LineChat), na ordem em que vieram; os sem produto ficam num bloco só. */
+export function blocosDoFormulario(campos: readonly CampoNoPortal[]): Array<{ chave: string; produto: ProdutoNoPortal | null; campos: CampoNoPortal[] }> {
+  const blocos: Array<{ chave: string; produto: ProdutoNoPortal | null; campos: CampoNoPortal[] }> = [];
+  for (const c of campos) {
+    const chave = c.produto?.id ?? '';
+    let b = blocos.find((x) => x.chave === chave);
+    if (!b) { b = { chave, produto: c.produto, campos: [] }; blocos.push(b); }
+    b.campos.push(c);
+  }
+  return blocos;
+}
+
+// ---------- o print do chamado ----------
+
+/** Os tipos que o servidor aceita como print (confere pelos primeiros bytes): PNG, JPG, WEBP e GIF. */
+const TIPOS_DE_PRINT = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+/** A imagem antes de mandar: a frase do que está errado, ou nulo. `jaTem`: quantas o chamado já tem. */
+export function erroDaImagem(f: { name: string; type: string; size: number }, jaTem: number): string | null {
+  if (jaTem >= MAX_IMAGENS_DO_CHAMADO_DO_PORTAL) return `São até ${MAX_IMAGENS_DO_CHAMADO_DO_PORTAL} imagens por chamado.`;
+  if (!TIPOS_DE_PRINT.includes(f.type)) return `${f.name} não é uma imagem. Mande um print (PNG ou JPG).`;
+  if (f.size > MAX_BYTES_DA_IMAGEM_DO_PORTAL) return `${f.name} é grande demais: cada imagem vai até ${Math.round(MAX_BYTES_DA_IMAGEM_DO_PORTAL / 1024 / 1024)} MB.`;
+  return null;
+}
+
+// ---------- quando foi ----------
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const dois = (n: number) => String(n).padStart(2, '0');
+/**
+ * Quando foi, em palavras, no relógio de quem está olhando: "agora há pouco", "há 25 minutos", "hoje às 09:05", "ontem às
+ * 23:40", "há 3 dias", "20 de novembro"; de outro ano, a data inteira. O que não é uma data vira vazio.
+ */
+export function quando(iso: string, agora: Date = new Date()): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  const minutos = Math.floor((agora.getTime() - d.getTime()) / 60_000);
+  if (minutos < 1) return 'agora há pouco';
+  if (minutos < 60) return `há ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}`;
+  const meiaNoite = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.round((meiaNoite(agora) - meiaNoite(d)) / 86_400_000);
+  const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}`;
+  if (dias <= 0) return `hoje às ${hora}`;
+  if (dias === 1) return `ontem às ${hora}`;
+  if (dias < 7) return `há ${dias} dias`;
+  if (d.getFullYear() === agora.getFullYear()) return `${d.getDate()} de ${MESES[d.getMonth()]}`;
+  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+/** O dia da notícia (08/12): "Hoje", "Ontem", "2 de dezembro" e, de outro ano, "20 de dezembro de 2025" — a hora não importa. */
+export function diaDaNoticia(iso: string, agora: Date = new Date()): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  const meiaNoite = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.round((meiaNoite(agora) - meiaNoite(d)) / 86_400_000);
+  if (dias <= 0) return 'Hoje';
+  if (dias === 1) return 'Ontem';
+  return `${d.getDate()} de ${MESES[d.getMonth()]}${d.getFullYear() === agora.getFullYear() ? '' : ` de ${d.getFullYear()}`}`;
+}
+
+// ---------- o erro como o cliente lê ----------
+
+/**
+ * A frase do erro para o cliente. O limite de pedidos do servidor responde em inglês ("Rate limit exceeded…"): aqui ele vira
+ * uma frase em português; os outros erros ficam com a frase do servidor (`outra`).
+ */
+export function fraseDoErro(e: unknown, outra: (e: unknown) => string): string {
+  const status = typeof e === 'object' && e !== null ? (e as { status?: unknown }).status : undefined;
+  return status === 429 ? 'Muitos pedidos em pouco tempo. Espere alguns minutos e tente de novo, ou chame o suporte.' : outra(e);
+}

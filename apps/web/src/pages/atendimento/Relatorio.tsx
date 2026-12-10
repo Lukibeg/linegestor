@@ -13,6 +13,10 @@
  *  - a **ativação** à parte da mensalidade (19/10: "um kpi desse para ganho de ativações bem simples como
  *    os que tem hoje", "um gráfico desse mas sobre apenas ativação"): o número Ativação, ao lado do
  *    Ganho, e **As ativações mês a mês**, embaixo dos ganhos — o resto continua só com a mensalidade;
+ *  - **o lucro** (09/12, o Luan: "Eu quero também um relatório do lucro […] em cima faturamento, embaixo o lucro, embaixo
+ *    quantos clientes faltam preencher", e "na parte do ganho ali em cima, do lado, o lucro também"): o número Lucro, do lado
+ *    do Ganho, e, nos ganhos mês a mês, o lucro de cada mês (a parte verde da coluna e o valor) e quantas ganhas do mês estão
+ *    sem simulação. É o lucro do quadro de Vendas (2.4.11): a sobra por mês da simulação principal de cada ganha;
  *  - **A margem das ganhas** (2.0.2, o Simulador do Comercial: "a margem média das negociações ganhas no
  *    período, por vendedor e por produto"; o "por vendedor" saiu, 21/10: "não precisa por vendedor"): as
  *    ganhas que têm simulação ligada, com a margem e o sinal, no total e por produto;
@@ -32,7 +36,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Calculator, CalendarRange, ChartColumn, Filter as Funnel, Info, Target, TrendingDown, TrendingUp, X } from 'lucide-react';
 import {
   diaComAno, percentualDaFracao, periodosDoRelatorio, reaisInteiros,
-  type GrupoDaMargem, type MesDeVendas, type NegociacaoDoRelatorio, type OpcoesAtendimento, type Painel, type RelatorioDeVendas,
+  type GrupoDaMargem, type LucroDasGanhas, type MesDeVendas, type NegociacaoDoRelatorio, type OpcoesAtendimento, type Painel, type RelatorioDeVendas,
 } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import { Carregando, Modal, Vazio, mensagemErro } from '../../components/ui/index.js';
@@ -51,7 +55,7 @@ const diaCurto = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
  * O que a janela mostra: o nome do que foi clicado e as negociações por trás. `medida`: o valor que cada
  * negociação mostra (e que a janela soma) — a mensalidade, ou a ativação no que é da ativação.
  */
-type Aberta = { titulo: string; ids: string[]; medida?: 'mensalidade' | 'ativacao' };
+type Aberta = { titulo: string; ids: string[]; medida?: 'mensalidade' | 'ativacao' | 'lucro' };
 
 export function RelatorioDoPainel() {
   const opcoes = useOpcoes();
@@ -209,16 +213,34 @@ function Tile({ rotulo, valor, sub, diferenca, tom, ids, janela, medida, titulo,
   );
 }
 
-/** O ganho, a ativação, as novas, as perdidas, a conversão e o ticket médio, comparados com o período anterior. */
+/** O que vai embaixo do Lucro: de quantas ganhas ele é e quantas ainda estão sem simulação (o lucro delas fica de fora). */
+function textoDoLucro(l: LucroDasGanhas): string {
+  const sem = l.semSimulacao.length;
+  if (!l.ganhas) return 'nenhuma ganha no período';
+  if (!l.comSimulacao) return `${plural(sem, 'ganha', 'ganhas')} sem simulação`;
+  if (!sem) return `por mês, ${l.ganhas === 1 ? 'da ganha' : `das ${l.ganhas} ganhas`}`;
+  return `por mês · ${plural(sem, 'ganha sem simulação', 'ganhas sem simulação')}`;
+}
+
+/** O ganho, o lucro, a ativação, as novas, as perdidas, a conversão e o ticket médio, comparados com o período anterior. */
 function Numeros({ r, nomeDoPeriodo, abrir }: { r: RelatorioDeVendas; nomeDoPeriodo: string; abrir: (a: Aberta) => void }) {
   const n = r.numeros;
   const a = r.anterior.numeros;
   const contra = r.anterior.nome;
+  const l = r.lucro;
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5" id="relatorio-tiles">
+    <div className={`grid grid-cols-2 sm:grid-cols-3 ${l ? 'lg:grid-cols-4 2xl:grid-cols-7' : 'xl:grid-cols-6'} gap-2.5`} id="relatorio-tiles">
       <Tile rotulo="Ganho" valor={reaisInteiros(n.ganhos.valor)} tom="ok" ids={n.ganhos.ids} janela={`Ganhas ${nomeDoPeriodo}`} abrir={abrir}
         sub={plural(n.ganhos.qtd, 'negociação ganha', 'negociações ganhas')}
         diferenca={<Diferenca agora={n.ganhos.valor} antes={a.ganhos.valor} formato="reais" bomSubir contra={contra} />} />
+      {/* o lucro do lado do ganho (09/12): a sobra por mês da simulação principal das ganhas */}
+      {l && (
+        <Tile rotulo="Lucro" valor={l.periodo.comSimulacao ? reaisInteiros(l.periodo.valor) : '—'} tom={!l.periodo.comSimulacao ? undefined : l.periodo.valor < 0 ? 'bad' : 'ok'}
+          ids={l.periodo.ids} janela={`Lucro das ganhas ${nomeDoPeriodo}`} medida="lucro" abrir={abrir}
+          titulo="O lucro por mês das ganhas no período: a sobra da simulação principal de cada uma (a ganha sem simulação fica de fora)"
+          sub={<span className={l.periodo.semSimulacao.length && l.periodo.comSimulacao ? 'text-signal' : ''}>{textoDoLucro(l.periodo)}</span>}
+          diferenca={<Diferenca agora={l.periodo.comSimulacao ? l.periodo.valor : null} antes={l.anterior.comSimulacao ? l.anterior.valor : null} formato="reais" bomSubir contra={contra} />} />
+      )}
       <Tile rotulo="Ativação" valor={reaisInteiros(n.ativacoes.valor)} tom="ok" ids={n.ativacoes.ids} janela={`Ativação das ganhas ${nomeDoPeriodo}`} medida="ativacao" abrir={abrir}
         titulo="A ativação (paga uma vez) das negociações ganhas no período: fica à parte do Ganho, que é em mensalidades"
         sub={n.ativacoes.qtd ? plural(n.ativacoes.qtd, 'ganha com ativação', 'ganhas com ativação') : 'nenhuma ganha com ativação'}
@@ -268,16 +290,24 @@ function pedacoDoMes(meses: MesDeVendas[]) {
 function TotalDosMeses({ meses }: { meses: MesDeVendas[] }) {
   const total = meses.reduce((t, m) => t + m.ganho, 0);
   const qtd = meses.reduce((t, m) => t + m.qtd, 0);
-  return <span>12 meses: <b className="text-ink-2 tnum">{reaisInteiros(total)}</b> em {plural(qtd, 'negociação', 'negociações')}</span>;
+  // o lucro dos 12 meses (09/12), só nos ganhos e quando alguma ganha tem simulação
+  const comLucro = meses.some((m) => m.lucro?.comSimulacao);
+  const lucro = meses.reduce((t, m) => t + (m.lucro?.valor ?? 0), 0);
+  return (
+    <span>
+      12 meses: <b className="text-ink-2 tnum">{reaisInteiros(total)}</b> em {plural(qtd, 'negociação', 'negociações')}
+      {comLucro && <> · lucro <b className={`tnum ${lucro < 0 ? 'text-bad' : 'text-ok'}`} id="relatorio-meses-lucro">{reaisInteiros(lucro)}</b></>}
+    </span>
+  );
 }
 
 /** Os ganhos mês a mês (em mensalidades): o bloco, com o total dos 12 meses do lado e, no pé, como o mês pela metade é comparado. */
 function MesAMes({ r, abrir }: { r: RelatorioDeVendas; abrir: (a: Aberta) => void }) {
   return (
     <Secao id={DOS_GANHOS.id} titulo="Os ganhos mês a mês" icone={ChartColumn}
-      pergunta="Quanto foi ganho em cada mês, e quanto mudou em relação ao mês anterior."
+      pergunta={r.lucro ? 'Quanto foi ganho em cada mês, o lucro (em verde) e quantas ganhas do mês ainda estão sem simulação.' : 'Quanto foi ganho em cada mês, e quanto mudou em relação ao mês anterior.'}
       lado={<TotalDosMeses meses={r.meses} />}
-      rodape={`O ganho conta no mês em que a negociação foi ganha. Clique num mês para ver as negociações.${pedacoDoMes(r.meses)}`}>
+      rodape={`O ganho conta no mês em que a negociação foi ganha.${r.lucro ? ' O lucro é a sobra por mês da simulação principal de cada ganha; a ganha sem simulação fica de fora dele.' : ''} Clique num mês para ver as negociações.${pedacoDoMes(r.meses)}`}>
       <ColunasDosMeses meses={r.meses} medida={DOS_GANHOS} abrir={abrir} />
     </Secao>
   );
@@ -299,8 +329,10 @@ function MesAMesDaAtivacao({ r, abrir }: { r: RelatorioDeVendas; abrir: (a: Aber
 function ColunasDosMeses({ meses, medida, abrir }: { meses: MesDeVendas[]; medida: Medida; abrir: (a: Aberta) => void }) {
   if (!meses.some((m) => m.ganho > 0)) return <p className="text-muted text-sm py-4">{medida.vazio}</p>;
   const max = Math.max(1, ...meses.map((m) => m.ganho));
-  const altura = 190;
-  const util = altura - 24;
+  // com o lucro (09/12), em cima de cada coluna vão até três linhas: o faturamento, o lucro e as sem simulação
+  const comLucro = meses.some((m) => m.lucro);
+  const altura = comLucro ? 220 : 190;
+  const util = altura - (comLucro ? 58 : 24);
   const mostra = (i: number) => (i < meses.length - 6 ? 'hidden sm:flex' : 'flex');
   const nomeDoMes = (m: MesDeVendas) => `${m.nome}${m.parcial ? ` (até ${diaCurto(m.ate)})` : ''}`;
   return (
@@ -311,12 +343,29 @@ function ColunasDosMeses({ meses, medida, abrir }: { meses: MesDeVendas[]; medid
           return (
             <button key={m.mes} type="button" disabled={!m.qtd} data-mes={m.mes}
               onClick={() => abrir({ titulo: `${medida.janela} ${nomeDoMes(m)}`, ids: m.ids, medida: medida.medida })}
-              title={`${nomeDoMes(m)}: ${reaisInteiros(m.ganho)} ${medida.emQuantas(m.qtd)}`}
+              title={`${nomeDoMes(m)}: ${reaisInteiros(m.ganho)} ${medida.emQuantas(m.qtd)}${dicaDoLucro(m)}`}
               aria-label={`${nomeDoMes(m)}: ${reaisInteiros(m.ganho)}`}
               className={`${mostra(i)} flex-1 min-w-0 h-full flex-col justify-end items-center group enabled:cursor-pointer`}>
-              {m.ganho > 0 && <ValorDaColuna centavos={m.ganho} className={`text-[10px] sm:text-[11px] mb-1 ${ultimo ? 'text-ink font-semibold' : 'text-ink-2'}`} />}
-              <span className={`block w-full max-w-[64px] rounded-t ${medida.cor} transition-opacity ${ultimo ? '' : 'opacity-55'} group-enabled:group-hover:opacity-100`}
-                style={{ height: m.ganho ? Math.max(3, (m.ganho / max) * util) : 0 }} />
+              {m.ganho > 0 && (
+                <span className="flex flex-col items-center mb-1 leading-tight" data-coluna="rotulos">
+                  <ValorDaColuna centavos={m.ganho} className={`text-[10px] sm:text-[11px] ${ultimo ? 'text-ink font-semibold' : 'text-ink-2'}`} />
+                  {m.lucro && m.lucro.comSimulacao > 0 && (
+                    <ValorDaColuna centavos={m.lucro.valor} className={`text-[10px] sm:text-[11px] font-semibold ${m.lucro.valor < 0 ? 'text-bad' : 'text-ok'}`} />
+                  )}
+                  {m.lucro && m.lucro.sem > 0 && (
+                    <span className="text-[9.5px] sm:text-[10px] text-signal whitespace-nowrap" data-coluna="sem-simulacao">
+                      {m.lucro.sem}<span className="hidden sm:inline"> sem simulação</span><span className="sm:hidden"> sem sim.</span>
+                    </span>
+                  )}
+                </span>
+              )}
+              <span className={`relative block w-full max-w-[64px] rounded-t ${medida.cor} transition-opacity ${ultimo ? '' : 'opacity-55'} group-enabled:group-hover:opacity-100 overflow-hidden`}
+                style={{ height: m.ganho ? Math.max(3, (m.ganho / max) * util) : 0 }}>
+                {/* a parte verde de baixo: o lucro do mês (na mesma escala do faturamento) */}
+                {m.lucro && m.lucro.valor > 0 && (
+                  <span className="absolute inset-x-0 bottom-0 bg-ok" data-coluna="lucro" style={{ height: `${Math.min(100, (m.lucro.valor / m.ganho) * 100)}%` }} aria-hidden />
+                )}
+              </span>
             </button>
           );
         })}
@@ -331,6 +380,13 @@ function ColunasDosMeses({ meses, medida, abrir }: { meses: MesDeVendas[]; medid
       </div>
     </div>
   );
+}
+
+/** O fim da dica da coluna, com o lucro (09/12): " · lucro R$ 2.100 (1 sem simulação)". */
+function dicaDoLucro(m: MesDeVendas): string {
+  if (!m.lucro || !m.qtd) return '';
+  const sem = m.lucro.sem ? ` (${plural(m.lucro.sem, 'ganha sem simulação', 'ganhas sem simulação')})` : '';
+  return m.lucro.comSimulacao ? ` · lucro ${reaisInteiros(m.lucro.valor)}${sem}` : ` · sem lucro: ${plural(m.lucro.sem, 'ganha sem simulação', 'ganhas sem simulação')}`;
 }
 
 /** "▲ 23%" (verde) ou "▼ 8%" (laranja) em relação ao mês anterior; sem nada antes, um traço. */
@@ -431,10 +487,17 @@ function JanelaDasNegociacoes({ aberta, r, onFechar }: { aberta: Aberta; r: Rela
   const porId = useMemo(() => new Map(r.negociacoes.map((n) => [n.id, n])), [r.negociacoes]);
   const lista = aberta.ids.map((id) => porId.get(id)).filter((n): n is NegociacaoDoRelatorio => !!n);
   const daAtivacao = aberta.medida === 'ativacao';
-  const soma = lista.reduce((t, n) => t + ((daAtivacao ? n.ativacao : n.valor) ?? 0), 0);
+  const doLucro = aberta.medida === 'lucro';
+  const soma = lista.reduce((t, n) => t + ((daAtivacao ? n.ativacao : doLucro ? n.lucro : n.valor) ?? 0), 0);
+  // o lucro (09/12) aparece com a mensalidade quando o relatório tem as simulações
+  const comLucro = !!r.lucro && !daAtivacao;
+  const semSimulacao = comLucro ? lista.filter((n) => n.lucro === null && n.resultado === 'ganho').length : 0;
   return (
     <Modal open onClose={onFechar} largura="max-w-2xl" titulo={aberta.titulo}>
-      <p className="text-[13px] text-muted mb-2" id="janela-negociacoes-total">{plural(lista.length, 'negociação', 'negociações')}{soma ? ` · ${reaisInteiros(soma)}${daAtivacao ? ' de ativação' : ''}` : ''}</p>
+      <p className="text-[13px] text-muted mb-2" id="janela-negociacoes-total">
+        {plural(lista.length, 'negociação', 'negociações')}{soma ? ` · ${reaisInteiros(soma)}${daAtivacao ? ' de ativação' : doLucro ? ' de lucro por mês' : ''}` : ''}
+        {semSimulacao > 0 && <span className="text-signal"> · {plural(semSimulacao, 'ganha sem simulação', 'ganhas sem simulação')}</span>}
+      </p>
       <ul className="divide-y divide-line -mx-1" id="janela-negociacoes">
         {lista.map((n) => (
           <li key={n.id} className="py-2.5 px-1 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-[13.5px]">
@@ -444,7 +507,15 @@ function JanelaDasNegociacoes({ aberta, r, onFechar }: { aberta: Aberta; r: Rela
             <span className="tnum font-semibold text-right">
               {daAtivacao
                 ? (n.ativacao === null ? <span className="text-muted font-normal">sem ativação</span> : <>{reaisInteiros(n.ativacao)}<span className="font-normal text-muted"> de ativação</span></>)
+                : doLucro ? null
                 : (n.valor === null ? <span className="text-muted font-normal">sem mensalidade</span> : <>{reaisInteiros(n.valor)}<span className="font-normal text-muted">/mês</span></>)}
+              {comLucro && n.resultado === 'ganho' && (
+                <span className={`block ${doLucro ? '' : 'text-[12px]'}`} data-janela="lucro">
+                  {n.lucro === null
+                    ? <span className="font-normal text-signal">sem simulação</span>
+                    : <span className={n.lucro < 0 ? 'text-bad' : 'text-ok'}>{reaisInteiros(n.lucro)}<span className="font-normal text-muted">{doLucro ? '/mês de lucro' : ' de lucro'}</span></span>}
+                </span>
+              )}
             </span>
             <span className="text-[12.5px] text-muted min-w-0 truncate">{[n.empresa ?? 'sem empresa', n.responsavel ?? 'sem dono'].join(' · ')}</span>
             <span className="text-right text-[12.5px]">

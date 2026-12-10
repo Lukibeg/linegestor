@@ -1,0 +1,1 @@
+ALTER TABLE "portal_articles" ADD COLUMN "kind" text DEFAULT 'tutorial' NOT NULL;

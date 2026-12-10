@@ -6,11 +6,13 @@
  *
  * O quadro e a lista usam os mesmos nomes de filtro: trocar de vista leva a busca e os filtros junto.
  * A terceira vista é a dos números: o **Relatório** de vendas, no painel de Vendas (2.0.1), e os
- * **Relatórios** dos chamados, nos painéis de Gestão (2.1, decisão 0055).
+ * **Relatórios** dos chamados, nos painéis de Gestão (2.1, decisão 0055). A quarta (04/12) é o **Calendário**
+ * com os prazos dos chamados do painel (CalendarioDoPainel.tsx) — nos de Gestão: o de Vendas não tem prazo.
+ * A busca e o responsável vão junto entre o quadro, a lista e o calendário.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ChartColumn, ChevronsUpDown, Kanban, List, Settings2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChartColumn, ChevronsUpDown, Kanban, List, Settings2 } from 'lucide-react';
 import type { Painel } from '@gestor/shared';
 import { Popover } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
@@ -18,7 +20,7 @@ import { usePodeConfigurar } from './comum.js';
 import { JanelaConfigurarPainel } from './ajustes/Paineis.js';
 import { PontoDoPainel, useFiltrosNoEndereco } from './quadro/filtros.js';
 
-export type Vista = 'quadro' | 'lista' | 'relatorio';
+export type Vista = 'quadro' | 'lista' | 'relatorio' | 'calendario';
 
 /** Os filtros que valem no quadro e na lista, com os mesmos nomes: trocar de vista leva todos junto. */
 export const FILTROS_DO_PAINEL = ['q', 'responsavel', 'prioridade', 'espera', 'cliente', 'assunto'] as const;
@@ -36,6 +38,12 @@ export function enderecoDoRelatorio(painelId: string, extra: Record<string, stri
   const n = new URLSearchParams({ painel: painelId });
   for (const [k, v] of Object.entries(extra)) if (v) n.set(k, v);
   return `/atendimento/relatorio?${n}`;
+}
+/** O calendário do painel (04/12): os prazos dos chamados dele, com a busca e o responsável, se vierem. */
+export function enderecoDoCalendarioDoPainel(painelId: string, filtros: Pick<FiltrosDoPainel, 'q' | 'responsavel'> = {}) {
+  const n = new URLSearchParams({ painel: painelId });
+  for (const [k, v] of Object.entries(filtros)) if (v) n.set(k, v);
+  return `/atendimento/calendario?${n}`;
 }
 /** O quadro do painel com os filtros da lista que o quadro também tem. */
 export function enderecoDoQuadro(painelId: string, filtros: FiltrosDoPainel) {
@@ -68,15 +76,23 @@ export function CabecalhoDoPainel({ paineis, atual, vista, outraVista, className
   const para = (p: Painel) => {
     // o relatório do outro painel, com o mesmo período (os filtros e as escolhas são de cada painel)
     if (vista === 'relatorio') return enderecoDoRelatorio(p.id, { de: sp.get('de'), ate: sp.get('ate'), aba: p.tipo === atual.tipo ? sp.get('aba') : null });
+    // do calendário para o painel de Vendas (que não tem prazo, nem calendário): o quadro dele
+    if (vista === 'calendario' && p.tipo === 'vendas') return enderecoDoQuadro(p.id, {});
     const n = new URLSearchParams(sp);
     n.set('painel', p.id);
     // o assunto e a etapa são de um painel só (no outro, não existem); a página volta para a primeira
     n.delete('assunto'); n.delete('etapa'); n.delete('p');
     return `/atendimento/${vista}?${n}`;
   };
-  /** Para onde vai cada vista: do quadro para a lista (e de volta) com os filtros; o relatório, com o painel. */
-  const destino = (v: Vista) => (v === 'relatorio' ? enderecoDoRelatorio(atual.id)
-    : vista === 'relatorio' || !outraVista ? (v === 'quadro' ? enderecoDoQuadro(atual.id, {}) : enderecoDaLista(atual.id, {})) : outraVista);
+  // a busca e o responsável valem no quadro, na lista e no calendário: vão junto de um para o outro (no relatório, não)
+  const queSeguem = vista === 'relatorio' ? {} : { q: sp.get('q') ?? undefined, responsavel: sp.get('responsavel') ?? undefined };
+  /** Para onde vai cada vista: do quadro para a lista (e de volta) com os filtros; o relatório, com o painel; o calendário, com a busca e o responsável. */
+  const destino = (v: Vista) => {
+    if (v === 'relatorio') return enderecoDoRelatorio(atual.id);
+    if (v === 'calendario') return enderecoDoCalendarioDoPainel(atual.id, queSeguem);
+    if (vista === 'calendario') return v === 'quadro' ? enderecoDoQuadro(atual.id, queSeguem) : enderecoDaLista(atual.id, queSeguem);
+    return vista === 'relatorio' || !outraVista ? (v === 'quadro' ? enderecoDoQuadro(atual.id, {}) : enderecoDaLista(atual.id, {})) : outraVista;
+  };
   const opcao = (v: Vista, Icone: typeof Kanban, nome: string) => (
     vista === v ? (
       <span aria-current="page" className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-semibold bg-accent-soft text-accent-ink">
@@ -106,11 +122,13 @@ export function CabecalhoDoPainel({ paineis, atual, vista, outraVista, className
         {opcao('quadro', Kanban, 'Quadro')}
         {opcao('lista', List, 'Lista')}
         {opcao('relatorio', ChartColumn, vendas ? 'Relatório' : 'Relatórios')}
+        {/* o calendário dos prazos do painel (04/12); o de Vendas não tem prazo */}
+        {!vendas && opcao('calendario', CalendarDays, 'Calendário')}
       </nav>
       {outros.length > 1 && (
         <Popover classe="btn-ghost btn-sm text-ink-2" alinhar="esquerda" largura="w-[290px]" titulo="Trocar de painel"
           botao={() => <><ChevronsUpDown size={14} aria-hidden /> <span className="sr-only 2xl:not-sr-only">Trocar</span></>}>
-          <p className="text-[12.5px] text-muted mb-1">Abrir {vista === 'quadro' ? 'o quadro' : vista === 'lista' ? 'a lista' : 'os relatórios'} de:</p>
+          <p className="text-[12.5px] text-muted mb-1">Abrir {vista === 'quadro' ? 'o quadro' : vista === 'lista' ? 'a lista' : vista === 'calendario' ? 'o calendário' : 'os relatórios'} de:</p>
           <ul className="flex flex-col" aria-label="Painéis">
             {outros.map((p) => {
               const aqui = p.id === atual.id;

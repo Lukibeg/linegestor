@@ -183,6 +183,8 @@ export async function avisarObservadores(
     chamado: { id: string; codigo: string; titulo: string };
     observadores: string[];
     texto?: string;
+    /** o tipo gravado no sininho, quando não é o `observador` (a anotação, 04/12: vai para a aba Citações) */
+    tipo?: TipoAviso;
     menos?: string | null;
     jaAvisados?: Array<string | null | undefined>;
     campos?: { quem: string; nomes: string[] };
@@ -193,7 +195,7 @@ export async function avisarObservadores(
   if (!para.length) return;
   if (!a.campos) {
     if (a.texto) {
-      await avisarEquipe(app, { evento: 'observador', para, chamado: a.chamado, texto: a.texto, quem: a.quem, nota: a.nota, novidade: a.novidade, aviso: a.aviso });
+      await avisarEquipe(app, { evento: 'observador', tipo: a.tipo, para, chamado: a.chamado, texto: a.texto, quem: a.quem, nota: a.nota, novidade: a.novidade, aviso: a.aviso });
     }
     return;
   }

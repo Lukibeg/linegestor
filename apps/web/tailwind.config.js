@@ -14,7 +14,9 @@ export default {
         turquesa: 'var(--turquesa)', 'turquesa-soft': 'var(--turquesa-soft)', 'turquesa-ink': 'var(--turquesa-ink)',
         amarelo: 'var(--amarelo)', 'amarelo-soft': 'var(--amarelo-soft)', 'amarelo-ink': 'var(--amarelo-ink)',
       },
-      fontFamily: { display: ['Sora', 'system-ui', 'sans-serif'], body: ['"Public Sans"', 'system-ui', 'sans-serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'] },
+      // as duas famílias vêm de variáveis (styles.css): o Gestor usa Sora e Public Sans; o portal do cliente (2.5) troca pelas do
+      // site da Ingline (Nunito e Inter) só mudando as variáveis, sem outra folha de estilo
+      fontFamily: { display: ['var(--fonte-titulo)', 'system-ui', 'sans-serif'], body: ['var(--fonte-corpo)', 'system-ui', 'sans-serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'] },
       borderRadius: { DEFAULT: '8px', lg: '10px', xl: '14px' },
     },
   },

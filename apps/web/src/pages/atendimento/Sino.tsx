@@ -1,7 +1,7 @@
 /**
  * O sininho dos chamados (Patch 2.0): os avisos que chegaram para a pessoa — recebeu um chamado, o
- * prazo está vencendo, alguém citou a pessoa, chegou um Crítico. O número é o que ela ainda não viu;
- * abrir a lista marca como lidos.
+ * prazo está vencendo, alguém citou a pessoa, chegou um Crítico. O número é o que ela ainda não deu o ✓;
+ * desde 03/12 só o ✓ tira o aviso do feed (vai para "Lidos", em cada aba) — abrir o aviso não marca.
  *
  * Mora no rodapé do menu lateral (no computador a barra de cima saiu, para sobrar espaço — o pedido
  * do Luan) e na barra do celular. `lado` diz para onde a lista abre: para cima no rodapé do menu,
@@ -13,7 +13,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, CheckCheck } from 'lucide-react';
+import { AtSign, Bell, BellRing, CalendarClock, Check, CheckCheck, ChevronDown, Inbox, Ticket } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { AvisoNaTela } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import { enderecoDoEvento } from '../calendario/comum.js';
@@ -29,8 +30,34 @@ const LUGAR_DA_LISTA = {
   baixo: 'right-0 top-full mt-1',
 } as const;
 
+/**
+ * As abas do sininho (o pedido do Luan, 03/12): separar os avisos por tipo — os do calendário
+ * (lembrete e evento novo), os dos chamados (movido de etapa, mudou, prazo, recebeu...) e as
+ * citações com @. Desde 04/12 (o Luan, na prévia), a anotação num chamado que a pessoa observa
+ * também fica em Citações. "Todos" continua sendo a lista inteira. Um tipo novo, sem aba, cai em Chamados.
+ */
+type Aba = 'todos' | 'chamados' | 'citacoes' | 'calendario';
+const ABAS: { id: Aba; rotulo: string; Icone: LucideIcon; dica: string }[] = [
+  { id: 'todos', rotulo: 'Todos', Icone: Inbox, dica: 'Todos os avisos' },
+  { id: 'chamados', rotulo: 'Chamados', Icone: Ticket, dica: 'Chamado recebido, movido, alterado, prazo, sem responsável, Crítico' },
+  { id: 'citacoes', rotulo: 'Citações', Icone: AtSign, dica: 'Quem citou você com @ e as anotações nos chamados que você observa' },
+  { id: 'calendario', rotulo: 'Calendário', Icone: CalendarClock, dica: 'Lembretes e eventos novos do calendário' },
+];
+const abaDoAviso = (a: AvisoNaTela): Exclude<Aba, 'todos'> =>
+  a.tipo === 'citado' || a.tipo === 'anotacao' || a.tipo === 'portal' ? 'citacoes' : a.tipo === 'lembrete' || a.tipo === 'evento_novo' ? 'calendario' : 'chamados';
+const VAZIO_DA_ABA: Record<Aba, string> = {
+  todos: 'Nenhum aviso por enquanto.',
+  chamados: 'Nada de novo nos seus chamados.',
+  citacoes: 'Nenhuma citação nem anotação por enquanto.',
+  calendario: 'Nenhum lembrete do calendário.',
+};
+
 export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_LISTA }) {
   const [aberto, setAberto] = useState(false);
+  const [aba, setAba] = useState<Aba>('todos');
+  const [verLidos, setVerLidos] = useState(false);
+  // os que acabaram de ganhar o ✓: saem do feed na hora, sem esperar o servidor
+  const [marcando, setMarcando] = useState<Set<string>>(new Set());
   const caixa = useRef<HTMLDivElement>(null);
   const abrirChamado = useAbrirChamado();
   const navegar = useNavigate();
@@ -38,6 +65,12 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
   // quem relê a cada 30 segundos é o vigia dos avisos que chegam (um só para os dois sininhos)
   const q = useQuery(consultaDosAvisos);
   const naoLidos = q.data?.naoLidos ?? 0;
+  const todos = (q.data?.itens ?? []).map((a) => (marcando.has(a.id) ? { ...a, lido: true } : a));
+  const daAba = aba === 'todos' ? todos : todos.filter((a) => abaDoAviso(a) === aba);
+  const naoLidosDa = (x: Aba) => todos.filter((a) => !a.lido && (x === 'todos' || abaDoAviso(a) === x)).length;
+  const naoLidosDaAba = naoLidosDa(aba);
+  const pendentes = daAba.filter((a) => !a.lido);
+  const lidos = daAba.filter((a) => a.lido);
 
   useEffect(() => {
     if (!aberto) return;
@@ -48,16 +81,45 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
   }, [aberto]);
 
-  const marcarTodos = async () => {
-    await api.atendimento.marcarAvisosLidos();
+  // 03/12: o aviso só sai do feed (vai para "Lidos") quando a pessoa dá o ✓ — abrir não marca
+  const marcarLidos = async (ids: string[] | undefined) => {
+    const quais = ids ?? todos.filter((a) => !a.lido).map((a) => a.id);
+    if (!quais.length) return;
+    setMarcando((m) => new Set([...m, ...quais]));
+    await api.atendimento.marcarAvisosLidos(ids).catch(() => undefined);
     await qc.invalidateQueries({ queryKey: ['atendimento', 'avisos'] });
+    setMarcando((m) => { const n = new Set(m); quais.forEach((id) => n.delete(id)); return n; });
   };
-  const abrir = async (a: AvisoNaTela) => {
+  // na aba "Todos" marca tudo; nas outras, só os daquela aba
+  const marcarTodos = () => marcarLidos(aba === 'todos' ? undefined : pendentes.map((a) => a.id));
+  const abrir = (a: AvisoNaTela) => {
     setAberto(false);
-    if (!a.lido) { await api.atendimento.marcarAvisosLidos([a.id]).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['atendimento', 'avisos'] }); }
     // o chamado abre na janela grande, por cima da tela em que a pessoa está; o lembrete, no calendário (2.0.2)
     if (a.chamado) abrirChamado(a.chamado.codigo);
     else if (a.evento) navegar(enderecoDoEvento(a.evento));
+  };
+  const linha = (a: AvisoNaTela) => {
+    const i = ICONE_DO_AVISO[a.tipo] ?? ICONE_DO_AVISO.recebeu;
+    const segunda = segundaLinhaDoAviso(a);
+    return (
+      <li key={a.id} className={`group flex items-start border-b border-line hover:bg-surface-2 ${a.lido ? 'opacity-70' : ''}`}>
+        <button className="min-w-0 flex-1 text-left pl-3 pr-1 py-2 flex gap-2" onClick={() => abrir(a)}>
+          <i.Icone size={15} className={`shrink-0 mt-0.5 ${i.cor}`} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className={`block text-[13px] ${a.lido ? 'text-ink-2' : 'text-ink font-semibold'}`}>{a.texto}</span>
+            {a.chamado && <span className="block text-[12px] text-muted truncate"><span className="font-mono">{a.chamado.codigo}</span> · {a.chamado.titulo}</span>}
+            {segunda && <span className="block text-[12px] text-muted truncate">{segunda}</span>}
+            <span className="block text-[11.5px] text-muted">{haQuanto(a.em)}</span>
+          </span>
+        </button>
+        {!a.lido && (
+          <button type="button" onClick={() => void marcarLidos([a.id])} title="Marcar como lido" aria-label="Marcar como lido"
+            className="shrink-0 mt-2 mr-2 w-6 h-6 rounded-full border border-line text-muted flex items-center justify-center hover:border-ok hover:text-ok hover:bg-ok-soft transition-colors">
+            <Check size={13} />
+          </button>
+        )}
+      </li>
+    );
   };
 
   return (
@@ -67,29 +129,40 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
         {naoLidos > 0 && <span className="absolute -top-0.5 -right-0.5 tnum text-[10px] font-semibold rounded-full bg-bad text-white min-w-4 h-4 px-1 flex items-center justify-center">{naoLidos > 99 ? '99+' : naoLidos}</span>}
       </button>
       {aberto && (
-        <div className={`absolute ${LUGAR_DA_LISTA[lado]} z-40 card shadow-lg w-[min(380px,calc(100vw-24px))] max-h-[70vh] flex flex-col`} style={{ boxShadow: '0 10px 30px rgba(0,0,0,.18)' }}>
+        <div className={`absolute ${LUGAR_DA_LISTA[lado]} z-40 card shadow-lg w-[min(460px,calc(100vw-24px))] max-h-[80vh] flex flex-col`} style={{ boxShadow: '0 10px 30px rgba(0,0,0,.18)' }}>
           <div className="flex items-center justify-between px-3 py-2 border-b border-line">
             {/* "Avisos" (até o 2.0.1, "Avisos dos chamados"): desde o 2.0.2 chegam também os lembretes do calendário */}
             <span className="font-display font-semibold text-[14px]">Avisos</span>
-            {naoLidos > 0 && <button className="btn-ghost btn-sm text-[12px]" onClick={marcarTodos}><CheckCheck size={14} /> Marcar todos como lidos</button>}
+            {naoLidosDaAba > 0 && <button className="btn-ghost btn-sm text-[12px]" onClick={marcarTodos}><CheckCheck size={14} /> Marcar {aba === 'todos' ? 'todos' : 'estes'} como lidos</button>}
           </div>
-          <ul className="overflow-y-auto">
-            {(q.data?.itens ?? []).map((a) => (
-              <li key={a.id}>
-                <button className={`w-full text-left px-3 py-2 flex gap-2 hover:bg-surface-2 border-b border-line ${a.lido ? 'opacity-70' : ''}`} onClick={() => abrir(a)}>
-                  {(() => { const i = ICONE_DO_AVISO[a.tipo] ?? ICONE_DO_AVISO.recebeu; return <i.Icone size={15} className={`shrink-0 mt-0.5 ${i.cor}`} aria-hidden />; })()}
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-[13px] ${a.lido ? 'text-ink-2' : 'text-ink font-semibold'}`}>{a.texto}</span>
-                    {a.chamado && <span className="block text-[12px] text-muted truncate"><span className="font-mono">{a.chamado.codigo}</span> · {a.chamado.titulo}</span>}
-                    {segundaLinhaDoAviso(a) && <span className="block text-[12px] text-muted truncate">{segundaLinhaDoAviso(a)}</span>}
-                    <span className="block text-[11.5px] text-muted">{haQuanto(a.em)}</span>
-                  </span>
-                  {!a.lido && <span className="w-2 h-2 rounded-full bg-accent mt-1.5 shrink-0" aria-label="não lido" role="img" />}
+          <div className="flex px-1 pt-1.5 border-b border-line" role="tablist" aria-label="Tipos de aviso">
+            {ABAS.map(({ id, rotulo, Icone, dica }) => {
+              const n = naoLidosDa(id);
+              const ativa = aba === id;
+              return (
+                <button key={id} type="button" role="tab" aria-selected={ativa} onClick={() => setAba(id)} title={dica}
+                  className={`flex-1 flex items-center justify-center gap-1 px-1 pb-1.5 pt-1 text-[12.5px] whitespace-nowrap border-b-2 -mb-px transition-colors ${ativa ? 'border-accent text-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}>
+                  <Icone size={13} aria-hidden />
+                  {rotulo}
+                  {n > 0 && <span className={`tnum text-[10.5px] font-semibold rounded-full min-w-4 h-4 px-1 flex items-center justify-center ${ativa ? 'bg-accent text-white' : 'bg-surface-2 text-ink-2'}`}>{n > 99 ? '99+' : n}</span>}
                 </button>
-              </li>
-            ))}
-            {!q.data?.itens.length && <li className="px-3 py-6 text-center text-muted text-[13px]">Nenhum aviso por enquanto.</li>}
-          </ul>
+              );
+            })}
+          </div>
+          <div className="overflow-y-auto" role="tabpanel">
+            <ul>{pendentes.map(linha)}</ul>
+            {!pendentes.length && <p className="px-3 py-6 text-center text-muted text-[13px]">{lidos.length ? 'Tudo em dia por aqui.' : VAZIO_DA_ABA[aba]}</p>}
+            {lidos.length > 0 && (
+              <>
+                <button type="button" onClick={() => setVerLidos((v) => !v)} aria-expanded={verLidos}
+                  className="w-full flex items-center gap-1.5 px-3 py-1.5 text-[12px] text-muted hover:text-ink bg-surface-2/60 border-b border-line">
+                  <ChevronDown size={13} className={`transition-transform ${verLidos ? '' : '-rotate-90'}`} aria-hidden />
+                  Lidos <span className="tnum">({lidos.length})</span>
+                </button>
+                {verLidos && <ul>{lidos.map(linha)}</ul>}
+              </>
+            )}
+          </div>
           <AlemDoSininho onTestar={() => setAberto(false)} />
         </div>
       )}

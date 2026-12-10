@@ -23,15 +23,18 @@ import type { Readable } from 'node:stream';
 import argon2 from 'argon2';
 import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
-  clientLogos, clients, newId, portalArticles, portalFiles, portalSessions, portalUsers, productModules, products, secrets, settings,
+  clientLogos, clients, newId, portalArticles, portalFeedback, portalFiles, portalSearches, portalSessions, portalUsers, portalViews, productModules, products, secrets,
+  settings,
   subscriptionModules, subscriptions, users, type Db,
 } from '@gestor/db';
 import {
-  AJUSTES_PORTAL_PADRAO, arquivosDoTexto, buscarArtigos, caminhoDoTutorial, clienteNaBase, faltaParaPublicarTutorial,
-  motivoForaDaBase, NOME_DA_EQUIPE_NO_PORTAL, PortalAjustesSchema, problemaDoArquivo, situacaoDoAcesso, textoPuro, tutorialValePara,
-  type AcessoCorrigir, type AcessoCriar, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar, type TutoriaisListarQuery,
+  AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, arquivosDoTexto, buscarArtigos, caminhoDoArtigo, capaDoTexto, clienteNaBase, ehPainelDaImplantacao,
+  faltaParaPublicarTutorial, motivoForaDaBase, NOME_DA_EQUIPE_NO_PORTAL, NOTICIAS_NO_INICIO, PortalAjustesSchema, problemaDoArquivo, situacaoDoAcesso, termoDaBusca,
+  textoPuro, tutorialValePara,
+  type AcessoCorrigir, type AcessoCriar, type PortalAjustes, type TipoArquivoPortal, type TipoDeArtigoDoPortal, type TutorialGravar, type TutoriaisListarQuery,
 } from '@gestor/shared';
-import { BadRequest, Conflict, Forbidden, NotFound, Unauthorized } from '../plugins/errors.js';
+import { AppError, BadRequest, Conflict, Forbidden, NotFound, Unauthorized } from '../plugins/errors.js';
+import { carregarPaineis } from './atendimento/contexto.js';
 import { CONFIG_DIR } from './integracoes.js';
 import type { SecretsVault } from './secrets.js';
 import { gravarVideoNoDisco } from './videoEmDisco.js';
@@ -88,11 +91,27 @@ async function clientesNaBase(db: Db, ids: string[]) {
 export async function lerAjustes(db: Db): Promise<PortalAjustes> {
   const [row] = await db.select().from(settings).where(eq(settings.id, 'portal')).limit(1);
   if (!row) return AJUSTES_PORTAL_PADRAO;
-  try { return { ...AJUSTES_PORTAL_PADRAO, ...(JSON.parse(row.value) as Partial<PortalAjustes>) }; } catch { return AJUSTES_PORTAL_PADRAO; }
+  // o guardado antes do 2.5 não tem o "mostrar" nem os painéis: lê completo (tudo ligado, o Suporte)
+  try { return ajustesDoPortalCompletos(JSON.parse(row.value)); } catch { return AJUSTES_PORTAL_PADRAO; }
+}
+
+/**
+ * Os painéis que podem entrar nos Meus chamados do portal (2.5): os de Gestão da equipe, ativos (o de Vendas e o pessoal de
+ * cada um não são chamados do cliente). `implantacao`: é o painel da implantação — os cards dele aparecem em "Acompanhar a
+ * implantação", com o formulário e as fases.
+ */
+export async function paineisParaOPortal(db: Db) {
+  const { paineis } = await carregarPaineis(db);
+  return paineis.filter((p) => p.tipo === 'gestao' && !p.donoId && p.ativo)
+    .map((p) => ({ id: p.id, nome: p.nome, sigla: p.sigla, implantacao: ehPainelDaImplantacao(p, paineis) }));
 }
 
 export async function gravarAjustes(db: Db, a: PortalAjustes, userId: string) {
   const valor = PortalAjustesSchema.parse(a);
+  const validos = new Set((await paineisParaOPortal(db)).map((p) => p.id));
+  if (valor.paineisDosChamados.some((id) => !validos.has(id))) {
+    throw new BadRequest('Um dos painéis escolhidos para os Meus chamados não existe mais (ou não é um painel de chamados da equipe). Escolha de novo.');
+  }
   const linha = { id: 'portal', value: JSON.stringify({ ...valor, email: valor.email || null }), updatedAt: new Date(), updatedBy: userId };
   const [existe] = await db.select({ id: settings.id }).from(settings).where(eq(settings.id, 'portal')).limit(1);
   if (existe) await db.update(settings).set(linha).where(eq(settings.id, 'portal'));
@@ -135,14 +154,16 @@ async function nomesDePessoas(db: Db, ids: Array<string | null>) {
 
 type Catalogo = Awaited<ReturnType<typeof nomesDoCatalogo>>;
 
-/** O cartão do tutorial (a lista da equipe e a do cliente). */
+const tipoDe = (t: Pick<LinhaTutorial, 'kind'>) => (t.kind === 'noticia' ? 'noticia' : 'tutorial') as TipoDeArtigoDoPortal;
+
+/** O cartão do tutorial (a lista da equipe e a do cliente). `tipo` (08/12): tutorial ou notícia. */
 function cartao(t: LinhaTutorial, cat: Catalogo) {
   const p = t.productId ? cat.produtos.get(t.productId) : null;
   return {
-    id: t.id, numero: t.number, titulo: t.title, resumo: t.summary,
+    id: t.id, numero: t.number, titulo: t.title, resumo: t.summary, tipo: tipoDe(t),
     produto: p ? { id: p.id, nome: p.nome, cor: p.cor } : null,
     modulo: t.moduleId ? { id: t.moduleId, nome: cat.modulos.get(t.moduleId) ?? '—' } : null,
-    destaque: t.featured, atualizadoEm: t.updatedAt.toISOString(), caminho: caminhoDoTutorial(t.number, t.title),
+    destaque: t.featured, atualizadoEm: t.updatedAt.toISOString(), caminho: caminhoDoArtigo(tipoDe(t), t.number, t.title),
     /** tem o vídeo principal (1.9): a lista mostra o "vídeo" */
     temVideo: !!t.mainVideoId,
   };
@@ -156,7 +177,7 @@ const paraBusca = (t: LinhaTutorial, cat: Catalogo) => ({
 
 export async function listarTutoriais(db: Db, q: TutoriaisListarQuery) {
   const cat = await nomesDoCatalogo(db);
-  const rows = (await db.select().from(portalArticles).where(isNull(portalArticles.deletedAt)).orderBy(desc(portalArticles.updatedAt)))
+  const rows = (await db.select().from(portalArticles).where(and(isNull(portalArticles.deletedAt), eq(portalArticles.kind, q.tipo))).orderBy(desc(portalArticles.updatedAt)))
     .filter((t) => q.situacao === 'publicados' ? t.status === 'publicado' : q.situacao === 'rascunhos' ? t.status === 'rascunho' : true)
     .filter((t) => !q.produto || (q.produto === 'geral' ? !t.productId : t.productId === q.produto));
   const achados = buscarArtigos(rows.map((t) => paraBusca(t, cat)), q.q);
@@ -180,6 +201,9 @@ async function tutorialOu404(db: Db | Transacao, numero: number) {
   if (!t) throw new NotFound('Tutorial');
   return t;
 }
+
+/** "o tutorial 12" ou "a notícia 14": como a auditoria e as mensagens chamam o texto. */
+export const nomeDoArtigo = (t: Pick<LinhaTutorial, 'kind' | 'number'>) => (tipoDe(t) === 'noticia' ? `a notícia ${t.number}` : `o tutorial ${t.number}`);
 
 const descricaoDoArquivo = (f: Pick<LinhaArquivo, 'id' | 'kind' | 'fileName' | 'mimeType' | 'sizeBytes'>, base: 'portal-admin' | 'portal') => ({
   id: f.id, tipo: f.kind as TipoArquivoPortal, nome: f.fileName, mimeType: f.mimeType, tamanho: f.sizeBytes, url: `${base}/arquivos/${f.id}`,
@@ -250,17 +274,18 @@ const limpo = (t: string | null | undefined) => {
   const s = (t ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/^\n+|\s+$/g, '');
   return s || null;
 };
-const doFormulario = (d: TutorialGravar) => ({ title: d.titulo.trim(), summary: limpo(d.resumo), body: limpo(d.texto), featured: d.destaque });
+// a notícia não fica "em destaque" (o Início mostra as notícias no lugar dos destaques, 08/12)
+const doFormulario = (d: TutorialGravar, tipo: TipoDeArtigoDoPortal) => ({ title: d.titulo.trim(), summary: limpo(d.resumo), body: limpo(d.texto), featured: tipo === 'tutorial' && d.destaque });
 
 export async function criarTutorial(db: Db, d: TutorialGravar, quem: Quem) {
-  const campos = doFormulario(d);
+  const campos = doFormulario(d, d.tipo);
   const video = d.videoPrincipalId ?? null;
-  if (d.publicar) { const falta = faltaParaPublicarTutorial({ titulo: campos.title, texto: campos.body, resumo: campos.summary, videoPrincipal: video }); if (falta) throw new BadRequest(falta); }
+  if (d.publicar) { const falta = faltaParaPublicarTutorial({ titulo: campos.title, texto: campos.body, resumo: campos.summary, videoPrincipal: video }, d.tipo); if (falta) throw new BadRequest(falta); }
   const { produtoId, moduloId } = await conferirProduto(db, d);
   return db.transaction(async (tx) => {
     const id = newId();
     const [t] = await tx.insert(portalArticles).values({
-      id, ...campos, productId: produtoId, moduleId: moduloId, status: d.publicar ? 'publicado' : 'rascunho',
+      id, ...campos, kind: d.tipo, productId: produtoId, moduleId: moduloId, status: d.publicar ? 'publicado' : 'rascunho',
       publishedAt: d.publicar ? new Date() : null, authorId: quem.id, updatedById: quem.id,
     }).returning();
     await ligarArquivos(tx, id, campos.body);
@@ -277,12 +302,12 @@ export async function atualizarTutorial(db: Db, numero: number, d: TutorialGrava
     const [quemMexeu] = atual.updatedById ? await db.select({ nome: users.name }).from(users).where(eq(users.id, atual.updatedById)) : [];
     throw new Conflict(`${quemMexeu?.nome ?? 'Outra pessoa'} salvou este tutorial enquanto você editava. Copie o que você escreveu, abra o tutorial de novo e junte as duas mudanças.`);
   }
-  // publicado continua publicado (para tirar do portal: voltar para rascunho é pelo botão, ou a lixeira)
+  // publicado continua publicado (para tirar do portal: voltar para rascunho é pelo botão, ou a lixeira); o tipo não muda
   const publicar = d.publicar;
-  const campos = doFormulario(d);
+  const campos = doFormulario(d, tipoDe(atual));
   // sem o campo (tela antiga), o vídeo principal fica como estava; nulo tira
   const video = d.videoPrincipalId === undefined ? atual.mainVideoId : d.videoPrincipalId;
-  if (publicar) { const falta = faltaParaPublicarTutorial({ titulo: campos.title, texto: campos.body, resumo: campos.summary, videoPrincipal: video }); if (falta) throw new BadRequest(falta); }
+  if (publicar) { const falta = faltaParaPublicarTutorial({ titulo: campos.title, texto: campos.body, resumo: campos.summary, videoPrincipal: video }, tipoDe(atual)); if (falta) throw new BadRequest(falta); }
   const { produtoId, moduloId } = await conferirProduto(db, d);
   return db.transaction(async (tx) => {
     await ligarArquivos(tx, atual.id, campos.body);
@@ -617,44 +642,130 @@ export async function trocarSenha(db: Db, vault: SecretsVault, s: SessaoPortal, 
 // O lado do cliente: o que ele vê
 // ---------------------------------------------------------------------
 
-async function tutoriaisVisiveis(db: Db, s: SessaoPortal) {
-  const rows = await db.select().from(portalArticles).where(and(isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado')));
+async function tutoriaisVisiveis(db: Db, s: SessaoPortal, tipo: TipoDeArtigoDoPortal = 'tutorial') {
+  const rows = await db.select().from(portalArticles).where(and(isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), eq(portalArticles.kind, tipo)));
   return rows.filter((t) => tutorialValePara({ produtoId: t.productId, moduloId: t.moduleId }, s.ativos));
 }
 
-/** A página inicial: os produtos dele (com quantos tutoriais), os destaques, os novos e o suporte. */
+/** Do publicado por último para o mais antigo. */
+const doMaisRecente = (a: LinhaTutorial, b: LinhaTutorial) => (b.publishedAt ?? b.updatedAt).getTime() - (a.publishedAt ?? a.updatedAt).getTime() || b.number - a.number;
+
+/** O cartão da notícia no feed (08/12): a data em que foi publicada e a capa (a primeira imagem do texto). */
+function cartaoDaNoticia(t: LinhaTutorial, cat: Catalogo, base: 'portal' | 'portal-admin') {
+  const c = cartao(t, cat);
+  const capa = capaDoTexto(t.body);
+  return {
+    id: c.id, numero: c.numero, titulo: c.titulo, resumo: c.resumo, caminho: c.caminho, produto: c.produto, modulo: c.modulo, temVideo: c.temVideo,
+    publicadaEm: (t.publishedAt ?? t.updatedAt).toISOString(), capa: capa ? { id: capa, url: `${base}/arquivos/${capa}` } : null,
+  };
+}
+
+/** A página inicial: os produtos dele (com quantos tutoriais), as notícias (no lugar dos destaques, 08/12), os novos e o suporte. */
 export async function inicio(db: Db, s: SessaoPortal) {
-  const [rows, cat, ajustes] = await Promise.all([tutoriaisVisiveis(db, s), nomesDoCatalogo(db), lerAjustes(db)]);
+  const [rows, noticias, cat, ajustes] = await Promise.all([tutoriaisVisiveis(db, s), tutoriaisVisiveis(db, s, 'noticia'), nomesDoCatalogo(db), lerAjustes(db)]);
   const produtos = (await opcoes(db)).produtos.filter((p) => s.ativos.produtos.includes(p.id));
-  const recentes = [...rows].sort((a, b) => (b.publishedAt ?? b.updatedAt).getTime() - (a.publishedAt ?? a.updatedAt).getTime()).slice(0, 6);
+  const recentes = [...rows].sort(doMaisRecente).slice(0, 6);
   return {
     portal: ajustes,
     produtos: produtos.map((p) => ({ id: p.id, nome: p.nome, cor: p.cor, tutoriais: rows.filter((t) => t.productId === p.id).length })),
     geral: rows.filter((t) => !t.productId).length,
-    destaques: rows.filter((t) => t.featured).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, 6).map((t) => cartao(t, cat)),
+    noticias: [...noticias].sort(doMaisRecente).slice(0, NOTICIAS_NO_INICIO).map((t) => cartaoDaNoticia(t, cat, 'portal')),
     recentes: recentes.map((t) => cartao(t, cat)),
     total: rows.length,
   };
 }
 
-export async function tutoriaisDoCliente(db: Db, s: SessaoPortal, f: { q?: string; produto?: string }) {
+/** As notícias que este cliente vê (as gerais e as dos produtos dele), da mais recente para a mais antiga. */
+export async function noticiasDoCliente(db: Db, s: SessaoPortal) {
+  const [rows, cat] = await Promise.all([tutoriaisVisiveis(db, s, 'noticia'), nomesDoCatalogo(db)]);
+  return { items: [...rows].sort(doMaisRecente).map((t) => cartaoDaNoticia(t, cat, 'portal')) };
+}
+
+/** A notícia inteira, se este cliente pode ver. Conta a visita (a da equipe não conta). */
+export async function noticiaDoCliente(db: Db, s: SessaoPortal, numero: number) {
+  const t = await tutorialVisivelOu404(db, s, numero, 'noticia');
+  await contarVisita(db, s, t.id);
+  const [cat, arquivos] = await Promise.all([nomesDoCatalogo(db), arquivosDoTutorial(db, t.id)]);
+  const descritos = arquivos.map((f) => descricaoDoArquivo(f, 'portal'));
+  return { ...cartaoDaNoticia(t, cat, 'portal'), texto: t.body, arquivos: descritos, videoPrincipal: videoPrincipalDe(t, descritos) };
+}
+
+/** A mesma pessoa, a mesma busca, dentro deste tempo: é a página que voltou, e não outra busca. */
+const BUSCA_REPETIDA_MS = 10 * 60_000;
+
+/**
+ * Guarda a busca de uma pessoa do cliente (2.5): o que ela escreveu e quantos tutoriais achou — o relatório de Uso mostra o
+ * que os clientes procuram e não acham. A da equipe não entra, nem a de uma letra só, nem a repetida logo em seguida.
+ */
+async function registrarBusca(db: Db, s: SessaoPortal, q: string, resultados: number) {
+  if (s.equipe) return;
+  const termo = termoDaBusca(q);
+  if (termo.length < 2) return;
+  const [recente] = await db.select({ id: portalSearches.id }).from(portalSearches)
+    .where(and(eq(portalSearches.portalUserId, s.usuario.id), eq(portalSearches.term, termo), gt(portalSearches.createdAt, new Date(Date.now() - BUSCA_REPETIDA_MS)))).limit(1);
+  if (recente) return;
+  await db.insert(portalSearches).values({ id: newId(), query: q.trim().slice(0, 200), term: termo.slice(0, 200), results: resultados, portalUserId: s.usuario.id, clientId: s.cliente.id });
+}
+
+/** `registrar`: a busca que a pessoa enviou (a página Buscar) fica guardada; a lista que filtra enquanto ela digita, não. */
+export async function tutoriaisDoCliente(db: Db, s: SessaoPortal, f: { q?: string; produto?: string; registrar?: boolean }) {
   const [rows, cat] = await Promise.all([tutoriaisVisiveis(db, s), nomesDoCatalogo(db)]);
   const doProduto = rows.filter((t) => !f.produto || (f.produto === 'geral' ? !t.productId : t.productId === f.produto));
   const achados = buscarArtigos(doProduto.map((t) => paraBusca(t, cat)), f.q);
   if (f.q?.trim()) achados.sort((a, b) => b.pontos - a.pontos);
-  else achados.sort((a, b) => Number(b.artigo.t.featured) - Number(a.artigo.t.featured) || a.artigo.t.title.localeCompare(b.artigo.t.title, 'pt-BR'));
+  else achados.sort((a, b) => a.artigo.t.title.localeCompare(b.artigo.t.title, 'pt-BR'));
+  if (f.registrar && f.q?.trim()) await registrarBusca(db, s, f.q, achados.length);
   return { items: achados.map((x) => ({ ...cartao(x.artigo.t, cat), trecho: x.trecho })), total: achados.length };
 }
 
-/** Um tutorial, se este cliente pode ver. Conta a visita (a da equipe não conta: o número é o dos clientes). */
-export async function tutorialDoCliente(db: Db, s: SessaoPortal, numero: number) {
+/**
+ * A visita de uma pessoa do cliente: soma no total do texto e na linha dela em `portal_views` (08/12: quem viu, quantas vezes,
+ * a primeira e a última). A da equipe (o login do Gestor) não conta.
+ */
+async function contarVisita(db: Db, s: SessaoPortal, articleId: string) {
+  if (s.equipe) return;
+  const agora = new Date();
+  await db.update(portalArticles).set({ views: sql`${portalArticles.views} + 1` }).where(eq(portalArticles.id, articleId));
+  await db.insert(portalViews).values({ id: newId(), articleId, portalUserId: s.usuario.id, clientId: s.cliente.id, times: 1, firstAt: agora, lastAt: agora })
+    .onConflictDoUpdate({ target: [portalViews.articleId, portalViews.portalUserId], set: { times: sql`${portalViews.times} + 1`, lastAt: agora, clientId: s.cliente.id } });
+}
+
+/** O tutorial (ou a notícia) publicado, se este cliente pode ver. A notícia não abre como tutorial, nem o contrário. */
+async function tutorialVisivelOu404(db: Db, s: SessaoPortal, numero: number, tipo: TipoDeArtigoDoPortal = 'tutorial') {
   const [t] = await db.select().from(portalArticles)
-    .where(and(eq(portalArticles.number, numero), isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'))).limit(1);
-  if (!t || !tutorialValePara({ produtoId: t.productId, moduloId: t.moduleId }, s.ativos)) throw new NotFound('Tutorial');
-  if (!s.equipe) await db.update(portalArticles).set({ views: sql`${portalArticles.views} + 1` }).where(eq(portalArticles.id, t.id));
-  const [cat, arquivos] = await Promise.all([nomesDoCatalogo(db), arquivosDoTutorial(db, t.id)]);
+    .where(and(eq(portalArticles.number, numero), isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), eq(portalArticles.kind, tipo))).limit(1);
+  if (!t || !tutorialValePara({ produtoId: t.productId, moduloId: t.moduleId }, s.ativos)) throw tipo === 'noticia' ? new AppError(404, 'Notícia não encontrada') : new NotFound('Tutorial');
+  return t;
+}
+
+/**
+ * Um tutorial, se este cliente pode ver. Conta a visita (a da equipe não conta: o número é o dos clientes).
+ * `minhaAvaliacao` (2.5): o que esta pessoa respondeu no "Isso resolveu?" (nulo: ainda não respondeu).
+ */
+export async function tutorialDoCliente(db: Db, s: SessaoPortal, numero: number) {
+  const t = await tutorialVisivelOu404(db, s, numero);
+  await contarVisita(db, s, t.id);
+  const [cat, arquivos, minha] = await Promise.all([
+    nomesDoCatalogo(db), arquivosDoTutorial(db, t.id),
+    s.equipe ? Promise.resolve([]) : db.select({ resolveu: portalFeedback.helped }).from(portalFeedback)
+      .where(and(eq(portalFeedback.articleId, t.id), eq(portalFeedback.portalUserId, s.usuario.id))).limit(1),
+  ]);
   const descritos = arquivos.map((f) => descricaoDoArquivo(f, 'portal'));
-  return { ...cartao(t, cat), texto: t.body, publicadoEm: t.publishedAt?.toISOString() ?? null, arquivos: descritos, videoPrincipal: videoPrincipalDe(t, descritos) };
+  return {
+    ...cartao(t, cat), texto: t.body, publicadoEm: t.publishedAt?.toISOString() ?? null, arquivos: descritos, videoPrincipal: videoPrincipalDe(t, descritos),
+    minhaAvaliacao: minha[0]?.resolveu ?? null,
+  };
+}
+
+/**
+ * O "Isso resolveu?" (2.5): guarda a última resposta desta pessoa para o tutorial (uma linha por pessoa e tutorial). A da
+ * equipe não entra na conta — ela só está olhando.
+ */
+export async function avaliar(db: Db, s: SessaoPortal, numero: number, resolveu: boolean) {
+  const t = await tutorialVisivelOu404(db, s, numero);
+  if (s.equipe) return;
+  await db.insert(portalFeedback).values({ id: newId(), articleId: t.id, portalUserId: s.usuario.id, clientId: s.cliente.id, helped: resolveu })
+    .onConflictDoUpdate({ target: [portalFeedback.articleId, portalFeedback.portalUserId], set: { helped: resolveu, clientId: s.cliente.id, updatedAt: new Date() } });
 }
 
 /** Um arquivo, se for de um tutorial que este cliente pode ver. */

@@ -139,7 +139,7 @@ export function usePodeConfigurar() {
 /** O endereço da ficha do chamado (o link direto, que abre a ficha em página inteira). */
 export const enderecoDoChamado = (codigo: string) => `/atendimento/${encodeURIComponent(codigo)}`;
 /** As telas do módulo: o resto de /atendimento/… é o código de um chamado. */
-const TELAS_DO_MODULO = new Set(['meu-dia', 'quadro', 'lista', 'relatorio', 'novo', 'ajustes']);
+const TELAS_DO_MODULO = new Set(['meu-dia', 'quadro', 'lista', 'relatorio', 'calendario', 'novo', 'ajustes']);
 /** O endereço é a ficha de um chamado (/atendimento/SUP-12)? */
 export function ehFichaDoChamado(pathname: string): boolean {
   const m = /^\/atendimento\/([^/]+)\/?$/.exec(pathname);

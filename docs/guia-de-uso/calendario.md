@@ -43,6 +43,11 @@ navegador, o jeito de ver que você usou por último.
   Nenhum marcado — o padrão — e o calendário não mostra prazo. A escolha fica guardada neste navegador. O prazo de solução de
   cada chamado em aberto aparece na hora em que vence (com a ampulheta e a borda tracejada): vermelho o vencido, laranja o perto
   de vencer. O chamado parado esperando o cliente não aparece (o prazo dele está parado). Clicar abre o chamado.
+- **O calendário de cada painel** (2.5): em Painéis, ao lado de **Quadro**, **Lista** e **Relatórios**, a aba **Calendário**
+  mostra só os prazos de solução dos chamados em aberto daquele painel, em Mês (o que abre, com o dia escolhido ao lado), Semana
+  e Lista. A busca e o filtro de responsável (Meus, Sem dono, uma pessoa) vão junto entre as vistas. O painel de Vendas não tem
+  a aba, e o painel que não conta prazo mostra um aviso no lugar. É ali que se acompanham os prazos sem misturar com os
+  compromissos; o botão Prazos dos chamados daqui continua, desligado de começo.
 - **Só os meus**: os eventos de que você participa (e os prazos dos chamados com você).
 - A **busca** acha o título, o cliente, o local, a observação, o chamado e as pessoas. (O filtro de
   cliente saiu no 2.0.2: para achar os eventos de um cliente, escreva o nome dele na busca.)

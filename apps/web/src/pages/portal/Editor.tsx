@@ -13,12 +13,16 @@
  *
  * O **vídeo principal** (1.9, pedido de 09/10) fica fora do texto: no portal ele aparece no topo,
  * logo acima do passo a passo — e só com ele já dá para publicar.
+ *
+ * A **notícia** (08/12: o feed do Início do portal, no lugar dos tutoriais "em destaque") usa este mesmo editor: o título, o
+ * resumo, o texto com prints, o vídeo e quem vê. A primeira imagem do texto vira a capa no feed. O "Em destaque" é só do
+ * tutorial: desde 08/12 ele aparece no alto da página Tutoriais (e da do produto), e não mais no Início.
  */
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CheckCircle2, Eye, FileUp, Film, ImagePlus, ListOrdered, Monitor, Paperclip, Pencil, Smartphone, SquareTerminal, Star, Trash2 } from 'lucide-react';
-import { arquivosDoTexto, faltaParaPublicarTutorial, problemaDoArquivo, type TipoArquivoPortal } from '@gestor/shared';
+import { arquivosDoTexto, faltaParaPublicarTutorial, problemaDoArquivo, type TipoArquivoPortal, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import type { ArquivoDoPortal, OpcoesPortal, Tutorial, TutorialGravar } from '../../api/types.js';
 import { Pagina } from '../../components/layout/AppShell.js';
@@ -92,6 +96,10 @@ function Formulario() {
   const podeEscrever = can('portal.write');
 
   const existente = useQuery({ queryKey: ['portal-admin', 'tutorial', numero], queryFn: () => api.portalAdmin.tutorial(Number(numero)), enabled: editando, retry: false });
+  // a notícia (08/12): a nova vem de "Nova notícia" (?tipo=noticia); a que já existe diz o que é
+  const tipo: TipoDeArtigoDoPortal = editando ? existente.data?.tipo ?? 'tutorial' : new URLSearchParams(loc.search).get('tipo') === 'noticia' ? 'noticia' : 'tutorial';
+  const noticia = tipo === 'noticia';
+  const lista = noticia ? '/portal-do-cliente?aba=noticias' : '/portal-do-cliente';
   const opcoes = useQuery({ queryKey: ['portal-admin', 'opcoes'], queryFn: () => api.portalAdmin.opcoes(), staleTime: 5 * 60_000 });
 
   const [f, setF] = useState<Form>(VAZIO);
@@ -135,7 +143,7 @@ function Formulario() {
     mutationFn: (publicar: boolean) => {
       const d: TutorialGravar = {
         titulo: f.titulo, resumo: f.resumo || null, texto: f.texto || null, produtoId: f.produtoId || null, moduloId: f.moduloId || null,
-        destaque: f.destaque, publicar, versao: versaoAberta.current, videoPrincipalId: f.videoPrincipalId || null,
+        destaque: f.destaque, publicar, versao: versaoAberta.current, videoPrincipalId: f.videoPrincipalId || null, tipo,
       };
       return editando ? api.portalAdmin.atualizar(Number(numero), d) : api.portalAdmin.criar(d);
     },
@@ -157,7 +165,7 @@ function Formulario() {
   });
   const remover = useMutation({
     mutationFn: () => api.portalAdmin.remover(Number(numero)),
-    onSuccess: () => { setMexeu(false); void qc.invalidateQueries({ queryKey: ['portal-admin'] }); toast.push('ok', 'O tutorial foi para a lixeira (dá para restaurar em Administração › Lixeira).'); navigate('/portal-do-cliente'); },
+    onSuccess: () => { setMexeu(false); void qc.invalidateQueries({ queryKey: ['portal-admin'] }); toast.push('ok', `${noticia ? 'A notícia' : 'O tutorial'} foi para a lixeira (dá para restaurar em Administração › Lixeira).`); navigate(lista); },
     onError: (e) => { setApagar(false); setErro(mensagemErro(e)); },
   });
 
@@ -230,10 +238,10 @@ function Formulario() {
     })();
   };
 
-  if (editando && existente.isError) return <Vazio titulo="Tutorial não encontrado" texto={mensagemErro(existente.error)} acao={<button className="btn-secondary" onClick={() => navigate('/portal-do-cliente')}>Voltar para os tutoriais</button>} />;
-  if (editando && (existente.isLoading || !carregado)) return <Pagina titulo="Tutorial"><Carregando /></Pagina>;
+  if (editando && existente.isError) return <Vazio titulo="Não encontrado" texto={mensagemErro(existente.error)} acao={<button className="btn-secondary" onClick={() => navigate('/portal-do-cliente')}>Voltar para a Base dos clientes</button>} />;
+  if (editando && (existente.isLoading || !carregado)) return <Pagina titulo="Carregando"><Carregando /></Pagina>;
 
-  const falta = faltaParaPublicarTutorial({ titulo: f.titulo, texto: f.texto, resumo: f.resumo, videoPrincipal: f.videoPrincipalId || null });
+  const falta = faltaParaPublicarTutorial({ titulo: f.titulo, texto: f.texto, resumo: f.resumo, videoPrincipal: f.videoPrincipalId || null }, tipo);
   const ocupado = salvar.isPending || enviando.length > 0;
   const porQue = enviando.length ? 'Espere o arquivo terminar de subir' : undefined;
   const citados = new Set(arquivosDoTexto(f.texto));
@@ -241,14 +249,16 @@ function Formulario() {
 
   return (
     <Pagina
-      voltar={<Voltar rota="/portal-do-cliente" texto="Base dos clientes" />}
-      titulo={editando ? <span className="flex flex-wrap items-center gap-2">{podeEscrever && <Pencil size={18} className="text-muted" />} Tutorial <span className="font-mono text-muted text-[15px]">#{t!.numero}</span>
-        {publicado ? <Chip tone="ok">publicado</Chip> : <Chip tone="muted">rascunho · o cliente não vê</Chip>}</span> : 'Novo tutorial'}
+      voltar={<Voltar rota={lista} texto="Base dos clientes" />}
+      titulo={editando ? <span className="flex flex-wrap items-center gap-2">{podeEscrever && <Pencil size={18} className="text-muted" />} {noticia ? 'Notícia' : 'Tutorial'} <span className="font-mono text-muted text-[15px]">#{t!.numero}</span>
+        {publicado ? <Chip tone="ok">publicado</Chip> : <Chip tone="muted">rascunho · o cliente não vê</Chip>}</span> : noticia ? 'Nova notícia' : 'Novo tutorial'}
       sub={editando
         ? `${t!.visualizacoes} ${t!.visualizacoes === 1 ? 'visualização' : 'visualizações'} · ${t!.atualizadoPor ?? t!.autor ?? 'alguém'} mexeu ${relativo(t!.atualizadoEm)}`
-        : 'Escreva como você explicaria para o cliente pelo telefone: um passo por linha, com o print ou o vídeo de cada parte.'}
+        : noticia
+          ? 'Uma novidade para os clientes: o que mudou, o que vem aí, uma matéria. Ela aparece no Início do portal; a primeira imagem do texto vira a capa.'
+          : 'Escreva como você explicaria para o cliente pelo telefone: um passo por linha, com o print ou o vídeo de cada parte.'}
       acoes={<>
-        {publicado && caminho && <MandarTutorial t={{ titulo: t!.titulo, caminho }} />}
+        {publicado && caminho && <MandarTutorial t={{ titulo: t!.titulo, caminho, tipo }} />}
         {podeEscrever && (
           <div className="flex rounded-lg border border-line-strong overflow-hidden" role="group" aria-label="Ver como fica">
             <button type="button" aria-pressed={!previa} onClick={() => setPrevia(null)} className={`px-3 py-1.5 text-sm inline-flex items-center gap-1.5 ${!previa ? 'bg-accent-soft text-accent-ink font-semibold' : 'text-ink-2 hover:bg-surface-2'}`}><Pencil size={14} /> Escrever</button>
@@ -260,24 +270,25 @@ function Formulario() {
       </>}
     >
       {previa ? (
-        <VistaDoCliente f={f} opcoes={opcoes.data} mapa={mapa} celular={previa === 'celular'} />
+        <VistaDoCliente f={f} opcoes={opcoes.data} mapa={mapa} celular={previa === 'celular'} noticia={noticia} />
       ) : (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] items-start">
           <div className="flex flex-col gap-4 min-w-0">
             <section className="card p-4 flex flex-col gap-4">
-              <Campo label="Título" dica="do jeito que o cliente procuraria: “Como transferir uma ligação”">
+              <Campo label="Título" dica={noticia ? 'curto e direto: “O relatório chegou aos Meus chamados”' : 'do jeito que o cliente procuraria: “Como transferir uma ligação”'}>
                 <input className="input text-[15px] font-semibold" id="tutorial-titulo" autoComplete="off" maxLength={160} value={f.titulo} onChange={(e) => mudar({ titulo: e.target.value })} autoFocus={!editando} />
               </Campo>
-              <Campo label="Resumo" dica="uma frase: aparece na lista e no começo do tutorial">
-                <input className="input" id="tutorial-resumo" autoComplete="off" maxLength={300} value={f.resumo} onChange={(e) => mudar({ resumo: e.target.value })} placeholder="Passe a ligação para outro ramal sem derrubar, em 3 toques." />
+              <Campo label="Resumo" dica={noticia ? 'uma frase: aparece no Início, embaixo do título, e no começo da notícia' : 'uma frase: aparece na lista e no começo do tutorial'}>
+                <input className="input" id="tutorial-resumo" autoComplete="off" maxLength={300} value={f.resumo} onChange={(e) => mudar({ resumo: e.target.value })}
+                  placeholder={noticia ? 'Agora você vê os chamados da sua empresa no tempo, por assunto e por tipo.' : 'Passe a ligação para outro ramal sem derrubar, em 3 toques.'} />
               </Campo>
               <CampoVideoPrincipal valor={f.videoPrincipalId} arquivos={arquivos} mapa={mapa} enviando={enviando.find((e) => e.principal)}
-                subir={subirPrincipal} escolher={(id) => mudar({ videoPrincipalId: id })} />
-              <AreaDoTexto area={area} valor={f.texto} onChange={(v) => mudar({ texto: v })} inserir={inserir} subir={subir} enviando={enviando.filter((e) => !e.principal)} />
+                subir={subirPrincipal} escolher={(id) => mudar({ videoPrincipalId: id })} noticia={noticia} />
+              <AreaDoTexto area={area} valor={f.texto} onChange={(v) => mudar({ texto: v })} inserir={inserir} subir={subir} enviando={enviando.filter((e) => !e.principal)} noticia={noticia} />
             </section>
             {arquivos.length > 0 && (
               <section className="card p-4 flex flex-col gap-2">
-                <h2 className="font-display font-semibold text-[15px]">Arquivos deste tutorial</h2>
+                <h2 className="font-display font-semibold text-[15px]">{noticia ? 'Arquivos desta notícia' : 'Arquivos deste tutorial'}</h2>
                 <ul className="flex flex-col gap-1.5">
                   {arquivos.map((a) => (
                     <li key={a.id} className="flex items-center gap-2 text-[13.5px] min-w-0">
@@ -296,16 +307,24 @@ function Formulario() {
             )}
           </div>
           <aside className="flex flex-col gap-4">
-            <QuemVe f={f} opcoes={opcoes.data} mudar={mudar} />
-            <section className="card p-4">
-              <label className="flex items-start gap-3 cursor-pointer">
-                <span className="mt-0.5"><Toggle checked={f.destaque} onChange={(v) => mudar({ destaque: v })} /></span>
-                <span className="min-w-0">
-                  <span className="block font-semibold text-[14px]"><Star size={14} className="inline -mt-0.5 mr-1 text-signal" />Em destaque</span>
-                  <span className="block text-[12.5px] text-muted">Aparece no começo da página inicial do portal (os 6 mais recentes).</span>
-                </span>
-              </label>
-            </section>
+            <QuemVe f={f} opcoes={opcoes.data} mudar={mudar} noticia={noticia} />
+            {!noticia && (
+              <section className="card p-4" id="tutorial-destaque">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <span className="mt-0.5"><Toggle checked={f.destaque} onChange={(v) => mudar({ destaque: v })} /></span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-[14px]"><Star size={14} className="inline -mt-0.5 mr-1 text-signal" />Em destaque</span>
+                    <span className="block text-[12.5px] text-muted">Aparece com a capa no alto da página Tutoriais e na do produto dele. Bom para o tutorial que apresenta o produto ou o módulo inteiro.</span>
+                  </span>
+                </label>
+              </section>
+            )}
+            {noticia && (
+              <section className="card p-4 flex flex-col gap-1" id="noticia-capa">
+                <h2 className="font-display font-semibold text-[15px]">A capa</h2>
+                <p className="text-[12.5px] text-muted">A primeira imagem do texto vira a capa no Início do portal. Sem imagem, o portal desenha uma com a cor do produto.</p>
+              </section>
+            )}
           </aside>
         </div>
       )}
@@ -324,7 +343,7 @@ function Formulario() {
               <button className="btn-secondary" disabled={ocupado || f.titulo.trim().length < 3} title={porQue ?? 'Só a equipe vê o rascunho'} onClick={() => { setErro(''); salvar.mutate(false); }}>{salvar.isPending && !salvar.variables ? <Spinner /> : 'Salvar rascunho'}</button>
             </>
           )}
-          <button className="btn-ghost" onClick={() => navigate('/portal-do-cliente')}>{mexeu ? 'Cancelar' : 'Voltar'}</button>
+          <button className="btn-ghost" onClick={() => navigate(lista)}>{mexeu ? 'Cancelar' : 'Voltar'}</button>
           {enviando.length > 0 ? <span className="text-[12.5px] text-muted inline-flex items-center gap-1.5"><Spinner /> subindo {enviando.length === 1 ? 'o arquivo' : `${enviando.length} arquivos`}…</span>
             : falta && f.titulo.trim().length >= 3 && <span className="text-[12.5px] text-muted">{falta}</span>}
         </div>
@@ -334,15 +353,15 @@ function Formulario() {
         <Modal open onClose={() => setPronto(false)} titulo={<span className="flex items-center gap-2"><CheckCircle2 size={18} className="text-ok" /> Publicado no portal</span>} largura="max-w-md"
           rodape={<button className="btn-secondary" onClick={() => setPronto(false)}>Fechar</button>}>
           <div className="flex flex-col gap-3">
-            <p className="text-[14px]">“{t?.titulo ?? f.titulo}” já aparece para {f.produtoId ? <>os clientes com <b>{nomeDoAlvo(f, opcoes.data)}</b></> : <b>todos os clientes</b>}. Mande o link:</p>
-            <div className="flex flex-wrap gap-2"><MandarTutorial t={{ titulo: t?.titulo ?? f.titulo, caminho }} /></div>
-            <p className="text-[12.5px] text-muted">Quem não estiver logado entra com o login e a senha e cai direto no tutorial.</p>
+            <p className="text-[14px]">“{t?.titulo ?? f.titulo}” já aparece{noticia ? ' no Início do portal' : ''} para {f.produtoId ? <>os clientes com <b>{nomeDoAlvo(f, opcoes.data)}</b></> : <b>todos os clientes</b>}. Mande o link:</p>
+            <div className="flex flex-wrap gap-2"><MandarTutorial t={{ titulo: t?.titulo ?? f.titulo, caminho, tipo }} /></div>
+            <p className="text-[12.5px] text-muted">Quem não estiver logado entra com o login e a senha e cai direto {noticia ? 'na notícia' : 'no tutorial'}.</p>
           </div>
         </Modal>
       )}
       <Confirmar open={apagar} onClose={() => setApagar(false)} onConfirm={() => remover.mutate()} loading={remover.isPending} perigoso
         titulo="Mandar para a lixeira" botao="Mandar para a lixeira"
-        texto={<>O tutorial sai do portal na hora (quem tiver o link vê “não está disponível”). Dá para restaurar em Administração › Lixeira.</>} />
+        texto={<>{noticia ? 'A notícia sai do portal' : 'O tutorial sai do portal'} na hora (quem tiver o link vê “não está disponível”). Dá para restaurar em Administração › Lixeira.</>} />
     </Pagina>
   );
 }
@@ -353,8 +372,8 @@ const nomeDoAlvo = (f: Pick<Form, 'produtoId' | 'moduloId'>, opcoes?: OpcoesPort
   return p ? (m ? `${p.nome} e o módulo ${m.nome}` : p.nome) : 'o produto';
 };
 
-/** De quem é o tutorial: Geral (todos), um produto ou um módulo dele. */
-function QuemVe({ f, opcoes, mudar }: { f: Form; opcoes?: OpcoesPortal; mudar: (o: Partial<Form>) => void }) {
+/** De quem é o tutorial (ou a notícia): Geral (todos), um produto ou um módulo dele. */
+function QuemVe({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: OpcoesPortal; mudar: (o: Partial<Form>) => void; noticia?: boolean }) {
   const produto = opcoes?.produtos.find((p) => p.id === f.produtoId);
   return (
     <section className="card p-4 flex flex-col gap-3">
@@ -366,7 +385,7 @@ function QuemVe({ f, opcoes, mudar }: { f: Form; opcoes?: OpcoesPortal; mudar: (
         </select>
       </Campo>
       {produto && produto.modulos.length > 0 && (
-        <Campo label="Módulo" dica="opcional: o tutorial de uma parte do produto">
+        <Campo label="Módulo" dica={noticia ? 'opcional: a notícia de uma parte do produto' : 'opcional: o tutorial de uma parte do produto'}>
           <select className="input" id="tutorial-modulo" value={f.moduloId} onChange={(e) => mudar({ moduloId: e.target.value })}>
             <option value="">{produto.nome} inteiro</option>
             {produto.modulos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
@@ -384,15 +403,15 @@ function QuemVe({ f, opcoes, mudar }: { f: Form; opcoes?: OpcoesPortal; mudar: (
  * O vídeo principal (1.9): subir um vídeo, ou escolher um que já subiu neste tutorial. No portal, ele
  * fica no topo, logo acima do passo a passo.
  */
-function CampoVideoPrincipal({ valor, arquivos, mapa, enviando, subir, escolher }: {
+function CampoVideoPrincipal({ valor, arquivos, mapa, enviando, subir, escolher, noticia = false }: {
   valor: string; arquivos: ArquivoDoPortal[]; mapa: ReturnType<typeof mapaDeArquivos>; enviando?: Envio;
-  subir: (f: File) => void; escolher: (id: string) => void;
+  subir: (f: File) => void; escolher: (id: string) => void; noticia?: boolean;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
   const atual = valor ? arquivos.find((a) => a.id === valor) : undefined;
   const outros = arquivos.filter((a) => a.tipo === 'video' && a.id !== valor);
   return (
-    <Campo label="Vídeo principal (opcional)" dica="Fica no topo do tutorial, logo acima do passo a passo: é a primeira coisa que o cliente vê. Só com o vídeo já dá para publicar.">
+    <Campo label="Vídeo principal (opcional)" dica={noticia ? 'Fica no topo da notícia, logo acima do texto: é a primeira coisa que o cliente vê. Só com o vídeo já dá para publicar.' : 'Fica no topo do tutorial, logo acima do passo a passo: é a primeira coisa que o cliente vê. Só com o vídeo já dá para publicar.'}>
       <input ref={entrada} type="file" className="hidden" accept="video/mp4,video/webm,video/quicktime"
         onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ''; if (a) subir(a); }} />
       {enviando ? (
@@ -426,9 +445,9 @@ function CampoVideoPrincipal({ valor, arquivos, mapa, enviando, subir, escolher 
 }
 
 /** O texto, com a barra: passo, comando, print, vídeo e arquivo. Também aceita colar o print e arrastar arquivos. */
-function AreaDoTexto({ area, valor, onChange, inserir, subir, enviando }: {
+function AreaDoTexto({ area, valor, onChange, inserir, subir, enviando, noticia = false }: {
   area: React.RefObject<HTMLTextAreaElement>; valor: string; onChange: (v: string) => void;
-  inserir: (texto: string, recuo?: number) => void; subir: (f: File, tipo: TipoArquivoPortal) => void; enviando: Envio[];
+  inserir: (texto: string, recuo?: number) => void; subir: (f: File, tipo: TipoArquivoPortal) => void; enviando: Envio[]; noticia?: boolean;
 }) {
   const escolher = useRef<HTMLInputElement>(null);
   const [tipoEscolhido, setTipoEscolhido] = useState<TipoArquivoPortal>('imagem');
@@ -460,7 +479,9 @@ function AreaDoTexto({ area, valor, onChange, inserir, subir, enviando }: {
   };
   const botao = 'btn-ghost btn-sm';
   return (
-    <Campo label="Passo a passo" dica="obrigatório para publicar (ou o resumo). Linha com número vira passo; o texto entre crases vira comando com o botão Copiar.">
+    <Campo label={noticia ? 'O texto' : 'Passo a passo'} dica={noticia
+      ? 'obrigatório para publicar (ou o resumo). Cada parágrafo numa linha; a primeira imagem vira a capa no Início.'
+      : 'obrigatório para publicar (ou o resumo). Linha com número vira passo; o texto entre crases vira comando com o botão Copiar.'}>
       <div className="flex flex-wrap items-center gap-1 mb-1.5">
         {/* o mouseDown não tira o foco do texto: dá para clicar e já sair digitando */}
         <button type="button" className={botao} onMouseDown={(e) => e.preventDefault()} onClick={() => inserir(`${proximoPasso()}. `)} title="Linha que começa com número vira passo"><ListOrdered size={14} /> Passo</button>
@@ -496,7 +517,7 @@ function AreaDoTexto({ area, valor, onChange, inserir, subir, enviando }: {
 }
 
 /** Como o cliente vê: no celular (a moldura de um telefone) ou no computador. */
-function VistaDoCliente({ f, opcoes, mapa, celular }: { f: Form; opcoes?: OpcoesPortal; mapa: ReturnType<typeof mapaDeArquivos>; celular: boolean }) {
+function VistaDoCliente({ f, opcoes, mapa, celular, noticia = false }: { f: Form; opcoes?: OpcoesPortal; mapa: ReturnType<typeof mapaDeArquivos>; celular: boolean; noticia?: boolean }) {
   const titulo = useQuery({ queryKey: ['portal-admin', 'ajustes'], queryFn: () => api.portalAdmin.ajustes(), staleTime: 5 * 60_000 }).data?.titulo ?? 'Central de ajuda';
   const p = opcoes?.produtos.find((x) => x.id === f.produtoId);
   const m = p?.modulos.find((x) => x.id === f.moduloId);
@@ -508,7 +529,7 @@ function VistaDoCliente({ f, opcoes, mapa, celular }: { f: Form; opcoes?: Opcoes
       {f.videoPrincipalId && <div className="mt-1"><VideoDoTutorial a={mapa[f.videoPrincipalId]} principal /></div>}
       {temCorpo(f.texto, f.videoPrincipalId)
         ? <div className="card p-4 sm:p-5 mt-1"><CorpoDoTutorial texto={f.texto} arquivos={mapa} omitir={f.videoPrincipalId} /></div>
-        : !f.videoPrincipalId && <div className="card p-4 sm:p-5 mt-1"><p className="text-muted text-[14px]">(o passo a passo aparece aqui)</p></div>}
+        : !f.videoPrincipalId && <div className="card p-4 sm:p-5 mt-1"><p className="text-muted text-[14px]">{noticia ? '(o texto aparece aqui)' : '(o passo a passo aparece aqui)'}</p></div>}
     </div>
   );
   if (!celular) return <div className="card p-5 sm:p-8 bg-bg max-w-4xl">{conteudo}</div>;

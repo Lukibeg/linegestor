@@ -9,9 +9,15 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import multipart from '@fastify/multipart';
 import { z } from 'zod';
-import { AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, caminhoDoTutorial, LIMITES_PORTAL, PortalAjustesSchema, TIPOS_ARQUIVO_PORTAL, TutorialGravarSchema, TutoriaisListarSchema } from '@gestor/shared';
+import {
+  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoArtigo, EmailAjustesSchema, EmailTestarSchema, LIMITES_PORTAL, PortalAjustesSchema,
+  PortalUsoSchema, PublicoDoAvisoSchema, TIPOS_ARQUIVO_PORTAL, TutorialGravarSchema, TutoriaisListarSchema,
+} from '@gestor/shared';
 import { BadRequest } from '../plugins/errors.js';
+import * as email from '../services/email.js';
 import * as svc from '../services/portal.js';
+import * as avisos from '../services/portalAvisos.js';
+import { quemNoTutorial, usoDoPortal } from '../services/portalUso.js';
 import { mandarArquivo } from './portalArquivo.js';
 
 const Numero = z.object({ numero: z.coerce.number().int().min(1) });
@@ -31,17 +37,19 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------- os tutoriais ----------
 
-  app.get('/tutoriais', { ...ver, schema: { ...tag, summary: 'Os tutoriais: busca, produto e situação', querystring: TutoriaisListarSchema } },
+  app.get('/tutoriais', { ...ver, schema: { ...tag, summary: 'Os tutoriais (ou as notícias, com tipo=noticia): busca, produto e situação', querystring: TutoriaisListarSchema } },
     async (req) => svc.listarTutoriais(app.db, req.query));
 
   app.get('/tutoriais/:numero', { ...ver, schema: { ...tag, summary: 'Um tutorial inteiro (inclusive o rascunho)', params: Numero } },
     async (req) => svc.lerTutorial(app.db, req.params.numero));
 
-  app.post('/tutoriais', { ...escrever, schema: { ...tag, summary: 'Escrever um tutorial (rascunho, ou já publicado)', body: TutorialGravarSchema } },
+  app.post('/tutoriais', { ...escrever, schema: { ...tag, summary: 'Escrever um tutorial ou uma notícia (rascunho, ou já publicado)', body: TutorialGravarSchema } },
     async (req, reply) => {
       const t = await svc.criarTutorial(app.db, req.body, quem(req));
-      await app.audit(req, { action: 'create', entityType: 'portal', entityId: t.id, summary: `${t.status === 'publicado' ? 'Publicou' : 'Escreveu o rascunho do'} tutorial ${t.number} "${t.title}" no portal` });
-      return reply.status(201).send({ numero: t.number, versao: t.version, situacao: t.status, caminho: caminhoDoTutorial(t.number, t.title) });
+      const noticia = t.kind === 'noticia';
+      const oQue = t.status === 'publicado' ? `Publicou ${noticia ? 'a notícia' : 'o tutorial'}` : `Escreveu o rascunho ${noticia ? 'da notícia' : 'do tutorial'}`;
+      await app.audit(req, { action: 'create', entityType: 'portal', entityId: t.id, summary: `${oQue} ${t.number} "${t.title}"${noticia ? '' : ' no portal'}` });
+      return reply.status(201).send({ numero: t.number, versao: t.version, situacao: t.status, caminho: caminhoDoArtigo(noticia ? 'noticia' : 'tutorial', t.number, t.title) });
     });
 
   app.put('/tutoriais/:numero', { ...escrever, schema: { ...tag, summary: 'Melhorar um tutorial (quem salvou no meio não é atropelado)', params: Numero, body: TutorialGravarSchema } },
@@ -49,16 +57,16 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       const { antes, depois } = await svc.atualizarTutorial(app.db, req.params.numero, req.body, quem(req));
       const acao = antes.status !== depois.status ? (depois.status === 'publicado' ? 'Publicou' : 'Tirou do portal (voltou a rascunho)') : 'Editou';
       await app.audit(req, {
-        action: 'update', entityType: 'portal', entityId: depois.id, summary: `${acao} o tutorial ${depois.number} "${depois.title}"`,
+        action: 'update', entityType: 'portal', entityId: depois.id, summary: `${acao} ${svc.nomeDoArtigo(depois)} "${depois.title}"`,
         before: { title: antes.title, status: antes.status, productId: antes.productId }, after: { title: depois.title, status: depois.status, productId: depois.productId },
       });
-      return { numero: depois.number, versao: depois.version, situacao: depois.status, caminho: caminhoDoTutorial(depois.number, depois.title) };
+      return { numero: depois.number, versao: depois.version, situacao: depois.status, caminho: caminhoDoArtigo(depois.kind === 'noticia' ? 'noticia' : 'tutorial', depois.number, depois.title) };
     });
 
   app.delete('/tutoriais/:numero', { ...escrever, schema: { ...tag, summary: 'Mandar o tutorial para a lixeira (sai do portal na hora)', params: Numero } },
     async (req) => {
       const t = await svc.apagarTutorial(app.db, req.params.numero);
-      await app.audit(req, { action: 'delete', entityType: 'portal', entityId: t.id, summary: `Mandou o tutorial ${t.number} "${t.title}" para a lixeira` });
+      await app.audit(req, { action: 'delete', entityType: 'portal', entityId: t.id, summary: `Mandou ${svc.nomeDoArtigo(t)} "${t.title}" para a lixeira` });
       return { ok: true };
     });
 
@@ -137,6 +145,90 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   // ---------- os ajustes ----------
 
   app.get('/ajustes', { ...ver, schema: { ...tag, summary: 'O nome do portal, as boas-vindas e o contato do suporte' } }, async () => svc.lerAjustes(app.db));
+
+  app.get('/paineis', { ...ver, schema: { ...tag, summary: 'Os painéis que podem entrar nos Meus chamados do portal (os de Gestão da equipe) e qual é o da implantação' } },
+    async () => svc.paineisParaOPortal(app.db));
+
+  // ---------- os avisos (2.5) ----------
+  // A faixa no alto do portal, e o envio por e-mail e pelo WhatsApp. Ver é de todo mundo da equipe; publicar, corrigir e
+  // encerrar é de quem escreve no portal (`portal.write`). Tudo vai para a auditoria.
+
+  app.get('/avisos', { ...ver, schema: { ...tag, summary: 'Os avisos do portal (os que estão no ar primeiro), com o resultado do envio e o que falta em cada canal' } },
+    async () => avisos.listar(app.db));
+
+  app.post('/avisos/destinatarios', { ...ver, schema: { ...tag, summary: 'A conta de a quem o aviso vai por e-mail e pelo WhatsApp (antes de publicar)', body: PublicoDoAvisoSchema } },
+    async (req) => avisos.destinatarios(app.db, req.body));
+
+  app.post('/avisos', { ...escrever, schema: { ...tag, summary: 'Publicar um aviso no portal (e, se marcado, mandar por e-mail e pelo WhatsApp aos contatos dos clientes)', body: AvisoDoPortalGravarSchema } },
+    async (req, reply) => {
+      const r = await avisos.criar(app, req.body, quem(req));
+      await app.audit(req, { action: 'create', entityType: 'portal', entityId: r.aviso.id, summary: r.resumo, after: { ...req.body } });
+      return reply.status(201).send(r.aviso);
+    });
+
+  app.put('/avisos/:id', { ...escrever, schema: { ...tag, summary: 'Corrigir um aviso (não manda de novo o e-mail nem o WhatsApp)', params: Id, body: AvisoDoPortalGravarSchema } },
+    async (req) => {
+      const r = await avisos.atualizar(app.db, req.params.id, req.body, quem(req));
+      await app.audit(req, {
+        action: 'update', entityType: 'portal', entityId: r.aviso.id, summary: r.resumo,
+        before: { titulo: r.antes.titulo, texto: r.antes.texto, tom: r.antes.tom, publico: r.antes.publico, fim: r.antes.fim }, after: { titulo: r.aviso.titulo, texto: r.aviso.texto, tom: r.aviso.tom, publico: r.aviso.publico, fim: r.aviso.fim },
+      });
+      return r.aviso;
+    });
+
+  app.post('/avisos/:id/encerrar', { ...escrever, schema: { ...tag, summary: 'Encerrar um aviso (sai do portal na hora)', params: Id } },
+    async (req) => {
+      const r = await avisos.encerrar(app.db, req.params.id, quem(req));
+      await app.audit(req, { action: 'update', entityType: 'portal', entityId: r.aviso.id, summary: r.resumo });
+      return r.aviso;
+    });
+
+  app.delete('/avisos/:id', { ...escrever, schema: { ...tag, summary: 'Mandar um aviso para a lixeira (some do portal e da lista)', params: Id } },
+    async (req) => {
+      const r = await avisos.apagar(app.db, req.params.id, quem(req));
+      await app.audit(req, { action: 'delete', entityType: 'portal', entityId: r.id, summary: r.resumo });
+      return { ok: true };
+    });
+
+  // ---------- o e-mail de envio (2.5) ----------
+  // A conta SMTP que manda os avisos por e-mail: só quem administra configura; a senha vai para o cofre e nunca volta.
+
+  app.get('/email', { ...ver, schema: { ...tag, summary: 'O e-mail de envio dos avisos (sem a senha): os ajustes, se tem senha guardada, o que falta e o último teste' } },
+    async () => email.lerAjustes(app.db));
+
+  app.put('/email', { preHandler: app.requirePermission('admin.manage'), schema: { ...tag, summary: 'Configurar o e-mail de envio (a senha só vem quando muda e vai para o cofre)', body: EmailAjustesSchema } },
+    async (req) => {
+      const antes = await email.lerAjustes(app.db);
+      const depois = await email.gravarAjustes(app.db, app.vault, req.body, req.user!.id);
+      const semTeste = ({ ultimoTeste: _t, ...resto }: typeof depois) => resto;
+      await app.audit(req, {
+        action: 'update', entityType: 'portal', summary: `Mudou o e-mail de envio dos avisos do portal${req.body.senha ? ' (e trocou a senha)' : ''}`,
+        before: semTeste(antes), after: semTeste(depois),
+      });
+      return depois;
+    });
+
+  app.post('/email/testar', {
+    preHandler: app.requirePermission('admin.manage'), config: { rateLimit: { max: app.config.NODE_ENV === 'test' ? 1000 : 10, timeWindow: '1 minute' } },
+    schema: { ...tag, summary: 'Mandar um e-mail de teste pela conta configurada (guarda o resultado)', body: EmailTestarSchema },
+  }, async (req) => {
+    const r = await email.testar(app.db, app.vault, req.body.para, (await svc.lerAjustes(app.db)).titulo);
+    await app.audit(req, { action: 'update', entityType: 'portal', summary: `Testou o e-mail de envio dos avisos do portal: ${r.ok ? 'deu certo' : 'não foi'}` });
+    return r;
+  });
+
+  // ---------- o uso (2.5) ----------
+
+  app.get('/uso', {
+    ...ver,
+    schema: { ...tag, summary: 'O relatório de Uso do portal: quem entrou, os tutoriais que não resolvem ("Isso resolveu?") e o que os clientes procuram e não acham', querystring: PortalUsoSchema },
+  }, async (req) => usoDoPortal(app.db, req.query.dias));
+
+  // quem respondeu o "Isso resolveu?" e quem viu um tutorial, no período (08/12)
+  app.get('/uso/tutoriais/:numero', {
+    ...ver,
+    schema: { ...tag, summary: 'Quem respondeu o "Isso resolveu?" de um tutorial e quem o abriu, no período (a pessoa, a empresa, quando, quantas vezes)', params: Numero, querystring: PortalUsoSchema },
+  }, async (req) => quemNoTutorial(app.db, req.params.numero, req.query.dias));
 
   app.put('/ajustes', { preHandler: app.requirePermission('admin.manage'), schema: { ...tag, summary: 'Mudar os ajustes do portal', body: PortalAjustesSchema } },
     async (req) => {

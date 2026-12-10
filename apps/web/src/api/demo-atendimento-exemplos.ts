@@ -303,15 +303,21 @@ export type Passo =
   /** o cliente escreveu no WhatsApp que não resolveu, e o atendente reabriu */
   | { aos: number; faz: 'reabrir'; por: Pessoa; motivo: string }
   /** o botão da NIA (2.1): a pessoa pede, e a NIA de exemplo responde em seguida (o título, a descrição e as anotações) */
-  | { aos: number; faz: 'nia'; por: Pessoa };
+  | { aos: number; faz: 'nia'; por: Pessoa }
+  /** o portal do cliente (2.5): a equipe responde ao cliente pela ficha, e o cliente escreve por lá */
+  | { aos: number; faz: 'responderNoPortal'; por: Pessoa; texto: string }
+  | { aos: number; faz: 'escreverNoPortal'; texto: string };
 
 export type Exemplo = {
   chave: string;
   painel: 'SUP' | 'DEV';
   /** há quantos minutos de atendimento foi aberto; `agendado` = na última vez em que o agendado rodou */
   idade: number | { agendado: string };
-  /** quem abriu: uma pessoa, o robô do LineChat (com a chave de API) ou o agendado (o próprio Gestor) */
-  abre: Pessoa | 'robo' | 'agendado';
+  /**
+   * quem abriu: uma pessoa, o robô do LineChat (com a chave de API), o agendado (o próprio Gestor) ou o cliente, pelo portal
+   * (2.5: a pessoa do `LOGIN_DO_PORTAL_DE_EXEMPLO`; o primeiro produto e o telefone do contato vão no pedido)
+   */
+  abre: Pessoa | 'robo' | 'agendado' | 'portal';
   dados: DadosDoExemplo;
   passos?: Passo[];
 };
@@ -1230,6 +1236,19 @@ export const EXEMPLOS: Exemplo[] = [
     },
   },
   {
+    // aberto pela cliente, no portal (2.5): a Marina pegou, respondeu por lá e espera a resposta — no portal, "Aguardando você"
+    chave: 'portal-ramal-novo', painel: 'SUP', idade: 200, abre: 'portal',
+    dados: {
+      titulo: 'Ramal novo para a sala de vacinas', cliente: AURORA, contato: MARIA, produtos: ['linepbx'],
+      relato: 'Vamos abrir a sala de vacinas na segunda-feira e precisamos de um ramal lá. Pode ser o 2015, tocando junto com a recepção. Já temos um aparelho sobrando aqui.',
+    },
+    passos: [
+      { aos: 10, faz: 'assumir', por: 'marina' },
+      { aos: 25, faz: 'responderNoPortal', por: 'marina', texto: 'Olá, Maria! Já criei o ramal 2015 no grupo da recepção. Para configurar o aparelho, preciso do MAC dele: são 12 letras e números na etiqueta embaixo do telefone. Pode me mandar por aqui?' },
+      { aos: 26, faz: 'esperar', por: 'marina', tipo: 'cliente', motivo: 'O MAC do aparelho da sala de vacinas' },
+    ],
+  },
+  {
     // na entrada, sem dono
     chave: 'ramal-celular', painel: 'SUP', idade: 140, abre: 'camila',
     dados: {
@@ -1506,6 +1525,57 @@ export const NEGOCIACOES_DE_EXEMPLO: NegociacaoDeExemplo[] = [
 /** Um campo do card da implantação: pelo nome e pelo produto (o mesmo nome existe no LineChat e no LinePBX). */
 export type CampoDaImplantacaoDeExemplo = { produto: 'linechat' | 'linepbx'; nome: string; valor: string | boolean | string[] };
 /** Um passo do card: quem mexe, quando, o que preenche (e as caixinhas que marca, pelos nomes) e para onde vai. */
+// =====================================================================
+//  O PORTAL DO CLIENTE (2.5)
+// =====================================================================
+
+/** Quem abre, escreve e preenche pelo portal nos exemplos: a Maria, da Clínica Aurora (o login dela na prévia). */
+export const LOGIN_DO_PORTAL_DE_EXEMPLO = 'maria@clinicaaurora.com.br';
+
+/**
+ * Os campos da Curadoria que já vêm marcados "O cliente preenche no portal" na prévia (2.5, o pedido do Luan: "uma opção que
+ * o cliente vai preencher algumas informações necessárias para a curadoria como ramais, usuários do callcenter, estrutura da
+ * URA"): o que o cliente sabe dizer. O IP do cliente, o acesso à BM e os módulos ficam com a equipe.
+ */
+export const CAMPOS_DO_PORTAL_NA_IMPLANTACAO: Array<{ produto: 'linepbx' | 'linechat'; nome: string }> = [
+  { produto: 'linechat', nome: 'Lista de usuários' }, { produto: 'linechat', nome: 'Números' }, { produto: 'linechat', nome: 'Estrutura do chatbot' },
+  { produto: 'linechat', nome: 'Horário de atendimento' },
+  { produto: 'linepbx', nome: 'Lista de ramais' }, { produto: 'linepbx', nome: 'Usuários do callcenter' }, { produto: 'linepbx', nome: 'Horário de atendimento' },
+  { produto: 'linepbx', nome: 'Números da rota de entrada' }, { produto: 'linepbx', nome: 'Estrutura da URA' },
+];
+
+/** Um passo da implantação que o cliente acompanha pelo portal: quem fez (a equipe ou a cliente), o que preencheu e o que escreveu. */
+export type PassoDaImplantacaoDoPortal = {
+  dias: number; hora: string; de: Pessoa | 'cliente';
+  campos?: Array<{ produto: 'linepbx' | 'linechat'; nome: string; valor: string }>;
+  /** a mensagem do portal: da cliente, ou a resposta da equipe pela ficha */
+  mensagem?: string;
+};
+/**
+ * A implantação que a cliente acompanha pelo portal: a unidade nova da Clínica Aurora, na Curadoria (o card foi aberto
+ * direto no painel, pelo Lúcio). A Maria preencheu os ramais e o horário pelo portal, a equipe preencheu os usuários do call
+ * center por ela ("a gente também vai poder preencher para ele"), e os dois conversam no card. Falta o resto.
+ */
+export const IMPLANTACAO_DO_PORTAL: { titulo: string; cliente: string; produtos: string[]; por: Pessoa; dias: number; hora: string; passos: PassoDaImplantacaoDoPortal[] } = {
+  titulo: 'Implantação — Clínica Aurora (unidade Pituba)', cliente: AURORA, produtos: ['linepbx', 'linechat'], por: 'lucio', dias: 6, hora: '09:30',
+  passos: [
+    { dias: 6, hora: '09:40', de: 'lucio', campos: [{ produto: 'linepbx', nome: 'IP do cliente', valor: '187.45.210.18 (o link da unidade Pituba)' }] },
+    {
+      dias: 6, hora: '09:50', de: 'lucio',
+      mensagem: 'Olá, Maria! Para montar a central e o WhatsApp da unidade Pituba, preciso de algumas informações de vocês. Estão no formulário desta página: preencha o que souber, e o que faltar a gente completa junto.',
+    },
+    {
+      dias: 4, hora: '15:10', de: 'cliente', campos: [
+        { produto: 'linepbx', nome: 'Lista de ramais', valor: '300 Recepção Pituba\n301 Consultório 1\n302 Consultório 2\n303 Sala de vacinas\n304 Gerência (Juliana)' },
+        { produto: 'linepbx', nome: 'Horário de atendimento', valor: 'Segunda a sexta, das 7h às 19h; sábado, das 7h às 12h. Fora do horário: a mensagem de fechado e o WhatsApp da recepção.' },
+      ],
+    },
+    { dias: 4, hora: '15:14', de: 'cliente', mensagem: 'Preenchi os ramais e o horário. A URA eu confirmo com a Juliana e coloco aqui até sexta.' },
+    { dias: 3, hora: '10:20', de: 'lucio', campos: [{ produto: 'linepbx', nome: 'Usuários do callcenter', valor: 'Recepção Pituba: Ana (300, manhã) e Paula (300, tarde)' }] },
+    { dias: 3, hora: '10:25', de: 'lucio', mensagem: 'Perfeito, Maria. Já deixei os usuários do call center preenchidos com o que combinamos por telefone. Ficam faltando a URA, os números e a parte do LineChat.' },
+  ],
+};
+
 export type PassoDaImplantacao = {
   dias: number; hora: string; por: Pessoa;
   campos?: CampoDaImplantacaoDeExemplo[];

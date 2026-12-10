@@ -1,0 +1,252 @@
+/**
+ * As contas das páginas do portal do cliente (2.5), sem tela: o menu, os avisos dispensados, a lista de chamados, as frases do
+ * Início, o formulário da implantação e a conferência do print antes de mandar.
+ */
+import { describe, expect, it } from 'vitest';
+import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
+import {
+  andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
+  lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
+} from './logica.js';
+
+const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, empresa: true };
+const NADA: MostraDoPortal = { chamados: false, abrirChamado: false, implantacao: false, empresa: false };
+const fases = (...m: Array<FaseNoPortal['momento']>): FaseNoPortal[] => m.map((momento, i) => ({ nome: `Fase ${i + 1}`, momento }));
+const resumo = (o: Partial<ResumoDoPortal> = {}): ResumoDoPortal => ({ chamados: null, implantacao: null, empresa: null, ...o });
+const andando = { codigo: 'IMP-2', titulo: 'Implantação', etapa: 'Curadoria', fases: fases('feita', 'atual', 'adiante'), pendentes: 6, encerrada: false };
+
+describe('o menu do portal', () => {
+  const ids = (m: MostraDoPortal, r?: ResumoDoPortal) => destinosDoMenu(m, r).map((d) => d.id);
+  it('o Início e os Tutoriais existem sempre; o resto, o que os ajustes ligam', () => {
+    expect(ids(NADA)).toEqual(['inicio', 'tutoriais']);
+    expect(ids({ ...NADA, chamados: true })).toEqual(['inicio', 'tutoriais', 'chamados']);
+    expect(ids({ ...NADA, empresa: true })).toEqual(['inicio', 'tutoriais', 'empresa']);
+  });
+  it('a Implantação só entra enquanto a empresa tem uma andando (não é uma aba vazia para sempre)', () => {
+    expect(ids(TUDO)).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
+    expect(ids(TUDO, resumo())).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
+    expect(ids(TUDO, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
+    expect(ids(TUDO, resumo({ implantacao: { ...andando, encerrada: true } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
+    // desligada nos ajustes, não aparece nem com o card
+    expect(ids({ ...TUDO, implantacao: false }, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
+  });
+  it('cada página marca o destino dela', () => {
+    expect(destinoAtual('/portal')).toBe('inicio');
+    expect(destinoAtual('/portal/')).toBe('inicio');
+    expect(destinoAtual('/portal/tutoriais')).toBe('tutoriais');
+    expect(destinoAtual('/portal/produto/p1')).toBe('tutoriais');
+    expect(destinoAtual('/portal/busca')).toBe('tutoriais');
+    expect(destinoAtual('/portal/a/12-como-transferir')).toBe('tutoriais');
+    expect(destinoAtual('/portal/chamados')).toBe('chamados');
+    expect(destinoAtual('/portal/chamados/novo')).toBe('chamados');
+    expect(destinoAtual('/portal/chamados/SUP-440')).toBe('chamados');
+    expect(destinoAtual('/portal/chamados/relatorio')).toBe('chamados');
+    // as notícias (08/12) moram no Início
+    expect(destinoAtual('/portal/noticias')).toBe('inicio');
+    expect(destinoAtual('/portal/noticias/14-o-relatorio-chegou')).toBe('inicio');
+    expect(destinoAtual('/portal/implantacao')).toBe('implantacao');
+    expect(destinoAtual('/portal/empresa')).toBe('empresa');
+    expect(destinoAtual('/portal/conta')).toBeNull();
+  });
+});
+
+describe('os avisos que a pessoa dispensou', () => {
+  const aviso = (id: string): AvisoDoPortal => ({ id, titulo: `Aviso ${id}`, texto: null, tom: 'info', desde: '2026-12-06T12:00:00.000Z', fim: null });
+  it('o dispensado não aparece de novo; os outros, sim', () => {
+    expect(avisosAVista([aviso('a'), aviso('b')], ['a']).map((a) => a.id)).toEqual(['b']);
+    expect(avisosAVista([aviso('a')], []).map((a) => a.id)).toEqual(['a']);
+  });
+  it('dispensar guarda o id sem repetir e esquece os avisos que já saíram do ar (a lista não cresce para sempre)', () => {
+    expect(dispensar(['velho'], 'a', ['a', 'b'])).toEqual(['a']);
+    expect(dispensar(['a'], 'a', ['a', 'b'])).toEqual(['a']);
+    expect(dispensar(['a'], 'b', ['a', 'b'])).toEqual(['a', 'b']);
+  });
+  it('lê e grava no navegador; sem armazenamento (ou com ele quebrado), só não lembra', () => {
+    const guardado = new Map<string, string>();
+    const storage = { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => { guardado.set(k, v); } };
+    expect(lerDispensados(storage)).toEqual([]);
+    gravarDispensados(storage, ['a', 'b']);
+    expect(lerDispensados(storage)).toEqual(['a', 'b']);
+    guardado.set('portal.avisos.dispensados', '{não é uma lista');
+    expect(lerDispensados(storage)).toEqual([]);
+    guardado.set('portal.avisos.dispensados', JSON.stringify(['a', 7, null]));
+    expect(lerDispensados(storage)).toEqual(['a']);
+    const quebrado = { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('bloqueado'); } };
+    expect(lerDispensados(quebrado)).toEqual([]);
+    expect(() => gravarDispensados(quebrado, ['a'])).not.toThrow();
+    expect(lerDispensados(null)).toEqual([]);
+    expect(() => gravarDispensados(null, ['a'])).not.toThrow();
+  });
+});
+
+describe('a lista de chamados', () => {
+  const chamado = (codigo: string, situacao: ChamadoDoPortal['situacao'], o: Partial<ChamadoDoPortal> = {}): ChamadoDoPortal => ({
+    codigo, titulo: `Chamado ${codigo}`, situacao, abertoEm: '2026-12-01T12:00:00.000Z', atualizadoEm: '2026-12-02T12:00:00.000Z', encerradoEm: null, produtos: [],
+    abertoPeloPortal: false, abertoPor: null, mensagens: 0, ultimaDe: null, ...o,
+  });
+  it('em aberto de um lado, resolvidos e encerrados do outro (os abertos, na ordem em que vieram)', () => {
+    const r = separarChamados([chamado('S-1', 'em_atendimento'), chamado('S-2', 'resolvido'), chamado('S-3', 'recebido'), chamado('S-4', 'fechado')]);
+    expect(r.abertos.map((c) => c.codigo)).toEqual(['S-1', 'S-3']);
+    expect(r.encerrados.map((c) => c.codigo)).toEqual(['S-2', 'S-4']);
+  });
+  it('o que espera uma resposta da pessoa sobe para o alto dos abertos', () => {
+    const r = separarChamados([chamado('S-1', 'em_atendimento'), chamado('S-2', 'aguardando_voce'), chamado('S-3', 'recebido')]);
+    expect(r.abertos.map((c) => c.codigo)).toEqual(['S-2', 'S-1', 'S-3']);
+  });
+  it('os encerrados vêm do que acabou por último para o mais antigo (o servidor manda pela última mexida, que não é a mesma coisa)', () => {
+    const r = separarChamados([
+      chamado('S-1', 'fechado', { encerradoEm: '2026-11-13T12:00:00.000Z', atualizadoEm: '2026-12-06T12:00:00.000Z' }),
+      chamado('S-2', 'resolvido', { encerradoEm: '2026-12-05T12:00:00.000Z', atualizadoEm: '2026-12-05T12:00:00.000Z' }),
+      chamado('S-3', 'fechado', { encerradoEm: null, atualizadoEm: '2026-11-30T12:00:00.000Z' }),
+    ]);
+    expect(r.encerrados.map((c) => c.codigo)).toEqual(['S-2', 'S-3', 'S-1']);
+  });
+  it('"a equipe respondeu": a última mensagem é da equipe e o chamado ainda está em aberto', () => {
+    expect(temRespostaNova(chamado('S-1', 'em_atendimento', { mensagens: 2, ultimaDe: 'equipe' }))).toBe(true);
+    expect(temRespostaNova(chamado('S-1', 'em_atendimento', { mensagens: 2, ultimaDe: 'cliente' }))).toBe(false);
+    expect(temRespostaNova(chamado('S-1', 'fechado', { mensagens: 2, ultimaDe: 'equipe' }))).toBe(false);
+    expect(temRespostaNova(chamado('S-1', 'recebido'))).toBe(false);
+  });
+});
+
+describe('o Início', () => {
+  it('a frase dos chamados, com o singular certo, e o destaque de quem espera a pessoa', () => {
+    expect(fraseDosChamados({ abertos: 0, aguardandoVoce: 0, ultimo: null })).toEqual({ titulo: 'Nenhum chamado em aberto', destaque: null });
+    expect(fraseDosChamados({ abertos: 1, aguardandoVoce: 0, ultimo: null })).toEqual({ titulo: '1 chamado em aberto', destaque: null });
+    expect(fraseDosChamados({ abertos: 3, aguardandoVoce: 1, ultimo: null })).toEqual({ titulo: '3 chamados em aberto', destaque: '1 espera a sua resposta' });
+    expect(fraseDosChamados({ abertos: 3, aguardandoVoce: 2, ultimo: null })).toEqual({ titulo: '3 chamados em aberto', destaque: '2 esperam a sua resposta' });
+  });
+  it('o andamento da implantação: quantas fases já foram, de quantas, e a de agora', () => {
+    expect(andamentoDasFases(fases('feita', 'feita', 'atual', 'adiante'))).toEqual({ feitas: 2, total: 4, atual: 'Fase 3' });
+    expect(andamentoDasFases(fases('adiante', 'adiante'))).toEqual({ feitas: 0, total: 2, atual: null });
+    expect(andamentoDasFases([])).toEqual({ feitas: 0, total: 0, atual: null });
+  });
+});
+
+describe('o formulário da implantação', () => {
+  const campo = (id: string, tipo: CampoNoPortal['tipo'], valor: CampoNoPortal['valor'], o: Partial<CampoNoPortal> = {}): CampoNoPortal =>
+    ({ id, nome: `Campo ${id}`, tipo, dica: null, opcoes: [], valor, grupo: 'Curadoria', produto: null, ...o });
+  const PBX = { id: 'p1', nome: 'LinePBX', cor: '#2457d6' };
+  const CHAT = { id: 'p2', nome: 'LineChat', cor: '#1f8f62' };
+  const campos = [
+    campo('t', 'texto', 'Recepção'), campo('l', 'texto_longo', null), campo('n', 'numero', 12.5), campo('d', 'data', '2026-12-10'),
+    campo('s', 'sim_nao', null), campo('u', 'lista', 'o1', { opcoes: [{ id: 'o1', nome: 'Um' }, { id: 'o2', nome: 'Dois' }] }),
+    campo('v', 'lista_varios', ['o1'], { opcoes: [{ id: 'o1', nome: 'Um' }, { id: 'o2', nome: 'Dois' }] }),
+  ];
+  it('os valores como a tela edita: o texto vazio no lugar do nulo, o número com vírgula, a lista de várias como lista', () => {
+    expect(valoresIniciais(campos)).toEqual({ t: 'Recepção', l: '', n: '12,5', d: '2026-12-10', s: null, u: 'o1', v: ['o1'] });
+  });
+  it('sem mexer em nada, não há o que mandar', () => {
+    expect(oQueMudou(campos, valoresIniciais(campos))).toEqual({});
+  });
+  it('só o que mudou vai para o servidor; o apagado vai como nulo', () => {
+    const v = { ...valoresIniciais(campos), t: '', l: 'Ramal 201: Maria\nRamal 202: João', s: false, v: ['o1', 'o2'] };
+    expect(oQueMudou(campos, v)).toEqual({ t: null, l: 'Ramal 201: Maria\nRamal 202: João', s: false, v: ['o1', 'o2'] });
+  });
+  it('o espaço em volta e a ordem das opções marcadas não contam como mudança', () => {
+    expect(oQueMudou(campos, { ...valoresIniciais(campos), t: '  Recepção ' })).toEqual({});
+    const dois = [campo('v', 'lista_varios', ['o1', 'o2'])];
+    expect(oQueMudou(dois, { v: ['o2', 'o1'] })).toEqual({});
+    expect(oQueMudou(dois, { v: [] })).toEqual({ v: null });
+  });
+  it('conta os preenchidos do jeito do servidor: o "não" conta, o texto em branco não', () => {
+    expect(preenchidosNoFormulario(campos, valoresIniciais(campos))).toBe(5);
+    expect(preenchidosNoFormulario(campos, { ...valoresIniciais(campos), s: false, l: '   ' })).toBe(6);
+    expect(preenchidosNoFormulario(campos, { ...valoresIniciais(campos), v: [] })).toBe(4);
+  });
+  it('os campos em blocos por produto, na ordem em que vieram; os sem produto num bloco só', () => {
+    const blocos = blocosDoFormulario([campo('a', 'texto', null, { produto: PBX }), campo('b', 'texto', null), campo('c', 'texto', null, { produto: CHAT }), campo('d', 'texto', null, { produto: PBX })]);
+    expect(blocos.map((b) => [b.produto?.nome ?? null, b.campos.map((c) => c.id)])).toEqual([['LinePBX', ['a', 'd']], [null, ['b']], ['LineChat', ['c']]]);
+  });
+});
+
+describe('o print do chamado, antes de mandar', () => {
+  const MB = 1024 * 1024;
+  it('aceita imagem de até 5 MB', () => {
+    expect(erroDaImagem({ name: 'tela.png', type: 'image/png', size: 2 * MB }, 0)).toBeNull();
+    expect(erroDaImagem({ name: 'foto.jpg', type: 'image/jpeg', size: 5 * MB }, 2)).toBeNull();
+  });
+  it('recusa o que não é imagem, a imagem grande demais e a quarta', () => {
+    expect(erroDaImagem({ name: 'contrato.pdf', type: 'application/pdf', size: MB }, 0)).toBe('contrato.pdf não é uma imagem. Mande um print (PNG ou JPG).');
+    expect(erroDaImagem({ name: 'video.png', type: 'image/png', size: 5 * MB + 1 }, 0)).toBe('video.png é grande demais: cada imagem vai até 5 MB.');
+    expect(erroDaImagem({ name: 'tela.png', type: 'image/png', size: MB }, 3)).toBe('São até 3 imagens por chamado.');
+    // o desenho vetorial não é print: o servidor só aceita PNG, JPG, WEBP e GIF
+    expect(erroDaImagem({ name: 'logo.svg', type: 'image/svg+xml', size: 1000 }, 0)).toBe('logo.svg não é uma imagem. Mande um print (PNG ou JPG).');
+  });
+});
+
+describe('quando foi, em palavras (o cliente lê "ontem às 9:30", não "há 1 d")', () => {
+  // no relógio de quem está olhando (o fuso do aparelho)
+  const AGORA = new Date(2026, 11, 7, 15, 0, 0);
+  const em = (ano: number, mes: number, dia: number, h = 12, min = 0) => new Date(ano, mes - 1, dia, h, min, 0).toISOString();
+  it('o que acabou de acontecer', () => {
+    expect(quando(new Date(AGORA.getTime() - 20_000).toISOString(), AGORA)).toBe('agora há pouco');
+    expect(quando(new Date(AGORA.getTime() - 60_000).toISOString(), AGORA)).toBe('há 1 minuto');
+    expect(quando(new Date(AGORA.getTime() - 25 * 60_000).toISOString(), AGORA)).toBe('há 25 minutos');
+  });
+  it('hoje e ontem, com a hora', () => {
+    expect(quando(em(2026, 12, 7, 9, 5), AGORA)).toBe('hoje às 09:05');
+    expect(quando(em(2026, 12, 6, 23, 40), AGORA)).toBe('ontem às 23:40');
+  });
+  it('nesta semana, em dias; depois, o dia e o mês; de outro ano, a data inteira', () => {
+    expect(quando(em(2026, 12, 4), AGORA)).toBe('há 3 dias');
+    expect(quando(em(2026, 12, 1), AGORA)).toBe('há 6 dias');
+    expect(quando(em(2026, 11, 20), AGORA)).toBe('20 de novembro');
+    expect(quando(em(2025, 12, 20), AGORA)).toBe('20/12/2025');
+  });
+  it('o que não é uma data não quebra a tela', () => {
+    expect(quando('', AGORA)).toBe('');
+    expect(quando('ontem', AGORA)).toBe('');
+  });
+});
+
+describe('o erro como o cliente lê', () => {
+  const outra = (e: unknown) => `servidor: ${(e as Error).message}`;
+  it('o limite de pedidos (o servidor responde em inglês) vira uma frase em português', () => {
+    const limite = Object.assign(new Error('Rate limit exceeded, retry in 10 minutes'), { status: 429 });
+    expect(fraseDoErro(limite, outra)).toBe('Muitos pedidos em pouco tempo. Espere alguns minutos e tente de novo, ou chame o suporte.');
+  });
+  it('os outros erros ficam com a frase do servidor', () => {
+    expect(fraseDoErro(Object.assign(new Error('Este chamado está encerrado.'), { status: 400 }), outra)).toBe('servidor: Este chamado está encerrado.');
+    expect(fraseDoErro(new Error('Sem conexão'), outra)).toBe('servidor: Sem conexão');
+  });
+});
+
+describe('o Abrir chamado (08/12: com o formulário desligado, o botão leva para o WhatsApp do suporte)', () => {
+  it('o formulário, quando os ajustes ligam; senão, o WhatsApp do suporte; sem os dois, o botão não aparece', () => {
+    expect(comoAbrirChamado({ abrirChamado: true }, '(71) 3034-8350')).toBe('portal');
+    expect(comoAbrirChamado({ abrirChamado: true }, null)).toBe('portal');
+    expect(comoAbrirChamado({ abrirChamado: false }, '(71) 3034-8350')).toBe('whatsapp');
+    expect(comoAbrirChamado({ abrirChamado: false }, null)).toBeNull();
+    expect(comoAbrirChamado({ abrirChamado: false }, '')).toBeNull();
+    // um número que não dá para chamar não vira um WhatsApp sem destino
+    expect(comoAbrirChamado({ abrirChamado: false }, '123')).toBeNull();
+  });
+  it('a mensagem pronta diz quem é, de que empresa e, quando a página sabe, sobre o quê', () => {
+    expect(mensagemParaAbrirChamado({ nome: 'Maria Souza', empresa: 'Clínica Aurora' })).toBe('Olá! Sou Maria Souza, da empresa Clínica Aurora. Quero abrir um chamado.');
+    expect(mensagemParaAbrirChamado({ nome: 'Carlos Lima', empresa: 'Hospital Vale Verde', sobre: 'sobre o tutorial “Como transferir uma ligação”', link: 'https://ajuda.exemplo/portal/a/2' }))
+      .toBe('Olá! Sou Carlos Lima, da empresa Hospital Vale Verde. Quero abrir um chamado sobre o tutorial “Como transferir uma ligação”.\nhttps://ajuda.exemplo/portal/a/2');
+    expect(mensagemParaAbrirChamado({ nome: 'Maria Souza', empresa: 'Clínica Aurora', sobre: '  ' })).toBe('Olá! Sou Maria Souza, da empresa Clínica Aurora. Quero abrir um chamado.');
+  });
+});
+
+describe('o dia da notícia (08/12): o dia, sem a hora', () => {
+  const AGORA = new Date(2026, 11, 8, 10, 0, 0);
+  const em = (ano: number, mes: number, dia: number, h = 12) => new Date(ano, mes - 1, dia, h, 0, 0).toISOString();
+  it('hoje, ontem, o dia e o mês; de outro ano, com o ano', () => {
+    expect(diaDaNoticia(em(2026, 12, 8, 8), AGORA)).toBe('Hoje');
+    expect(diaDaNoticia(em(2026, 12, 7, 23), AGORA)).toBe('Ontem');
+    expect(diaDaNoticia(em(2026, 12, 2), AGORA)).toBe('2 de dezembro');
+    expect(diaDaNoticia(em(2025, 12, 20), AGORA)).toBe('20 de dezembro de 2025');
+    expect(diaDaNoticia('', AGORA)).toBe('');
+  });
+});
+
+describe('o destaque da página Tutoriais (08/12: "o tutorial geral com todo o passeio pelo módulo")', () => {
+  const t = (id: string, destaque: boolean) => ({ id, destaque });
+  it('os marcados, na ordem da lista, até seis; sem marcado, nada', () => {
+    expect(destaquesDosTutoriais([t('a', false), t('b', true), t('c', false), t('d', true)]).map((x) => x.id)).toEqual(['b', 'd']);
+    expect(destaquesDosTutoriais([t('a', false)])).toEqual([]);
+    expect(destaquesDosTutoriais(Array.from({ length: 9 }, (_, i) => t(`x${i}`, true)))).toHaveLength(6);
+  });
+});

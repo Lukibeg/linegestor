@@ -289,7 +289,8 @@ export const CUSTOS_DA_HELENA: CustoDaTabela[] = [
     faixas: [{ ate: 3, valor: 0 }, { ate: 20, valor: 1_990 }, { ate: 100, valor: 1_490 }, { ate: null, valor: 1_290 }] },
   { id: 'helena-canais', nome: 'Canais oficiais do LineChat (Helena): WhatsApp oficial ou Instagram', tipo: 'mensal', valor: null, modalidade: null, unidade: 'canal',
     faixas: [{ ate: 1, valor: 0 }, { ate: 5, valor: 2_990 }, { ate: null, valor: 1_990 }] },
-  { id: 'helena-zapi', nome: 'Canais não oficiais do LineChat (Helena): conexão Z-API', tipo: 'mensal', valor: 6_990, modalidade: null, faixas: null, unidade: 'canal' },
+  // o não oficial sem a conexão Z-API (09/12, a opção nova da Helena): não tem preço próprio, paga o dos números (`numerosDosNaoOficiais`)
+  { id: 'helena-zapi', nome: 'Canais não oficiais do LineChat (Helena): pagam o preço dos números', tipo: 'mensal', valor: 0, modalidade: null, faixas: null, unidade: 'canal' },
   { id: 'helena-contatos', nome: 'Contatos ativos no mês do LineChat (Helena)', tipo: 'mensal', valor: null, modalidade: null, unidade: 'contato',
     faixas: [{ ate: 5_000, valor: 0 }, { ate: 20_000, valor: 4.5 }, { ate: 100_000, valor: 3.5 }, { ate: null, valor: 2.5 }] },
   { id: 'helena-transcricao', nome: 'Transcrição de áudio do LineChat (Helena), com IA', tipo: 'mensal', valor: 399, modalidade: null, faixas: null, unidade: 'usuário' },
@@ -297,7 +298,7 @@ export const CUSTOS_DA_HELENA: CustoDaTabela[] = [
 ];
 /**
  * O modelo do LineChat: a licença e as quatro quantidades do quadro do LineChat (`LINECHAT_DO_SIMULADOR`), com o que
- * vem na licença (3 usuários e 1 canal oficial). Os contatos ativos e a transcrição saíram do modelo em 21/10 (o
+ * vem na licença (3 usuários e 1 canal). Os contatos ativos e a transcrição saíram do modelo em 21/10 (o
  * Luan só quer as quatro quantidades); desde o 2.4.8 são campos do quadro, que começam vazios (a linha entra
  * quando a pessoa põe uma quantidade).
  */
@@ -333,7 +334,8 @@ export const LINECHAT_DO_SIMULADOR = {
    */
   campos: [
     { custoId: 'helena-usuarios', rotulo: 'Usuários', um: 'usuário', varios: 'usuários' },
-    { custoId: 'helena-canais', rotulo: 'Canais oficiais', um: 'canal oficial', varios: 'canais oficiais' },
+    // o canal da licença pode ser oficial ou não (09/12: o não oficial também é um número da Helena)
+    { custoId: 'helena-canais', rotulo: 'Canais oficiais', um: 'canal (oficial ou não)', varios: 'canais (oficiais ou não)' },
     { custoId: 'helena-zapi', rotulo: 'Canais não oficiais', um: 'canal não oficial', varios: 'canais não oficiais' },
     { custoId: 'helena-agentes', rotulo: 'Agentes de IA', um: 'agente de IA', varios: 'agentes de IA' },
     { custoId: 'helena-contatos', rotulo: 'Contatos ativos no mês', um: 'contato ativo no mês', varios: 'contatos ativos no mês' },
@@ -342,6 +344,27 @@ export const LINECHAT_DO_SIMULADOR = {
 } as const;
 
 const IDS_DO_LINECHAT: readonly string[] = [LINECHAT_DO_SIMULADOR.licenca, ...LINECHAT_DO_SIMULADOR.campos.map((x) => x.custoId)];
+/**
+ * O canal não oficial é um número para a Helena (o Luan, 09/12, com o simulador dela ao lado: "os valores estão batendo
+ * errado com o simulador do helena"). Na planilha de jan/2026, todo número de WhatsApp ou conta de Instagram (oficial ou
+ * não) paga as faixas dos números (o 1º vem na licença). A conexão Z-API saiu no mesmo dia (o Luan: "A Helena liberou agora
+ * uma opção de não oficial que eu não preciso usar o ZAPI […] tire esse valor do ZAPI dos canais não oficiais"): o não
+ * oficial paga só isto. Os oficiais são os primeiros números; os não oficiais, os seguintes. Isto é o que os não oficiais
+ * pagam pelos números (centavos), pelas faixas da linha dos canais oficiais: 11 não oficiais e nenhum oficial = R$ 239,00.
+ * Sem a linha dos canais no cenário, nada (não há faixas para contar).
+ */
+export const CANAIS_DA_HELENA = { numeros: 'helena-canais', conexao: 'helena-zapi' } as const;
+export function numerosDosNaoOficiais(linhas: ReadonlyArray<Pick<LinhaDoCenario, 'custoId' | 'tipo' | 'qtd' | 'valor' | 'faixas'>>): number {
+  const mensais = linhas.filter((l) => l.tipo === 'mensal');
+  const numeros = mensais.filter((l) => l.custoId === CANAIS_DA_HELENA.numeros);
+  const naoOficiais = mensais.filter((l) => l.custoId === CANAIS_DA_HELENA.conexao).reduce((t, l) => t + l.qtd, 0);
+  if (!numeros.length || naoOficiais <= 0) return 0;
+  const oficiais = numeros.reduce((t, l) => t + l.qtd, 0);
+  const faixas = comFaixas('mensal', numeros[0]!.faixas);
+  const custo = (q: number) => (faixas ? custoPorFaixas(q, faixas) : q * (numeros[0]!.valor ?? 0));
+  return custo(oficiais + naoOficiais) - custo(oficiais);
+}
+
 /** O custo da tabela é da Helena (o LineChat)? Na tabela da simulação, eles entram juntos, pelo item do LineChat (2.4.8). */
 export const ehCustoDoLineChat = (custoId: string) => IDS_DO_LINECHAT.includes(custoId);
 /** A linha é do quadro do LineChat (um custo da tabela da Helena)? */
@@ -356,7 +379,7 @@ export type CampoDoLineChat = {
   /** o nome de um e de vários ("canal oficial", "canais oficiais"), para a frase do que vem na licença */
   um: string;
   varios: string;
-  /** quantos vêm inclusos (a primeira faixa, quando é de preço zero: os 3 usuários e o 1 canal oficial da licença) */
+  /** quantos vêm inclusos (a primeira faixa, quando é de preço zero: os 3 usuários e o 1 canal da licença) */
   inclusos: number;
   /** a linha do cenário (a primeira com o custo); nula = entra quando a pessoa puser uma quantidade */
   linhaId: string | null;
@@ -424,7 +447,7 @@ export function linhasParaOLineChat(a: Pick<AjustesDoSimulador, 'custos' | 'mode
   return linhasDoModelo(a, modelo).filter((l) => !l.custoId || !ja.has(l.custoId) || (!ehLinhaDoLineChat(l) && !ehPercentual(l.tipo)));
 }
 
-/** O que vem na licença base, numa frase: "3 usuários e 1 canal oficial" (vazio, se nada vem incluso). */
+/** O que vem na licença base, numa frase: "3 usuários e 1 canal (oficial ou não)" (vazio, se nada vem incluso). */
 export function textoDosInclusos(q: Pick<QuadroDoLineChat, 'campos'>): string {
   const partes = q.campos.filter((x) => x.inclusos > 0).map((x) => `${x.inclusos.toLocaleString('pt-BR')} ${x.inclusos === 1 ? x.um : x.varios}`);
   return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0] ?? '';
@@ -841,9 +864,13 @@ export function ajustesDoSimulador(valor: unknown): AjustesDoSimulador {
   const p = AJUSTES_DO_SIMULADOR_PADRAO;
   const num = (x: unknown, schema: z.ZodType<number>, padrao: number) => { const r = schema.safeParse(x); return r.success ? r.data : padrao; };
   const custos: CustoDaTabela[] = [];
+  // a tabela guardada antes de 09/12 tem o não oficial com a conexão Z-API (R$ 69,90): lido como o de fábrica, sem ela
+  const naoOficial = CUSTOS_DA_HELENA.find((c) => c.id === CANAIS_DA_HELENA.conexao)!;
   for (const x of Array.isArray(v.custos) ? v.custos : []) {
     const r = CustoDaTabelaSchema.safeParse(x);
-    if (r.success && !custos.some((c) => c.id === r.data.id)) custos.push(r.data);
+    if (r.success && !custos.some((c) => c.id === r.data.id)) {
+      custos.push(r.data.id === naoOficial.id ? { ...r.data, nome: naoOficial.nome, valor: naoOficial.valor, faixas: null } : r.data);
+    }
   }
   const modelos: ModeloDeSimulacao[] = [];
   for (const x of Array.isArray(v.modelos) ? v.modelos : []) {
@@ -1258,6 +1285,9 @@ export function contasDoCenario(c: CenarioDaSimulacao, faixas: FaixasDoSinal, co
   const mensais: Array<{ nome: string; custo: number; produto: string | null; helena: boolean }> = [];
   // as linhas de percentual só têm o custo depois de saber a mensalidade e a ativação (fica para o fim)
   const conta: Array<Omit<LinhaNaConta, 'custo'> & { custo: number; sobre: 'mensal' | 'entrada' | null; pct: number }> = [];
+  // os canais não oficiais da Helena são números, sem a Z-API (09/12): a primeira linha deles leva o custo desses números, e
+  // nenhuma paga o preço próprio (o R$ 69,90 da conexão que as simulações de antes guardaram)
+  const primeiraNaoOficial = c.linhas.find((l) => l.tipo === 'mensal' && l.custoId === CANAIS_DA_HELENA.conexao)?.id;
   for (const l of c.linhas) {
     const qtd = quantidadeDaLinha(l);
     const valor = l.valor ?? 0;
@@ -1281,7 +1311,9 @@ export function contasDoCenario(c: CenarioDaSimulacao, faixas: FaixasDoSinal, co
       deUmaVez.push({ nome: l.nome, total: custo, vezes: 1, produto: l.produto ?? null });
       conta.push({ id: l.id, qtd, custo, quando: 'uma-vez', receita: 0, falta, sobre: null, pct: 0, parcelas: 1 });
     } else if (l.tipo === 'mensal') {
-      const custo = faixas ? custoPorFaixas(qtd, faixas) : qtd * valor;
+      const custo = l.custoId === CANAIS_DA_HELENA.conexao
+        ? (l.id === primeiraNaoOficial ? numerosDosNaoOficiais(c.linhas) : 0)
+        : faixas ? custoPorFaixas(qtd, faixas) : qtd * valor;
       custoMensalFixo += custo;
       if (custo) mensais.push({ nome: l.nome || 'Custo sem nome', custo, produto: l.produto ?? null, helena: ehLinhaDoLineChat(l) });
       conta.push({ id: l.id, qtd, custo, quando: 'por-mes', receita: 0, falta, sobre: null, pct: 0, parcelas: 1 });

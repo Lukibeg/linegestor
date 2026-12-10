@@ -172,15 +172,23 @@ export function Proporcao({ partes, total, formatar, aoClicar }: {
  * ao passar o mouse, e o maior valor fica escrito no canto. A coluna `destaque` (hoje, a hora
  * atual) é a mesma cor, mais forte — nunca uma cor diferente.
  */
-export function Colunas({ pontos, altura = 150, aoClicar, vazio = 'Nada no período.' }: {
+export function Colunas({ pontos, altura = 150, aoClicar, vazio = 'Nada no período.', rotulosNoCelular }: {
   /** `selecionado`: a coluna está no filtro (fica cheia; as outras esmaecem até se desfazer) */
   pontos: Array<{ id: string; rotulo: string; n: number; destaque?: boolean; selecionado?: boolean }>;
   altura?: number;
   /** clicar numa coluna (o id do ponto) — a tela usa para filtrar aquela hora, faixa, dia ou mês */
   aoClicar?: (id: string, ev: MouseEvent) => void;
   vazio?: string;
+  /**
+   * no celular (tela estreita), quantos rótulos embaixo, no máximo — o portal do cliente (08/12): treze semanas ou doze meses não
+   * cabem lado a lado em 390 pontos. O último sempre aparece; o vizinho perto demais dele cede a vez. Sem isto, como no computador.
+   */
+  rotulosNoCelular?: number;
 }) {
   const max = Math.max(0, ...pontos.map((p) => p.n));
+  const passoNoCelular = rotulosNoCelular ? Math.max(1, Math.ceil(pontos.length / rotulosNoCelular)) : 1;
+  const ultimo = pontos.length - 1;
+  const someNoCelular = (i: number) => passoNoCelular > 1 && i !== ultimo && (i % passoNoCelular !== 0 || ultimo - i < passoNoCelular);
   if (!pontos.length || max === 0) return <div className="text-muted text-sm py-6 text-center">{vazio}</div>;
   const comNumero = pontos.length <= 31;
   // com algo escolhido, o destaque é o escolhido (e não mais a hora atual ou o dia de hoje)
@@ -222,11 +230,20 @@ export function Colunas({ pontos, altura = 150, aoClicar, vazio = 'Nada no perí
       </div>
       {/* poucas colunas: o rótulo quebra linha ("Mais de 90 dias"); muitas: um rótulo a cada tantos, sem quebrar */}
       <div className="flex gap-[3px] border-t border-line mt-0.5 pt-1 overflow-hidden">
-        {pontos.map((p, i) => (
-          <span key={p.id} className={`flex-1 min-w-0 text-center text-[10.5px] leading-tight ${pontos.length <= 12 ? 'break-words' : 'whitespace-nowrap overflow-visible'} ${forte(p) ? 'text-accent font-semibold' : 'text-muted'}`}>
-            {comRotulo(p, i) ? p.rotulo : ''}
-          </span>
-        ))}
+        {pontos.map((p, i) => {
+          const noComputador = comRotulo(p, i);
+          // com o passo do celular, cada tela escolhe os seus rótulos; no celular, o primeiro encosta à esquerda e o último à
+          // direita (senão a ponta do texto sai do gráfico)
+          const noCelular = passoNoCelular > 1 ? !someNoCelular(i) : noComputador;
+          const celular = passoNoCelular > 1
+            ? `max-sm:whitespace-nowrap max-sm:break-normal ${i === 0 ? 'max-sm:text-left' : i === ultimo ? 'max-sm:flex max-sm:justify-end' : ''} ${noCelular ? '' : 'max-sm:invisible'} ${noComputador ? '' : 'sm:invisible'}`
+            : '';
+          return (
+            <span key={p.id} className={`flex-1 min-w-0 text-center text-[10.5px] leading-tight ${pontos.length <= 12 ? 'break-words' : 'whitespace-nowrap overflow-visible'} ${forte(p) ? 'text-accent font-semibold' : 'text-muted'} ${celular}`}>
+              {noComputador || noCelular ? p.rotulo : ''}
+            </span>
+          );
+        })}
       </div>
     </div>
   );

@@ -21,8 +21,8 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, AtSign, Bell, CalendarClock, CalendarPlus, GitBranch, Hourglass, Inbox, MessageSquare, Eye, Siren, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, AtSign, Bell, CalendarClock, CalendarPlus, Eye, GitBranch, Hourglass, Inbox, MessageSquare, MessagesSquare, NotebookPen, Siren, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react';
 import { diaCurto, type AvisoNaTela, type TipoAviso } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import { useAuth } from '../../lib/auth.js';
@@ -46,6 +46,10 @@ export const ICONE_DO_AVISO: Record<TipoAviso, { Icone: LucideIcon; cor: string;
   pai: { Icone: GitBranch, cor: 'text-muted', fundo: 'bg-surface-2', titulo: 'Um filho foi fechado' },
   // o chamado que a pessoa observa (como no Helena: toda atualização)
   observador: { Icone: Eye, cor: 'text-roxo', fundo: 'bg-roxo-soft', titulo: 'Novidade num chamado que você observa' },
+  // a anotação num chamado que a pessoa observa (04/12): no sininho, fica na aba Citações
+  anotacao: { Icone: NotebookPen, cor: 'text-roxo', fundo: 'bg-roxo-soft', titulo: 'Anotaram num chamado que você observa' },
+  // o portal do cliente (2.5): o cliente abriu um chamado, escreveu ou preencheu por lá — no sininho, na aba Citações
+  portal: { Icone: MessagesSquare, cor: 'text-ok', fundo: 'bg-ok-soft', titulo: 'O cliente pelo portal' },
   // o lembrete de um evento do calendário (2.0.2: "quanto tempo antes", escolhido no evento)
   lembrete: { Icone: CalendarClock, cor: 'text-turquesa-ink', fundo: 'bg-turquesa-soft', titulo: 'Lembrete do calendário' },
   // o aviso de que um evento entrou no calendário (2.0.2, opcional: quem põe o evento escolhe avisar)
@@ -167,7 +171,6 @@ export function oQueChegou(ja: Set<string>, itens: AvisoNaTela[]): AvisoNaTela[]
 /** `esquerda`: onde começa o conteúdo no computador (o cartão sai do lado do menu, perto do sininho). */
 export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
   const { user } = useAuth();
-  const qc = useQueryClient();
   const abrirChamado = useAbrirChamado();
   const navegar = useNavigate();
   const fila = useSyncExternalStore(assinarCartoes, () => cartoes);
@@ -178,10 +181,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
   const abrirOAviso = (a: AvisoNaTela) => { if (a.chamado) abrirChamado(a.chamado.codigo); else if (a.evento) navegar(enderecoDoEvento(a.evento)); };
   const abrir = useRef(abrirOAviso);
   abrir.current = abrirOAviso;
-  const marcarLido = async (id: string) => {
-    await api.atendimento.marcarAvisosLidos([id]).catch(() => undefined);
-    void qc.invalidateQueries({ queryKey: consultaDosAvisos.queryKey });
-  };
+  // 03/12: abrir o aviso (cartão ou notificação) não marca como lido — só o ✓ do sininho tira do feed
 
   // o que já foi visto, de quem está no Gestor (a primeira leitura só anota: o que já estava lá não pula)
   const vistos = useRef<{ dono: string; chaves: Set<string> } | null>(null);
@@ -203,7 +203,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
         for (const a of novos) {
           notificar(doTipo(a.tipo).titulo, corpoDoAviso(a), a.id, () => {
             tirarCartao(a.id);
-            if (a.chamado || a.evento) { void marcarLido(a.id); abrir.current(a); }
+            if (a.chamado || a.evento) abrir.current(a);
           });
         }
       }
@@ -221,7 +221,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
       {fila.slice(0, NA_TELA).map((c) => (
         // o aviso que voltou a chegar (o do observador, com mais mudanças) entra de novo
         <CartaoDoAviso key={`${c.id}@${c.em}`} c={c} fechar={() => tirarCartao(c.id)}
-          abrir={c.chamado || c.evento ? () => { tirarCartao(c.id); void marcarLido(c.id); abrir.current(c); } : undefined} />
+          abrir={c.chamado || c.evento ? () => { tirarCartao(c.id); abrir.current(c); } : undefined} />
       ))}
       {esperando > 0 && (
         <div className="pointer-events-auto self-start card shadow px-3 py-1.5 text-[12px] text-ink-2 flex items-center gap-2" id="avisos-esperando">

@@ -1469,7 +1469,12 @@ export const portalArticles = pgTable(
     productId: text('product_id').references(() => products.id),
     /** De qual módulo do produto (nulo = o produto inteiro) */
     moduleId: text('module_id').references(() => productModules.id),
-    /** Em destaque na página inicial do portal */
+    /**
+     * tutorial | noticia (08/12): a notícia é o feed do Início do portal (no lugar do "Em destaque" dos tutoriais), com o mesmo
+     * texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado.
+     */
+    kind: text('kind').notNull().default('tutorial'),
+    /** Em destaque na página inicial do portal (até 08/12; o Início passou a mostrar as notícias e isto ficou sem uso) */
     featured: boolean('featured').notNull().default(false),
     /** O vídeo principal (1.9): fica no topo do tutorial, logo acima do passo a passo */
     mainVideoId: text('main_video_id').references((): AnyPgColumn => portalFiles.id),
@@ -1513,6 +1518,105 @@ export const portalFiles = pgTable(
     deletedAt: deletedAt(),
   },
   (t) => [index('portal_files_article_idx').on(t.articleId)],
+);
+
+/**
+ * Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada. Vale
+ * para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até
+ * alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do
+ * Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do
+ * envio fica em `deliveries`.
+ */
+export const portalNotices = pgTable(
+  'portal_notices',
+  {
+    id: id(),
+    title: text('title').notNull(),
+    body: text('body'),
+    /** info | atencao | manutencao | resolvido (a cor e o ícone da faixa) */
+    tone: text('tone').notNull().default('info'),
+    /** todos | produtos | clientes */
+    audience: text('audience').notNull().default('todos'),
+    /** Com `audience = produtos`: os clientes que têm algum destes produtos ativos */
+    productIds: text('product_ids').array().notNull().default([]),
+    /** Com `audience = clientes`: só estes clientes */
+    clientIds: text('client_ids').array().notNull().default([]),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Até quando aparece (nulo: até alguém encerrar) */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** false = encerrado à mão (sai do portal na hora) */
+    active: boolean('active').notNull().default(true),
+    /** Quem publicou pediu para mandar também por e-mail e pelo WhatsApp */
+    sendEmail: boolean('send_email').notNull().default(false),
+    sendWhatsapp: boolean('send_whatsapp').notNull().default(false),
+    /** Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) */
+    deliveries: jsonb('deliveries'),
+    createdById: text('created_by_id').references(() => users.id),
+    updatedById: text('updated_by_id').references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+  },
+  (t) => [index('portal_notices_ativos_idx').on(t.active, t.startsAt)],
+);
+
+/**
+ * O "ISSO RESOLVEU?" de um tutorial (2.5): a última resposta de cada pessoa do cliente (sim ou não). Até o 2.4.12 a resposta
+ * não era guardada. A da equipe (quem entra no portal com o login do Gestor) não conta. Serve ao relatório de Uso: os
+ * tutoriais que não resolvem.
+ */
+export const portalFeedback = pgTable(
+  'portal_feedback',
+  {
+    id: id(),
+    articleId: text('article_id').notNull().references(() => portalArticles.id, { onDelete: 'cascade' }),
+    portalUserId: text('portal_user_id').notNull().references(() => portalUsers.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').references(() => clients.id, { onDelete: 'set null' }),
+    helped: boolean('helped').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('portal_feedback_uq').on(t.articleId, t.portalUserId)],
+);
+
+/**
+ * QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ver quem marcou como resolveu e não resolveu, quem
+ * visualizou"): uma linha por pessoa e texto, com quantas vezes ela abriu e a primeira e a última vez. A equipe (o login do Gestor)
+ * não conta. O total de sempre continua em `portal_articles.views` (as visitas de antes desta tabela não têm dono).
+ */
+export const portalViews = pgTable(
+  'portal_views',
+  {
+    id: id(),
+    articleId: text('article_id').notNull().references(() => portalArticles.id, { onDelete: 'cascade' }),
+    portalUserId: text('portal_user_id').notNull().references(() => portalUsers.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').references(() => clients.id, { onDelete: 'set null' }),
+    times: integer('times').notNull().default(1),
+    firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('portal_views_uq').on(t.articleId, t.portalUserId), index('portal_views_last_idx').on(t.lastAt)],
+);
+
+/**
+ * Uma BUSCA feita no portal por uma pessoa do cliente (2.5): o que ela escreveu e quantos tutoriais achou. Serve ao relatório
+ * de Uso: o que os clientes procuram e não acham (os próximos tutoriais a escrever). A da equipe não entra.
+ */
+export const portalSearches = pgTable(
+  'portal_searches',
+  {
+    id: id(),
+    /** Como a pessoa escreveu */
+    query: text('query').notNull(),
+    /** Sem acento e em minúsculas, para juntar "transferência" com "transferencia" */
+    term: text('term').notNull(),
+    /** Quantos tutoriais a busca achou (0 = não achou nada) */
+    results: integer('results').notNull().default(0),
+    portalUserId: text('portal_user_id').references(() => portalUsers.id, { onDelete: 'set null' }),
+    clientId: text('client_id').references(() => clients.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('portal_searches_quando_idx').on(t.createdAt), index('portal_searches_term_idx').on(t.term)],
 );
 
 // ---------------------------------------------------------------------
@@ -1688,6 +1792,14 @@ export const ticketFields = pgTable(
     /** A largura no grupo do meio da ficha (2.4.7): metade ou inteiro; nulo, pelo tipo (o texto longo, a linha inteira; o curto, metade) */
     width: text('width'),
     /**
+     * O cliente preenche no portal (2.5, o Luan: "uma opção que o cliente vai preencher algumas informações necessárias para a
+     * curadoria como ramais, usuários do callcenter, estrutura da URA … e isso já deve refletir no campo de curadoria"): o campo
+     * aparece no formulário da implantação do portal do cliente, e o que ele escrever lá é o valor do campo no card (o mesmo
+     * `tickets.custom_fields`). A equipe continua preenchendo pela ficha. Só nos tipos que o portal sabe mostrar
+     * (`TIPOS_DE_CAMPO_NO_PORTAL`, no @gestor/shared).
+     */
+    portal: boolean('portal').notNull().default(false),
+    /**
      * De onde vêm os itens do Checklist do card (2.4.8): os ids dos campos deste painel cujo conteúdo vira item (cada linha da
      * Lista de ramais da Curadoria). Vazio nos outros tipos e no checklist só com itens incluídos à mão.
      */
@@ -1858,6 +1970,11 @@ export const tickets = pgTable(
      * negociação abre um card só (fora da lixeira).
      */
     sourceTicketId: text('source_ticket_id').references((): AnyPgColumn => tickets.id),
+    /**
+     * Quem do cliente abriu o chamado pelo portal (2.5, a origem `portal`): o portal mostra "aberto por Maria", e só o
+     * chamado aberto por lá mostra o relato (são as palavras do próprio cliente). Nulo nos outros.
+     */
+    portalUserId: text('portal_user_id').references(() => portalUsers.id, { onDelete: 'set null' }),
     createdById: text('created_by_id').references(() => users.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1942,6 +2059,30 @@ export const ticketAttachments = pgTable(
     deletedAt: deletedAt(),
   },
   (t) => [index('ticket_attachments_ticket_idx').on(t.ticketId)],
+);
+
+/**
+ * Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do
+ * cliente. Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê;
+ * o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada
+ * pela ficha do chamado). Apagar só marca.
+ */
+export const ticketPortalComments = pgTable(
+  'ticket_portal_comments',
+  {
+    id: id(),
+    ticketId: text('ticket_id').notNull().references(() => tickets.id, { onDelete: 'cascade' }),
+    /** A pessoa do cliente que escreveu (nulo: foi a equipe) */
+    portalUserId: text('portal_user_id').references(() => portalUsers.id, { onDelete: 'set null' }),
+    /** Quem da equipe respondeu (nulo: foi o cliente) */
+    userId: text('user_id').references(() => users.id),
+    /** O nome de quem escreveu, como aparece no portal (o da pessoa do cliente; o primeiro nome de quem é da equipe) */
+    authorName: text('author_name').notNull(),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+    deletedAt: deletedAt(),
+  },
+  (t) => [index('ticket_portal_comments_ticket_idx').on(t.ticketId, t.createdAt)],
 );
 
 /**
@@ -2108,7 +2249,7 @@ export const ticketNotifications = pgTable(
     ticketId: text('ticket_id').references(() => tickets.id, { onDelete: 'cascade' }),
     /** O evento do calendário do lembrete (2.0.2): o aviso é do calendário, e não de um chamado */
     calendarEventId: text('calendar_event_id').references(() => calendarEvents.id, { onDelete: 'cascade' }),
-    /** recebeu | etapa | prazo_perto | prazo_vencido | sem_dono | critico | cliente_respondeu | pai | observador | lembrete (o do calendário, 2.0.2) */
+    /** recebeu | citado | etapa | prazo_perto | prazo_vencido | sem_dono | critico | cliente_respondeu | pai | observador | anotacao (a anotação num chamado observado, 04/12) | lembrete (o do calendário, 2.0.2) | evento_novo */
     kind: text('kind').notNull(),
     body: text('body').notNull(),
     createdAt: createdAt(),

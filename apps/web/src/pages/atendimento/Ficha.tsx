@@ -5,7 +5,8 @@
  *    título que se edita ali mesmo, quem abriu e de onde) e a barra de ações;
  *  - na coluna larga, os textos (o relato do cliente, a descrição, a solução e a causa — no problema,
  *    a causa raiz, o contorno e a validação), os incidentes do problema, o checklist, os filhos e as
- *    ligações (com o desenho) e a linha do tempo (tudo, anotações, histórico, trajetória);
+ *    ligações (com o desenho), a conversa com o cliente pelo portal (2.5) e a linha do tempo (tudo, anotações,
+ *    histórico, trajetória);
  *  - na coluna do lado, a empresa e o contato em destaque (o pedido do Eider e do Luan), a
  *    classificação, o responsável, os prazos, a agenda (os eventos do calendário ligados ao chamado e
  *    o Agendar, 2.0.1), a operadora e o tempo gasto.
@@ -38,6 +39,7 @@ import { AvisoDoQueFalta, Textos } from './ficha/Textos.js';
 import { Checklist, Incidentes } from './ficha/Partes.js';
 import { Ligacoes } from './ficha/Ligacoes.js';
 import { LinhaDoTempo } from './ficha/LinhaDoTempo.js';
+import { PortalDoCliente } from './ficha/Portal.js';
 import { Empresa } from './ficha/Empresa.js';
 import { Classificacao, Responsavel } from './ficha/Classificacao.js';
 import { Prazos } from './ficha/Prazos.js';
@@ -170,6 +172,8 @@ function Ficha({ referencia, emJanela = false }: { referencia: string; emJanela?
             <Incidentes />
             <Checklist />
             <Ligacoes />
+            {/* o portal do cliente (2.5): a conversa com o cliente — o que ele escreveu por lá e o Responder */}
+            <PortalDoCliente />
             <LinhaDoTempo />
           </div>
           <div className="min-w-0 flex flex-col gap-4 lg:col-start-2 lg:row-start-2">

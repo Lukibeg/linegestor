@@ -57,8 +57,8 @@ describe('a mensagem de cada aviso no WhatsApp', () => {
     }
     // o relógio não "faz": os avisos de prazo e de sem responsável não têm o {quem}
     expect(variaveisDoAviso('prazo_vencido').map((v) => v.chave)).not.toContain('quem');
-    // a {nota} é só da anotação (o observador e a citação); a {novidade}, só do observador
-    expect(EVENTOS_AVISO.filter((e) => variaveisDoAviso(e).some((v) => v.chave === 'nota'))).toEqual(['citado', 'observador']);
+    // a {nota} é da anotação (o observador e a citação) e, desde o 2.5, da mensagem do cliente no portal; a {novidade}, só do observador
+    expect(EVENTOS_AVISO.filter((e) => variaveisDoAviso(e).some((v) => v.chave === 'nota'))).toEqual(['citado', 'observador', 'portal']);
     expect(EVENTOS_AVISO.filter((e) => variaveisDoAviso(e).some((v) => v.chave === 'novidade'))).toEqual(['observador']);
   });
 

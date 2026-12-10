@@ -274,6 +274,34 @@
       "when": 1796246901587,
       "tag": "0038_novidades_por_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796406177152,
+      "tag": "0039_avisos_de_anotacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796652942187,
+      "tag": "0040_portal_chamados_avisos_e_uso",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796739184258,
+      "tag": "0041_portal_noticias",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796743814762,
+      "tag": "0042_portal_quem_viu",
+      "breakpoints": true
     }
   ]
 }

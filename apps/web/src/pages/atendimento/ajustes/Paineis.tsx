@@ -739,7 +739,7 @@ function JanelaPainel({ painel, paineis, pessoas, todasAsPessoas, campos, onFech
             )}
           </div>
 
-          <CampoRotulo rotulo="Supervisores" id="painel-supervisores" grupo dica={vendas ? 'Recebem o aviso do que fica sem dono.' : 'Recebem o aviso do que vence, do que fica sem dono e do que chega Crítico.'}>
+          <CampoRotulo rotulo="Supervisores" id="painel-supervisores" grupo dica={vendas ? 'Recebem o aviso do que fica sem dono.' : 'Recebem o aviso do que vence, do que fica sem dono, do que chega Crítico e do chamado que o cliente abre pelo portal.'}>
             <EscolherPessoas id="painel-supervisores" rotulo="Supervisores" valor={f.supervisores} pessoas={pessoas} todasAsPessoas={todasAsPessoas}
               vazio="Ninguém." onChange={(v) => mudar({ supervisores: v })} />
           </CampoRotulo>
