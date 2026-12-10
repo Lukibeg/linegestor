@@ -37,7 +37,7 @@ describe('a situação que o cliente vê', () => {
 
 describe('o que o portal mostra (os ajustes)', () => {
   it('de fábrica, tudo ligado menos o formulário do Abrir chamado (08/12: o botão leva para o WhatsApp), e os Meus chamados no Suporte', () => {
-    expect(AJUSTES_PORTAL_PADRAO.mostrar).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: true });
+    expect(AJUSTES_PORTAL_PADRAO.mostrar).toEqual({ chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: true });
     expect(AJUSTES_PORTAL_PADRAO.paineisDosChamados).toEqual([PAINEL_DOS_CHAMADOS_DO_PORTAL]);
     expect(PAINEL_DOS_CHAMADOS_DO_PORTAL).toBe('painel-suporte');
   });
@@ -47,7 +47,7 @@ describe('o que o portal mostra (os ajustes)', () => {
     expect(antigo.mostrar).toEqual(AJUSTES_PORTAL_PADRAO.mostrar);
     expect(antigo.paineisDosChamados).toEqual(['painel-suporte']);
     const metade = ajustesDoPortalCompletos({ mostrar: { empresa: false }, paineisDosChamados: ['p1', 7, 'p2'] });
-    expect(metade.mostrar).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: false });
+    expect(metade.mostrar).toEqual({ chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: false });
     // quem já ligou o formulário continua com ele
     expect(ajustesDoPortalCompletos({ mostrar: { abrirChamado: true } }).mostrar.abrirChamado).toBe(true);
     expect(metade.paineisDosChamados).toEqual(['p1', 'p2']);
@@ -65,10 +65,10 @@ describe('o que o portal mostra (os ajustes)', () => {
     expect(PortalAjustesSchema.parse({ titulo: 'Central de ajuda', paineisDosChamados: ['a', 'a', 'b'] }).paineisDosChamados).toEqual(['a', 'b']);
   });
   it('a equipe (o login do Gestor) só vê os tutoriais; sem os Meus chamados, não há Abrir chamado', () => {
-    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, false)).toEqual({ chamados: true, abrirChamado: false, implantacao: true, empresa: true });
+    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, false)).toEqual({ chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: true });
     const comFormulario = { ...AJUSTES_PORTAL_PADRAO, mostrar: { ...AJUSTES_PORTAL_PADRAO.mostrar, abrirChamado: true } };
     expect(mostraDoPortal(comFormulario, false).abrirChamado).toBe(true);
-    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, true)).toEqual({ chamados: false, abrirChamado: false, implantacao: false, empresa: false });
+    expect(mostraDoPortal(AJUSTES_PORTAL_PADRAO, true)).toEqual({ chamados: false, abrirChamado: false, implantacao: false, equipamentos: false, empresa: false });
     const semChamados = { ...AJUSTES_PORTAL_PADRAO, mostrar: { ...AJUSTES_PORTAL_PADRAO.mostrar, chamados: false, abrirChamado: true } };
     expect(mostraDoPortal(semChamados, false)).toMatchObject({ chamados: false, abrirChamado: false, implantacao: true });
   });

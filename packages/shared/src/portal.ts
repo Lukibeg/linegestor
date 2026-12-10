@@ -247,26 +247,29 @@ export function situacaoDoAcesso(u: { ativo: boolean; temSenha: boolean }, naBas
 // ---------- os ajustes do portal ----------
 
 /**
- * O que o portal mostra além dos tutoriais (2.5): os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa. Cada um
- * liga e desliga nos Ajustes do portal (Base dos clientes › Ajustes); desligado, some do menu e o servidor recusa o pedido.
+ * O que o portal mostra além dos tutoriais (2.5): os Meus chamados, o Abrir chamado, a Implantação, os Equipamentos (2.6) e a
+ * Minha empresa. Cada um liga e desliga nos Ajustes do portal (Base dos clientes › Ajustes); desligado, some do menu e o
+ * servidor recusa o pedido.
  *
  * O `abrirChamado` é o **formulário** do portal. Desde 08/12 nasce desligado (o Luan: "por enquanto não quero que tenha a
  * opção de abrir chamados pelo portal… quando clicar em abrir chamado vai ser direcionado para nosso WhatsApp"): com ele
  * desligado, o botão Abrir chamado continua no portal e abre o WhatsApp do suporte, com a mensagem pronta.
  */
-export const SECOES_DO_PORTAL = ['chamados', 'abrirChamado', 'implantacao', 'empresa'] as const;
+export const SECOES_DO_PORTAL = ['chamados', 'abrirChamado', 'implantacao', 'equipamentos', 'empresa'] as const;
 export type SecaoDoPortal = (typeof SECOES_DO_PORTAL)[number];
 export type MostraDoPortal = Record<SecaoDoPortal, boolean>;
 export const NOME_SECAO_DO_PORTAL: Record<SecaoDoPortal, { titulo: string; dica: string }> = {
   chamados: { titulo: 'Meus chamados', dica: 'O cliente vê os chamados da empresa dele: o código, o título, a situação e as mensagens trocadas pelo portal. Nunca as anotações, a descrição, a solução nem os anexos.' },
   abrirChamado: { titulo: 'Abrir chamado pelo formulário do portal', dica: 'Ligado: o cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do painel dos Meus chamados. Desligado: o botão Abrir chamado abre o WhatsApp do suporte, com a mensagem pronta.' },
   implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, preenche os campos marcados "O cliente preenche no portal" e troca mensagens com a equipe.' },
+  equipamentos: { titulo: 'Equipamentos', dica: 'A página dos aparelhos da Ingline com a empresa (aparece no menu quando ela tem algum): o modelo com a foto, o MAC ou o número de série, a unidade, desde quando e como chegou (comodato, locação ou comprado), e os recibos de entrega. Nunca o valor, o IP, o login nem a senha do aparelho.' },
   empresa: { titulo: 'Minha empresa', dica: 'Os produtos e módulos ativos, os números, os aparelhos e os contatos cadastrados — só para ler.' },
 };
 /** O painel dos Meus chamados enquanto ninguém escolher outro: o Suporte (o id é fixo desde a migração 0015). */
 export const PAINEL_DOS_CHAMADOS_DO_PORTAL = 'painel-suporte';
 const MostrarSchema = z.object({
-  chamados: z.boolean().default(true), abrirChamado: z.boolean().default(false), implantacao: z.boolean().default(true), empresa: z.boolean().default(true),
+  chamados: z.boolean().default(true), abrirChamado: z.boolean().default(false), implantacao: z.boolean().default(true), equipamentos: z.boolean().default(true),
+  empresa: z.boolean().default(true),
 });
 
 export const PortalAjustesSchema = z.object({
@@ -299,7 +302,7 @@ export const AJUSTES_PORTAL_PADRAO: PortalAjustes = {
   boasVindas: 'Passo a passo, vídeos e manuais dos seus produtos. Procure do seu jeito, ou fale com a gente.',
   whatsapp: '(71) 3034-8350', email: null, horario: null,
   // o formulário do Abrir chamado nasce desligado (08/12): o botão leva para o WhatsApp
-  mostrar: { chamados: true, abrirChamado: false, implantacao: true, empresa: true },
+  mostrar: { chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: true },
   paineisDosChamados: [PAINEL_DOS_CHAMADOS_DO_PORTAL],
 };
 
@@ -323,7 +326,7 @@ export function ajustesDoPortalCompletos(guardado: unknown): PortalAjustes {
  * chamados, a implantação e a empresa são de um cliente. Sem os Meus chamados, não há Abrir chamado (ele não teria onde ver).
  */
 export function mostraDoPortal(a: Pick<PortalAjustes, 'mostrar'>, equipe: boolean): MostraDoPortal {
-  if (equipe) return { chamados: false, abrirChamado: false, implantacao: false, empresa: false };
+  if (equipe) return { chamados: false, abrirChamado: false, implantacao: false, equipamentos: false, empresa: false };
   return { ...a.mostrar, abrirChamado: a.mostrar.chamados && a.mostrar.abrirChamado };
 }
 
@@ -459,6 +462,8 @@ export type ResumoDoPortal = {
   chamados: { abertos: number; aguardandoVoce: number; ultimo: ChamadoDoPortal | null } | null;
   implantacao: { codigo: string; titulo: string; etapa: string; fases: FaseNoPortal[]; pendentes: number; encerrada: boolean } | null;
   empresa: { produtos: number; numeros: number } | null;
+  /** os aparelhos da Ingline com a empresa (2.6): nulo com a página desligada ou sem aparelho — aí ela nem entra no menu */
+  equipamentos: { total: number } | null;
 };
 
 // ---------- o relatório dos Meus chamados (08/12) ----------
