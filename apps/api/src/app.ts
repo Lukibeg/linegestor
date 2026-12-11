@@ -43,6 +43,7 @@ import atendimentoRotinaRoutes from './routes/atendimentoRotina.js';
 import atendimentoNiaRoutes from './routes/atendimentoNia.js';
 import calendarioRoutes from './routes/calendario.js';
 import simuladorRoutes from './routes/simulador.js';
+import propostasRoutes from './routes/propostas.js';
 import helenaRoutes from './routes/helena.js';
 
 declare module 'fastify' {
@@ -133,6 +134,8 @@ export async function buildApp(overrides: Partial<Record<keyof Config, string>> 
     await api.register(calendarioRoutes, { prefix: '/calendario' });
     // o Simulador do Comercial (2.0.2): a conta de uma venda antes de fechar
     await api.register(simuladorRoutes, { prefix: '/comercial/simulador' });
+    // as Propostas do Comercial (2.6, decisão 0072)
+    await api.register(propostasRoutes, { prefix: '/comercial/propostas' });
     // o Trazer do Helena (2.0.3): o painel de vendas do Helena, com o histórico, num painel de Vendas
     await api.register(helenaRoutes, { prefix: '/comercial/helena' });
   }, { prefix: '/api' });

@@ -17,6 +17,7 @@ import { ALL_PERMISSIONS, macFormatado, PERMISSIONS, lixeiraDoCalendario, type M
 import { BadRequest, NotFound } from '../plugins/errors.js';
 import { derrubarSessoesDaEquipe } from './portal.js';
 import { topicosNaLixeira } from './portalTopicos.js';
+import { propostasNaLixeira } from './propostas.js';
 
 // ---------- Usuários ----------
 
@@ -309,7 +310,7 @@ export async function restoreTicket(db: Db, id: string, quem: { id: string }) {
 // ---------- Lixeira ----------
 
 export async function listTrash(db: Db) {
-  const [c, ci, d, dm, dv, pr, rn, pj, pm, ka, pa, tk, ev, sm, pt] = await Promise.all([
+  const [c, ci, d, dm, dv, pr, rn, pj, pm, ka, pa, tk, ev, sm, pt, pp] = await Promise.all([
     db.select({ id: clients.id, label: clients.tradeName, deletedAt: clients.deletedAt }).from(clients).where(isNotNull(clients.deletedAt)),
     db.select({ id: circuits.id, label: circuits.name, deletedAt: circuits.deletedAt }).from(circuits).where(isNotNull(circuits.deletedAt)),
     db.select({ id: dids.id, label: dids.number, deletedAt: dids.deletedAt }).from(dids).where(isNotNull(dids.deletedAt)),
@@ -329,6 +330,8 @@ export async function listTrash(db: Db) {
     db.select({ id: salesSimulations.id, label: salesSimulations.name, deletedAt: salesSimulations.deletedAt }).from(salesSimulations).where(isNotNull(salesSimulations.deletedAt)),
     // os tópicos dos tutoriais do portal (2.6)
     topicosNaLixeira(db),
+    // as propostas do Comercial (2.6)
+    propostasNaLixeira(db),
   ]);
   return [
     ...c.map((x) => ({ type: 'client', ...x })), ...ci.map((x) => ({ type: 'circuit', ...x })), ...d.map((x) => ({ type: 'did', ...x })),
@@ -345,5 +348,6 @@ export async function listTrash(db: Db) {
     ...lixeiraDoCalendario(ev.map((x) => ({ ...x, deletedAt: x.deletedAt! }))).map((x) => ({ type: 'calendarEvent', ...x })),
     ...sm.map((x) => ({ type: 'salesSimulation', id: x.id, label: `Simulação · ${x.label}`, deletedAt: x.deletedAt })),
     ...pt.map((x) => ({ type: 'portalTopic', ...x })),
+    ...pp.map((x) => ({ type: 'proposal', ...x })),
   ].sort((a, b) => (b.deletedAt?.getTime() ?? 0) - (a.deletedAt?.getTime() ?? 0));
 }

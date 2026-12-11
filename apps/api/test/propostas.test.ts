@@ -1,0 +1,242 @@
+/**
+ * Patch 2.6 — as Propostas do Comercial (decisão 0072): a ficha de proposta dentro do Gestão, com o gerador do projeto
+ * "Luan - Propostas" no contêiner próprio. Aqui o gerador é trocado por um de mentira (o de verdade é conferido pelo
+ * `servicos/propostas/testar_exemplos.py`, com os 7 exemplos): o que se testa é o Gestão em volta dele — o número que é o
+ * nome, o JSON que vai, as versões, os arquivos, a ligação com a negociação (o PDF no campo do card) e quem pode o quê.
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fichaNova, type DadosDaProposta, type FichaDaProposta, type Painel } from '@gestor/shared';
+import { makeApp, Session, type App } from './helpers.js';
+import { usarFerramentasDasPropostas, type RespostaDoGerador } from '../src/services/propostas.js';
+import { esperarSegundoPlano } from '../src/services/atendimento/avisos.js';
+
+let app: App;
+let s: Session;        // a administração
+let camila: Session;   // Comercial
+let lia: Session;      // só lê o Comercial
+let marina: Session;   // só o Suporte: não vê as propostas
+const ids = { camila: '', lia: '' };
+let com: Painel;
+let pasta: string;
+const pedidos: DadosDaProposta[] = [];
+let respostaDoGerador: (d: DadosDaProposta) => RespostaDoGerador = (d) => ({
+  ok: true, gerador: 'a'.repeat(64),
+  resumo: { modelo_contrato: 'contrato_linepbx.docx', paginas_proposta: 7, paginas_contrato: 9, contrato_layout: 'tema da proposta', total_mensal: 'R$ 750,00', ativacao: 'R$ 2.500,00' },
+  arquivos: [
+    { nome: `PropostaContrato_Ingline_${d.numero_proposta}.pdf`, tipo: 'pdf', empresa: 'Ingline', base64: Buffer.from(`%PDF-1.4 proposta ${d.numero_proposta}`).toString('base64') },
+    { nome: `PropostaContrato_Ingline_${d.numero_proposta}.docx`, tipo: 'docx', empresa: 'Ingline', base64: Buffer.from('PK docx').toString('base64') },
+  ],
+});
+
+/** A ficha do exemplo 2 do pacote (LinePBX com comodato), como a tela preenche. */
+function ficha(numero: string, mudar: (f: FichaDaProposta) => void = () => {}): FichaDaProposta {
+  const f = fichaNova('2026-12-10');
+  Object.assign(f.geral, { numero, cliente: 'Escritório Exemplo', razao: 'ESCRITÓRIO EXEMPLO LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000', email_com: 'contato@exemplo.com.br' });
+  f.prod.pbx = true;
+  Object.assign(f.pbx, { ramais: '25', agentes: '0', servidores: '1', eq_tel: '20', eq_head: '5', cheio: '750,00' });
+  f.ativ.cheio = '2.500,00';
+  mudar(f);
+  return f;
+}
+async function pessoa(nome: string, email: string, papel: string) {
+  const papeis = (await s.get('/admin/roles')).json();
+  const r = await s.post('/admin/users', { name: nome, email, password: 'SenhaDeTeste!123', roleId: papeis.find((x: any) => x.key === papel || x.name === papel).id });
+  expect(r.statusCode, r.body).toBe(201);
+  const sessao = new Session(app);
+  await sessao.login(email, 'SenhaDeTeste!123');
+  return { id: r.json().id as string, sessao };
+}
+const auditoria = async () => ((await s.get('/admin/audit?pageSize=100&entityType=proposal')).json().items as Array<{ summary: string }>).map((a) => a.summary);
+const criar = async (f: FichaDaProposta, quem = camila) => quem.post('/comercial/propostas', { ficha: f });
+
+beforeAll(async () => {
+  app = await makeApp();
+  pasta = await mkdtemp(join(tmpdir(), 'propostas-'));
+  usarFerramentasDasPropostas({ pasta: () => pasta, gerar: async (d) => { pedidos.push(d); return respostaDoGerador(d); } });
+  s = new Session(app);
+  await s.login();
+  const c = await pessoa('Camila Souza', 'camila@gestor.local', 'comercial');
+  const leitura = await s.post('/admin/roles', { name: 'Leitor do Comercial', description: 'só lê', permissions: ['records.read', 'support.read', 'sales.read'] });
+  expect(leitura.statusCode, leitura.body).toBe(201);
+  const l = await pessoa('Lia Rocha', 'lia@gestor.local', 'Leitor do Comercial');
+  const m = await pessoa('Marina Costa', 'marina@gestor.local', 'operador');
+  camila = c.sessao; lia = l.sessao; marina = m.sessao;
+  Object.assign(ids, { camila: c.id, lia: l.id });
+  const r = await s.post('/atendimento/paineis', { nome: 'Comercial', sigla: 'com', descricao: 'As negociações', cor: 'ok', tipo: 'vendas', acesso: 'escolhidos', pessoas: [ids.camila, ids.lia], ajustes: {} });
+  expect(r.statusCode, r.body).toBe(201);
+  com = r.json();
+});
+afterAll(async () => {
+  usarFerramentasDasPropostas(null);
+  await esperarSegundoPlano();
+  await rm(pasta, { recursive: true, force: true });
+  await app.close();
+});
+
+describe('as propostas: o número é o nome, a ficha é o rascunho', () => {
+  let id = '';
+  it('cria pelo número e guarda a ficha; o mesmo número (sem ligar para maiúscula e espaços) é recusado', async () => {
+    const r = await criar(ficha('EXE.002'));
+    expect(r.statusCode, r.body).toBe(201);
+    id = r.json().id;
+    expect(r.json()).toMatchObject({ numero: 'EXE.002', cliente: 'Escritório Exemplo', produtos: ['LinePBX'], coluna: 'rascunho', versao: 0, totalMensal: 'R$ 750,00', negociacao: null, versoes: [] });
+    expect(r.json().ficha.pbx).toMatchObject({ ramais: '25', eq_tel: '20', cheio: '750,00' });
+    const dup = await criar(ficha(' exe.002 '));
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json().error).toBe('Já existe a proposta EXE.002 (Escritório Exemplo). Abra ela para gerar uma versão nova, ou use outro número.');
+    const sem = await criar(ficha('  '));
+    expect(sem.statusCode).toBe(400);
+    expect(sem.json().error).toMatch(/Escreva o número da proposta/);
+    expect(await auditoria()).toEqual([expect.stringContaining('Criou a proposta EXE.002')]);
+  });
+
+  it('grava o rascunho (o valor fica como foi escrito) e lista no quadro', async () => {
+    const r = await camila.put(`/comercial/propostas/${id}`, { ficha: ficha('EXE.002', (f) => { f.pbx.cheio = 'R$ 1.673'; }) });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json().ficha.pbx.cheio).toBe('R$ 1.673');
+    const lista = (await lia.get('/comercial/propostas')).json();
+    expect(lista).toEqual([expect.objectContaining({ id, numero: 'EXE.002', coluna: 'rascunho', criadaPor: 'Camila Souza' })]);
+  });
+
+  it('quem não tem o Comercial não vê; quem só lê não muda', async () => {
+    expect((await marina.get('/comercial/propostas')).statusCode).toBe(403);
+    expect((await marina.get(`/comercial/propostas/${id}`)).statusCode).toBe(403);
+    expect((await lia.get(`/comercial/propostas/${id}`)).statusCode).toBe(200);
+    expect((await lia.put(`/comercial/propostas/${id}`, { ficha: ficha('EXE.002') })).statusCode).toBe(403);
+    expect((await lia.post(`/comercial/propostas/${id}/gerar`, {})).statusCode).toBe(403);
+    expect((await criar(ficha('EXE.900'), lia)).statusCode).toBe(403);
+  });
+});
+
+describe('gerar: o JSON da ficha vai ao gerador, sem mudar o que foi escrito', () => {
+  let id = '';
+  it('com o que falta, nem chama o gerador', async () => {
+    id = (await criar(ficha('EXE.010', (f) => { f.geral.cnpj = ''; f.pbx.ramais = ''; }))).json().id;
+    const r = await camila.post(`/comercial/propostas/${id}/gerar`, {});
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('Falta preencher: CNPJ; LinePBX: licenças de ramal.');
+    expect(pedidos).toEqual([]);
+  });
+
+  it('o erro do script volta com a mensagem dele, em português', async () => {
+    await camila.put(`/comercial/propostas/${id}`, { ficha: ficha('EXE.010') });
+    respostaDoGerador = (() => { const antes = respostaDoGerador; return (d: DadosDaProposta) => { respostaDoGerador = antes; return { ok: false, erro: 'Campo obrigatório vazio: cnpj' }; }; })();
+    const r = await camila.post(`/comercial/propostas/${id}/gerar`, {});
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('Campo obrigatório vazio: cnpj');
+  });
+
+  it('gera a v1 e a v2: o JSON é o da ficha, os arquivos ficam guardados e baixam', async () => {
+    pedidos.length = 0;
+    const v1 = await camila.post(`/comercial/propostas/${id}/gerar`, {});
+    expect(v1.statusCode, v1.body).toBe(200);
+    expect(pedidos[0]).toEqual({
+      numero_proposta: 'EXE.010', cliente: 'Escritório Exemplo', razao_social: 'ESCRITÓRIO EXEMPLO LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000',
+      email_comunicacoes: 'contato@exemplo.com.br', data_emissao: '10/12/2026',
+      linepbx: { ramais: 25, agentes_voz: 0, servidores: 1, comodato: { telefones_ip: 20, headsets: 5 }, valor_mensal: '750,00' },
+      ativacao: { valor_cheio: '2.500,00' },
+    });
+    const p = v1.json();
+    expect(p).toMatchObject({ coluna: 'gerada', versao: 1, totalMensal: 'R$ 750,00' });
+    expect(p.versoes[0]).toMatchObject({ n: 1, por: 'Camila Souza', gerador: 'aaaaaaaaaaaa', layoutAntigo: false, resumo: { paginas_proposta: 7, modelo_contrato: 'contrato_linepbx.docx' } });
+    expect(p.versoes[0].arquivos.map((a: any) => `${a.empresa} ${a.tipo} ${a.nome}`)).toEqual(['Ingline pdf PropostaContrato_Ingline_EXE.010.pdf', 'Ingline docx PropostaContrato_Ingline_EXE.010.docx']);
+    const pdf = await lia.get(`/api/${p.versoes[0].arquivos[0].url}`.replace('/api/', '/'));
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(String(pdf.headers['content-disposition'])).toMatch(/^inline;.*PropostaContrato_Ingline_EXE\.010\.pdf/);
+    expect(pdf.body).toContain('proposta EXE.010');
+    const baixar = await lia.get(`/${p.versoes[0].arquivos[1].url}?baixar=1`);
+    expect(String(baixar.headers['content-disposition'])).toMatch(/^attachment;/);
+    expect((await marina.get(`/${p.versoes[0].arquivos[0].url}`)).statusCode).toBe(403);
+    const v2 = (await camila.post(`/comercial/propostas/${id}/gerar`, {})).json();
+    expect(v2.versoes.map((v: any) => v.n)).toEqual([2, 1]);
+    expect(v2.versao).toBe(2);
+    expect(await auditoria()).toEqual(expect.arrayContaining([expect.stringContaining('Gerou a v2 da proposta EXE.010 (R$ 750,00 por mês; gerador aaaaaaaaaaaa)')]));
+  });
+
+  it('o contrato no layout do Word (o Chrome falhou no servidor) é marcado', async () => {
+    const antes = respostaDoGerador;
+    respostaDoGerador = (d) => { const r = antes(d) as Extract<RespostaDoGerador, { ok: true }>; return { ...r, resumo: { ...r.resumo, contrato_layout: 'Word (LibreOffice)', avisos: ['O Chrome falhou'] } }; };
+    const v = (await camila.post(`/comercial/propostas/${id}/gerar`, {})).json();
+    respostaDoGerador = antes;
+    expect(v.versoes[0]).toMatchObject({ n: 3, layoutAntigo: true, resumo: { avisos: ['O Chrome falhou'] } });
+  });
+});
+
+describe('ligar a uma negociação: o PDF vai para o campo de arquivo do card', () => {
+  let id = '';
+  let negociacao = { id: '', codigo: '' };
+  let campo = '';
+  beforeAll(async () => {
+    const c = await s.post(`/atendimento/paineis/${com.id}/campos`, { nome: 'Proposta', tipo: 'documento', parte: 'Detalhes da proposta' });
+    expect(c.statusCode, c.body).toBe(201);
+    campo = c.json().id;
+    const n = await camila.post('/atendimento/chamados', { painelId: com.id, titulo: 'PABX em nuvem — 25 ramais', empresa: 'Escritório Exemplo' });
+    expect(n.statusCode, n.body).toBe(201);
+    negociacao = n.json();
+    id = (await criar(ficha('EXE.020'))).json().id;
+    await camila.post(`/comercial/propostas/${id}/gerar`, {});
+  });
+
+  it('a lista das negociações: as dos painéis de Vendas que a pessoa vê, com os campos de arquivo, e a busca', async () => {
+    const r = (await camila.get('/comercial/propostas/negociacoes?busca=escritorio')).json();
+    expect(r).toEqual([expect.objectContaining({ id: negociacao.id, codigo: negociacao.codigo, empresa: 'Escritório Exemplo', painel: 'Comercial', campos: [{ id: campo, nome: 'Proposta' }] })]);
+    expect((await camila.get('/comercial/propostas/negociacoes?busca=nada-disso')).json()).toEqual([]);
+    expect((await marina.get('/comercial/propostas/negociacoes')).statusCode).toBe(403);
+  });
+
+  it('liga: o PDF da última versão entra no campo do card, e a proposta vai para No Comercial', async () => {
+    const r = await camila.post(`/comercial/propostas/${id}/ligar`, { negociacaoId: negociacao.id, campoId: campo });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({ coluna: 'comercial', campoId: campo, negociacao: { codigo: negociacao.codigo, etapa: 'Lead', resultado: null } });
+    const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
+    expect(card.anexosDosCampos.map((a: any) => `${a.campoId === campo ? 'Proposta' : '?'}: ${a.nome}`)).toEqual(['Proposta: PropostaContrato_Ingline_EXE.020.pdf']);
+    // a v2 vai para o mesmo campo; a anterior fica
+    await camila.post(`/comercial/propostas/${id}/gerar`, {});
+    const depois = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
+    expect(depois.anexosDosCampos.filter((a: any) => a.campoId === campo)).toHaveLength(2);
+    expect(await auditoria()).toEqual(expect.arrayContaining([expect.stringContaining(`Ligou a proposta EXE.020 à ${negociacao.codigo}`)]));
+  });
+
+  it('sem campo, o PDF vai numa anotação do card', async () => {
+    const outra = (await criar(ficha('EXE.021'))).json().id;
+    await camila.post(`/comercial/propostas/${outra}/gerar`, {});
+    const r = await camila.post(`/comercial/propostas/${outra}/ligar`, { negociacaoId: negociacao.id, campoId: null });
+    expect(r.statusCode, r.body).toBe(200);
+    const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
+    const nota = (card.anotacoesLista as any[]).find((a) => /EXE\.021/.test(a.texto));
+    expect(nota.texto).toBe('Proposta EXE.021 (v1), gerada nas Propostas do Comercial.');
+    expect(nota.anexos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.021.pdf']);
+  });
+
+  it('um campo que não é de arquivo do painel, ou uma negociação que a pessoa não vê, é recusado; desligar deixa o PDF no card', async () => {
+    const cnpj = ((await s.get('/atendimento/opcoes')).json().campos as any[]).find((c) => c.painelId === com.id && c.nome === 'CNPJ');
+    expect((await camila.post(`/comercial/propostas/${id}/ligar`, { negociacaoId: negociacao.id, campoId: cnpj.id })).statusCode).toBe(400);
+    const sup = await s.post('/atendimento/chamados', { painelId: 'painel-suporte', titulo: 'Ramal mudo' });
+    expect((await camila.post(`/comercial/propostas/${id}/ligar`, { negociacaoId: sup.json().id, campoId: null })).json().error).toMatch(/não existe ou é de um painel de Vendas que você não vê/);
+    const d = await camila.post(`/comercial/propostas/${id}/desligar`, {});
+    expect(d.json()).toMatchObject({ coluna: 'gerada', negociacao: null });
+    const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
+    expect(card.anexosDosCampos.filter((a: any) => a.campoId === campo)).toHaveLength(2);
+  });
+});
+
+describe('a lixeira', () => {
+  it('tirar manda para a lixeira; restaurar volta (com o número livre)', async () => {
+    const id = (await criar(ficha('EXE.030'))).json().id;
+    expect((await camila.del(`/comercial/propostas/${id}`)).statusCode).toBe(204);
+    expect((await camila.get(`/comercial/propostas/${id}`)).statusCode).toBe(404);
+    expect((await camila.get('/comercial/propostas')).json().some((p: any) => p.id === id)).toBe(false);
+    const lixeira = (await s.get('/admin/trash')).json() as Array<{ id: string; type: string; label: string }>;
+    expect(lixeira).toEqual(expect.arrayContaining([expect.objectContaining({ id, type: 'proposal', label: 'Proposta EXE.030 · Escritório Exemplo' })]));
+    // com o número tomado, não restaura
+    const outra = (await criar(ficha('EXE.030'))).json().id;
+    expect((await s.post(`/admin/trash/proposal/${id}/restore`, {})).statusCode).toBe(409);
+    await camila.del(`/comercial/propostas/${outra}`);
+    expect((await s.post(`/admin/trash/proposal/${id}/restore`, {})).statusCode).toBe(200);
+    expect((await camila.get(`/comercial/propostas/${id}`)).statusCode).toBe(200);
+  });
+});

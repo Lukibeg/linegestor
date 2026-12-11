@@ -2469,6 +2469,65 @@ export const salesSimulations = pgTable(
   (t) => [index('sales_simulations_ticket_idx').on(t.ticketId)],
 );
 
+/**
+ * Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai trazida para o Gestão. O número é o nome
+ * (o Comercial escreve, como na ficha: PDS.004) e o mesmo número é a mesma proposta — gerar de novo cria a v2, a v3…
+ * (`proposal_versions`). A coluna do quadro sai do que ela tem: sem versão é Rascunho; com versão, Gerada; ligada a uma
+ * negociação, No Comercial (o PDF vai para o campo de arquivo do card).
+ */
+export const proposals = pgTable(
+  'proposals',
+  {
+    id: id(),
+    /** O número, como foi escrito (vai na capa e no nome do arquivo) */
+    number: text('number').notNull(),
+    /** O número sem diferença de maiúscula e de espaços: o mesmo número é a mesma proposta (entre as fora da lixeira) */
+    numberKey: text('number_key').notNull(),
+    /** O cliente do cadastro (o da negociação ligada; ou o escolhido ao preencher) */
+    clientId: text('client_id').references(() => clients.id),
+    /** A negociação ligada (um card de um painel de Vendas) */
+    ticketId: text('ticket_id').references(() => tickets.id),
+    /** O campo de arquivo do card que recebe o PDF (nulo com a negociação ligada: vai numa anotação) */
+    ticketFieldId: text('ticket_field_id').references(() => ticketFields.id),
+    /** A ficha inteira (o formato de `FichaDaProposta`, `@gestor/shared`): o rascunho que a pessoa preenche */
+    form: jsonb('form').notNull(),
+    /** O e-mail de envio gerado: o HTML, o assunto, a assinatura da ficha quando foi gerado e se a IA entrou */
+    email: jsonb('email'),
+    createdById: text('created_by_id').references(() => users.id),
+    updatedById: text('updated_by_id').references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+  },
+  (t) => [
+    uniqueIndex('proposals_number_uq').on(t.numberKey).where(sql`deleted_at is null`),
+    index('proposals_ticket_idx').on(t.ticketId),
+  ],
+);
+
+/**
+ * Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o script imprimiu, a versão do gerador (o sha256
+ * dos arquivos dele) e os arquivos — no volume do servidor (`PROPOSTAS_DIR`, uma pasta por versão). Com o JSON e a versão do
+ * gerador, qualquer versão pode ser refeita igual.
+ */
+export const proposalVersions = pgTable(
+  'proposal_versions',
+  {
+    id: id(),
+    proposalId: text('proposal_id').notNull().references(() => proposals.id, { onDelete: 'cascade' }),
+    /** 1, 2, 3… */
+    n: integer('n').notNull(),
+    data: jsonb('data').notNull(),
+    summary: jsonb('summary').notNull(),
+    generator: text('generator').notNull(),
+    /** Os arquivos: o id, o nome, o tipo (pdf, docx), a empresa (Ingline, VoiceNet), os bytes e o caminho no volume */
+    files: jsonb('files').notNull().default([]),
+    createdById: text('created_by_id').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('proposal_versions_n_uq').on(t.proposalId, t.n)],
+);
+
 // ---------------------------------------------------------------------
 // RELAÇÕES (para consultas com "traga junto")
 // ---------------------------------------------------------------------
