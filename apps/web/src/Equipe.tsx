@@ -38,6 +38,8 @@ import { IrParaOComercial } from './pages/atendimento/Comercial.js';
 import { SimuladorLista } from './pages/comercial/simulador/Lista.js';
 import { SimulacaoDoComercial } from './pages/comercial/simulador/Simulacao.js';
 import { AjustesDoSimuladorTela } from './pages/comercial/simulador/Ajustes.js';
+import { PropostasQuadro } from './pages/comercial/propostas/Quadro.js';
+import { PropostaTela } from './pages/comercial/propostas/Ficha.js';
 import { IrParaAImplantacao, IrParaODesenvolvimento, IrParaOMeuPainel, IrParaOSuporte } from './pages/atendimento/Suporte.js';
 import { JanelaAbrirChamado, NovoChamado } from './pages/atendimento/Novo.js';
 import { ChamadoEmJanela, FichaDoChamado } from './pages/atendimento/Ficha.js';
@@ -147,6 +149,9 @@ const TelaDeBaixo = memo(function TelaDeBaixo() {
         <Route path="/comercial/simulador" element={<Protegido><SimuladorLista /></Protegido>} />
         <Route path="/comercial/simulador/ajustes" element={<Protegido><AjustesDoSimuladorTela /></Protegido>} />
         <Route path="/comercial/simulador/:id" element={<Protegido><SimulacaoDoComercial /></Protegido>} />
+        {/* as Propostas do Comercial (2.6, decisão 0072): o quadro e a ficha (a nova é /nova) */}
+        <Route path="/comercial/propostas" element={<Protegido><PropostasQuadro /></Protegido>} />
+        <Route path="/comercial/propostas/:id" element={<Protegido><PropostaTela /></Protegido>} />
         {/* o calendário das equipes (2.0.1, decisão 0049): quem vê um evento é quem vê um dos painéis dele */}
         <Route path="/calendario" element={<Protegido><Calendario /></Protegido>} />
         {/* a cópia do painel do LineChat (1.3): os números e os relatórios dos chamados de lá */}

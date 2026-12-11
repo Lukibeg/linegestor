@@ -22,7 +22,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom';
 import { Link, NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BookLock, BookUser, Boxes, Building2, Cable, Calculator, CalendarDays, ChartColumn, ChevronDown, ChevronsLeft, ChevronsRight, CodeXml, Handshake, Headset, Kanban, LayoutDashboard, Library, ListChecks, LogOut, TrendingUp,
+  BookLock, BookUser, Boxes, Building2, Cable, Calculator, CalendarDays, FileSignature, ChartColumn, ChevronDown, ChevronsLeft, ChevronsRight, CodeXml, Handshake, Headset, Kanban, LayoutDashboard, Library, ListChecks, LogOut, TrendingUp,
   Menu, Moon, Rocket, Settings, Sparkles, SquareKanban, SquareUserRound, Sun, SunMedium, UserRound, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -100,6 +100,8 @@ export const NAV: Array<ItemDoMenu | GrupoDoMenu> = [
       { to: '/comercial/relatorio', label: 'Relatórios', icon: TrendingUp, perm: 'sales.read' },
       // o Simulador (2.0.2, decisão 0052): a conta de uma venda antes de fechar — "dentro da aba de comercial"
       { to: '/comercial/simulador', label: 'Simulador', icon: Calculator, perm: 'sales.read' },
+      // as Propostas (2.6, decisão 0072): a ficha de proposta dentro do Gestão, o quadro e o PDF no card da negociação
+      { to: '/comercial/propostas', label: 'Propostas', icon: FileSignature, perm: 'sales.read' },
     ],
   },
   // a base: a interna (o que a equipe aprendeu, 1.8) e a dos clientes (o portal: os tutoriais e quem entra, 1.8)
@@ -271,7 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { abertos, alternar } = useGruposAbertos(items.filter(ehGrupo), ativo);
   const sair = async () => { await logout(); nav('/entrar'); };
   // nos chamados, a tela usa a largura toda e a margem é menor: o quadro e a ficha precisam de lugar
-  const largo = pathname.startsWith('/atendimento') || pathname.startsWith('/calendario') || pathname.startsWith('/comercial/simulador');
+  const largo = pathname.startsWith('/atendimento') || pathname.startsWith('/calendario') || pathname.startsWith('/comercial/simulador') || pathname.startsWith('/comercial/propostas');
   // o sininho dos avisos: de quem vê os chamados ou o Comercial (os avisos das negociações)
   const temSino = can('support.read') || comercial;
   // o número no menu: quantas notas de novidade esta pessoa ainda não leu

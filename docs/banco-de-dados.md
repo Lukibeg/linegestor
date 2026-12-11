@@ -95,6 +95,8 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [calendar_series](#calendar_series) — Uma SÉRIE do calendário (2.4.6): o evento que se repete (todo dia, todo dia útil, toda semana, todo mês).
 - [calendar_events](#calendar_events) — Um EVENTO do calendário: o que acontece, de que equipe, com quem, em qual cliente e quando.
 - [sales_simulations](#sales_simulations) — Uma SIMULAÇÃO do Comercial: o nome, os cenários e a negociação ligada.
+- [proposals](#proposals) — Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai trazida para o Gestão.
+- [proposal_versions](#proposal_versions) — Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o script imprimiu, a versão do gerador (o sha256 dos arquivos dele) e os arquivos — no volume do servidor (`PROPOSTAS_DIR`, uma pasta por versão).
 
 
 ---
@@ -1615,4 +1617,40 @@ Uma SIMULAÇÃO do Comercial: o nome, os cenários e a negociação ligada.
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `updated_at` | data e hora | Última alteração | — |
 | `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
+## proposals
+
+Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai trazida para o Gestão. O número é o nome (o Comercial escreve, como na ficha: PDS.004) e o mesmo número é a mesma proposta — gerar de novo cria a v2, a v3… (`proposal_versions`). A coluna do quadro sai do que ela tem: sem versão é Rascunho; com versão, Gerada; ligada a uma negociação, No Comercial (o PDF vai para o campo de arquivo do card).
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `number` | texto | O número, como foi escrito (vai na capa e no nome do arquivo) | obrigatório |
+| `number_key` | texto | O número sem diferença de maiúscula e de espaços: o mesmo número é a mesma proposta (entre as fora da lixeira) | obrigatório |
+| `client_id` | texto | O cliente do cadastro (o da negociação ligada; ou o escolhido ao preencher) | liga com **clients** |
+| `ticket_id` | texto | A negociação ligada (um card de um painel de Vendas) | liga com **tickets** |
+| `ticket_field_id` | texto | O campo de arquivo do card que recebe o PDF (nulo com a negociação ligada: vai numa anotação) | liga com **ticketFields** |
+| `form` | JSON | A ficha inteira (o formato de `FichaDaProposta`, `@gestor/shared`): o rascunho que a pessoa preenche | obrigatório |
+| `email` | JSON | O e-mail de envio gerado: o HTML, o assunto, a assinatura da ficha quando foi gerado e se a IA entrou | — |
+| `created_by_id` | texto | — | liga com **users** |
+| `updated_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
+| `updated_at` | data e hora | Última alteração | — |
+| `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
+## proposal_versions
+
+Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o script imprimiu, a versão do gerador (o sha256 dos arquivos dele) e os arquivos — no volume do servidor (`PROPOSTAS_DIR`, uma pasta por versão). Com o JSON e a versão do gerador, qualquer versão pode ser refeita igual.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `proposal_id` | texto | — | obrigatório · liga com **proposals** |
+| `n` | número inteiro | 1, 2, 3… | obrigatório |
+| `data` | JSON | — | obrigatório |
+| `summary` | JSON | — | obrigatório |
+| `generator` | texto | — | obrigatório |
+| `files` | JSON | Os arquivos: o id, o nome, o tipo (pdf, docx), a empresa (Ingline, VoiceNet), os bytes e o caminho no volume | obrigatório · padrão: [] |
+| `created_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
 
