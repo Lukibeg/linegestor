@@ -10,6 +10,7 @@ export * from './ia.js';
 export * from './portal.js';
 export * from './portal-topicos.js';
 export * from './portal-equipamentos.js';
+export * from './propostas.js';
 export * from './inventario.js';
 export * from './recibo.js';
 export * from './novidades.js';

@@ -1,0 +1,1443 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ficha de Proposta Ingline e VoiceNet</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Nunito+Sans:wght@400;600;700&family=Outfit:wght@500;600&display=swap">
+<style>
+/* Layout: faixa azul-marinho no topo (eco da capa da proposta); coluna do formulário + coluna de resumo fixa que vira o envio */
+:root{
+  --bg:#F2F4F8; --surface:#FFFFFF; --field:#FFFFFF; --ink:#15213D; --muted:#5B6682; --line:#D6DCE8; --line-strong:#B9C2D4;
+  --band:#1A2D57; --band-ink:#F1F4FA; --band-muted:#AEBAD8;
+  --accent:#2A4DB0; --accent-ink:#FFFFFF; --ing-soft:#E6EBF7; --ing-ink:#1A2D57;
+  --vn:#0D6E64; --vn-soft:#DFF1EE;
+  --ok:#1C7043; --ok-bg:#E1F2E8; --warn:#8A5200; --warn-bg:#FFF2D9; --err:#B3261E;
+  --f-display:"Outfit","Segoe UI",system-ui,sans-serif;
+  --f-body:"Nunito Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:8px;
+  /* prévia do e-mail: folha branca nos dois temas, como no Outlook/Gmail */
+  --paper:#FFFFFF; --paper-ink:#1F1F1F; --ph-bg:#FFF2D9; --ph-ink:#8A5200;
+  --f-mail:Calibri,Aptos,"Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1220; --surface:#141C2D; --field:#0F1626; --ink:#E4E8F1; --muted:#97A2B9; --line:#273249; --line-strong:#3A4766;
+    --band:#111A2E; --band-ink:#E4E8F1; --band-muted:#8D99B3;
+    --accent:#86A0F0; --accent-ink:#0C1220; --ing-soft:#1A2440; --ing-ink:#BFCBEE;
+    --vn:#5AC4B7; --vn-soft:#112B29;
+    --ok:#6CCB94; --ok-bg:#122A1C; --warn:#F0B35B; --warn-bg:#2C2211; --err:#F28B82;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C1220; --surface:#141C2D; --field:#0F1626; --ink:#E4E8F1; --muted:#97A2B9; --line:#273249; --line-strong:#3A4766;
+  --band:#111A2E; --band-ink:#E4E8F1; --band-muted:#8D99B3;
+  --accent:#86A0F0; --accent-ink:#0C1220; --ing-soft:#1A2440; --ing-ink:#BFCBEE;
+  --vn:#5AC4B7; --vn-soft:#112B29;
+  --ok:#6CCB94; --ok-bg:#122A1C; --warn:#F0B35B; --warn-bg:#2C2211; --err:#F28B82;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+
+header.top{background:var(--band);color:var(--band-ink)}
+header.top .wrap{padding-block:28px 26px}
+.eyebrow{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--band-muted)}
+h1{margin:0;font-family:var(--f-display);font-weight:600;font-size:30px;line-height:1.15;text-wrap:balance}
+.lede{margin:8px 0 0;max-width:64ch;color:var(--band-muted)}
+
+main.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start;padding-block:4px 56px}
+form{min-width:0}
+
+.block{padding-block:28px;border-bottom:1px solid var(--line)}
+.block h2{margin:0 0 4px;font-family:var(--f-display);font-weight:600;font-size:20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;text-wrap:balance}
+.intro{margin:0 0 18px;max-width:64ch;color:var(--muted);font-size:14px}
+h3.sub{margin:24px 0 10px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.span2{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:13px;font-weight:700}
+.req{color:var(--err);margin-left:2px}
+input[type="text"],input[type="email"],input[type="date"],input[type="number"]{
+  width:100%;box-sizing:border-box;min-height:42px;padding:9px 11px;
+  font:inherit;font-size:15px;color:var(--ink);background:var(--field);
+  border:1px solid var(--line-strong);border-radius:var(--r)}
+input::placeholder{color:var(--muted);opacity:.7}
+input:focus{border-color:var(--accent)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+textarea{
+  width:100%;box-sizing:border-box;min-height:84px;padding:9px 11px;resize:vertical;
+  font:inherit;font-size:15px;line-height:1.45;color:var(--ink);background:var(--field);
+  border:1px solid var(--line-strong);border-radius:var(--r)}
+textarea::placeholder{color:var(--muted);opacity:.7}
+textarea:focus{border-color:var(--accent)}
+textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hint{margin:0;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.hint:empty{display:none}
+.hint.ok{color:var(--ok)} .hint.warn{color:var(--warn)} .hint.bad{color:var(--err)}
+.hint.nota{margin-top:10px}
+.money{position:relative}
+.money .cur{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--muted);pointer-events:none}
+.money input{padding-left:36px;font-variant-numeric:tabular-nums}
+
+.prods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.prod{position:relative;display:flex;gap:12px;align-items:flex-start;padding:14px;cursor:pointer;
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;transition:background .15s,border-color .15s}
+.prod input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.prod:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.box{flex:none;display:grid;place-items:center;width:20px;height:20px;margin-top:2px;border-radius:5px;
+  border:1.5px solid var(--line-strong);background:var(--field);color:var(--accent-ink)}
+.box svg{opacity:0}
+.prod b{display:block;font-family:var(--f-display);font-weight:600;font-size:16px;line-height:1.3}
+.prod small{display:block;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.prod.on{border-color:var(--accent);background:var(--ing-soft)}
+.prod.on .box{background:var(--accent);border-color:var(--accent)}
+.prod.vn.on{border-color:var(--vn);background:var(--vn-soft)}
+.prod.vn.on .box{background:var(--vn);border-color:var(--vn)}
+.prod.on .box svg{opacity:1}
+
+.tag{padding:3px 8px;border-radius:999px;font-family:var(--f-body);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--ing-soft);color:var(--ing-ink)}
+.tag.vn{background:var(--vn-soft);color:var(--vn)}
+
+.items{display:flex;flex-direction:column;gap:8px}
+.irow{display:grid;grid-template-columns:84px minmax(0,1fr) 40px;gap:8px;align-items:center}
+.ihead{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.irow input[type="number"]{font-variant-numeric:tabular-nums}
+.del{width:40px;height:42px;padding:0;border:1px solid transparent;border-radius:var(--r);background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
+.del:hover{color:var(--err);border-color:var(--line)}
+.row-actions{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 0}
+.linkbtn{padding:4px 0;border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--accent);cursor:pointer}
+.linkbtn.quiet{font-weight:600;color:var(--muted)}
+.empty{margin:0;font-size:14px;color:var(--muted)}
+.field-gap{display:block;height:calc(13px * 1.5)}
+.check{display:flex;gap:10px;align-items:center;min-height:42px;font-size:14px;font-weight:700;cursor:pointer}
+.check input{width:18px;height:18px;margin:0;accent-color:var(--vn)}
+.check.ing input{accent-color:var(--accent)}
+.comodato{display:flex;flex-direction:column;gap:2px;margin:0 0 14px}
+.comodato .check{min-height:32px}
+.topicos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px}
+.topicos .check{min-height:36px;font-weight:600;align-items:flex-start;padding-top:8px}
+.topicos .check input{margin-top:1px;flex:none}
+.check small{font-weight:600;color:var(--muted)}
+.em-grid{margin-top:14px}
+.em-obs{margin-top:14px}
+.botoes.em-gerar-botoes{margin:18px 0 6px}
+#em-prev[contenteditable="false"]:empty::before{content:"O e-mail aparece aqui depois que você clicar em “Gerar e-mail”.";color:#6b6b78}
+.em-nota{margin-top:10px}
+.em-assunto{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:0 0 10px}
+.em-assunto .lbl{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+#em-assunto-txt{min-width:0;font-weight:700;overflow-wrap:anywhere}
+.botoes{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.botoes .primary,.botoes .secondary{height:auto;min-height:42px;padding:0 18px}
+.em-msg{margin:0 0 8px}
+.em-editado{margin:0 0 8px;font-size:13.5px;color:var(--warn)}
+.paper{margin:4px 0 8px;padding:28px clamp(16px,4vw,40px);overflow-x:auto;background:var(--paper);color:var(--paper-ink);border:1px solid var(--line-strong);border-radius:6px}
+#em-prev{max-width:70ch;font-family:var(--f-mail);font-size:11pt;line-height:1.45;outline:none}
+#em-prev:focus-visible{outline:2px solid var(--accent);outline-offset:10px}
+#em-prev .ph{padding:0 3px;border-radius:3px;background:var(--ph-bg);color:var(--ph-ink)}
+select{width:100%;box-sizing:border-box;min-height:42px;padding:9px 11px;font:inherit;font-size:15px;color:var(--ink);background:var(--field);border:1px solid var(--line-strong);border-radius:var(--r)}
+select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.fixos{margin:0;padding-block:22px 0;max-width:70ch;font-size:13px;color:var(--muted)}
+
+.panel{position:sticky;top:calc(env(safe-area-inset-top, 0px) + 20px);margin-top:28px;max-height:calc(100vh - 40px);overflow:auto;
+  display:flex;flex-direction:column;gap:16px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.panel h2{margin:0;font-family:var(--f-display);font-weight:600;font-size:18px}
+.status{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.status.ok{background:var(--ok-bg);color:var(--ok)}
+.status.warn{background:var(--warn-bg);color:var(--warn)}
+.msgs{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.4}
+.msgs li{position:relative;padding-left:16px}
+.msgs li::before{content:"";position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:currentColor}
+.msgs.falta{color:var(--err)} .msgs.aviso{color:var(--warn)}
+.res{padding-top:14px;border-top:1px solid var(--line)}
+.res h3{margin:0 0 8px;font-family:var(--f-display);font-weight:600;font-size:15px}
+.res dl{margin:0;display:flex;flex-direction:column;gap:5px}
+.res .row{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.res dt{color:var(--muted)}
+.res dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.res dd s{margin-right:5px;font-weight:400;color:var(--muted)}
+.res .total{margin-top:2px;padding-top:6px;border-top:1px dashed var(--line)}
+.res .total dd{font-size:15.5px}
+.file{margin:8px 0 0;font-family:var(--f-mono);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.primary{height:46px;border:0;border-radius:var(--r);background:var(--accent);color:var(--accent-ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.primary:hover{filter:brightness(1.08)}
+.primary:disabled{opacity:.55;cursor:not-allowed;filter:none}
+.secondary{height:42px;border:1px solid var(--line-strong);border-radius:var(--r);background:transparent;color:var(--ink);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+.secondary:hover{border-color:var(--accent);color:var(--accent)}
+.secondary:disabled{opacity:.55;cursor:not-allowed;border-color:var(--line-strong);color:var(--ink)}
+.small{margin:-6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}
+.small:empty{display:none}
+.small.ok{color:var(--ok)} .small.warn{color:var(--warn)}
+.small a{color:var(--accent);font-weight:700}
+details summary{cursor:pointer;font-size:13.5px;font-weight:700;color:var(--muted)}
+pre{margin:10px 0 0;padding:12px;max-height:320px;overflow:auto;white-space:pre;
+  font-family:var(--f-mono);font-size:12px;line-height:1.5;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--r)}
+.ghost{align-self:flex-start;padding:0;border:0;background:none;font:inherit;font-size:13px;color:var(--muted);text-decoration:underline;cursor:pointer}
+.ghost.armed{color:var(--err);font-weight:700}
+
+@media (max-width:900px){
+  main.layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .panel{position:static;max-height:none}
+}
+@media (max-width:600px){
+  .grid,.prods,.topicos{grid-template-columns:minmax(0,1fr)}
+  .field-gap{display:none}
+  h1{font-size:25px}
+  .irow{grid-template-columns:70px minmax(0,1fr) 36px}
+  .del{width:36px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (min-width:720px){.grid.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.vn-docs{margin-top:6px}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Ingline Systems · VoiceNet Telecom</p>
+    <h1>Ficha de proposta e contrato</h1>
+    <p class="lede">Preencha os dados do cliente e dos produtos. No fim, clique em Gerar proposta e os PDFs chegam na conversa do projeto.</p>
+  </div>
+</header>
+
+<main class="wrap layout">
+<form id="ficha" novalidate>
+
+  <section class="block" aria-labelledby="h-cli">
+    <h2 id="h-cli">Cliente</h2>
+    <p class="intro">Campos com <span class="req">*</span> são obrigatórios.</p>
+    <div class="grid">
+      <div class="field">
+        <label for="g-numero">Nº da proposta<span class="req">*</span></label>
+        <input type="text" id="g-numero" data-bind="geral.numero" autocomplete="off" placeholder="ATK.004">
+        <p class="hint">Vai na capa e no nome do arquivo.</p>
+      </div>
+      <div class="field">
+        <label for="g-data">Data de emissão</label>
+        <input type="date" id="g-data" data-bind="geral.data">
+        <p class="hint">Sai por extenso na proposta e no contrato.</p>
+      </div>
+      <div class="field span2">
+        <label for="g-cliente">Nome curto do cliente</label>
+        <input type="text" id="g-cliente" data-bind="geral.cliente" autocomplete="off" placeholder="Atakai 25">
+        <p class="hint">Usado na capa, no rodapé e na assinatura da proposta. Vazio: usa a razão social.</p>
+      </div>
+      <div class="field span2">
+        <label for="g-razao">Razão social<span class="req">*</span></label>
+        <input type="text" id="g-razao" data-bind="geral.razao" autocomplete="off" placeholder="NOME EMPRESARIAL LTDA">
+      </div>
+      <div class="field">
+        <label for="g-cnpj">CNPJ<span class="req">*</span></label>
+        <input type="text" id="g-cnpj" data-bind="geral.cnpj" autocomplete="off" placeholder="00.000.000/0001-00">
+        <p class="hint">Pode colar só os números; a máscara entra sozinha.</p>
+      </div>
+      <div class="field span2">
+        <label for="g-end">Endereço<span class="req">*</span></label>
+        <input type="text" id="g-end" data-bind="geral.endereco" autocomplete="off" placeholder="Rua X, 123, Bairro, Cidade - BA, CEP 00000-000">
+        <p class="hint">Com bairro, cidade, UF e CEP.</p>
+      </div>
+      <div class="field">
+        <label for="g-email-com">E-mail de comunicações</label>
+        <input type="email" id="g-email-com" data-bind="geral.email_com" autocomplete="off" placeholder="contato@cliente.com.br">
+      </div>
+      <div class="field">
+        <label for="g-email-fin">E-mail financeiro</label>
+        <input type="email" id="g-email-fin" data-bind="geral.email_fin" autocomplete="off" placeholder="financeiro@cliente.com.br">
+        <p class="hint">Vazio: usa o de comunicações.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-prod">
+    <h2 id="h-prod">Produtos</h2>
+    <p class="intro">LinePBX, LineChat e SIP Trunk saem juntos na proposta da Ingline, com o contrato da Ingline. Se precisar, a seção do SIP Trunk também gera a proposta e o contrato próprios da VoiceNet, num PDF separado.</p>
+    <div class="prods">
+      <label class="prod" for="p-pbx">
+        <input type="checkbox" id="p-pbx" data-bind="prod.pbx">
+        <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><b>LinePBX</b><small>Ingline · ramais, call center e servidor</small></span>
+      </label>
+      <label class="prod" for="p-chat">
+        <input type="checkbox" id="p-chat" data-bind="prod.chat">
+        <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><b>LineChat</b><small>Ingline · licenças de atendente e canais</small></span>
+      </label>
+      <label class="prod vn" for="p-vn">
+        <input type="checkbox" id="p-vn" data-bind="prod.vn">
+        <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><b>SIP Trunk</b><small>VoiceNet · canais e DDRs</small></span>
+      </label>
+    </div>
+  </section>
+
+  <section class="block" id="sec-pbx" aria-labelledby="h-pbx" hidden>
+    <h2 id="h-pbx">LinePBX <span class="tag">Ingline</span></h2>
+    <p class="intro">Quantidade 0 tira a linha da proposta. Sem licenças de agente, a página do LinePBX Web (call center) também sai.</p>
+    <div class="grid grid3">
+      <div class="field">
+        <label for="pbx-ramais">Licenças de ramal<span class="req">*</span></label>
+        <input type="number" id="pbx-ramais" data-bind="pbx.ramais" min="0" step="1" inputmode="numeric" placeholder="70">
+        <p class="hint">Telefones IP e softphones.</p>
+      </div>
+      <div class="field">
+        <label for="pbx-agentes">Licenças de agente</label>
+        <input type="number" id="pbx-agentes" data-bind="pbx.agentes" min="0" step="1" inputmode="numeric" placeholder="0">
+        <p class="hint">Call center no LinePBX Web.</p>
+      </div>
+      <div class="field">
+        <label for="pbx-servidores">Servidores em nuvem</label>
+        <input type="number" id="pbx-servidores" data-bind="pbx.servidores" min="0" step="1" inputmode="numeric" placeholder="1">
+        <p class="hint">Dedicado, na Vultr em São Paulo.</p>
+      </div>
+    </div>
+    <h3 class="sub">Equipamentos em comodato</h3>
+    <div class="comodato">
+      <label class="check ing" for="pbx-comodato"><input type="checkbox" id="pbx-comodato" data-bind="pbx.comodato"> Telefones IP, headsets e gateways em comodato</label>
+      <p class="hint">Desmarcado, os equipamentos saem da proposta. Marcado e sem quantidades, a proposta cita os três tipos, sem número.</p>
+    </div>
+    <div class="grid grid3" id="f-pbx-eq">
+      <div class="field">
+        <label for="pbx-eq-tel">Telefones IP</label>
+        <input type="number" id="pbx-eq-tel" data-bind="pbx.eq_tel" min="0" step="1" inputmode="numeric" placeholder="opcional">
+      </div>
+      <div class="field">
+        <label for="pbx-eq-head">Headsets</label>
+        <input type="number" id="pbx-eq-head" data-bind="pbx.eq_head" min="0" step="1" inputmode="numeric" placeholder="opcional">
+      </div>
+      <div class="field">
+        <label for="pbx-eq-gw">Gateways</label>
+        <input type="number" id="pbx-eq-gw" data-bind="pbx.eq_gw" min="0" step="1" inputmode="numeric" placeholder="opcional">
+      </div>
+    </div>
+    <h3 class="sub">Mensalidade</h3>
+    <div class="grid">
+      <div class="field">
+        <label for="pbx-cheio">Valor cheio<span class="req">*</span></label>
+        <div class="money"><span class="cur">R$</span><input type="text" id="pbx-cheio" data-bind="pbx.cheio" data-money="std" inputmode="decimal" autocomplete="off" placeholder="1.900,00"></div>
+        <p class="hint" data-hint="pbx-cheio"></p>
+      </div>
+      <div class="field">
+        <label for="pbx-valor">Valor com desconto</label>
+        <div class="money"><span class="cur">R$</span><input type="text" id="pbx-valor" data-bind="pbx.valor" data-money="std" inputmode="decimal" autocomplete="off" placeholder="opcional"></div>
+        <p class="hint" data-hint="pbx-valor" data-help="Vazio: cobra o valor cheio."></p>
+      </div>
+    </div>
+    <p class="hint nota">Com desconto, a proposta mostra o valor cheio riscado e o valor com desconto (de/por), na tabela de mensalidades e no total mensal.</p>
+  </section>
+
+  <section class="block" id="sec-chat" aria-labelledby="h-chat" hidden>
+    <h2 id="h-chat">LineChat <span class="tag">Ingline</span></h2>
+    <p class="intro">Cada canal de atendimento pode ser WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger.</p>
+    <div class="grid">
+      <div class="field">
+        <label for="chat-licencas">Licenças de atendente<span class="req">*</span></label>
+        <input type="number" id="chat-licencas" data-bind="chat.licencas" min="0" step="1" inputmode="numeric" placeholder="10">
+      </div>
+      <div class="field">
+        <label for="chat-canais">Canais de atendimento</label>
+        <input type="number" id="chat-canais" data-bind="chat.canais" min="0" step="1" inputmode="numeric" placeholder="1">
+        <p class="hint">Vazio: 1 canal.</p>
+      </div>
+    </div>
+    <h3 class="sub">Mensalidade</h3>
+    <div class="grid">
+      <div class="field">
+        <label for="chat-cheio">Valor cheio<span class="req">*</span></label>
+        <div class="money"><span class="cur">R$</span><input type="text" id="chat-cheio" data-bind="chat.cheio" data-money="std" inputmode="decimal" autocomplete="off" placeholder="1.490,00"></div>
+        <p class="hint" data-hint="chat-cheio"></p>
+      </div>
+      <div class="field">
+        <label for="chat-valor">Valor com desconto</label>
+        <div class="money"><span class="cur">R$</span><input type="text" id="chat-valor" data-bind="chat.valor" data-money="std" inputmode="decimal" autocomplete="off" placeholder="opcional"></div>
+        <p class="hint" data-hint="chat-valor" data-help="Vazio: cobra o valor cheio."></p>
+      </div>
+    </div>
+    <p class="hint nota">Com desconto, a proposta mostra o valor cheio riscado e o valor com desconto (de/por), na tabela de mensalidades e no total mensal.</p>
+  </section>
+
+  <section class="block" id="sec-ativ" aria-labelledby="h-ativ" hidden>
+    <h2 id="h-ativ">Ativação do Sistema <span class="tag">Ingline</span></h2>
+    <p class="intro">Cobrada uma vez. Cobre a montagem, a configuração e a ativação dos sistemas da proposta (e do tronco SIP, se houver), com treinamento ilimitado e, com LinePBX, a instalação dos equipamentos.</p>
+    <div class="grid grid3">
+      <div class="field">
+        <label for="ativ-cheio">Valor cheio<span class="req">*</span></label>
+        <div class="money"><span class="cur">R$</span><input type="text" id="ativ-cheio" data-bind="ativ.cheio" data-money="std" inputmode="decimal" autocomplete="off" placeholder="5.000,00"></div>
+        <p class="hint" data-hint="ativ-cheio"></p>
+      </div>
+      <div class="field">
+        <label for="ativ-final">Valor com desconto</label>
+        <div class="money" id="ativ-final-box"><span class="cur">R$</span><input type="text" id="ativ-final" data-bind="ativ.final" data-money="ing" inputmode="decimal" autocomplete="off" placeholder="opcional"></div>
+        <p class="hint" data-hint="ativ-final" data-help="Vazio: cobra o valor cheio."></p>
+        <label class="check ing" for="ativ-isento"><input type="checkbox" id="ativ-isento" data-bind="ativ.isento"> Isentar a ativação</label>
+        <p class="hint" id="ativ-isento-hint" hidden>Na proposta, o valor cheio sai riscado e a ativação como isenta.</p>
+      </div>
+      <div class="field" id="f-ativ-parc">
+        <label for="ativ-parc">Parcelas</label>
+        <input type="number" id="ativ-parc" data-bind="ativ.parcelas" min="1" step="1" inputmode="numeric" placeholder="1">
+        <p class="hint">1 = parcela única.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="sec-vn" aria-labelledby="h-vn" hidden>
+    <h2 id="h-vn">SIP Trunk <span class="tag vn">VoiceNet</span></h2>
+    <p class="intro">Entra como solução na proposta da Ingline, com página própria e uma linha na tabela de mensalidades, somada ao total.</p>
+    <div class="grid">
+      <div class="field">
+        <label for="vn-canais">Canais simultâneos<span class="req">*</span></label>
+        <input type="number" id="vn-canais" data-bind="vn.canais" min="0" step="1" inputmode="numeric" placeholder="30">
+      </div>
+      <div class="field">
+        <label for="vn-ddr">DDRs</label>
+        <input type="number" id="vn-ddr" data-bind="vn.ddr" min="0" step="1" inputmode="numeric" placeholder="opcional">
+        <p class="hint">Números para a portabilidade.</p>
+      </div>
+    </div>
+    <h3 class="sub">Mensalidade</h3>
+    <div class="grid">
+      <div class="field">
+        <label for="vn-cheio">Valor cheio<span class="req">*</span></label>
+        <div class="money"><span class="cur">R$</span><input type="text" id="vn-cheio" data-bind="vn.cheio" data-money="std" inputmode="decimal" autocomplete="off" placeholder="900,00"></div>
+        <p class="hint" data-hint="vn-cheio"></p>
+      </div>
+      <div class="field">
+        <label for="vn-valor">Valor com desconto</label>
+        <div class="money"><span class="cur">R$</span><input type="text" id="vn-valor" data-bind="vn.valor" data-money="std" inputmode="decimal" autocomplete="off" placeholder="opcional"></div>
+        <p class="hint" data-hint="vn-valor" data-help="Vazio: cobra o valor cheio."></p>
+      </div>
+    </div>
+    <p class="hint nota">Com desconto, o valor cheio sai riscado na proposta da Ingline (de/por) e na proposta própria da VoiceNet.</p>
+    <h3 class="sub">Documentos da VoiceNet</h3>
+    <label class="check" for="vn-docs"><input type="checkbox" id="vn-docs" data-bind="vn.docs"> Gerar também a proposta e o contrato próprios da VoiceNet</label>
+    <p class="hint">Saem num segundo PDF. Pedem os DDRs, a operadora doadora e a ativação da VoiceNet.</p>
+    <div id="f-vn-docs" class="vn-docs" hidden>
+      <div class="grid">
+        <div class="field">
+          <label for="vn-numero">Nº da proposta VoiceNet</label>
+          <input type="text" id="vn-numero" data-bind="vn.numero" autocomplete="off" placeholder="Vazio: usa o nº geral">
+          <p class="hint">Ex.: BA-ATK.001</p>
+        </div>
+        <div class="field">
+          <label for="vn-oper">Operadora doadora<span class="req">*</span></label>
+          <input type="text" id="vn-oper" data-bind="vn.operadora" list="dl-oper" autocomplete="off" placeholder="Algar Telecom">
+        </div>
+      </div>
+      <h3 class="sub">Ativação da VoiceNet</h3>
+      <div class="grid">
+        <div class="field">
+          <label for="vn-ativ-cheio">Valor cheio<span class="req">*</span></label>
+          <div class="money"><span class="cur">R$</span><input type="text" id="vn-ativ-cheio" data-bind="vn.ativ_cheio" data-money="isento" inputmode="decimal" autocomplete="off" placeholder="1.500,00"></div>
+          <p class="hint" data-hint="vn-ativ-cheio"></p>
+        </div>
+        <div class="field">
+          <span class="field-gap" aria-hidden="true"></span>
+          <label class="check" for="vn-isento"><input type="checkbox" id="vn-isento" data-bind="vn.isento"> Isentar a ativação</label>
+          <p class="hint">O valor cheio aparece e o final sai como ISENTO.</p>
+        </div>
+        <div class="field" id="f-vn-final">
+          <label for="vn-ativ-final">Valor com desconto</label>
+          <div class="money"><span class="cur">R$</span><input type="text" id="vn-ativ-final" data-bind="vn.ativ_final" data-money="isento" inputmode="decimal" autocomplete="off" placeholder="opcional"></div>
+          <p class="hint" data-hint="vn-ativ-final" data-help="Vazio: cobra o valor cheio."></p>
+        </div>
+        <div class="field" id="f-vn-parc">
+          <label for="vn-parc">Parcelas</label>
+          <input type="number" id="vn-parc" data-bind="vn.parcelas" min="1" step="1" inputmode="numeric" placeholder="1">
+          <p class="hint">1 = parcela única.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="sec-email" aria-labelledby="h-email">
+    <h2 id="h-email">E-mail de envio</h2>
+    <p class="intro">Marque os tópicos, escreva as observações se precisar e clique em “Gerar e-mail”: o e-mail que acompanha a proposta sai no modelo da Ingline, pronto para copiar já formatado. LinePBX, LineChat e SIP Trunk entram conforme os produtos marcados acima.</p>
+    <label class="check ing" for="em-gerar"><input type="checkbox" id="em-gerar" data-bind="email.gerar"> Montar o e-mail de envio</label>
+    <div id="em-campos" hidden>
+      <div class="grid em-grid">
+        <div class="field">
+          <label for="em-contato">Nome do contato<span class="req">*</span></label>
+          <input type="text" id="em-contato" data-bind="email.contato" autocomplete="off" placeholder="Bárbara">
+          <p class="hint">Vai na saudação: “Olá, Bárbara”.</p>
+        </div>
+        <div class="field">
+          <label for="em-saud">Saudação</label>
+          <select id="em-saud" data-bind="email.saudacao">
+            <option value="bom dia">Bom dia</option>
+            <option value="boa tarde">Boa tarde</option>
+            <option value="boa noite">Boa noite</option>
+          </select>
+        </div>
+      </div>
+      <h3 class="sub">O que o e-mail aborda</h3>
+      <div class="topicos">
+        <label class="check ing" for="em-t-visita"><input type="checkbox" id="em-t-visita" data-bind="email.topicos.visita"> Agradecer a visita de hoje</label>
+        <label class="check ing" for="em-t-comodato" id="em-t-comodato-l"><input type="checkbox" id="em-t-comodato" data-bind="pbx.comodato"> <span>Equipamentos em comodato <small>(mesma opção do LinePBX)</small></span></label>
+        <label class="check ing" for="em-t-erp"><input type="checkbox" id="em-t-erp" data-bind="email.topicos.erp"> Integração das confirmações automáticas com o ERP</label>
+        <label class="check ing" for="em-t-desconto"><input type="checkbox" id="em-t-desconto" data-bind="email.topicos.desconto"> Mostrar o valor cheio junto do valor com desconto</label>
+        <label class="check ing" for="em-t-implantacao"><input type="checkbox" id="em-t-implantacao" data-bind="email.topicos.implantacao"> Implantação: antes, durante e depois</label>
+        <label class="check ing" for="em-t-suporte"><input type="checkbox" id="em-t-suporte" data-bind="email.topicos.suporte"> Suporte e SLA</label>
+        <label class="check ing" for="em-t-multa"><input type="checkbox" id="em-t-multa" data-bind="email.topicos.multa"> Sem multa contratual</label>
+        <label class="check ing" for="em-t-clientes"><input type="checkbox" id="em-t-clientes" data-bind="email.topicos.clientes"> Clientes que confiam na Ingline</label>
+      </div>
+      <div class="field em-obs" id="f-em-erp" hidden>
+        <label for="em-erp">Nome do ERP<span class="req">*</span></label>
+        <input type="text" id="em-erp" data-bind="email.erp" autocomplete="off" placeholder="Nome do sistema de gestão da clínica">
+        <p class="hint">Sistema de onde saem as confirmações automáticas de agendamento.</p>
+      </div>
+      <div class="field em-obs" id="f-em-obs">
+        <label for="em-obs">Outras observações</label>
+        <textarea id="em-obs" data-bind="email.obs" rows="3" placeholder="Instruções para o Claude sobre o que não está nos tópicos acima. Ex.: dizer que a visita técnica fica para segunda-feira; tirar a parte de mobilidade."></textarea>
+        <p class="hint" id="em-obs-hint"></p>
+      </div>
+      <p class="hint em-nota" id="em-vn-nota" hidden>Só os documentos da VoiceNet: implantação, SLA, multa e clientes da Ingline ficam fora do e-mail.</p>
+      <div class="botoes em-gerar-botoes"><button type="button" class="primary" id="em-gerar-btn">Gerar e-mail</button></div>
+      <h3 class="sub" id="em-prev-h">Prévia do e-mail</h3>
+      <div class="em-assunto"><span class="lbl">Assunto</span><span id="em-assunto-txt"></span></div>
+      <div class="botoes">
+        <button type="button" class="primary" id="em-copiar">Copiar e-mail formatado</button>
+        <button type="button" class="secondary" id="em-copiar-assunto">Copiar assunto</button>
+      </div>
+      <p id="em-msg" class="small em-msg" aria-live="polite"></p>
+      <p id="em-editado" class="em-editado" hidden>A ficha mudou depois que o e-mail foi gerado. Clique em “Gerar e-mail” para atualizar.</p>
+      <div class="paper"><div id="em-prev" contenteditable="false" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Prévia do e-mail, editável"></div></div>
+      <p class="hint">Os títulos vão em negrito, tamanho 16, e o resto pega a fonte padrão do seu e-mail. Dá para editar o texto direto na prévia antes de copiar; trechos em amarelo ainda precisam ser preenchidos.</p>
+    </div>
+  </section>
+
+  <p class="fixos">Já vêm prontos nos modelos, não precisa preencher: gravação de 364 dias / 100 GB, validade de 10 dias, implantação em 15 dias úteis, treinamento ilimitado, instalação dos equipamentos, textos institucionais e cláusulas dos contratos.</p>
+
+  <datalist id="dl-oper">
+    <option value="Algar Telecom"></option>
+    <option value="Claro"></option>
+    <option value="Embratel"></option>
+    <option value="Oi"></option>
+    <option value="TIM"></option>
+    <option value="Vivo"></option>
+  </datalist>
+</form>
+
+<aside class="panel" aria-labelledby="h-res">
+  <div class="phead">
+    <h2 id="h-res">Resumo</h2>
+    <span id="status" class="status warn">Faltam dados</span>
+  </div>
+  <ul id="faltas" class="msgs falta"></ul>
+  <ul id="avisos" class="msgs aviso"></ul>
+  <div id="resumo"></div>
+  <button type="button" id="gerar" class="primary" hidden>Gerar proposta nova</button>
+  <button type="button" id="atualizar" class="secondary" hidden>Atualizar proposta</button>
+  <button type="button" id="copiar" class="primary">Copiar para o chat</button>
+  <p id="copiado" class="small" aria-live="polite"></p>
+  <p id="como" class="small" style="margin:0">Cole na conversa do projeto. O Claude roda o gerador e devolve os PDFs e os .docx dos contratos.</p>
+  <details id="det">
+    <summary>Ver os dados que serão enviados</summary>
+    <pre id="json"></pre>
+  </details>
+  <button type="button" id="limpar" class="ghost">Limpar ficha</button>
+</aside>
+</main>
+
+<script>
+(function(){
+'use strict';
+var KEY='ficha-proposta-ingline-v2', KEY_V1='ficha-proposta-ingline-v1';
+/* proposta nova (nov/2026): campos numéricos; o gerador não aceita mais itens de texto livre */
+function $(s){return document.querySelector(s);}
+function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function txt(s){return String(s==null?'':s).trim();}
+function p2(n){return String(n).padStart(2,'0');}
+function hojeISO(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function isoParaBR(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
+function novo(){return {
+  geral:{numero:'',cliente:'',razao:'',cnpj:'',endereco:'',email_com:'',email_fin:'',data:hojeISO()},
+  prod:{pbx:false,chat:false,vn:false},
+  pbx:{ramais:'',agentes:'',servidores:'1',comodato:true,eq_tel:'',eq_head:'',eq_gw:'',valor:'',cheio:''},
+  chat:{licencas:'',canais:'1',valor:'',cheio:''},
+  ativ:{cheio:'',final:'',parcelas:'1',isento:false},
+  vn:{canais:'',ddr:'',valor:'',docs:false,numero:'',operadora:'',cheio:'',ativ_cheio:'',isento:false,ativ_final:'',parcelas:'1'},
+  email:{gerar:false,contato:'',saudacao:'bom dia',obs:'',erp:'',topicos:{visita:true,erp:false,desconto:true,implantacao:true,suporte:true,multa:true,clientes:true},
+         html:'',assunto:'',sig:'',ia:false},
+  ver:{mens:2}
+};}
+/* mensalidade antes: "valor mensal" (o cobrado) + "valor mensal cheio" (opcional).
+   Agora, igual à ativação: "valor cheio" (obrigatório) + "valor com desconto" (opcional). */
+function migrarMens(){
+  ['pbx','chat','vn'].forEach(function(k){
+    var x=S[k];if(!x)return;
+    var va=txt(x.valor),ch=txt(x.cheio);
+    if(va&&(!ch||!(num(ch)>num(va)))){x.cheio=va;x.valor='';}
+  });
+  S.ver={mens:2};
+}
+/* traz o que estava preenchido na ficha antiga (itens de texto) para os campos novos */
+function migrarV1(o){
+  var S2=novo();
+  ['geral','prod','ativ','email'].forEach(function(k){if(o[k]&&typeof o[k]==='object')Object.assign(S2[k],o[k]);});
+  function soma(its,re,exc){var n=0,achou=false;(its||[]).forEach(function(r){var d=String(r&&r.d||'');if(re.test(d)&&!(exc&&exc.test(d))){n+=parseInt(r.q,10)||0;achou=true;}});return achou?String(n):'';}
+  if(o.pbx){
+    S2.pbx.valor=o.pbx.valor||'';S2.pbx.cheio=o.pbx.cheio||'';S2.pbx.comodato=o.pbx.comodato!==false;
+    S2.pbx.ramais=soma(o.pbx.itens,/ramai/i);S2.pbx.agentes=soma(o.pbx.itens,/agente/i);
+    var sv=soma(o.pbx.itens,/servidor/i);if(sv!=='')S2.pbx.servidores=sv;
+  }
+  if(o.chat){
+    S2.chat.valor=o.chat.valor||'';S2.chat.cheio=o.chat.cheio||'';
+    S2.chat.licencas=soma(o.chat.itens,/agente|atendente/i);
+    var cn=soma(o.chat.itens,/n[úu]mero|canal|canais/i,/agente|atendente/i);if(cn!=='')S2.chat.canais=cn;
+  }
+  if(o.vn){Object.keys(S2.vn).forEach(function(k){if(k in o.vn)S2.vn[k]=o.vn[k];});S2.vn.docs=!!txt(o.vn.operadora);}
+  return S2;
+}
+var S=novo();
+try{
+  var raw=localStorage.getItem(KEY);
+  if(raw){var o=JSON.parse(raw);Object.keys(S).forEach(function(k){if(o&&o[k]&&typeof o[k]==='object')Object.assign(S[k],o[k]);});if(!(o&&o.ver&&o.ver.mens>=2))migrarMens();}
+  else{var raw1=localStorage.getItem(KEY_V1);if(raw1){S=migrarV1(JSON.parse(raw1)||{});migrarMens();}}
+}catch(e){S=novo();}
+
+function get(p){return p.split('.').reduce(function(o,k){return o==null?undefined:o[k];},S);}
+function set(p,v){var ks=p.split('.'),o=S;for(var i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks[ks.length-1]]=v;}
+
+/* mesma leitura de valores do gerar_proposta.py */
+function num(v){
+  if(v==null)return 0;
+  var s=String(v).split('R$').join('').trim();
+  if(s==='')return 0;
+  if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(/,/g,'.');
+  if(!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s))return NaN;
+  return parseFloat(s);
+}
+var FMT=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function brl(v){return 'R$ '+FMT.format(v);}
+function ehIsento(s){return /^isent[oa]$/i.test(txt(s));}
+function milhar(s){var t=String(s).split('R$').join('').trim();return t.indexOf(',')<0&&/^\d{1,3}(\.\d{3})+$/.test(t);}
+function toInt(s){var n=parseInt(txt(s),10);return isNaN(n)?0:n;}
+
+/* CNPJ, inclusive o alfanumérico (valor de cada caractere = código ASCII - 48) */
+function cnpjLimpo(s){return String(s||'').toUpperCase().replace(/[^0-9A-Z]/g,'');}
+function cnpjValido(c){
+  if(!/^[0-9A-Z]{12}\d{2}$/.test(c))return false;
+  if(/^(.)\1{13}$/.test(c))return false;
+  function dv(base,pesos){var s=0;for(var i=0;i<pesos.length;i++)s+=(base.charCodeAt(i)-48)*pesos[i];var r=s%11;return r<2?0:11-r;}
+  var d1=dv(c,[5,4,3,2,9,8,7,6,5,4,3,2]);
+  var d2=dv(c.slice(0,12)+d1,[6,5,4,3,2,9,8,7,6,5,4,3,2]);
+  return c.charAt(12)===String(d1)&&c.charAt(13)===String(d2);
+}
+function cnpjMask(c){return c.slice(0,2)+'.'+c.slice(2,5)+'.'+c.slice(5,8)+'/'+c.slice(8,12)+'-'+c.slice(12);}
+
+/* mesmo nome do gerar_proposta.py: PropostaContrato_<Ingline|VoiceNet>_<nº>, ex.: PropostaContrato_Ingline_PDS.004 */
+function numArq(numero){return String(numero||'').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'').replace(/^[ .-]+|[ .-]+$/g,'');}
+function nomeIngline(numero){return 'PropostaContrato_Ingline_'+(numArq(numero)||'…')+'.pdf';}
+function nomeVoiceNet(numero){return 'PropostaContrato_VoiceNet_'+(numArq(numero)||'…')+'.pdf';}
+/* páginas da proposta Ingline (tabela do GUIA_DA_PROPOSTA.md) */
+function paginasIngline(P,R){
+  var n=3+2;
+  if(P.pbx){n+=2;if(R.pbx&&R.pbx.agentes>0)n+=1;}
+  if(P.vn)n+=1;
+  if(P.chat)n+=1;
+  return n;
+}
+
+function dinheiro(raw,rotulo,obrig,F,A,aceitaIsento){
+  var t=txt(raw);
+  if(!t){if(obrig)F.push(rotulo);return {raw:'',v:0,ok:!obrig,vazio:true};}
+  if(aceitaIsento&&ehIsento(t))return {raw:t,v:0,ok:true,isento:true};
+  var v=num(t);
+  if(isNaN(v)){F.push(rotulo+': valor não reconhecido');return {raw:t,v:NaN,ok:false};}
+  if(milhar(t))A.push(rotulo+': "'+t+'" vai ser lido como '+brl(v)+'. Se for milhar, escreva '+t+',00.');
+  return {raw:t,v:v,ok:true};
+}
+/* mensalidade igual à ativação: cobra o valor com desconto; vazio, cobra o cheio */
+function mensal(s,label,F,A){
+  var ch=dinheiro(s.cheio,label+': valor cheio da mensalidade',true,F,A);
+  if(ch.ok&&!ch.vazio&&ch.v<=0)F.push(label+': valor cheio da mensalidade precisa ser maior que zero');
+  var de=dinheiro(s.valor,label+': mensalidade com desconto',false,F,A);
+  if(de.ok&&!de.vazio&&de.v<=0)F.push(label+': mensalidade com desconto precisa ser maior que zero (sem desconto, deixe vazio)');
+  if(de.v>0&&ch.v>0&&de.v>ch.v)A.push(label+': a mensalidade com desconto está maior que a cheia.');
+  var usa=de.vazio?ch:de;
+  return {raw:usa.raw,v:usa.v,cheioRaw:ch.raw,cheio:ch.v,desconto:de.v>0&&ch.v>de.v};
+}
+
+function build(){
+  var F=[],A=[],R={},o={},g=S.geral,P=S.prod;
+  [['numero','Nº da proposta'],['razao','Razão social'],['cnpj','CNPJ'],['endereco','Endereço']].forEach(function(x){if(!txt(g[x[0]]))F.push(x[1]);});
+  o.numero_proposta=txt(g.numero);
+  o.cliente=txt(g.cliente)||txt(g.razao);
+  o.razao_social=txt(g.razao);
+  o.cnpj=txt(g.cnpj);
+  o.endereco=txt(g.endereco);
+  o.email_comunicacoes=txt(g.email_com);
+  if(txt(g.email_fin))o.email_financeiro=txt(g.email_fin);
+  o.data_emissao=isoParaBR(g.data)||isoParaBR(hojeISO());
+
+  if(!txt(g.cliente)&&txt(g.razao))A.push('Sem nome curto: capa, rodapé e assinatura usam a razão social.');
+  if(txt(g.cnpj)&&!cnpjValido(cnpjLimpo(g.cnpj)))A.push('CNPJ não confere (formato ou dígito verificador).');
+  var em=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if(txt(g.email_com)&&!em.test(txt(g.email_com)))A.push('E-mail de comunicações parece incompleto.');
+  if(txt(g.email_fin)&&!em.test(txt(g.email_fin)))A.push('E-mail financeiro parece incompleto.');
+
+  var ing=P.pbx||P.chat, vnDocs=P.vn&&!!S.vn.docs;
+  if(ing&&!txt(g.email_com))A.push('Sem e-mail de comunicações: o contrato Ingline sai com "-".');
+  if(!P.pbx&&!P.chat&&!P.vn)F.push('Marque ao menos um produto');
+  else if(!ing&&!vnDocs)F.push('Só SIP Trunk: marque LinePBX ou LineChat, ou gere a proposta e o contrato próprios da VoiceNet');
+
+  if(P.pbx){
+    var p=S.pbx,jp={ramais:toInt(p.ramais),agentes_voz:toInt(p.agentes),servidores:toInt(p.servidores)};
+    if(jp.ramais<=0)F.push('LinePBX: licenças de ramal');
+    var eq=null;
+    if(p.comodato===false)jp.comodato=false;
+    else{
+      var q={};[['eq_tel','telefones_ip'],['eq_head','headsets'],['eq_gw','gateways']].forEach(function(x){var n=toInt(p[x[0]]);if(n>0)q[x[1]]=n;});
+      if(Object.keys(q).length){jp.comodato=q;eq=q;}
+    }
+    var vp=mensal(p,'LinePBX',F,A);
+    jp.valor_mensal=vp.raw;
+    if(vp.desconto)jp.valor_mensal_cheio=vp.cheioRaw;
+    if(jp.servidores<=0)A.push('LinePBX sem servidor em nuvem: o card e a linha do servidor saem da proposta.');
+    o.linepbx=jp;
+    R.pbx={valor:vp.v,cheio:vp.cheio,ramais:jp.ramais,agentes:jp.agentes_voz,servidores:jp.servidores,comodato:p.comodato!==false,eq:eq};
+  }
+  if(P.chat){
+    var c=S.chat,jc={licencas:toInt(c.licencas),canais:toInt(c.canais)||1};
+    if(jc.licencas<=0)F.push('LineChat: licenças de atendente');
+    var vc=mensal(c,'LineChat',F,A);
+    jc.valor_mensal=vc.raw;
+    if(vc.desconto)jc.valor_mensal_cheio=vc.cheioRaw;
+    o.linechat=jc;
+    R.chat={valor:vc.v,cheio:vc.cheio,licencas:jc.licencas,canais:jc.canais};
+  }
+
+  if(ing){
+    var a=S.ativ;
+    var ch=dinheiro(a.cheio,'Ativação do sistema: valor cheio',true,F,A);
+    var isentoAt=!!a.isento||ehIsento(a.final),fi;
+    if(isentoAt)fi={raw:'ISENTO',v:0};
+    else fi=dinheiro(a.final,'Ativação do sistema: valor com desconto',false,F,A);
+    var pa=isentoAt?1:Math.max(1,toInt(a.parcelas));
+    o.ativacao={valor_cheio:ch.raw};
+    if(fi.raw)o.ativacao.valor_final=fi.raw;
+    if(pa>1)o.ativacao.parcelas=pa;
+    if(ch.ok&&!ch.vazio&&ch.v<=0)F.push('Ativação do sistema: valor cheio precisa ser maior que zero');
+    if(!isentoAt&&fi.raw&&fi.v===0)A.push('Ativação do sistema com desconto 0: o gerador ignora e cobra o valor cheio. Para não cobrar, marque Isentar a ativação.');
+    if(!isentoAt&&fi.v>0&&ch.v>0&&fi.v>ch.v)A.push('Ativação do sistema: o valor com desconto está maior que o cheio.');
+    R.ativ={cheio:ch.v,final:isentoAt?0:(fi.v>0?fi.v:ch.v),parcelas:pa,isento:isentoAt};
+  }
+
+  if(P.vn){
+    var v=S.vn,j={},can=toInt(v.canais),ddr=toInt(v.ddr);
+    if(can<=0)F.push('SIP Trunk: canais');
+    j.canais=can;if(ddr>0)j.ddrs=ddr;
+    var m=mensal(v,'SIP Trunk',F,A);
+    j.valor_mensal=m.raw;
+    if(m.desconto)j.valor_mensal_cheio=m.cheioRaw;
+    R.vn={canais:can,ddr:ddr,mens:m.v,mensCheio:m.cheio,docs:vnDocs,numero:txt(v.numero)||txt(g.numero)};
+    if(vnDocs){
+      if(txt(v.numero))j.numero_proposta=txt(v.numero);
+      if(ddr<=0)F.push('VoiceNet: DDRs (o contrato da VoiceNet pede a faixa portada)');
+      if(!txt(v.operadora))F.push('VoiceNet: operadora doadora');
+      j.operadora_doadora=txt(v.operadora);
+      var ac=dinheiro(v.ativ_cheio,'VoiceNet: ativação (valor cheio)',true,F,A,true);
+      j.ativacao={valor_cheio:ac.raw};
+      var af=ac.v,vpa=1;
+      if(v.isento){j.ativacao.valor_final='ISENTO';af=0;}
+      else{
+        var vfi=dinheiro(v.ativ_final,'VoiceNet: ativação com desconto',false,F,A,true);
+        if(vfi.raw){j.ativacao.valor_final=vfi.raw;af=vfi.v;}
+        vpa=Math.max(1,toInt(v.parcelas));
+        if(vpa>1)j.ativacao.parcelas=vpa;
+      }
+      if(ing&&af>0)A.push('Ativação cobrada nos dois PDFs: a da Ingline já cobre o tronco SIP. Confira se a da VoiceNet não devia ser isenta.');
+      R.vn.operadora=txt(v.operadora);R.vn.ativCheio=ac.v;R.vn.ativFinal=af;
+      R.vn.isento=(af===0&&!ac.vazio);R.vn.parcelas=vpa;
+    }
+    o.voicenet=j;
+  }
+  return {o:o,F:F,A:A,R:R};
+}
+
+function val(v){return (typeof v==='number'&&!isNaN(v)&&v>0)?brl(v):'—';}
+function row(label,v,cheio,cls){
+  var risco=(typeof cheio==='number'&&!isNaN(cheio)&&cheio>v&&v>0)?'<s>'+esc(brl(cheio))+'</s>':'';
+  return '<div class="row'+(cls?' '+cls:'')+'"><dt>'+esc(label)+'</dt><dd>'+risco+esc(val(v))+'</dd></div>';
+}
+function rowTxt(label,t){return '<div class="row"><dt>'+esc(label)+'</dt><dd>'+esc(t)+'</dd></div>';}
+
+function renderResumo(B){
+  var P=S.prod,R=B.R,o=B.o,h='',ing=P.pbx||P.chat;
+  if(ing){
+    h+='<section class="res"><h3>Ingline</h3><dl>';
+    h+=rowTxt('Contrato',P.pbx&&P.chat?'LinePBX + LineChat':(P.pbx?'LinePBX':'LineChat'));
+    h+=rowTxt('Páginas da proposta',String(paginasIngline(P,R)));
+    if(R.pbx){
+      var eqTxt=!R.pbx.comodato?'Não':(R.pbx.eq?[['telefones_ip','tel. IP'],['headsets','headsets'],['gateways','gateways']].filter(function(x){return R.pbx.eq[x[0]];}).map(function(x){return R.pbx.eq[x[0]]+' '+x[1];}).join(', '):'Sim, sem quantidades');
+      h+=rowTxt('Comodato',eqTxt);
+      h+=row('LinePBX / mês',R.pbx.valor,R.pbx.cheio);
+    }
+    if(R.chat)h+=row('LineChat / mês',R.chat.valor,R.chat.cheio);
+    if(R.vn)h+=row('SIP Trunk / mês',R.vn.mens,R.vn.mensCheio);
+    var partes=[R.pbx,R.chat,R.vn].filter(Boolean);
+    if(partes.length>1)h+=row('Total mensal',partes.reduce(function(s,x){return s+((x.valor!=null?x.valor:x.mens)||0);},0),partes.reduce(function(s,x){var v=(x.valor!=null?x.valor:x.mens)||0,c=(x.valor!=null?x.cheio:x.mensCheio)||0;return s+Math.max(c,v);},0),'total');
+    if(R.ativ&&R.ativ.isento){
+      h+='<div class="row"><dt>Ativação</dt><dd>'+((R.ativ.cheio>0)?'<s>'+esc(brl(R.ativ.cheio))+'</s>':'')+'ISENTA</dd></div>';
+    }else if(R.ativ){
+      h+=row('Ativação',R.ativ.final,R.ativ.cheio);
+      if(R.ativ.final>0)h+=rowTxt('Pagamento',R.ativ.parcelas>1?R.ativ.parcelas+'× de '+brl(R.ativ.final/R.ativ.parcelas):'Parcela única');
+    }
+    h+='</dl><p class="file">'+esc(nomeIngline(o.numero_proposta))+'</p></section>';
+  }
+  if(P.vn&&R.vn&&R.vn.docs){
+    var v=R.vn;
+    h+='<section class="res"><h3>VoiceNet</h3><dl>';
+    h+=rowTxt('Serviço',(v.canais||'—')+' canais · '+(v.ddr||'—')+' DDR');
+    if(v.operadora)h+=rowTxt('Operadora doadora',v.operadora);
+    h+=row('Mensal',v.mens,v.mensCheio);
+    if(v.isento){
+      var riscoIs=(v.ativCheio>0)?'<s>'+esc(brl(v.ativCheio))+'</s>':'';
+      h+='<div class="row"><dt>Ativação</dt><dd>'+riscoIs+'ISENTO</dd></div>';
+    }else{
+      h+=row('Ativação',v.ativFinal,v.ativCheio);
+      if(v.ativFinal>0)h+=rowTxt('Pagamento',v.parcelas>1?v.parcelas+'× de '+brl(v.ativFinal/v.parcelas):'Parcela única');
+    }
+    h+='</dl><p class="file">'+esc(nomeVoiceNet(v.numero))+'</p></section>';
+  }
+  if(!h)h='<p class="empty">Marque um produto para ver valores e arquivos.</p>';
+  $('#resumo').innerHTML=h;
+}
+
+function hints(){
+  $$('[data-money]').forEach(function(el){
+    var h=document.querySelector('[data-hint="'+el.id+'"]');if(!h)return;
+    var t=txt(el.value),modo=el.getAttribute('data-money');
+    if(!t){h.className='hint';h.textContent=h.getAttribute('data-help')||'';return;}
+    if(ehIsento(t)){
+      if(modo==='isento'||modo==='ing'){h.className='hint ok';h.textContent='Lido como isento.';}
+      else{h.className='hint bad';h.textContent=modo==='ing'?'A ativação do sistema não aceita ISENTO.':'Use um valor, como 1.673,00.';}
+      return;
+    }
+    var v=num(t);
+    if(isNaN(v)){h.className='hint bad';h.textContent='Não reconhecido. Escreva como 1.673,00 ou 1673.';return;}
+    if(milhar(t)){h.className='hint warn';h.textContent='Vai ser lido como '+brl(v)+'. Se for milhar, escreva '+t+',00.';return;}
+    h.className='hint ok';h.textContent='Lido como '+brl(v)+'.';
+  });
+}
+
+var saveT;
+function salvar(){clearTimeout(saveT);saveT=setTimeout(function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},250);}
+
+function update(){
+  var P=S.prod;
+  $('#sec-pbx').hidden=!P.pbx;
+  $('#sec-chat').hidden=!P.chat;
+  $('#sec-ativ').hidden=!(P.pbx||P.chat);
+  $('#sec-vn').hidden=!P.vn;
+  $('#f-pbx-eq').hidden=S.pbx.comodato===false;
+  $('#f-vn-docs').hidden=!S.vn.docs;
+  $$('.prod').forEach(function(l){l.classList.toggle('on',l.querySelector('input').checked);});
+  $('#em-campos').hidden=!(S.email&&S.email.gerar);
+  $('#em-vn-nota').hidden=!(P.vn&&S.vn.docs&&!P.pbx&&!P.chat);
+  $('#em-t-comodato-l').hidden=!P.pbx;
+  $('#f-em-erp').hidden=!(S.email&&S.email.topicos&&S.email.topicos.erp);
+  $('#pbx-comodato').checked=S.pbx.comodato!==false;
+  $('#em-t-comodato').checked=S.pbx.comodato!==false;
+  $('#ativ-final-box').hidden=!!S.ativ.isento;
+  $('#f-ativ-parc').hidden=!!S.ativ.isento;
+  $('#ativ-isento-hint').hidden=!S.ativ.isento;
+  $('#f-vn-final').hidden=!!S.vn.isento;
+  $('#f-vn-parc').hidden=!!S.vn.isento;
+  $('#vn-numero').placeholder=txt(S.geral.numero)?'Vazio: usa '+txt(S.geral.numero):'Vazio: usa o nº geral';
+  hints();
+  var hf=document.querySelector('[data-hint="ativ-final"]');if(hf&&S.ativ.isento)hf.hidden=true;else if(hf)hf.hidden=false;
+
+  var B=build();
+  var st=$('#status');
+  if(B.F.length){st.className='status warn';st.textContent=B.F.length===1?'Falta 1 item':'Faltam '+B.F.length+' itens';}
+  else{st.className='status ok';st.textContent='Pronto para gerar';}
+  var fl=$('#faltas'),av=$('#avisos');
+  fl.innerHTML=B.F.map(function(x){return '<li>'+esc(x)+'</li>';}).join('');fl.hidden=!B.F.length;
+  av.innerHTML=B.A.map(function(x){return '<li>'+esc(x)+'</li>';}).join('');av.hidden=!B.A.length;
+  renderResumo(B);
+  $('#copiar').textContent=B.F.length?'Copiar mesmo assim':'Copiar para o chat';
+  $('#json').textContent=JSON.stringify(B.o,null,2);
+  ultimoB=B;pintarGerar();
+  if(S.email&&S.email.gerar)renderEmail(B);
+  salvar();
+  return B;
+}
+
+function bindAll(){
+  $$('[data-bind]').forEach(function(el){
+    var v=get(el.getAttribute('data-bind'));
+    if(el.type==='checkbox')el.checked=!!v;else el.value=v==null?'':v;
+  });
+}
+
+var form=$('#ficha');
+form.addEventListener('submit',function(e){e.preventDefault();});
+function onEdit(e){
+  var el=e.target;
+  if(!el.hasAttribute('data-bind'))return;
+  set(el.getAttribute('data-bind'),el.type==='checkbox'?el.checked:el.value);
+  update();
+}
+form.addEventListener('input',onEdit);
+form.addEventListener('change',onEdit);
+
+$('#g-cnpj').addEventListener('blur',function(e){
+  var c=cnpjLimpo(e.target.value);
+  if(/^[0-9A-Z]{12}\d{2}$/.test(c)){e.target.value=cnpjMask(c);S.geral.cnpj=e.target.value;update();}
+});
+
+$('#copiar').addEventListener('click',function(){
+  var B=update();
+  var json=JSON.stringify(B.o,null,2);
+  var msg='Gere a proposta com estes dados:\n\n```json\n'+json+'\n```';
+  var out=$('#copiado');
+  function ok(){out.className='small ok';out.textContent=B.F.length?'Copiado. Cole no chat do projeto; o Claude vai perguntar só o que falta.':'Copiado. Cole no chat do projeto para gerar os PDFs.';}
+  function falha(){
+    $('#det').open=true;
+    var r=document.createRange();r.selectNodeContents($('#json'));
+    var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+    out.className='small warn';out.textContent='Não consegui copiar sozinho. Os dados ficaram selecionados abaixo: use Ctrl+C e cole no chat.';
+  }
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(msg).then(ok,falha);
+    else falha();
+  }catch(err){falha();}
+});
+
+var armT;
+$('#limpar').addEventListener('click',function(e){
+  var b=e.currentTarget;
+  if(!b.classList.contains('armed')){
+    b.classList.add('armed');b.textContent='Clique de novo para apagar tudo';
+    armT=setTimeout(function(){b.classList.remove('armed');b.textContent='Limpar ficha';},4000);
+    return;
+  }
+  clearTimeout(armT);b.classList.remove('armed');b.textContent='Limpar ficha';
+  S=novo();try{localStorage.removeItem(KEY);}catch(err){}
+  emManual=false;
+  bindAll();update();pintarPrevia();
+  var out=$('#copiado');out.className='small';out.textContent='Ficha limpa.';
+});
+
+/* Gerar proposta.
+   Caminho principal: dispara a tarefa agendada "Gerar proposta pela ficha" pelo conector Claude Code Remote;
+   cada clique abre uma conversa nova, só desta proposta, que lê os modelos do projeto e o PDF base publicado aqui.
+   Reserva: comentário enviado ao Claude da ficha. Sem nenhum dos dois: Copiar para o chat. */
+var TAREFA='trig_01VvnP39cSHkC5aPQUuUwrxo', SRV='Claude Code Remote';
+var mcpNs=null,dbNs=null,comm=null,podeEnviar='off',enviando=false,ultimoB=null;
+function bytes(s){try{return new TextEncoder().encode(s).length;}catch(e){return s.length*3;}}
+function montarPedido(B){
+  var o=B.o,nome=o.cliente||o.razao_social;
+  var cab='Gerar proposta '+o.numero_proposta+' - '+nome+'. Dados (formato do gerar_proposta.py):\n';
+  var j=JSON.stringify(o,null,1);
+  if(bytes(cab+j)>4000)j=JSON.stringify(o);
+  return cab+j;
+}
+function pedidoTarefa(B){
+  var o=B.o,nome=o.cliente||o.razao_social;
+  return 'Pedido da Ficha de Proposta: '+o.numero_proposta+' - '+nome+'\n'+JSON.stringify(o);
+}
+function modoEnvio(){return mcpNs?'nova':(comm&&podeEnviar==='available'?'comentario':'off');}
+function pintarGerar(){
+  var g=$('#gerar'),c=$('#copiar'),como=$('#como');
+  if(!g||!ultimoB)return;
+  var falta=ultimoB.F.length>0,m=modoEnvio();
+  if(m!=='off'){
+    g.hidden=false;
+    g.disabled=enviando||falta;
+    g.textContent=enviando?'Enviando…':(falta?'Preencha o que falta para gerar':(m==='nova'?'Gerar proposta nova':'Gerar proposta'));
+    c.className='secondary';
+    var u=$('#atualizar'),num=txt(S.geral.numero);
+    u.hidden=m!=='nova';
+    u.disabled=enviando||falta||!num;
+    u.textContent=num?'Atualizar proposta '+num:'Atualizar proposta';
+    como.textContent=m==='nova'
+      ?'Gerar proposta nova abre uma conversa só desta proposta, onde chegam o PDF e o .docx do contrato. Atualizar manda os dados editados para a conversa que já fez a proposta com este número, e ela refaz os arquivos lá.'
+      :'Gerar proposta manda os dados ao Claude, que devolve os PDFs e os .docx na conversa do projeto. A confirmação aparece num comentário junto ao botão.';
+  }else{
+    g.hidden=true;$('#atualizar').hidden=true;
+    c.className='primary';
+    como.textContent=podeEnviar==='no_session'
+      ?'O Claude não está disponível para gerar direto daqui agora. Copie e cole numa conversa do projeto.'
+      :(podeEnviar==='writers_only'?'Só quem pode editar a ficha gera direto. Copie e cole numa conversa do projeto.'
+        :'Cole numa conversa do projeto. O Claude roda o gerador e devolve os PDFs e os .docx dos contratos.');
+  }
+}
+function checarEnvio(){
+  if(!comm){podeEnviar='off';pintarGerar();return Promise.resolve(podeEnviar);}
+  return comm.canSendToClaude().then(function(v){podeEnviar=v;},function(){podeEnviar='off';}).then(function(){pintarGerar();return podeEnviar;});
+}
+if(window.claude&&typeof window.claude.use==='function'){
+  window.claude.use('mcp').then(function(ns){mcpNs=ns;pintarGerar();},function(){mcpNs=null;});
+  window.claude.use('db').then(function(ns){dbNs=ns;},function(){dbNs=null;});
+  window.claude.use('comments').then(function(ns){comm=ns;return checarEnvio();},function(){comm=null;});
+  setTimeout(checarEnvio,4000);
+  window.addEventListener('focus',checarEnvio);
+}
+function avisoComLink(txt,href,rotulo){
+  var out=$('#copiado');out.className='small ok';out.textContent=txt+(href?' ':'');
+  if(href){var a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener';a.textContent=rotulo;out.appendChild(a);}
+}
+function gerarConversaNova(B){
+  var out=$('#copiado');
+  enviando=true;pintarGerar();
+  out.className='small';out.textContent='Enviando o pedido…';
+  mcpNs.callTool(SRV,'fire_trigger',{trigger_id:TAREFA,text:pedidoTarefa(B)},{cache:false})
+  .then(function(r){
+    var p=r&&r.payload,sid=(p&&typeof p==='object')?p.session_id:null;
+    var href=sid?('https://claude.ai/code/'+String(sid).replace(/^cse_/,'session_')):null;
+    avisoComLink('Pedido enviado. A proposta '+B.o.numero_proposta+' está sendo gerada numa conversa nova, em um ou dois minutos.',href,'Abrir a conversa');
+  },function(err){
+    var cod=err&&err.code;out.className='small warn';
+    if(cod==='not_in_manifest'||cod==='approval_required')out.textContent='Nada foi enviado. Para gerar daqui, permita que a ficha use o Claude Code Remote quando o claude.ai perguntar e clique de novo.';
+    else if(cod==='server_not_connected'||cod==='server_not_found')out.textContent='O conector Claude Code Remote não está disponível na sua conta. Use Copiar para o chat.';
+    else if(cod==='needs_reauth')out.textContent='Reconecte o Claude Code Remote em Configurações › Conectores do claude.ai e clique de novo.';
+    else if(cod==='selection_required')out.textContent='Escolha qual conexão do Claude Code Remote usar quando o claude.ai perguntar e clique de novo.';
+    else if(cod==='blocked_by_policy')out.textContent='A sua organização bloqueia esta ação. Use Copiar para o chat.';
+    else if(cod==='tool_error')out.textContent='A tarefa "Gerar proposta pela ficha" recusou o pedido. Ela pode ter sido pausada ou apagada. Use Copiar para o chat.';
+    else if(cod==='not_granted'||cod==='capability_disabled'||cod==='capability_removed'){mcpNs=null;out.textContent='Esta visualização não abre conversas novas. Use Copiar para o chat.';}
+    else out.textContent='Não deu para confirmar o envio'+(cod?' ('+cod+')':'')+'. Ele pode ter saído: confira suas conversas antes de clicar de novo.';
+  })
+  .then(function(){setTimeout(function(){enviando=false;pintarGerar();},2500);});
+}
+var GANCHO_ATE='2030-12-31T12:00:00Z';
+var ganchosVistos=[];
+/* a resposta da consulta pode vir como objeto, como texto (JSON com algo depois) ou em blocos de texto (content) */
+function textoPayload(p){
+  if(typeof p==='string')return p;
+  if(p&&typeof p==='object'){
+    if(Array.isArray(p.content))return p.content.map(function(c){return (c&&typeof c.text==='string')?c.text:'';}).join('\n');
+    if(typeof p.text==='string')return p.text;
+    try{return JSON.stringify(p);}catch(e){}
+  }
+  return '';
+}
+function comoObjeto(p){
+  if(p&&typeof p==='object'){
+    if(Array.isArray(p.data))return p;
+    if(p.structuredContent&&typeof p.structuredContent==='object')return comoObjeto(p.structuredContent);
+    if(Array.isArray(p.content)||typeof p.text==='string')return comoObjeto(textoPayload(p));
+    return p;
+  }
+  if(typeof p==='string'){var i=p.indexOf('{'),f=p.lastIndexOf('}');if(i>=0&&f>i){try{return JSON.parse(p.slice(i,f+1));}catch(e){}}}
+  return {};
+}
+/* reserva: se a resposta vier cortada ou num formato que não dá para ler inteiro, acha as tarefas direto no texto */
+function tarefasNoTexto(t){
+  var re=/"id"\s*:\s*"(trig_[A-Za-z0-9]+)"\s*,\s*"name"\s*:\s*"((?:[^"\\]|\\.)*)"/g,m,achados=[];
+  while((m=re.exec(t)))achados.push({i:m.index,id:m[1],nome:m[2]});
+  return achados.map(function(a,k){
+    var seg=t.slice(a.i,k+1<achados.length?achados[k+1].i:t.length),nome=a.nome;
+    try{nome=JSON.parse('"'+a.nome+'"');}catch(e){}
+    var ps=/"persistent_session_id"\s*:\s*"([^"]+)"/.exec(seg),cr=/"created_at"\s*:\s*"([^"]+)"/.exec(seg);
+    return {id:a.id,name:nome,enabled:!/"enabled"\s*:\s*false/.test(seg),persistent_session_id:ps?ps[1]:null,created_at:cr?cr[1]:''};
+  });
+}
+var consultaInfo='';
+function acharGancho(nome){
+  var achado=null,pag=0;ganchosVistos=[];consultaInfo='';
+  function pagina(cursor){
+    var inp={include_completed:true,limit:10};if(cursor)inp.cursor=cursor;
+    return mcpNs.callTool(SRV,'list_triggers',inp,{cache:false}).then(function(r){
+      var bruto=(r&&r.payload!==undefined)?r.payload:r;
+      var p=comoObjeto(bruto),lista=Array.isArray(p.data)?p.data:[];
+      var txtBruto=textoPayload(bruto);
+      if(!lista.length)lista=tarefasNoTexto(txtBruto);
+      if(!pag)consultaInfo=(typeof bruto)+', '+txtBruto.length+' caracteres, '+lista.length+' tarefa(s) lida(s)';
+      lista.forEach(function(t){
+        var nm=String((t&&t.name)||'');
+        if(/^Atualizar proposta /.test(nm)&&t.enabled!==false){var n=nm.slice(19);if(ganchosVistos.indexOf(n)<0)ganchosVistos.push(n);}
+        if(t&&txt(nm).toUpperCase()===txt(nome).toUpperCase()&&(!achado||String(t.created_at)>String(achado.created_at)))achado=t;
+      });
+      pag++;
+      var cur=p.next_cursor||(/"next_cursor"\s*:\s*"([^"]+)"/.exec(txtBruto)||[])[1];
+      if(!achado&&cur&&(p.has_more||p.has_more===undefined)&&pag<30)return pagina(cur);
+      return achado;
+    });
+  }
+  return pagina(null);
+}
+/* id do pedido no banco: o nº da proposta com tudo que não for letra, número, - ou _ trocado por _ (a conversa usa a mesma regra) */
+function idPedido(num){return String(num).replace(/[^A-Za-z0-9_-]/g,'_');}
+/* a conversa de cada proposta fica anotada no banco da ficha (ganchos/<id>): assim o botão não depende da consulta às tarefas */
+function ganchoNoBanco(num){
+  if(!dbNs)return Promise.resolve(null);
+  try{
+    return dbNs.doc('ganchos/'+idPedido(num)).get().then(function(sn){
+      var d=sn&&sn.exists&&sn.data();
+      return (d&&/^trig_[A-Za-z0-9]+$/.test(String(d.trigger_id||'')))?{id:String(d.trigger_id),persistent_session_id:d.session_id?String(d.session_id):null}:null;
+    },function(){return null;});
+  }catch(e){return Promise.resolve(null);}
+}
+function atualizarProposta(B){
+  var out=$('#copiado'),num=B.o.numero_proposta,nome='Atualizar proposta '+num,gancho=null;
+  enviando=true;pintarGerar();
+  out.className='small';out.textContent='Procurando a conversa da proposta '+num+'…';
+  ganchoNoBanco(num).then(function(g){return g||acharGancho(nome);}).then(function(t){
+    if(!t)throw {code:'sem_gancho'};
+    if(!dbNs)throw {code:'sem_db'};
+    gancho=t;
+    out.textContent='Guardando os dados novos…';
+    return dbNs.doc('atualizacoes/'+idPedido(num)).set({numero:num,dados:B.o,enviado_em:new Date().toISOString()});
+  }).then(function(){
+    return mcpNs.callTool(SRV,'update_trigger',{trigger_id:gancho.id,enabled:true,run_once_at:GANCHO_ATE},{cache:false}).catch(function(){});
+  }).then(function(){
+    out.textContent='Avisando a conversa da proposta…';
+    /* os dados já estão guardados no banco; se a conversa recusar o aviso (ocupada, por exemplo), tenta mais uma vez */
+    return mcpNs.callTool(SRV,'fire_trigger',{trigger_id:gancho.id},{cache:false}).catch(function(e1){
+      if(!e1||e1.code!=='tool_error')throw e1;
+      out.textContent='A conversa não respondeu ao aviso. Tentando de novo…';
+      return new Promise(function(ok){setTimeout(ok,6000);}).then(function(){
+        return mcpNs.callTool(SRV,'update_trigger',{trigger_id:gancho.id,enabled:true,run_once_at:GANCHO_ATE},{cache:false}).catch(function(){});
+      }).then(function(){
+        return mcpNs.callTool(SRV,'fire_trigger',{trigger_id:gancho.id},{cache:false});
+      }).catch(function(e2){
+        if(e2&&e2.code==='tool_error')throw {code:'guardado_sem_aviso'};
+        throw e2;
+      });
+    });
+  }).then(function(){
+    var sid=gancho.persistent_session_id;
+    var href=sid?('https://claude.ai/code/'+String(sid).replace(/^cse_/,'session_')):null;
+    avisoComLink('Atualização enviada. A conversa da proposta '+num+' vai refazer os arquivos em um ou dois minutos.',href,'Abrir a conversa');
+  },function(err){
+    var cod=err&&err.code;out.className='small warn';
+    if(cod==='guardado_sem_aviso'){
+      var sidG=gancho&&gancho.persistent_session_id;
+      avisoComLink('Os dados novos foram guardados, mas a conversa da proposta '+num+' não aceitou o aviso (ela pode estar ocupada, respondendo). Abra a conversa e escreva "atualizar": ela pega os dados guardados e refaz os arquivos.',sidG?('https://claude.ai/code/'+String(sidG).replace(/^cse_/,'session_')):null,'Abrir a conversa');
+      out.className='small warn';
+    }
+    else if(cod==='sem_db')out.textContent='Esta visualização não consegue guardar o pedido de atualização. Abra a conversa da proposta e cole os dados com Copiar para o chat.';
+    else if(cod==='invalid_argument'||cod==='quota_exceeded'||cod==='resource_exhausted'||cod==='revoked')out.textContent='Não deu para guardar os dados novos ('+cod+'). Nada foi enviado; use Copiar para o chat na conversa da proposta.';
+    else if(cod==='sem_gancho')out.textContent='Não achei uma conversa da proposta '+num+' aberta pela ficha. Se você acabou de gerar, espere ela entregar a primeira versão e clique de novo. Se o número mudou, use Gerar proposta nova.'+(ganchosVistos.length?' Propostas que podem ser atualizadas agora: '+ganchosVistos.join(', ')+'.':' Nenhuma conversa de proposta apareceu na consulta.')+(consultaInfo?' (Detalhe da consulta: '+consultaInfo+'.)':'');
+    else if(cod==='not_in_manifest'||cod==='approval_required')out.textContent='Nada foi enviado. Permita que a ficha use o Claude Code Remote quando o claude.ai perguntar e clique de novo.';
+    else if(cod==='server_not_connected'||cod==='server_not_found')out.textContent='O conector Claude Code Remote não está disponível na sua conta. Copie e cole os dados na conversa da proposta.';
+    else if(cod==='needs_reauth')out.textContent='Reconecte o Claude Code Remote em Configurações › Conectores do claude.ai e clique de novo.';
+    else if(cod==='tool_error')out.textContent='O envio para a conversa da proposta '+num+' foi recusado. Abra a conversa e cole os dados com Copiar para o chat.';
+    else if(cod==='not_granted'||cod==='capability_disabled'||cod==='capability_removed'){mcpNs=null;out.textContent='Esta visualização não envia para a conversa. Use Copiar para o chat.';}
+    else out.textContent='Não deu para confirmar o envio ('+(cod||(err&&err.message)||'erro sem detalhe')+'). Ele pode ter saído: confira a conversa da proposta antes de clicar de novo.';
+  }).then(function(){setTimeout(function(){enviando=false;pintarGerar();},2500);});
+}
+$('#atualizar').addEventListener('click',function(){
+  var B=update();
+  if(B.F.length||enviando||!mcpNs||!B.o.numero_proposta)return;
+  atualizarProposta(B);
+});
+$('#gerar').addEventListener('click',function(){
+  var B=update();
+  if(B.F.length||enviando)return;
+  if(mcpNs){gerarConversaNova(B);return;}
+  if(!comm)return;
+  var el=$('#gerar'),out=$('#copiado'),texto=montarPedido(B);
+  if(bytes(texto)>4096){out.className='small warn';out.textContent='Pedido grande demais para enviar daqui. Use Copiar para o chat.';return;}
+  enviando=true;pintarGerar();
+  comm.anchorFor(el).then(function(anchor){return comm.sendToClaude({anchor:anchor,text:texto});})
+  .then(function(){
+    out.className='small ok';
+    out.textContent='Pedido enviado. Os PDFs chegam na conversa do projeto em alguns minutos, e o Claude confirma no comentário junto ao botão.';
+  },function(err){
+    var cod=err&&err.code;out.className='small warn';
+    if(cod==='consent_required')out.textContent='Permita que a ficha escreva comentários quando o claude.ai pedir e clique de novo.';
+    else if(cod==='claude_unavailable'){out.textContent='O Claude não está disponível para gerar agora. Nada foi enviado; use Copiar para o chat.';checarEnvio();}
+    else if(cod==='rate_limited')out.textContent='Muitos envios seguidos. Espere um pouco e tente de novo.';
+    else if(cod==='not_granted'||cod==='capability_disabled'||cod==='capability_removed'){comm=null;podeEnviar='off';out.textContent='Esta visualização não envia ao Claude. Use Copiar para o chat.';}
+    else out.textContent='Não deu para enviar'+(cod?' ('+cod+')':'')+'. Use Copiar para o chat.';
+  })
+  .then(function(){setTimeout(function(){enviando=false;pintarGerar();},1500);});
+});
+
+/* ---------- e-mail de envio, montado na própria ficha (modelo da Ingline) ---------- */
+var CLIENTES_INGLINE='A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.';
+function ph(t){return '<span class="ph">['+esc(t)+']</span>';}
+function Pp(x){return '<p style="margin:0 0 12px">'+x+'</p>';}
+function Tt(x){return '<p style="margin:18px 0 8px"><b><span style="font-size:16pt">'+esc(x)+'</span></b></p>';}
+function juntaPt(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1];}
+function plural(n,um,varios){return n===1?'1 '+um:n+' '+varios;}
+function ok$(v){return typeof v==='number'&&!isNaN(v)&&v>0;}
+function vB(v){return ok$(v)?esc(brl(v)):ph('valor');}
+function deVal(cheio,v,desc){return (desc&&ok$(v)&&ok$(cheio)&&cheio>v)?'de '+esc(brl(cheio))+' por ':'';}
+function pagto(v,parc){return ok$(v)?(parc>1?', em '+parc+' parcelas de '+esc(brl(v/parc)):', em parcela única'):'';}
+
+function montarEmail(B){
+  var o=B.o,R=B.R,E=S.email,t=E.topicos||{},Pr=S.prod,ing=Pr.pbx||Pr.chat,vn=Pr.vn&&R.vn,vnDocs=vn&&R.vn.docs;
+  if(!ing&&!vnDocs)return {html:Pp('Marque um produto para montar o e-mail.'),assunto:''};
+  var cli=o.cliente?esc(o.cliente):ph('cliente');
+  var num=o.numero_proposta?esc(o.numero_proposta):ph('nº da proposta');
+  var vnNum=vn&&R.vn.numero?esc(R.vn.numero):num;
+  var erp=(t.erp)?(txt(E.erp)?esc(txt(E.erp)):ph('nome do ERP')):'';
+  var h='';
+  h+=Pp('Olá, '+(txt(E.contato)?esc(txt(E.contato)):ph('nome do contato'))+', '+esc(E.saudacao||'bom dia')+'!!<br>Tudo bem?');
+  if(t.visita)h+=Pp('Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da '+cli+'. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.');
+  else h+=Pp('Agradecemos pela atenção e pelo interesse nas soluções da '+(ing?'Ingline Systems':'VoiceNet Telecom')+'.');
+  if(ing&&vnDocs)h+=Pp('Como combinado, encaminhamos em anexo a Proposta Comercial '+num+' da Ingline Systems e a Proposta Comercial '+vnNum+' da VoiceNet Telecom, já com os respectivos contratos. Abaixo, resumimos os principais pontos.');
+  else if(ing)h+=Pp('Como combinado, encaminhamos em anexo a Proposta Comercial '+num+' da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.');
+  else h+=Pp('Como combinado, encaminhamos em anexo a Proposta Comercial '+vnNum+' da VoiceNet Telecom, já com o respectivo contrato. Abaixo, resumimos os principais pontos.');
+
+  if(Pr.pbx&&R.pbx){
+    h+=Tt('Plataforma de PABX IP – LinePBX');
+    var pt=[];
+    if(R.pbx.ramais)pt.push(plural(R.pbx.ramais,'ramal corporativo','ramais corporativos'));
+    if(R.pbx.agentes)pt.push(R.pbx.agentes===1?'1 posição de agente de Call Center (voz)':R.pbx.agentes+' posições de agentes de Call Center (voz)');
+    var fr=pt.length?'A proposta contempla '+juntaPt(pt)+'. ':'';
+    if(R.pbx.comodato){
+      var eqs=[];
+      if(R.pbx.eq){
+        if(R.pbx.eq.telefones_ip)eqs.push(plural(R.pbx.eq.telefones_ip,'telefone IP','telefones IP'));
+        if(R.pbx.eq.headsets)eqs.push(plural(R.pbx.eq.headsets,'headset','headsets'));
+        if(R.pbx.eq.gateways)eqs.push(plural(R.pbx.eq.gateways,'gateway','gateways'));
+      }
+      fr+=(eqs.length?'Os equipamentos ('+juntaPt(eqs)+') ficam':'Os telefones IP, headsets e gateways ficam')+' em regime de comodato, ou seja, a '+cli+' não precisa investir em equipamentos. ';
+    }
+    h+=Pp(fr+'Entre os principais benefícios:');
+    h+=Pp(['• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.',
+           '• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.',
+           '• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.'].join('<br>'));
+    if(erp&&!Pr.chat)h+=Pp('Também está prevista a integração com o '+erp+' para as confirmações automáticas de agendamento.');
+  }
+  if(Pr.chat&&R.chat){
+    h+=Tt('Plataforma de Atendimento Omnichannel – LineChat');
+    var pc=[];
+    if(R.chat.licencas)pc.push(plural(R.chat.licencas,'licença de atendente','licenças de atendente'));
+    if(R.chat.canais)pc.push(plural(R.chat.canais,'canal de atendimento','canais de atendimento'));
+    h+=Pp(pc.length?'A proposta contempla '+juntaPt(pc)+' (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:':'A plataforma traz recursos como:');
+    var bl=['• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.',
+            '• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.'];
+    if(erp)bl.push('• Integração com o '+erp+': as confirmações automáticas de agendamento saem direto do '+erp+', sem trabalho manual da equipe.');
+    bl.push('• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.',
+            '• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.',
+            '• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.');
+    h+=Pp(bl.join('<br>'));
+  }
+  if(vn){
+    var v=R.vn;
+    h+=Tt('Telefonia SIP Trunk');
+    var fv=(ing?'A proposta inclui o SIP Trunk':'A proposta da VoiceNet contempla SIP Trunking')+' com '+(v.canais?plural(v.canais,'canal simultâneo','canais simultâneos'):ph('canais'))+
+           (v.ddr?' e '+plural(v.ddr,'número DDR','números DDR')+' para a portabilidade':'')+
+           (vnDocs&&v.operadora?' (hoje na '+esc(v.operadora)+')':'')+
+           ', com minutagem ilimitada: a conta não muda com o volume de ligações.';
+    if(ing&&vnDocs)fv+=' O serviço é prestado pela VoiceNet Telecom, que envia proposta e contrato próprios ('+vnNum+'), também em anexo.';
+    if(!ing)fv+=' A implantação é feita em até 3 semanas.';
+    h+=Pp(fv);
+  }
+  if(ing&&t.implantacao){
+    h+=Tt('Implantação: estamos com vocês em cada etapa');
+    h+=Pp(['• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.',
+           '• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na '+cli+' acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.',
+           '• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.',
+           'O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.'].join('<br>'));
+  }
+  if(ing&&t.suporte){
+    h+=Tt('Suporte e nível de serviço (SLA)');
+    h+=Pp('Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:');
+    h+=Pp(['• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.',
+           '• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.',
+           '• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.',
+           'Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.'].join('<br>'));
+  }
+  if(ing&&t.multa){
+    h+=Tt('Sem multa contratual');
+    h+=Pp('Nosso contrato não tem multa por cancelamento. Se em algum momento a '+cli+' decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.');
+  }
+  h+=Tt('Condições comerciais');
+  var cl=[],d=!!t.desconto;
+  if(R.pbx)cl.push('• LinePBX: '+deVal(R.pbx.cheio,R.pbx.valor,d)+vB(R.pbx.valor)+' por mês');
+  if(R.chat)cl.push('• LineChat: '+deVal(R.chat.cheio,R.chat.valor,d)+vB(R.chat.valor)+' por mês');
+  if(vn)cl.push('• SIP Trunk: '+deVal(R.vn.mensCheio,R.vn.mens,d)+vB(R.vn.mens)+' por mês');
+  var mens=[R.pbx&&R.pbx.valor,R.chat&&R.chat.valor,ing&&vn?R.vn.mens:null].filter(function(x){return x!=null&&x!==false;});
+  if(ing&&mens.length>1)cl.push('• Total mensal: '+vB(mens.reduce(function(s,x){return s+(x||0);},0)));
+  if(R.ativ&&R.ativ.isento)cl.push('• Ativação: isenta'+((d&&ok$(R.ativ.cheio))?' (valor cheio de '+esc(brl(R.ativ.cheio))+')':''));
+  else if(R.ativ)cl.push('• Ativação: '+deVal(R.ativ.cheio,R.ativ.final,d)+vB(R.ativ.final)+pagto(R.ativ.final,R.ativ.parcelas));
+  if(vnDocs){
+    var w=R.vn,na=ing?'Ativação VoiceNet':'Ativação';
+    if(w.isento)cl.push('• '+na+': isenta'+((d&&ok$(w.ativCheio))?' (valor cheio de '+esc(brl(w.ativCheio))+')':''));
+    else cl.push('• '+na+': '+deVal(w.ativCheio,w.ativFinal,d)+vB(w.ativFinal)+pagto(w.ativFinal,w.parcelas));
+  }
+  cl.push(ing&&vnDocs?'As propostas são válidas por 10 dias a partir da emissão.':'A proposta é válida por 10 dias a partir da emissão.');
+  h+=Pp(cl.join('<br>'));
+  if(ing&&t.clientes){h+=Tt('Clientes que confiam em nossas soluções');h+=Pp(CLIENTES_INGLINE);}
+  h+=Tt('Próximos passos');
+  h+=Pp('Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. '+
+        (t.visita?'Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje.':'Mais uma vez, muito obrigado pela atenção.')+
+        ' Será uma alegria ter a '+cli+' entre os nossos clientes!');
+  h+=Pp('Um grande abraço,');
+  var numTxt=ing?(o.numero_proposta||'[nº da proposta]'):((R.vn&&R.vn.numero)||'[nº da proposta]');
+  var assunto='Proposta Comercial '+numTxt+' – '+(ing?'Ingline Systems':'VoiceNet Telecom');
+  return {html:h,assunto:assunto};
+}
+/* o e-mail só é montado no clique em "Gerar e-mail"; aqui só avisa se a ficha mudou depois */
+function renderEmail(B){
+  marcarDesatualizado();
+  pintarObs();
+}
+function htmlParaCopiar(){
+  var c=$('#em-prev').cloneNode(true);
+  Array.prototype.forEach.call(c.querySelectorAll('[class]'),function(s){s.removeAttribute('class');});
+  return '<div>'+c.innerHTML+'</div>';
+}
+function textoParaCopiar(){return $('#em-prev').innerText.replace(/\n{3,}/g,'\n\n').trim();}
+function viaExec(html,texto){
+  var ok=false;
+  function hd(e){try{e.clipboardData.setData('text/html',html);e.clipboardData.setData('text/plain',texto);e.preventDefault();ok=true;}catch(err){}}
+  document.addEventListener('copy',hd);
+  try{document.execCommand('copy');}catch(err){}
+  document.removeEventListener('copy',hd);
+  return ok;
+}
+function selecionar(el){var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
+function emAviso(t,cls){var m=$('#em-msg');m.className='small em-msg'+(cls?' '+cls:'');m.textContent=t;}
+$('#em-copiar').addEventListener('click',function(){
+  if(!S.email.html){emAviso('Clique em “Gerar e-mail” primeiro.','warn');return;}
+  var html=htmlParaCopiar(),texto=textoParaCopiar(),pend=$('#em-prev').querySelectorAll('.ph').length;
+  var okMsg='E-mail copiado. Cole no corpo do e-mail com Ctrl+V.'+(pend?' Ainda há '+pend+' trecho(s) em amarelo para completar.':'');
+  function falhou(){
+    if(viaExec(html,texto)){emAviso(okMsg,pend?'warn':'ok');return;}
+    selecionar($('#em-prev'));
+    emAviso('Não consegui copiar sozinho. O e-mail ficou selecionado: use Ctrl+C e cole no e-mail.','warn');
+  }
+  try{
+    if(navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem){
+      var item=new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([texto],{type:'text/plain'})});
+      navigator.clipboard.write([item]).then(function(){emAviso(okMsg,pend?'warn':'ok');},falhou);
+      return;
+    }
+  }catch(err){}
+  falhou();
+});
+$('#em-copiar-assunto').addEventListener('click',function(){
+  if(!S.email.html){emAviso('Clique em “Gerar e-mail” primeiro.','warn');return;}
+  var t=$('#em-assunto-txt').textContent.trim();
+  function falhou(){selecionar($('#em-assunto-txt'));emAviso('Assunto selecionado: use Ctrl+C.','warn');}
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){emAviso('Assunto copiado.','ok');},falhou);
+    else falhou();
+  }catch(err){falhou();}
+});
+/* ---------- Gerar e-mail: só no clique, com os tópicos marcados e as outras observações ----------
+   Sem observações, sai o modelo da Ingline. Com observações, o Claude (capacidade sample) ajusta o modelo
+   seguindo as instruções, sem mudar valores, quantidades nem o número da proposta. */
+var sampleNs=null,sampleEstado='off',samplePronto=Promise.resolve(null),emManual=false,gerando=false,armGerar=null;
+if(window.claude&&typeof window.claude.use==='function'){
+  sampleEstado='carregando';
+  samplePronto=window.claude.use('sample').then(function(ns){sampleNs=ns||null;sampleEstado=ns?'ok':'off';pintarObs();return sampleNs;},
+    function(){sampleNs=null;sampleEstado='off';pintarObs();return null;});
+}
+function assinaturaEmail(){
+  var e=S.email;
+  return JSON.stringify([S.geral,S.prod,S.pbx,S.chat,S.ativ,S.vn,e.contato,e.saudacao,e.topicos,e.erp,txt(e.obs)]);
+}
+function marcarDesatualizado(){
+  $('#em-editado').hidden=!(S.email.html&&S.email.sig!==assinaturaEmail());
+}
+function pintarObs(){
+  var bt=$('#em-gerar-btn'),h=$('#em-obs-hint');if(!bt||!h)return;
+  bt.disabled=gerando;
+  if(!bt.classList.contains('armed'))bt.textContent=gerando?'Gerando o e-mail…':'Gerar e-mail';
+  h.textContent=sampleEstado==='off'
+    ?'Nesta visualização o Claude não consegue usar as observações: o “Gerar e-mail” monta o e-mail só com os tópicos marcados. Para o resto, peça o ajuste no chat.'
+    :'O Claude segue estas instruções quando você clicar em “Gerar e-mail”, sem mudar valores, quantidades nem o número da proposta.';
+}
+function pintarPrevia(){
+  var prev=$('#em-prev'),tem=!!S.email.html;
+  prev.innerHTML=tem?S.email.html:'';
+  prev.setAttribute('contenteditable',tem&&!gerando?'true':'false');
+  $('#em-assunto-txt').textContent=tem?(S.email.assunto||'—'):'—';
+  marcarDesatualizado();
+}
+function mostrarPrevia(){try{$('#em-prev-h').scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}}
+function promptObs(obs,html){
+  return ['Você escreve o e-mail que acompanha uma proposta comercial da Ingline Systems (telefonia em nuvem e atendimento omnichannel). O e-mail é em português do Brasil e vai do vendedor para o cliente.',
+    'Abaixo, entre <email> e </email>, está o e-mail montado no modelo da Ingline com os dados da ficha. Aplique a ele as instruções do vendedor que estão entre <instrucoes> e </instrucoes>. Regras:',
+    '- Mude só o que as instruções pedem. O resto do texto, a ordem das partes, o tom cordial e a formatação ficam iguais.',
+    '- Não invente valores, prazos, quantidades, nomes, números de proposta nem condições comerciais. Use só o que está no e-mail ou nas instruções, e não mude os valores e números que já estão no e-mail.',
+    '- Se uma instrução depender de um dado que não foi informado (uma data, por exemplo), escreva <span class="ph">[o que falta]</span> no lugar.',
+    '- Mantenha como estão os marcadores <span class="ph">[...]</span> que já existem.',
+    '- Parágrafos novos no mesmo formato dos outros: <p style="margin:0 0 12px">...</p>. Título novo, se precisar, no mesmo formato dos títulos que já existem.',
+    '- Responda só com o HTML completo do corpo do e-mail, sem explicações, sem comentários e sem ```.',
+    '','<instrucoes>',obs,'</instrucoes>','','<email>',html,'</email>'].join('\n');
+}
+/* só as marcas simples do modelo do e-mail; o resto sai */
+function limparHtmlEmail(t){
+  t=String(t||'').trim().replace(/^```[a-z]*\s*/i,'').replace(/\s*```\s*$/,'').trim();
+  t=t.replace(/^[\s\S]*?<email>/i,'').replace(/<\/email>[\s\S]*$/i,'').trim();
+  if(!t)return '';
+  if(t.indexOf('<')<0)return t.split(/\n{2,}/).map(function(p){return Pp(esc(p.trim()).replace(/\n/g,'<br>'));}).join('');
+  var doc=new DOMParser().parseFromString('<div>'+t+'</div>','text/html'),raiz=doc.body.firstElementChild;
+  if(!raiz)return '';
+  var OK={P:1,BR:1,B:1,STRONG:1,I:1,EM:1,U:1,SPAN:1,UL:1,OL:1,LI:1,DIV:1};
+  var FORA=/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META|IMG|SVG|MATH|TEMPLATE|FORM|INPUT|BUTTON|TEXTAREA|SELECT|VIDEO|AUDIO|CANVAS|NOSCRIPT|BASE|TITLE|HEAD)$/;
+  (function limpa(no){
+    Array.prototype.slice.call(no.childNodes).forEach(function(c){
+      if(c.nodeType===3)return;
+      if(c.nodeType!==1||FORA.test(c.tagName)){no.removeChild(c);return;}
+      limpa(c);
+      if(!OK[c.tagName]){while(c.firstChild)no.insertBefore(c.firstChild,c);no.removeChild(c);return;}
+      Array.prototype.slice.call(c.attributes).forEach(function(a){
+        var nm=a.name.toLowerCase();
+        if(nm==='style'&&!/url\s*\(|expression|javascript:|@import/i.test(a.value))return;
+        if(nm==='class'&&c.tagName==='SPAN'&&a.value==='ph')return;
+        c.removeAttribute(a.name);
+      });
+    });
+  })(raiz);
+  return raiz.innerHTML.trim();
+}
+function guardarEmail(html,assunto,sig,ia){
+  S.email.html=html;S.email.assunto=assunto;S.email.sig=sig;S.email.ia=!!ia;emManual=false;
+  pintarPrevia();salvar();
+}
+function gerarEmail(){
+  var B=update(),m=montarEmail(B),sig=assinaturaEmail(),obs=txt(S.email.obs);
+  if(!obs){
+    guardarEmail(m.html,m.assunto,sig,false);
+    var pend0=$('#em-prev').querySelectorAll('.ph').length;
+    emAviso('E-mail gerado.'+(pend0?' Há '+pend0+' trecho(s) em amarelo para completar.':''),pend0?'warn':'ok');
+    mostrarPrevia();return;
+  }
+  gerando=true;pintarObs();$('#em-prev').setAttribute('contenteditable','false');
+  emAviso('O Claude está gerando o e-mail com as suas observações…');
+  samplePronto.then(function(ns){
+    if(!ns)throw {code:'sem_claude'};
+    return ns(promptObs(obs,m.html),{modelTier:'default'});
+  }).then(function(r){
+    if(r&&r.truncated)throw {message:'a resposta veio cortada'};
+    var html=limparHtmlEmail(r&&r.text);
+    if(!html||html.replace(/<[^>]+>/g,'').trim().length<40)throw {message:'a resposta veio vazia'};
+    gerando=false;guardarEmail(html,m.assunto,sig,true);
+    var pend=$('#em-prev').querySelectorAll('.ph').length;
+    emAviso('E-mail gerado com as suas observações. Confira a prévia antes de copiar.'+(pend?' Há '+pend+' trecho(s) em amarelo para completar.':''),pend?'warn':'ok');
+  }).catch(function(e){
+    var cod=e&&e.code;
+    gerando=false;guardarEmail(m.html,m.assunto,sig,false);
+    if(cod==='sem_claude'||cod==='not_granted'||cod==='capability_disabled'||cod==='capability_removed'){
+      sampleNs=null;sampleEstado='off';samplePronto=Promise.resolve(null);
+      emAviso('E-mail gerado só com os tópicos marcados: nesta visualização o Claude não consegue aplicar as observações. Peça esse ajuste no chat.','warn');
+    }
+    else if(cod==='rate_limited')emAviso('E-mail gerado só com os tópicos marcados: muitos pedidos seguidos ao Claude. Espere um pouco e gere de novo para entrar com as observações.','warn');
+    else emAviso('E-mail gerado só com os tópicos marcados: o Claude não conseguiu aplicar as observações'+(e&&e.message?' ('+e.message+')':'')+'. Gere de novo para tentar outra vez.','warn');
+  }).then(function(){gerando=false;pintarObs();pintarPrevia();mostrarPrevia();});
+}
+$('#em-gerar-btn').addEventListener('click',function(ev){
+  var bt=ev.currentTarget;
+  if(gerando)return;
+  if(emManual&&S.email.html&&!bt.classList.contains('armed')){
+    bt.classList.add('armed');bt.textContent='Clique de novo: o e-mail novo substitui as suas edições';
+    armGerar=setTimeout(function(){bt.classList.remove('armed');pintarObs();},4000);
+    return;
+  }
+  clearTimeout(armGerar);bt.classList.remove('armed');
+  gerarEmail();
+});
+$('#em-prev').addEventListener('input',function(){
+  if(!S.email.html)return;
+  emManual=true;S.email.html=$('#em-prev').innerHTML;salvar();
+});
+
+bindAll();update();pintarPrevia();
+})();
+</script>
+
+</body></html>
