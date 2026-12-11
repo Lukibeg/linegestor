@@ -123,6 +123,20 @@ export const segundaLinhaDoAviso = (a: Pick<AvisoNaTela, 'chamado' | 'evento'>) 
 
 export type Cartao = AvisoNaTela & { teste?: boolean };
 /** Quantos aparecem de uma vez (os outros esperam a vez) e quantos a fila guarda (o resto está no sininho). */
+/**
+ * Quando a lista do sininho fecha (11/12, o Luan: "eu tô na tela de avisos, clico para abrir um chamado em pop-up, ele abre.
+ * Quando eu clico no xizinho para fechar o chamado, a tela de aviso ainda fique lá e não feche"). O chamado abre numa janela
+ * por cima da tela, e a lista fica aberta embaixo dela: enquanto há uma janela por cima, o clique nela e o Esc são dela (o
+ * Esc fecha a janela, não a lista). O lembrete do calendário muda de página: aí a lista fecha.
+ */
+export function oSinoFecha(motivo: 'clique-fora' | 'esc' | 'abriu-o-chamado' | 'abriu-o-evento', janelaPorCima: boolean): boolean {
+  if (motivo === 'abriu-o-chamado') return false;
+  if (motivo === 'abriu-o-evento') return true;
+  return !janelaPorCima;
+}
+/** Há uma janela (a do chamado, uma confirmação) aberta por cima da tela? */
+export const haJanelaPorCima = () => typeof document !== 'undefined' && !!document.querySelector('[aria-modal="true"]');
+
 export const NA_TELA = 3;
 const NA_FILA = 50;
 let cartoes: Cartao[] = [];
