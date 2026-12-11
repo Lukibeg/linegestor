@@ -1,0 +1,147 @@
+"""
+O GERADOR DE PROPOSTAS do Ingline Gestão (Patch 2.6, decisão 0072), num contêiner só dele.
+
+Quem faz o documento é o `gerador/gerar_proposta.py`, do jeito que veio do projeto "Luan - Propostas": este servidor só recebe
+o JSON do Gestão, roda o script numa pasta temporária e devolve o resumo que ele imprime e os arquivos (o PDF e o .docx, da
+Ingline e, quando há, da VoiceNet). Erro de dados (código 1) volta com a mensagem do script, em português.
+
+- Uma geração por vez: o servidor atende um pedido de cada vez (duas conversões do LibreOffice ao mesmo tempo falham).
+- Só na rede de dentro (o Gestão chama; ninguém de fora chega aqui) e sem saída para a internet.
+- Sem banco e sem chave nenhuma: o que ele sabe é o que o pedido traz.
+
+    GET  /saude   -> {"ok": true, "gerador": "<sha256 dos arquivos>", "versao": "<1ª linha do VERSAO.txt>"}
+    POST /gerar   {"dados": {...}} -> {"ok": true, "resumo": {...}, "arquivos": [{"nome", "tipo", "empresa", "base64"}]}
+                                   ou {"ok": false, "erro": "Campo obrigatório vazio: cnpj"}
+"""
+import base64
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+GERADOR = os.path.join(AQUI, "gerador")
+SCRIPT = os.path.join(GERADOR, "gerar_proposta.py")
+MAX_PEDIDO = 512 * 1024
+PRAZO = int(os.environ.get("PRAZO_DA_GERACAO", "180"))
+
+
+def versao_do_gerador():
+    """O sha256 dos arquivos do gerador juntos (o que cada versão de proposta guarda) e a 1ª linha do VERSAO.txt."""
+    h = hashlib.sha256()
+    for nome in sorted(os.listdir(GERADOR)):
+        if nome == "VERSAO.txt" or nome.startswith("."):
+            continue
+        with open(os.path.join(GERADOR, nome), "rb") as f:
+            h.update(nome.encode() + b"\0" + hashlib.sha256(f.read()).digest())
+    versao = ""
+    try:
+        with open(os.path.join(GERADOR, "VERSAO.txt"), encoding="utf-8") as f:
+            versao = f.readline().strip()
+    except OSError:
+        pass
+    return h.hexdigest(), versao
+
+
+SHA, VERSAO = versao_do_gerador()
+
+
+def mensagem_do_erro(stderr):
+    """A última linha do stderr; o texto depois de 'ValueError: ' é o que a pessoa lê."""
+    linhas = [l for l in (stderr or "").strip().splitlines() if l.strip()]
+    if not linhas:
+        return "O gerador parou sem dizer por quê."
+    ultima = linhas[-1].strip()
+    for prefixo in ("ValueError: ", "RuntimeError: "):
+        if ultima.startswith(prefixo):
+            return ultima[len(prefixo):]
+    return ultima
+
+
+def gerar(dados):
+    pasta = tempfile.mkdtemp(prefix="proposta_")
+    try:
+        entrada = os.path.join(pasta, "dados.json")
+        saida = os.path.join(pasta, "saida")
+        os.makedirs(saida)
+        with open(entrada, "w", encoding="utf-8") as f:
+            json.dump(dados, f, ensure_ascii=False)
+        try:
+            r = subprocess.run([sys.executable, "-I", SCRIPT, entrada, saida], capture_output=True, text=True, timeout=PRAZO, cwd=pasta)
+        except subprocess.TimeoutExpired:
+            return 200, {"ok": False, "erro": f"O gerador passou de {PRAZO} segundos e foi parado. Tente de novo."}
+        if r.returncode != 0:
+            return 200, {"ok": False, "erro": mensagem_do_erro(r.stderr)}
+        texto = r.stdout.strip()
+        try:
+            resumo = json.loads(texto[texto.index("{"):])
+        except ValueError:
+            return 200, {"ok": False, "erro": "O gerador terminou, mas o resumo dele não veio como esperado."}
+        arquivos = []
+        for nome in sorted(os.listdir(saida)):
+            caminho = os.path.join(saida, nome)
+            if not os.path.isfile(caminho):
+                continue
+            ext = nome.rsplit(".", 1)[-1].lower()
+            if ext not in ("pdf", "docx"):
+                continue
+            with open(caminho, "rb") as f:
+                arquivos.append({
+                    "nome": nome, "tipo": ext, "empresa": "VoiceNet" if "_VoiceNet_" in nome else "Ingline",
+                    "base64": base64.b64encode(f.read()).decode("ascii"),
+                })
+        return 200, {"ok": True, "resumo": resumo, "arquivos": arquivos, "gerador": SHA}
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)
+
+
+class Pedido(BaseHTTPRequestHandler):
+    server_version = "propostas"
+
+    def _responder(self, status, corpo):
+        b = json.dumps(corpo, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path == "/saude":
+            return self._responder(200, {"ok": True, "gerador": SHA, "versao": VERSAO})
+        return self._responder(404, {"ok": False, "erro": "Não existe."})
+
+    def do_POST(self):
+        if self.path != "/gerar":
+            return self._responder(404, {"ok": False, "erro": "Não existe."})
+        tamanho = int(self.headers.get("Content-Length") or 0)
+        if tamanho <= 0 or tamanho > MAX_PEDIDO:
+            return self._responder(400, {"ok": False, "erro": "O pedido veio vazio ou grande demais."})
+        try:
+            corpo = json.loads(self.rfile.read(tamanho).decode("utf-8"))
+            dados = corpo["dados"]
+            if not isinstance(dados, dict):
+                raise ValueError
+        except (ValueError, KeyError, UnicodeDecodeError):
+            return self._responder(400, {"ok": False, "erro": "O pedido não trouxe os dados da proposta."})
+        status, resposta = gerar(dados)
+        return self._responder(status, resposta)
+
+    def log_message(self, formato, *args):
+        sys.stderr.write("[propostas] " + (formato % args) + "\n")
+
+
+def main():
+    porta = int(os.environ.get("PORTA", "8080"))
+    # HTTPServer (e não o Threading): um pedido de cada vez
+    servidor = HTTPServer(("0.0.0.0", porta), Pedido)
+    sys.stderr.write(f"[propostas] pronto na porta {porta}, gerador {SHA[:12]} ({VERSAO})\n")
+    servidor.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

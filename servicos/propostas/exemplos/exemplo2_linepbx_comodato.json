@@ -1,0 +1,23 @@
+{
+  "numero_proposta": "EXE.002",
+  "cliente": "Escritório Exemplo",
+  "razao_social": "ESCRITÓRIO EXEMPLO LTDA",
+  "cnpj": "00.793.490/0001-20",
+  "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+  "email_comunicacoes": "contato@exemplo.com.br",
+  "email_financeiro": "financeiro@exemplo.com.br",
+  "data_emissao": "10/12/2026",
+  "linepbx": {
+    "ramais": 25,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "valor_mensal": "750,00",
+    "comodato": {
+      "telefones_ip": 20,
+      "headsets": 5
+    }
+  },
+  "ativacao": {
+    "valor_cheio": "2.500,00"
+  }
+}

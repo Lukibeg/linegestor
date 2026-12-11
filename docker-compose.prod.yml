@@ -39,6 +39,10 @@ services:
       # certs/nia-ca.crt vem com o código (o git pull do publicar.sh o traz); sem ele, o Node só avisa no log e o /nia
       # responde que não confiou
       NODE_EXTRA_CA_CERTS: /certs/nia-ca.crt
+      # as Propostas do Comercial (2.6): o gerador, no contêiner "propostas" (só na rede de dentro), e os PDFs gerados, no
+      # volume "propostas" (uma pasta por versão; o banco guarda os dados e a versão do gerador, dá para refazer igual)
+      PROPOSTAS_URL: http://propostas:8080
+      PROPOSTAS_DIR: /propostas
     volumes:
       # os backups, para o sistema conseguir mandá-los ao Google Drive
       - ./backups:/backups
@@ -46,11 +50,20 @@ services:
       - ./config:/dados
       # os vídeos do portal do cliente (não entram no backup diário do banco: guarde o original)
       - portal:/portal
+      # os PDFs e os .docx das propostas geradas (2.6)
+      - propostas:/propostas
       # os certificados que o sistema precisa confiar (o nia-ca.crt da NIA, que vem com o código desde o 2.4.3). A pasta,
       # e não o arquivo: montar um
       # arquivo que ainda não existe faz o Docker criar uma PASTA com o nome dele
       - ./certs:/certs:ro
-    networks: [interna]
+    networks: [interna, propostas]
+
+  # o gerador de propostas (2.6, decisão 0072): o gerar_proposta.py do projeto "Luan - Propostas", sem mudança, com o Python,
+  # o Chromium, o LibreOffice e as fontes. Só o sistema fala com ele; a rede dele é interna (sem saída para a internet).
+  propostas:
+    build: ./servicos/propostas
+    restart: unless-stopped
+    networks: [propostas]
 
   caddy:
     image: caddy:2-alpine
@@ -71,9 +84,13 @@ services:
 volumes:
   db:
   portal:
+  propostas:
   caddy_data:
   caddy_config:
   caddy_log:
 
 networks:
   interna:
+  # a do gerador de propostas: internal, sem saída para a internet
+  propostas:
+    internal: true

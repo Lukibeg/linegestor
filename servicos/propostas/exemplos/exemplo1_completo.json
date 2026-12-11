@@ -1,0 +1,31 @@
+{
+  "numero_proposta": "EXE.001",
+  "cliente": "Clínica Exemplo",
+  "razao_social": "CLÍNICA EXEMPLO LTDA",
+  "cnpj": "00.793.490/0001-20",
+  "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+  "email_comunicacoes": "contato@exemplo.com.br",
+  "email_financeiro": "financeiro@exemplo.com.br",
+  "data_emissao": "10/12/2026",
+  "linepbx": {
+    "ramais": 170,
+    "agentes_voz": 12,
+    "servidores": 1,
+    "valor_mensal": "2.690,00"
+  },
+  "linechat": {
+    "licencas": 12,
+    "canais": 1,
+    "valor_mensal": "860,40"
+  },
+  "voicenet": {
+    "canais": 30,
+    "ddrs": 100,
+    "valor_mensal": "890,00"
+  },
+  "ativacao": {
+    "valor_cheio": "6.000,00",
+    "valor_final": "5.000,00",
+    "parcelas": 2
+  }
+}

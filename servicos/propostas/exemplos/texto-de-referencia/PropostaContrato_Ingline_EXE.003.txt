@@ -1,0 +1,752 @@
+Proposta
+comercial
+Loja Exemplo
+LineChat
+Proposta EXE.003
+
+
+
+
+Salvador, 10 de dezembro de 2026   Ingline Systems · (71) 3034-8350
+RESUMO
+
+
+Resumo da proposta
+Atendimento omnichannel no LineChat, com implantação
+em até 15 dias úteis.
+
+O Q U E E S TÁ I N C L U S O
+
+
+          LineChat
+          5 licenças de atendente e 3 canais de atendimento: pode ser WhatsApp oficial, WhatsApp não oficial,
+          WebChat, Instagram ou Messenger.
+
+
+
+
+COMO FUNCIONA A IMPLANTAÇÃO                                                           Implantação em até 15 dias úteis
+
+
+ 01     Curadoria        Equipe de curadoria
+
+        A equipe de curadoria da Ingline levanta todas as informações da sua operação e ajuda a construir o bot.
+
+
+ 02     Construção do servidor                Equipe técnica
+
+        A equipe técnica da Ingline monta o servidor e faz todos os testes, pra tudo funcionar perfeitamente na
+        virada.
+
+
+ 03     Treinamento            Presencial
+
+        A equipe da Ingline treina a sua equipe, presencialmente.
+
+
+ 04     Virada       Presencial
+
+        A equipe da Ingline vai até a sua empresa pra fazer a virada, configurar os equipamentos necessários e
+        orientar os colaboradores.
+
+
+ 05     Acompanhamento                1 a 3 dias
+
+        Depois da virada, a equipe da Ingline fica na sua empresa até todos se sentirem seguros com a
+        plataforma: 1, 2 ou 3 dias, se for preciso.
+
+
+ 06     Suporte        24/7
+
+        Suporte 24/7, presencial ou remoto, ilimitado, durante todo o contrato.
+
+
+Os valores estão na página Investimento, no final desta proposta.
+
+
+
+
+Proposta EXE.003 · Loja Exemplo                                                                                     02
+QUEM SOMOS
+
+
+Quem é a Ingline
+A tecnologia que faz sua operação evoluir e um
+suporte que está com a sua equipe em cada passo.
+Telefonia VoIP e atendimento omnichannel para empresas, do PABX em nuvem ao
+WhatsApp oficial. De Salvador para todo o Brasil.
+
+
+
+
+   +100                                    24/7                                  Bahia
+   empresas usam a Ingline                 suporte próprio, presencial e         os maiores call centers do
+                                           remoto                                estado estão com a gente
+
+
+
+           Suporte que trabalha junto                                Plataforma que se adapta
+           Time próprio e ilimitado, do treinamento ao               A gente desenha a solução sob medida pro
+           dia a dia da operação.                                    cenário de cada empresa.
+
+
+
+
+SOLUÇÕES
+
+
+           LinePBX                                SIP Trunk                              LineChat
+           + LinePBX Web                          números e 0800                         + WebChat
+
+
+
+
+                            Um grupo que cuida da comunicação corporativa de ponta a ponta.
+                            A telefonia em nuvem e o atendimento omnichannel são a parte que a Ingline resolve.
+
+    Ingline Systems           Line Móvel        VoiceNet Telecom            Macrophony       ConnycTel
+
+
+
+
+                                       Quem já está com a gente
+
+                GRUPO LABCHECAP                CLIVALE MAIS            HOSPITAL DO SUBÚRBIO
+
+                    LARCO PETRÓLEO              LOJAS GUAIBIM               HOSPITAL SOTERO
+
+            HOSPITAL DE ENDOSCOPIA RAMIRO MASCARENHAS                             CLÍNICA HUMANA
+
+            CLÍNICA DE BROTAS                CABRAL E SOUSA                CURATIVOS – HOME CARE
+
+                  GEFPEL – AUTO PEÇAS                MERCANTE DISTRIBUIDORA                 APAE
+
+                CLÍNICA ADS            HCOE – HOSPITAL DE OLHOS                  +100 EMPRESAS
+
+
+Proposta EXE.003 · Loja Exemplo                                                                                   03
+SOLUÇÃO 01
+
+
+
+LineChat
+Vários atendentes no mesmo número.
+A plataforma de atendimento da Ingline. WhatsApp oficial, Instagram, Facebook,
+Messenger e WebChat chegam na mesma fila, com bot, atendente de IA e a sua equipe.
+
+
+
+
+                                  1   Bot e atendentes na mesma fila
+
+
+                                                                               3   Pesquisa de satisfação
+
+
+
+
+                                  2   Atendente de IA
+
+
+
+
+           CRM próprio                                                       Todos os canais na mesma fila
+           Controle de atividades, tarefas e projetos                        WhatsApp oficial, Instagram, Facebook,
+           da equipe, tudo no mesmo lugar.                                   Messenger e WebChat no mesmo painel.
+
+
+
+           Bot de setorização                                                Atendente de IA
+           Menu e botões que identificam o cliente e                         Treinado com as informações da sua
+           mandam pra fila certa.                                            empresa: entende texto e áudio e faz a
+                                                                             triagem.
+
+
+
+           Disparos                                                          Indicadores
+           Envios em massa pela API oficial, com                             O gestor vê quanto tempo o cliente espera
+           relatório de envio e de resposta.                                 pela resposta.
+
+
+
+        Integração com outros sistemas                                 M ÓD U LO    WebChat
+   O LineChat se conecta ao ERP ou ao CRM da                       O canal próprio da sua marca. O cliente entra por
+   sua empresa. Integrado ao sistema, o                            um link e fala com a sua equipe no mesmo painel
+   atendente de IA consulta um pedido ou                           do LineChat: mensagens ilimitadas, sem tarifa por
+   agenda um horário.                                              mensagem, histórico salvo e app no celular com
+                                                                   notificações.
+
+
+
+
+Proposta EXE.003 · Loja Exemplo                                                                                          04
+I N V E S T I M E N TO
+
+
+Investimento
+Valores da proposta EXE.003, para Loja Exemplo.
+
+ATIVAÇÃO · COBRADA UMA VEZ
+
+
+                                                                                                       De R$ 1.500,00
+    Montagem, configuração e ativação
+    Do sistema, feitas pelo time da Ingline.                                                R$ 1.200,00
+                                                                                                   em 3x de R$ 400,00
+
+
+
+          Treinamento ilimitado
+          Antes e depois da implantação, pra toda a sua equipe.
+
+
+
+Condição especial: R$ 1.200,00 (mil e duzentos reais), em 3 (três) parcelas de R$ 400,00.
+
+
+MENSALIDADES
+
+Solução                           Item   Qtd.   O que está incluso                                           Valor mensal
+
+
+                                  01       5 Licenças de atendente
+                                                Para a equipe que atende os canais
+       LineChat                                                                                              R$ 420,00
+                                  02       3 Canais de atendimento
+                                                Pode ser WhatsApp oficial, WhatsApp não oficial,
+                                                WebChat, Instagram ou Messenger
+
+
+
+
+                                                                                         R$ 420,00
+    Total mensal
+    Quatrocentos e vinte reais.
+
+
+
+Valores mensais com desconto aplicado.
+
+
+
+
+Proposta EXE.003 · Loja Exemplo                                                                                         05
+AC E I T E
+
+
+Condições e aceite
+Tudo certo? É só assinar.
+
+              Suporte
+              Suporte próprio 24 horas por dia, 7 dias por semana, presencial e remoto, durante todo o
+              contrato.
+
+
+
+              Validade
+              Esta proposta vale por 10 (dez) dias a partir da emissão. Depois desse prazo, a Ingline poderá
+              rever os valores e os detalhes da proposta.
+
+
+
+
+COMO ASSINAR
+
+
+
+    01                                       02                                  03
+
+   Proposta                                Contrato                             Termo Único
+   Esta parte: soluções, valores e         As cláusulas do serviço, logo        No fim do contrato. Uma
+   condições comerciais.                   depois desta página.                 assinatura aprova a proposta e
+                                                                                celebra o contrato.
+
+
+
+O aceite desta proposta e a assinatura do contrato são feitos juntos, no Termo Único de Aprovação e
+Celebração Contratual, no fim deste documento: Ingline e Loja Exemplo assinam uma vez só, e a
+assinatura vale para a proposta e para o contrato.
+
+
+RESUMO DO QUE É ASSINADO
+
+
+   SOLUÇÕES                       ATIVAÇÃO                    VALIDADE                   TOTAL MENSAL
+
+   1                              R$ 1.200,00                 10 dias                    R$ 420,00
+   LineChat                       em 3x de R$ 400,00          até 20/12/2026             soma das mensalidades
+
+
+
+
+Proposta EXE.003 · Loja Exemplo                                                                                  06
+                                                                                                              Proposta EXE.003 · Loja Exemplo
+
+
+
+
+          I N G L I N E S Y S T E M S · C O N T R AT O
+
+
+          CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE
+          LICENCIAMENTO E CESSÃO DE USO DE
+          SOFTWARE - LINECHAT
+             Proposta EXE.003 · Loja Exemplo
+
+
+
+
+Pelo presente instrumento particular de direito, INGLINE SISTEMAS E TECNOLOGIA LTDA, sociedade limitada, neste
+ato representada por seus procuradores legais, doravante denominada simplesmente como “CONTRATADA” ou
+“INGLINE”; e LOJA EXEMPLO LTDA, neste ato representada por seus procuradores legais, doravante denominada sim-
+plesmente como “CONTRATANTE”; ambas qualificadas nos quadros abaixo:
+
+
+      C O N T R ATA D A – P R E S TA D O R A D E S E R V I Ç O S   D A D O S D A E M P R E S A C O N T R ATA N T E
+
+      Empresa                                                      Empresa
+      INGLINE SISTEMAS E TECNOLOGIA LTDA                           LOJA EXEMPLO LTDA
+      CNPJ                                                         CNPJ
+      48.088.001/0001-66                                           00.793.490/0001-20
+      Endereço                                                     Endereço
+      Av. Luís Viana Filho, 6462, torre B, sala 507 — Paralela,    Rua Exemplo, 123, Centro, Salvador - BA, CEP
+      Salvador — BA, CEP 41.730-101                                40000-000
+
+
+
+Poderão a INGLINE e a CONTRATANTE serem denominados individualmente como “Parte” ou conjuntamente como
+“Partes”;
+
+Assim, devidamente representadas na forma de seus respectivos atos constitutivos, resolvem as Partes, de comum
+acordo, celebrar o presente ACORDO PARA PRESTAÇÃO DE SERVIÇOS DE LICENCIAMENTO E CESSÃO DE USO DE
+SOFTWARE (“Contrato”), o qual será regido conforme os termos e condições a seguir descritos:
+
+
+             CLÁUSULA PRIMEIRA
+ 01
+             DO OBJETO
+
+1.1          O presente Contrato tem por objeto a prestação de serviços de licenciamento e cessão de uso de sistema de
+             Atendimento Omnichannel (LineChat), e suporte à solução, configurado na forma solicitada pela CONTRATANTE,
+             doravante denominado simplesmente “sistema”, com ativação no número de escolha do cliente;
+
+1.2          A INGLINE se empenhará em oferecer suporte e assistência de qualidade aos usuários da plataforma, visando
+             garantir a satisfação e o bom funcionamento do sistema.
+
+
+             CLÁUSULA SEGUNDA
+ 02
+             DA GARANTIA E RESPONSABILIDADE
+
+2.1          A INGLINE garante a boa qualidade técnica do sistema disponibilizado.
+
+2.2          Possíveis falhas de funcionamento do sistema devem ser comunicadas à INGLINE, imediatamente após a sua
+             constatação.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                                  Página 1 de 7 – Contrato LineChat
+                                                                                                 Proposta EXE.003 · Loja Exemplo
+
+
+
+
+2.3       A INGLINE se compromete, em caso de defeitos técnicos constatados, a dar manutenção ao sistema nos dias
+          úteis, de segunda a sábado, das 08h00min às 18h00min, em até 6 (seis) horas úteis após a abertura do cha-
+          mado técnico pela CONTRATANTE. Além disso, a INGLINE prestará suporte fora do horário comercial, mediante
+          disponibilidade do plantonista, para atendimento emergencial.
+
+2.4       A INGLINE fornecerá a CONTRATANTE acesso aos canais para abertura de Chamados Técnicos, podendo esses
+          ser abertos via:
+
+          a.    Ligações Telefônicas e WhatsApp (+55 71 3034-8350)
+
+          b.    E-Mail (suporte@inglinesystems.com.br)
+
+
+          CLÁUSULA TERCEIRA
+ 03
+          DA VIGÊNCIA
+
+3.1       A prestação dos serviços, objeto deste Contrato, vigorará pelo período de doze (12 meses) corridos, contados a
+          partir da data de sua assinatura;
+
+3.2       Ao fim desse período, o contrato será renovado mediante notificação prévia por igual período, caso não haja
+          manifestação contrária por qualquer das partes;
+
+3.3       Na hipótese de a CONTRATANTE rescindir o presente instrumento, sem justo motivo, deverá efetuar o paga-
+          mento dos valores vencidos e dos dias relativos ao último mês de utilização, devidos à INGLINE, a título de loca-
+          ção, no prazo máximo de 10 (dez) dias, a contar da data em que a CONTRATANTE desinstalar o sistema, sob a
+          pena de incorrer em multa de dois por cento (2%) mais juros de um por cento (1%) ao mês, sobre o saldo do va-
+          lor devido;
+
+3.4       A INGLINE somente poderá rescindir o presente instrumento antes do referido prazo se a CONTRATANTE não
+          efetuar o pagamento dos serviços por mais de 60 (sessenta) dias corridos, contados da data fixada para o
+          pagamento.
+
+
+          C L Á U S U L A Q U A R TA
+ 04
+          PREÇO E FORMA DE PAGAMENTO
+
+4.1       Pelos serviços ora contratados, a CONTRATANTE pagará diretamente à INGLINE, por meio de boletos bancários
+          enviados mensalmente pela INGLINE, conforme os valores acordados;
+
+4.2       O pagamento dos serviços contratados obedecerá ao que for descrito na proposta EXE.003, já fornecida anteri-
+          ormente, que rege as regras de faturamento de ambas as plataformas.
+
+4.3       Os pagamentos à INGLINE somente serão efetuados pela CONTRATANTE mediante apresentação do respectivo
+          documento fiscal, que será enviado para o e-mail indicado pelo setor financeiro até o 10º (decimo) dia de cada
+          mês, o qual deverá ser pago pela CONTRATANTE até o 20º (vigésimo) dia útil de cada mês.
+
+4.4       Sem a prévia concordância escrita dA CONTRATANTE, fica vedado à INGLINE emitir antecipadamente, bem
+          como proceder ao desconto ou negociação de quaisquer títulos de crédito emitidos com base no presente
+          contrato.
+
+4.5       A não efetivação dos pagamentos na forma e prazos pactuados, por culpa exclusiva e comprovada dA
+          CONTRATANTE, acarretará a incidência de juros de mora de um por cento (1%) ao mês e de uma multa compen-
+          satória de dois por cento (2%), incidentes sobre o valor do débito em atraso. Caso o atraso seja superior a trinta
+          (30) dias, o valor do débito será corrigido monetariamente, “pro rata temporis”, com base na variação do Índice
+          de Preços ao Consumidor Amplo (IPC-A), verificada no período em atraso, sem prejuízo das demais sanções
+          aplicáveis, dentre as quais as prevista nos itens 3.4 e 3.5.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                     Página 2 de 7 – Contrato LineChat
+                                                                                                Proposta EXE.003 · Loja Exemplo
+
+
+
+          C L Á U S U L A Q U I N TA
+ 05
+          DO REAJUSTE
+
+5.1       Os valores indicados no “Aditivo” (Proposta Técnico-Comercial aceita pela CONTRATANTE) têm como base a
+          data de sua assinatura e poderão ser reajustados mediante negociação entre as partes, observada a periodici-
+          dade mínima permitida pela lei.
+
+5.2       As partes, desde já elegem como critério de reajuste o Índice Geral de Preços do Mercado (IGP-M), divulgado
+          pela Fundação Getúlio Vargas (FGV). Na hipótese de extinção do índice ora eleito, as partes deverão eleger de
+          comum acordo outro índice que melhor se adapte a este contrato.
+
+
+          C L Á U S U L A S E X TA
+ 06
+          OBRIGAÇÕES DA INGLINE
+
+6.1       Além de outras obrigações expressamente previstas neste instrumento, obriga-se a INGLINE as seguintes
+          condições:
+
+          a.     Proporcionar à CONTRATANTE plenas condições de utilização do sistema, provendo-lhe manutenção em
+                 prazo hábil de modo a não prejudicar as atividades da CONTRATANTE, sem prejuízo, das condições estabe-
+                 lecidas no item “b” abaixo;
+
+          b.     Atender as solicitações da CONTRATANTE de assistência técnica do sistema, por acesso remoto ou presen-
+                 cial, caso seja necessário.
+
+6.2       O atendimento pela INGLINE ocorrerá nos dias úteis, de segunda a sábado, das 08h00min às 18h00min bem
+          como fora do horário comercial, mediante disponibilidade do plantonista, para atendimento emergencial.
+
+
+          CLÁUSULA SÉTIMA
+ 07
+          OBRIGAÇÕES DA CONTRATANTE
+
+7.1       Além de outras obrigações expressamente previstas neste instrumento, obriga-se a CONTRATANTE as seguintes
+          condições:
+
+          a.     Efetuar o pagamento das notas fiscais apresentadas, observando os prazos e condições estabelecidas
+                 neste contrato;
+
+          b.     Comunicar imediatamente à INGLINE qualquer ocorrência envolvendo o sistema, tais como falhas de funcio-
+                 namento, acidentes ou danos;
+
+          c.     Permitir que somente a INGLINE ou terceiros por ela credenciados e identificados, realizem a manutenção
+                 ou reparo no sistema;
+
+          d.     Acionar a INGLINE, quando do término ou da rescisão do presente contrato, para a desinstalação do sis-
+                 tema, ficando este término ou rescisão condicionado a emissão de laudo técnico pela INGLINE;
+
+          e.     Usar o sistema de forma adequada, seguindo as instruções de seu uso para o fim a que se destinam;
+
+          f.     Não alterar, remover ou introduzir modificações no sistema.
+
+
+          C L Á U S U L A O I TA V A
+ 08
+          DA CONFIDENCIALIDADE E SIGILO
+
+8.1       As partes, por seus dirigentes, prepostos ou empregados, comprometem-se, mesmo após o término do presente
+          contrato, a manter completa confidencialidade e sigilo sobre quaisquer dados ou informações obtidas em razão
+          do presente contrato, reconhecendo que não poderão ser divulgados ou fornecidos a terceiros, salvo com ex-
+          pressa autorização, por escrito, da outra parte;
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                     Página 3 de 7 – Contrato LineChat
+                                                                                                   Proposta EXE.003 · Loja Exemplo
+
+
+
+
+8.2       As partes serão responsáveis por quaisquer danos causados à outra ou a terceiros em virtude da quebra da
+          confidencialidade e sigilo a que estão obrigadas.
+
+
+          CLÁUSULA NONA
+ 09
+          MANUTENÇÃO SISTÊMICA
+
+9.1       A INGLINE se encarregará, por si ou por terceiros por ela credenciados, dos serviços técnicos de suporte e ma-
+          nutenção do “sistema”, durante o período de validade do contrato. Estes serviços técnicos de suporte e manu-
+          tenção serão prestados, remotamente, durante o horário normal de expediente da CONTRATANTE;
+
+9.2       Os custos relacionados a Manutenção e Suporte Técnico estão integralmente inclusos no preço mensal acor-
+          dado na Proposta Técnico-Comercial, não havendo cobranças adicionais para a CONTRATANTE por tais
+          serviços.
+
+9.3       Nos casos especiais de deslocamento de equipe técnica da INGLINE para atendimento presencial de solicitação
+          de manutenção, por solicitação da CONTRATANTE, um ou mais técnicos serão enviados assim que possuírem
+          disponibilidade para atender à solicitação.
+
+          a.    A INGLINE arcará com todos os custos associados a este deslocamento, incluindo, mas não se limitando a
+                transportes e alimentação.
+
+
+          CLÁUSULA DÉCIMA
+ 10
+          DA RESCISÃO
+
+10.1      O presente Contrato considerar-se-á rescindido de imediato, de pleno direito, independentemente de qualquer
+          notificação judicial ou extrajudicial, por justa causa, com base nas seguintes hipóteses:
+
+          a.    Falência, recuperação judicial, extrajudicial ou dissolução de quaisquer das Partes, sem necessidade de
+                aviso prévio;
+
+          b.    Ocorrência de força maior, caso fortuito ou calamidade pública, especificamente incluindo, mas não se limi-
+                tando a pandemias, epidemias, surtos de doenças contagiosas, desastres naturais como inundações, terre-
+                motos ou incêndios graves, e outros eventos extraordinários e imprevisíveis que impossibilitem a operação
+                segura ou legal de ambas as partes, ou impeçam substancialmente o cumprimento das obrigações contra-
+                tuais por mais de 60 (sessenta) dias.
+
+          c.    Inadimplemento de obrigações contratuais que tenha sido notificado pela Parte prejudicada e não sanado
+                pela outra Parte, num prazo superior a 30 (trinta) dias, contados do recebimento do aviso por escrito envi-
+                ado pela Parte que se sentir prejudicada, sem prejuízo das medidas judiciais cabíveis;
+
+10.2      Qualquer uma das Partes poderá rescindir imotivadamente este Contrato, mediante envio de notificação à outra
+          Parte, por escrito, com 60 (sessenta) dias de antecedência, sem ônus.
+
+
+          CLÁUSULA DÉCIMA PRIMEIRA
+ 11
+          DISPOSIÇÕES GERAIS E BOAS PRÁTICAS
+
+11.1      Este Contrato e seus anexos constituem o único entendimento entre as Partes quanto ao seu objeto, prevale-
+          cendo sobre qualquer acordo verbal prévio, e constituem-se como título executivo extrajudicial para todos os
+          fins legais;
+
+11.2      a CONTRATANTE autoriza o uso de sua logomarca no site da INGLINE ou em outros meios de divulgação.
+
+11.3      As Partes declaram que continuarão atuando de forma independente, e que, portanto, nenhuma disposição
+          deste contrato será interpretada de forma a gerar qualquer vínculo societário entre CONTRATANTE e INGLINE;
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                       Página 4 de 7 – Contrato LineChat
+                                                                                                    Proposta EXE.003 · Loja Exemplo
+
+
+
+
+11.4      Cada uma das Partes será responsável pelos atos e omissões de seus empregados e prepostos, bem como por
+          quaisquer ações trabalhistas movidas por estes;
+
+11.5      O presente Contrato obriga as Partes, seus sucessores e eventuais cessionários, não podendo ser alterado ou
+          modificado exceto por termo aditivo devidamente assinado pelos seus representantes legais;
+
+11.6      As Partes declaram que as condições de declarações presentes neste Contrato foram convencionadas e mani-
+          festadas em atenção ao princípio da boa-fé objetiva e que estão cientes dos deveres impostos por tal princípio,
+          conforme previsto no artigo 422 do Código Civil.
+
+11.7      As partes reconhecem sua responsabilidade social, e declaram que são integralmente respeitados os conceitos
+          prescritos pela Lei n° 8.069/90 (Estatuto da Criança e do Adolescente), sendo certo que quaisquer das partes
+          poderão rescindir o presente Contrato, de pleno direito, caso a outra deixe de cumprir as obrigações estabeleci-
+          das no referido diploma legal;
+
+11.8      Declaram, ainda, as Partes, que não utilizarão, em hipótese alguma, trabalhadores submetidos ou forçados a
+          condições ilegais de domínio do empregador (trabalho escravo), sob pena de rescisão imediata e de pleno di-
+          reito deste Contrato, submetendo-se a parte que infringir esta Cláusula ao ressarcimento das perdas e danos
+          causados, além de pagamento de multa contratual, bem como às penalidades previstas em lei;
+
+11.9      As Partes concordam em não utilizar qualquer prática de discriminação negativa ou limitativa, tais como, mas
+          não se limitando a motivos de sexo, origem, raça, cor, condição física, religião, estado civil, idade, situação fami-
+          liar ou estado de gravidez, quanto aos seus empregados disponibilizados para a consecução deste Contrato,
+          bem como quanto aos assinantes que poderão ser atendidos por este.
+
+11.10     As disposições contratuais aqui descritas serão interpretadas com o fim de refletir a autonomia de vontade das
+          partes e caso alguma cláusula seja considerada inválida ou nula, o Contrato permanecerá válido e as Partes en-
+          vidarão os melhores esforços para supri-la;
+
+11.11     As Partes reconhecem que a cópia digitalizada e assinada pelas Partes do Contrato, anexos e qualquer tipo de
+          documento relacionado ao objeto do presente instrumento produz os mesmos efeitos legais da via física original,
+          nos termos da Lei 13.874/2019 e do Decreto nº 10.278/2020, e acordam não contestar sua validade, conteúdo e
+          integridade.
+
+11.12     As Partes convencionam ainda que o Contrato poderá ser assinado de forma manuscrita ou por meio eletrônico,
+          ainda que não por certificado emitido pela ICP-Brasil, nos termos do art. 10, § 2º, da Medida Provisória
+          nº 2.200-2/2001.
+
+
+          CLÁUSULA DÉCIMA SEGUNDA
+ 12
+          DA PROTEÇÃO DE DADOS
+
+12.1      A INGLINE, por si e por seus colaboradores, obriga-se a atuar no presente Contrato em conformidade com a Le-
+          gislação vigente sobre Proteção de Dados Pessoais e as determinações de órgãos reguladores/fiscalizadores
+          sobre a matéria, em especial a Lei 13.709/2018 (Lei Geral de Proteção de Dados Pessoais – LGPD), além das de-
+          mais normas e políticas de proteção de dados de cada país onde houver qualquer tipo de tratamento dos dados
+          dos clientes, o que inclui os dados dos clientes desta.
+
+12.2      No manuseio dos dados a INGLINE deverá:
+
+          a.    Tratar os dados pessoais a que tiver acesso apenas de acordo com as instruções da CONTRATANTE e em
+                conformidade com estas cláusulas, e que, na eventualidade, de não mais poder cumprir estas obrigações,
+                por qualquer razão, concorda em informar de modo formal este fato imediatamente à CONTRATANTE, que
+                terá o direito de rescindir o contrato sem qualquer ônus, multa ou encargo.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                        Página 5 de 7 – Contrato LineChat
+                                                                                                             Proposta EXE.003 · Loja Exemplo
+
+
+
+
+          b.    Manter e utilizar medidas de segurança administrativas, técnicas e físicas apropriadas e suficientes para
+                proteger      a    confidencialidade           e   integridade   de   todos   os    dados    pessoais      mantidos       ou
+                consultados/transmitidos eletronicamente, para garantir a proteção desses dados contra acesso não autori-
+                zado, destruição, uso, modificação, divulgação ou perda acidental ou indevida.
+
+          c.    Garantir, por si própria ou quaisquer de seus empregados, prepostos, sócios, diretores, representantes ou
+                terceiros contratados, a confidencialidade dos dados processados, assegurando que todos os seus colabo-
+                radores prepostos, sócios, diretores, representantes ou terceiros contratados que lidam com os dados pes-
+                soais sob responsabilidade da CONTRATANTE assinaram Acordo de Confidencialidade com a INGLINE, bem
+                como a manter quaisquer Dados Pessoais estritamente confidenciais e de não os utilizar para outros fins,
+                com exceção da prestação de serviços à CONTRATANTE - ainda, treinará e orientará a sua equipe sobre as
+                disposições legais aplicáveis em relação à proteção de dados.
+
+12.3      Os dados pessoais não poderão ser revelados a terceiros, com exceção da prévia autorização por escrito dA
+          CONTRATANTE, quer direta ou indiretamente, seja mediante a distribuição de cópias, resumos, compilações, ex-
+          tratos, análises, estudos ou outros meios que contenham ou de outra forma reflitam referidas Informações.
+
+12.4      Caso a INGLINE seja obrigada por determinação legal a fornecer dados pessoais a uma autoridade pública, de-
+          verá informar previamente a CONTRATANTE para que esta tome as medidas que julgar cabíveis.
+
+12.5      A INGLINE deverá notificar a CONTRATANTE em até 24 (vinte e quatro) horas a respeito de:
+
+          a.    Qualquer não cumprimento (ainda que suspeito) das disposições legais relativas à proteção de Dados Pes-
+                soais pela INGLINE, seus funcionários, ou terceiros autorizados;
+
+          b.    Qualquer outra violação de segurança no âmbito das atividades e responsabilidades da INGLINE.
+
+12.6      A INGLINE será integralmente responsável pelo pagamento de perdas e danos de ordem moral e material, bem
+          como pelo ressarcimento do pagamento de qualquer multa ou penalidade imposta à CONTRATANTE e/ou a ter-
+          ceiros diretamente resultantes do descumprimento pela INGLINE de qualquer das cláusulas previstas neste capí-
+          tulo quanto a proteção e uso dos dados pessoais.
+
+
+          CLÁUSULA DÉCIMA TERCEIRA
+ 13
+          DA COMUNICAÇÃO
+
+13.1      Todas as comunicações entre as Partes referentes a este Contrato serão consideradas efetivas e produzirão os
+          efeitos conforme disposto no presente acordo quando realizadas por meios acordados pelas Partes.
+          Tais comunicações podem incluir, mas não se limitam a:
+
+          a.    Comunicações feitas por escrito, incluindo entrega em mãos ou encaminhamento por e-mail durante o horá-
+                rio comercial de dias úteis, para os endereços eletrônicos indicados pelas Partes;
+
+          b.    Outros meios de comunicação mutuamente acordados pelas Partes, desde que documentados de forma
+                adequada para garantir a rastreabilidade e validade das informações trocadas.
+
+13.2      Para fins das comunicações relativas a este Contrato devem ser considerados os seguintes dados e endereços
+          das Partes:
+
+
+               Para a INGLINE SISTEMAS E TECNOLOGIA LTDA                          Para a CONTRATANTE
+               Endereço: Av. Luís Viana Filho, 6462 - Paralela,                   Endereço: Rua Exemplo, 123, Centro, Salvador - BA,
+               Salvador - BA, torre B, sala 507, na cidade de                     CEP 40000-000
+               Salvador, estado da Bahia, CEP: 41730-101                          E-mail: contato@exemplo.com.br
+               E-mail: atendimento@inglinesystems.com.br
+
+
+13.3      Havendo mudanças de endereço de uma das Partes, aquela que alterou seu endereço deverá comunicar a outra,
+          preferencialmente com brevidade, para permitir a atualização em todos os cadastros e registros necessários.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                                 Página 6 de 7 – Contrato LineChat
+                                                                                                                                     Proposta EXE.003 · Loja Exemplo
+
+
+
+          C L Á U S U L A D É C I M A Q U A R TA
+ 14
+          DA MENSAGERIA DO SISTEMA E SESSÕES HSM
+
+          A cobrança referente aos custos da Meta (antiga Facebook), decorrentes da utilização da plataforma WhatsApp
+          Business, será realizada diretamente no cartão de crédito cadastrado pelo contratante junto ao BSP parceiro ofi-
+          cial Meta BSP (Business Solution Provider).
+
+14.1      A INGLINE não será responsável pela cobrança ou administração desses valores diretamente relacionados à
+          Meta, ficando a CONTRATANTE responsável pelo pagamento e regularização das cobranças feitas pelo BSP,
+          conforme faturas emitidas pelo mesmo.
+
+14.2      a CONTRATANTE declara estar ciente das políticas de precificação da Meta para mensagens WhatsApp, in-
+          cluindo as categorias de mensagens (User Initiated - UI e Business Initiated - BI), bem como das janelas de aten-
+          dimento e tipos de conversa que impactam os custos, conforme informado pela INGLINE, com base nas informa-
+          ções disponibilizadas pela e pela Meta.
+
+
+          C L Á U S U L A D É C I M A Q U I N TA
+ 15
+          DO FORO
+
+          As Partes elegem o Foro da Comarca de Salvador, Estado da Bahia, como o único para dirimir as questões oriun-
+          das do presente Contrato, renunciando a qualquer outro por mais privilegiado que seja ou venha a ser.
+
+
+
+
+                                                   A C E I T E D A P R O P O S TA E A S S I N AT U R A D O C O N T R AT O
+
+
+
+         TERMO ÚNICO DE APROVAÇÃO E CELEBRAÇÃO CONTRATUAL
+       Por este termo único, as Partes declaram estar de acordo com a Proposta Comercial nº EXE.003 e
+       celebram o Contrato de Prestação de Serviços de Licenciamento e Cessão de Uso de Software nos
+       termos e condições neles previstos. Esta assinatura vale, ao mesmo tempo, como aceite da proposta e
+       como assinatura do contrato.
+
+
+
+                                                         Salvador — BA, 10 de Dezembro de 2026.
+
+
+
+
+               INGLINE SISTEMAS E TECNOLOGIA LTDA                                                               LOJA EXEMPLO LTDA
+                           CNPJ 48.088.001/0001-66                                                             CNPJ 00.793.490/0001-20
+                                 C O N T R ATA D A                                                                   C O N T R ATA N T E
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                                                         Página 7 de 7 – Contrato LineChat
+

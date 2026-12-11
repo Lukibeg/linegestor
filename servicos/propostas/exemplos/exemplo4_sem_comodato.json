@@ -1,0 +1,26 @@
+{
+  "numero_proposta": "EXE.004",
+  "cliente": "Indústria Exemplo",
+  "razao_social": "INDÚSTRIA EXEMPLO LTDA",
+  "cnpj": "00.793.490/0001-20",
+  "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+  "email_comunicacoes": "contato@exemplo.com.br",
+  "email_financeiro": "financeiro@exemplo.com.br",
+  "data_emissao": "10/12/2026",
+  "linepbx": {
+    "ramais": 60,
+    "agentes_voz": 8,
+    "servidores": 1,
+    "valor_mensal": "1.480,00",
+    "comodato": false
+  },
+  "voicenet": {
+    "canais": 10,
+    "valor_mensal": "390,00"
+  },
+  "ativacao": {
+    "valor_cheio": "4.000,00",
+    "valor_final": "4.000,00",
+    "parcelas": 1
+  }
+}

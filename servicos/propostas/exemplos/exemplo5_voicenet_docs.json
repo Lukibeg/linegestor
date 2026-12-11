@@ -1,0 +1,31 @@
+{
+  "numero_proposta": "EXE.005",
+  "cliente": "Clínica Exemplo 5",
+  "razao_social": "CLÍNICA EXEMPLO 5 LTDA",
+  "cnpj": "00.793.490/0001-20",
+  "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+  "email_comunicacoes": "contato@exemplo.com.br",
+  "email_financeiro": "financeiro@exemplo.com.br",
+  "data_emissao": "10/12/2026",
+  "linepbx": {
+    "ramais": 40,
+    "agentes_voz": 7,
+    "servidores": 1,
+    "valor_mensal": "1.200,00"
+  },
+  "voicenet": {
+    "numero_proposta": "BA-EXE.005",
+    "canais": 30,
+    "ddrs": 100,
+    "valor_mensal": "749,90",
+    "valor_mensal_cheio": "900,00",
+    "operadora_doadora": "Algar Telecom",
+    "ativacao": {
+      "valor_cheio": "1.500,00",
+      "valor_final": "ISENTO"
+    }
+  },
+  "ativacao": {
+    "valor_cheio": "3.000,00"
+  }
+}

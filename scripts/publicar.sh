@@ -20,7 +20,8 @@ echo "==> 2/5 Baixando o código novo"
 git pull --ff-only
 
 echo "==> 3/5 Reconstruindo a imagem"
-$COMPOSE build app
+# o sistema e o gerador de propostas (2.6): o gerador só refaz quando os arquivos dele mudam
+$COMPOSE build app propostas
 
 echo "==> 4/5 Subindo (as migrações do banco rodam sozinhas na partida)"
 $COMPOSE up -d

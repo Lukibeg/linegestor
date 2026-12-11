@@ -1,0 +1,10 @@
+Gerador de Propostas Ingline - versão de 10/12/2026
+Origem: Ficha de Proposta (projeto Luan - Propostas, claude.ai) e modelos_docx.txt
+
+3d11003fcc106f3565a555b38217b7d26fe28fc5e46d45d45ea8816a585c4d8d  gerar_proposta.py
+bf2c4b97df18f91ae7d0c5f0aa510f25ac5b6cc53b1b35764847eb208156f543  proposta_base.pdf
+b520b2ebb0dd9f417276d432e34885f3a4bc93889a997c1f5987ef1223082402  contrato_linechat.docx
+2469250fd65f0961a0ff76338316515821e45f10eb691b7a909f869e93f0aea7  contrato_linepbx.docx
+57f245222958cb22b2f32b1707b2af216a6d8a5120a2f0b6d7ab26ffce0832b8  contrato_linepbx_linechat.docx
+5f5de32be6c5c69c7c42c9edaba6080ffca852b36353fb8743b1861ccefc4fbb  contrato_voicenet.docx
+c7c89670570b260437ddd8f75aa2625d6007a6e10637782952196c56c440e70d  proposta_voicenet.docx
