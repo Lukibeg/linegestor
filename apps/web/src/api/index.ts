@@ -542,6 +542,20 @@ export type Api = {
    * O Simulador do Comercial (Patch 2.0.2, decisão 0052): a conta de uma venda antes de fechar. Quem tem o
    * Comercial vê tudo; quem também trabalha nas negociações cria e muda; os Ajustes, quem cuida dos painéis.
    */
+  /** as Propostas do Comercial (2.6, decisão 0072): o quadro, a ficha, o Gerar e a ligação com a negociação */
+  propostas: {
+    listar(): Promise<T.PropostaNaLista[]>;
+    /** as negociações que dá para ligar (os painéis de Vendas que a pessoa vê), com os campos de arquivo do card */
+    negociacoes(busca?: string): Promise<T.NegociacaoParaLigar[]>;
+    criar(ficha: T.FichaDaProposta): Promise<T.Proposta>;
+    ler(id: string): Promise<T.Proposta>;
+    gravar(id: string, ficha: T.FichaDaProposta): Promise<T.Proposta>;
+    /** gera a versão nova (o gerar_proposta.py, no servidor; na prévia, os arquivos de exemplo) */
+    gerar(id: string): Promise<T.Proposta>;
+    ligar(id: string, d: T.LigarProposta): Promise<T.Proposta>;
+    desligar(id: string): Promise<T.Proposta>;
+    apagar(id: string): Promise<void>;
+  };
   simulador: {
     /** os Ajustes (a tabela de custos, os modelos, o imposto, o sinal, o prazo) e o que a pessoa pode fazer */
     opcoes(): Promise<SimuladorOpcoes>;

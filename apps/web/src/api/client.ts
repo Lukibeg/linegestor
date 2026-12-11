@@ -440,6 +440,17 @@ export const realApi: Api = {
     remover: (id, escopo) => http('DELETE', `/calendario/eventos/${encodeURIComponent(id)}${escopo === 'proximos' ? '?escopo=proximos' : ''}`),
     salvarTipos: (tipos) => http('PUT', '/calendario/tipos', { tipos }),
   },
+  propostas: {
+    listar: () => http('GET', '/comercial/propostas'),
+    negociacoes: (busca = '') => http('GET', `/comercial/propostas/negociacoes?busca=${encodeURIComponent(busca)}`),
+    criar: (ficha) => http('POST', '/comercial/propostas', { ficha }),
+    ler: (id) => http('GET', `/comercial/propostas/${encodeURIComponent(id)}`),
+    gravar: (id, ficha) => http('PUT', `/comercial/propostas/${encodeURIComponent(id)}`, { ficha }),
+    gerar: (id) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/gerar`, {}),
+    ligar: (id, d) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/ligar`, d),
+    desligar: (id) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/desligar`, {}),
+    apagar: (id) => http('DELETE', `/comercial/propostas/${encodeURIComponent(id)}`),
+  },
   simulador: {
     opcoes: () => http('GET', '/comercial/simulador/opcoes'),
     listar: () => http('GET', '/comercial/simulador/simulacoes'),

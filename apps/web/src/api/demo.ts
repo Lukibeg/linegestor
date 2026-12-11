@@ -45,6 +45,7 @@ import {
 } from '@gestor/shared';
 import { criarCalendarioDemo } from './demo-calendario.js';
 import { criarSimuladorDemo } from './demo-simulador.js';
+import { criarPropostasDemo } from './demo-propostas.js';
 import { criarHelenaDemo } from './demo-helena.js';
 import { CONTATOS_DOS_CLIENTES } from './demo-atendimento-exemplos.js';
 import { CARGOS_DE_FABRICA, ContatoGravarSchema, MAX_CONTATOS_DO_CLIENTE, cargoDaLista, numeroWhatsApp as foneDoWhatsApp, type ContatoDoCliente } from '@gestor/shared';
@@ -2457,6 +2458,8 @@ function respostaDemo(pergunta: string): RespostaIa {
 const calendarioDemo = criarCalendarioDemo({ S, id, wait, audit, requirePerm, requireAnyPerm });
 /** O Simulador do Comercial (2.0.2): as negociações e quem vê cada painel vêm da prévia dos chamados (demo-simulador.ts). */
 const simuladorDemo = criarSimuladorDemo({ S, id, wait, audit, requirePerm });
+/** As Propostas do Comercial (2.6): as negociações e o campo de arquivo do card vêm da prévia dos chamados (demo-propostas.ts). */
+const propostasDemo = criarPropostasDemo({ S, id, wait, audit, requirePerm });
 /** O Trazer do Helena (2.0.3): um Helena de exemplo; o que é trazido entra nos chamados da prévia (demo-helena.ts). */
 const helenaDemo = criarHelenaDemo({ id, wait, audit, requirePerm });
 
@@ -4327,6 +4330,8 @@ export const demoApi: Api = {
   calendario: calendarioDemo,
   // o Simulador do Comercial (2.0.2): o módulo inteiro mora em demo-simulador.ts
   simulador: simuladorDemo,
+  // as Propostas do Comercial (2.6): o módulo inteiro mora em demo-propostas.ts
+  propostas: propostasDemo,
   // o Trazer do Helena (2.0.3): o módulo inteiro mora em demo-helena.ts
   helena: helenaDemo,
   admin: {
@@ -4408,6 +4413,7 @@ export const demoApi: Api = {
         ...lixeiraDosChamadosDemo(),
         ...calendarioDemo.lixeira(),
         ...simuladorDemo.lixeira(),
+        ...propostasDemo.lixeira(),
       ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
     },
     async restore(type, idr) {
@@ -4415,6 +4421,7 @@ export const demoApi: Api = {
       if (type === 'ticket') return restaurarChamadoDaLixeiraDemo(idr);
       if (type === 'calendarEvent') return calendarioDemo.restaurarDaLixeira(idr);
       if (type === 'salesSimulation') return simuladorDemo.restaurarDaLixeira(idr);
+      if (type === 'proposal') return propostasDemo.restaurarDaLixeira(idr);
       if (type === 'portalTopic') {
         const t = S.topicosPortal.find((x) => x.id === idr && x.deletedAt);
         if (!t) throw notFound();

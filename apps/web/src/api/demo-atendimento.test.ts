@@ -1090,8 +1090,11 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
       'CNPJ', 'Origem de lead', 'Indicação',
       // os que vieram do Helena (2.3), nos Detalhes da proposta
       'Licenças Coorporativas Voz', 'Licenças Callcenter Voz', 'Canais Simultâneos', 'Faixa Numérica', 'Licenças Callcenter WhatsApp', 'Licenças Números Oficiais',
+      // o arquivo da proposta (2.6: as Propostas do Comercial põem o PDF nele)
+      'Proposta',
     ]);
-    expect(campos.filter((c) => c.parte === 'Detalhes da proposta').map((c) => c.nome)).toHaveLength(6);
+    expect(campos.filter((c) => c.parte === 'Detalhes da proposta').map((c) => c.nome)).toHaveLength(7);
+    expect(campos.find((c) => c.nome === 'Proposta')).toMatchObject({ tipo: 'documento', anexos: true });
     expect(campos.find((c) => c.nome === 'CNPJ')!.parte).toBeNull();
     // a Padaria Estrela com os números da proposta
     expect(estrela.campos[campos.find((c) => c.nome === 'Licenças Coorporativas Voz')!.id]).toBe(32);

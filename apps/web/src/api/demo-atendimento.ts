@@ -497,6 +497,18 @@ export type AcessoDoCalendarioDemo = {
    * ganha, perdida ou na lixeira. Devolve se o card mudou.
    */
   levarDaSimulacao: (id: string, calcular: (usaProdutos: boolean) => ValoresParaANegociacao) => boolean;
+  /**
+   * As negociações dos painéis de Vendas que a pessoa vê, para ligar uma proposta (2.6, como `negociacoesParaLigar` do
+   * servidor): a etapa, o resultado, o cliente e os campos do card que recebem arquivo.
+   */
+  negociacoesParaAsPropostas: (a: Ator) => Array<{
+    id: string; codigo: string; titulo: string; painelId: string; painel: string; empresa: string | null; clienteId: string | null; etapa: string | null;
+    resultado: 'ganho' | 'perdido' | null; atualizadoEm: string; campos: Array<{ id: string; nome: string }>;
+  }>;
+  /** O PDF da proposta no campo de arquivo do card (2.6, pelas regras de sempre do anexo do campo): o resumo do que fez. */
+  anexarNaNegociacao: (a: Ator, ticketId: string, campoId: string, anexos: Array<{ fileName: string; conteudo: string }>) => string;
+  /** O PDF da proposta numa anotação do card (2.6), quando o painel não tem campo de arquivo. */
+  anotarNaNegociacao: (a: Ator, ticketId: string, texto: string, anexos: Array<{ fileName: string; conteudo: string }>) => void;
   /** o lembrete (padrão) ou o aviso de que o evento entrou (`qual`, 2.0.2) */
   avisarDoCalendario: (a: { qual?: 'lembrete' | 'evento_novo'; para: string[]; evento: { id: string; titulo: string; inicio: string }; texto: string }, em: Date, lido?: boolean) => number;
 };
@@ -5053,6 +5065,12 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     for (const c of CAMPOS_DO_HELENA_NO_COMERCIAL) {
       A.campos.push({ id: novoId(), painelId: com.id, nome: c.nome, tipo: c.tipo, dica: DICA_DO_CAMPO_DO_HELENA, ativo: true, ordem: ordemNoComercial++, opcoes: [], incluirNaHora: false, parte: PARTE_DOS_CAMPOS_DO_HELENA, produtoId: null });
     }
+    // o campo do arquivo da proposta (2.6): o Luan tem um no card do Comercial ("um campo que é só para botar o arquivo da
+    // proposta"); as Propostas do Comercial, ligadas à negociação, põem o PDF nele
+    A.campos.push({
+      id: novoId(), painelId: com.id, nome: 'Proposta', tipo: 'documento', dica: 'O PDF da proposta enviada (as Propostas do Comercial põem aqui ao ligar)', ativo: true,
+      ordem: ordemNoComercial++, opcoes: [], incluirNaHora: false, parte: PARTE_DOS_CAMPOS_DO_HELENA, produtoId: null, anexos: true,
+    });
     const etapaDoComercial = (nome: string) => {
       const e = A.etapas.find((x) => x.painelId === com.id && !x.deletedAt && x.nome === nome);
       if (!e) throw new Error(`a etapa ${nome} não é do Comercial`);
@@ -6316,6 +6334,22 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         });
         return true;
       },
+      negociacoesParaAsPropostas: (a) => {
+        semear();
+        const vendas = paineis().filter((p) => p.tipo === 'vendas' && podeVerPainel(p, a));
+        return A.chamados.filter((t) => !t.deletedAt && vendas.some((p) => p.id === t.painelId)).map((t) => {
+          const etapa = etapaPorId(t.etapaId);
+          const r = etapa?.resultado ?? null;
+          return {
+            id: t.id, codigo: t.codigo, titulo: t.titulo, painelId: t.painelId, painel: vendas.find((p) => p.id === t.painelId)!.nome,
+            empresa: nomeCliente(t.clienteId) ?? t.empresa ?? null, clienteId: t.clienteId, etapa: etapa?.nome ?? null,
+            resultado: r === 'ganho' || r === 'perdido' ? r : null, atualizadoEm: t.atualizadoEm,
+            campos: camposDoPainel(t.painelId, true).filter((c) => c.anexos && !ehCaixinhas(c.tipo) && (!c.produtoId || t.produtos.includes(c.produtoId))).map((c) => ({ id: c.id, nome: c.nome })),
+          };
+        });
+      },
+      anexarNaNegociacao: (a, ticketId, campoId, anexos) => anexarNoCampo(a, ticketId, campoId, { opcaoId: null, anexos }).resumo ?? 'Anexou no card',
+      anotarNaNegociacao: (a, ticketId, texto, anexos) => { anotar(a, ticketId, { texto, anexos }); },
       avisarDoCalendario: (a, em, lido = false) => {
         const qual = a.qual ?? 'lembrete';
         const canais = A.whats.eventos[qual] ?? AVISOS_CHAMADOS_PADRAO.eventos[qual];
