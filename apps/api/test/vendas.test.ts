@@ -625,3 +625,39 @@ describe('o Comercial tem permissão própria (19/10: "isso tbm tem q ter um ní
     expect((await v.sessao.get('/chamados/resumo')).statusCode).toBe(403);
   });
 });
+
+describe('2.6: quem está no "Quem vê" de um painel de Vendas vê o painel, mesmo sem o Comercial', () => {
+  // o Luan, 10/12: "se ele tiver integrado em um painel de vendas, ele deve ver e visualizar esse painel"
+  let parceiros: Painel;
+  let aberto: Painel;
+  it('o painel de pessoas escolhidas com a Marina (Operador, sem o Comercial): ela vê o painel, o quadro e a negociação', async () => {
+    const r = await s.post('/atendimento/paineis', { nome: 'Vendas de parceiros', sigla: 'vpa', cor: 'ok', tipo: 'vendas', acesso: 'escolhidos', pessoas: [ids.marina, ids.camila], ajustes: {} });
+    expect(r.statusCode, r.body).toBe(201);
+    parceiros = r.json();
+    const t = await s.post('/atendimento/paineis', { nome: 'Vendas abertas', sigla: 'vab', cor: 'ok', tipo: 'vendas', acesso: 'todos', pessoas: [], ajustes: {} });
+    aberto = t.json();
+    const daMarina = ((await marina.get('/atendimento/opcoes')).json().paineis as Painel[]).map((p) => p.id);
+    expect(daMarina).toContain(parceiros.id);
+    expect(daMarina).not.toContain(aberto.id);
+    expect(daMarina).not.toContain(com.id);
+    const quadro = await marina.get(`/atendimento/quadro?painel=${parceiros.id}`);
+    expect(quadro.statusCode).toBe(200);
+    // o lucro das colunas vem do Simulador: é do Comercial (a Camila vê; a Marina, não)
+    expect(quadro.json().colunas.every((c: any) => c.lucro === undefined)).toBe(true);
+    expect((await camila.get(`/atendimento/quadro?painel=${parceiros.id}`)).json().colunas.every((c: any) => c.lucro !== undefined)).toBe(true);
+    const n = await camila.post('/atendimento/chamados', { painelId: parceiros.id, empresa: 'Loja Parceira', titulo: 'Parceria com a Loja' });
+    expect(n.statusCode, n.body).toBe(201);
+    expect((await marina.get(`/atendimento/chamados/${n.json().codigo}`)).statusCode).toBe(200);
+  });
+
+  it('o painel aberto a todos e o de pessoas escolhidas sem ela continuam fora; o relatório e o Simulador continuam do Comercial', async () => {
+    expect((await marina.get(`/atendimento/quadro?painel=${aberto.id}`)).statusCode).toBe(404);
+    expect((await marina.get(`/atendimento/quadro?painel=${com.id}`)).statusCode).toBe(404);
+    const de = somarDias(hoje(), -30);
+    const rel = await marina.get(`/atendimento/vendas?painel=${parceiros.id}&de=${de}&ate=${hoje()}`);
+    expect(rel.statusCode).toBe(403);
+    expect(rel.json().error).toBe('O relatório de vendas é de quem tem o Comercial.');
+    expect((await camila.get(`/atendimento/vendas?painel=${parceiros.id}&de=${de}&ate=${hoje()}`)).statusCode).toBe(200);
+    expect((await marina.get('/comercial/simulador/opcoes')).statusCode).toBe(403);
+  });
+});

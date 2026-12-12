@@ -78,7 +78,7 @@ import { planoDoHistorico, type ChamadoDoHistorico } from './demo-atendimento-hi
 import { PROPOSTA_PDF_DEMO } from './proposta-demo-midia.js';
 import { CATALOGO_DA_NIA_DEMO, respostaDaNiaDemo } from './demo-nia.js';
 import {
-  assuntoDoPrimeiroNivel, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
+  caminhoDoAssuntoNoPortal, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
   PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
   type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PeriodoDoRelatorioDoPortal, type PortalAbrirChamado,
   type PortalAjustes, type PortalNaFicha, type RelatorioDosChamadosNoPortal, type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal,
@@ -497,6 +497,18 @@ export type AcessoDoCalendarioDemo = {
    * ganha, perdida ou na lixeira. Devolve se o card mudou.
    */
   levarDaSimulacao: (id: string, calcular: (usaProdutos: boolean) => ValoresParaANegociacao) => boolean;
+  /**
+   * As negociações dos painéis de Vendas que a pessoa vê, para ligar uma proposta (2.6, como `negociacoesParaLigar` do
+   * servidor): a etapa, o resultado, o cliente e os campos do card que recebem arquivo.
+   */
+  negociacoesParaAsPropostas: (a: Ator) => Array<{
+    id: string; codigo: string; titulo: string; painelId: string; painel: string; empresa: string | null; clienteId: string | null; etapa: string | null;
+    resultado: 'ganho' | 'perdido' | null; atualizadoEm: string; campos: Array<{ id: string; nome: string }>;
+  }>;
+  /** O PDF da proposta no campo de arquivo do card (2.6, pelas regras de sempre do anexo do campo): o resumo do que fez. */
+  anexarNaNegociacao: (a: Ator, ticketId: string, campoId: string, anexos: Array<{ fileName: string; conteudo: string }>) => string;
+  /** O PDF da proposta numa anotação do card (2.6), quando o painel não tem campo de arquivo. */
+  anotarNaNegociacao: (a: Ator, ticketId: string, texto: string, anexos: Array<{ fileName: string; conteudo: string }>) => void;
   /** o lembrete (padrão) ou o aviso de que o evento entrou (`qual`, 2.0.2) */
   avisarDoCalendario: (a: { qual?: 'lembrete' | 'evento_novo'; para: string[]; evento: { id: string; titulo: string; inicio: string }; texto: string }, em: Date, lido?: boolean) => number;
 };
@@ -666,7 +678,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     // o painel pessoal (2.4.7): o dono e quem tem o perfil de administrador (como no servidor)
     if (p.donoId) return a.id === p.donoId || ehAdministrador(a);
     const vendas = p.tipo === 'vendas';
-    if (vendas && !podeVerVendas(a)) return false;
+    // 2.6: sem o Comercial, o painel de Vendas só aparece para quem está na lista dele (o "todos" continua do Comercial)
+    if (vendas && !podeVerVendas(a)) return p.acesso === 'escolhidos' && p.pessoas.includes(a.id);
     if (podeCuidar(a)) return true;
     if (!vendas && !podeVerChamados(a)) return false;
     return p.acesso === 'todos' || p.pessoas.includes(a.id);
@@ -2952,7 +2965,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       // a soma da coluna é a da mensalidade que conta (2.4.12, como o servidor: menos o desconto sem prazo)
       const coluna = { etapa, chamados: mostrados.map(semBusca), total: daqui.length, escondidos: daqui.length - mostrados.length, valor: daqui.reduce((t, c) => t + (mensalidadeQueConta(c.valor, c.condicoes) ?? 0), 0) };
       // o lucro de cada coluna do quadro de Vendas (2.4.11, como o servidor): a sobra por mês da simulação principal de cada negociação
-      if (painel.tipo !== 'vendas' || !margens) return coluna;
+      // vem do Simulador, que é do Comercial: quem vê o painel por estar na lista dele (2.6) vê o quadro sem o lucro
+      if (painel.tipo !== 'vendas' || !margens || !podeVerVendas(ator)) return coluna;
       const com = daqui.map((c) => margens.get(c.id)).filter((m): m is MargemDaNegociacao => !!m);
       return { ...coluna, lucro: { valor: com.reduce((t, m) => t + m.sobraMensal, 0), comSimulacao: com.length } };
     });
@@ -2964,6 +2978,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const todos = paineis();
     const painel = todos.find((p) => p.id === f.painel) ?? todos.find((p) => p.sigla === f.painel.trim().toUpperCase());
     if (!painel || !podeVerPainel(painel, ator)) throw naoAchado('Painel');
+    // quem vê o painel de Vendas por estar na lista dele (2.6) vê o quadro, e não o relatório (como o servidor)
+    if (!podeVerVendas(ator)) throw proibido('O relatório de vendas é de quem tem o Comercial.');
     if (painel.tipo !== 'vendas') throw bad(`O painel ${painel.nome} não é de vendas: o relatório de vendas é dos painéis de Vendas.`);
     const linhas = A.chamados.filter((t) => !t.deletedAt && t.painelId === painel.id);
     const ids = new Set(linhas.map((t) => t.id));
@@ -3503,7 +3519,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   }
   /**
    * O relatório dos Meus chamados (08/12), como o do servidor: os chamados da empresa nos painéis dos Meus chamados abertos no
-   * período — no tempo, por assunto (o de cima) e por tipo; o assunto e o tipo só contam no painel que usa o campo.
+   * período — no tempo, por assunto (até o 3º nível, 2.6) e por tipo, com a lista dos chamados de cada número (2.6); o assunto e
+   * o tipo só contam no painel que usa o campo.
    */
   function relatorioDoPortal(s: SessaoDoPortalDemo, dias: PeriodoDoRelatorioDoPortal, agora: Date = agoraReal()): RelatorioDosChamadosNoPortal {
     const ajustes = exigirNoPortal(s, 'chamados');
@@ -3511,11 +3528,15 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const dos = todos.filter((p) => ondeDoPainel(p, todos, ajustes) === 'chamados');
     const usa = (painelId: string, campo: 'assunto' | 'tipo') => { const p = dos.find((x) => x.id === painelId); return !!p && campoLigado(p.ajustes, campo); };
     const linhas = A.chamados.filter((t) => t.clienteId === s.cliente.id && dos.some((p) => p.id === t.painelId) && t.tipoChamado === 'chamado' && !t.deletedAt);
-    return relatorioDosChamadosNoPortal(linhas.map((t) => ({
-      abertoEm: t.criadoEm,
-      assunto: usa(t.painelId, 'assunto') ? assuntoDoPrimeiroNivel(t.assuntoId, A.assuntos) : null,
-      tipo: usa(t.painelId, 'tipo') ? t.tipo : null,
-    })), { dias, agora, usaAssunto: dos.some((p) => campoLigado(p.ajustes, 'assunto')), usaTipo: dos.some((p) => campoLigado(p.ajustes, 'tipo')) });
+    return relatorioDosChamadosNoPortal(linhas.map((t) => {
+      const naLista = chamadoNaListaDoPortal(t);
+      return {
+        codigo: naLista.codigo, titulo: naLista.titulo, situacao: naLista.situacao, abertoEm: t.criadoEm,
+        // o assunto até o 3º nível (2.6)
+        assunto: usa(t.painelId, 'assunto') ? caminhoDoAssuntoNoPortal(t.assuntoId, A.assuntos) : null,
+        tipo: usa(t.painelId, 'tipo') ? t.tipo : null,
+      };
+    }), { dias, agora, usaAssunto: dos.some((p) => campoLigado(p.ajustes, 'assunto')), usaTipo: dos.some((p) => campoLigado(p.ajustes, 'tipo')) });
   }
   /** Um chamado: a situação, o relato (só do que ele abriu pelo portal) e a conversa. */
   function lerDoPortal(s: SessaoDoPortalDemo, codigo: string): ChamadoDoPortalInteiro {
@@ -3719,16 +3740,19 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     .map((d) => d.number).sort((a, b) => a.localeCompare(b));
   /** O que o Início mostra de cada parte: os chamados em aberto, a implantação que está andando e o tamanho da empresa no cadastro. */
   function resumoDoPortal(s: SessaoDoPortalDemo): ResumoDoPortal {
-    if (s.equipe) return { chamados: null, implantacao: null, empresa: null };
+    if (s.equipe) return { chamados: null, implantacao: null, empresa: null, equipamentos: null };
     const ajustes = S.ajustesPortal;
     const mostra = mostraDoPortal(ajustes, false);
     const chamados = mostra.chamados ? chamadosDoCliente(s, ajustes) : null;
     const card = mostra.implantacao ? cardsDoCliente(s, ajustes)[0] : undefined;
     const abertos = chamados?.filter((x) => chamadoEmAbertoNoPortal(x.situacao)) ?? [];
+    const aparelhos = mostra.equipamentos ? S.devices.filter((d) => d.clientId === s.cliente.id && !d.deletedAt).length : 0;
     return {
       chamados: chamados ? { abertos: abertos.length, aguardandoVoce: abertos.filter((x) => x.situacao === 'aguardando_voce').length, ultimo: abertos[0] ?? null } : null,
       implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: card.campos.length - card.preenchidos, encerrada: card.encerrada } : null,
       empresa: mostra.empresa ? { produtos: s.ativos.produtos.length, numeros: numerosDoClienteNoPortal(s.cliente.id).length } : null,
+      // os Equipamentos (2.6): sem aparelho, a página nem entra no menu
+      equipamentos: aparelhos > 0 ? { total: aparelhos } : null,
     };
   }
   /**
@@ -5041,6 +5065,12 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     for (const c of CAMPOS_DO_HELENA_NO_COMERCIAL) {
       A.campos.push({ id: novoId(), painelId: com.id, nome: c.nome, tipo: c.tipo, dica: DICA_DO_CAMPO_DO_HELENA, ativo: true, ordem: ordemNoComercial++, opcoes: [], incluirNaHora: false, parte: PARTE_DOS_CAMPOS_DO_HELENA, produtoId: null });
     }
+    // o campo do arquivo da proposta (2.6): o Luan tem um no card do Comercial ("um campo que é só para botar o arquivo da
+    // proposta"); as Propostas do Comercial, ligadas à negociação, põem o PDF nele
+    A.campos.push({
+      id: novoId(), painelId: com.id, nome: 'Proposta', tipo: 'documento', dica: 'O PDF da proposta enviada (as Propostas do Comercial põem aqui ao ligar)', ativo: true,
+      ordem: ordemNoComercial++, opcoes: [], incluirNaHora: false, parte: PARTE_DOS_CAMPOS_DO_HELENA, produtoId: null, anexos: true,
+    });
     const etapaDoComercial = (nome: string) => {
       const e = A.etapas.find((x) => x.painelId === com.id && !x.deletedAt && x.nome === nome);
       if (!e) throw new Error(`a etapa ${nome} não é do Comercial`);
@@ -6304,6 +6334,22 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         });
         return true;
       },
+      negociacoesParaAsPropostas: (a) => {
+        semear();
+        const vendas = paineis().filter((p) => p.tipo === 'vendas' && podeVerPainel(p, a));
+        return A.chamados.filter((t) => !t.deletedAt && vendas.some((p) => p.id === t.painelId)).map((t) => {
+          const etapa = etapaPorId(t.etapaId);
+          const r = etapa?.resultado ?? null;
+          return {
+            id: t.id, codigo: t.codigo, titulo: t.titulo, painelId: t.painelId, painel: vendas.find((p) => p.id === t.painelId)!.nome,
+            empresa: nomeCliente(t.clienteId) ?? t.empresa ?? null, clienteId: t.clienteId, etapa: etapa?.nome ?? null,
+            resultado: r === 'ganho' || r === 'perdido' ? r : null, atualizadoEm: t.atualizadoEm,
+            campos: camposDoPainel(t.painelId, true).filter((c) => c.anexos && !ehCaixinhas(c.tipo) && (!c.produtoId || t.produtos.includes(c.produtoId))).map((c) => ({ id: c.id, nome: c.nome })),
+          };
+        });
+      },
+      anexarNaNegociacao: (a, ticketId, campoId, anexos) => anexarNoCampo(a, ticketId, campoId, { opcaoId: null, anexos }).resumo ?? 'Anexou no card',
+      anotarNaNegociacao: (a, ticketId, texto, anexos) => { anotar(a, ticketId, { texto, anexos }); },
       avisarDoCalendario: (a, em, lido = false) => {
         const qual = a.qual ?? 'lembrete';
         const canais = A.whats.eventos[qual] ?? AVISOS_CHAMADOS_PADRAO.eventos[qual];

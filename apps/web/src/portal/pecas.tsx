@@ -124,7 +124,11 @@ export function AzulejoDoProduto({ nome, cor, children }: { nome: string; cor?: 
   );
 }
 
-const ondeFica = (t: Pick<CartaoTutorial, 'produto' | 'modulo'>) => `${t.produto?.nome ?? 'Geral'}${t.modulo ? `, ${t.modulo.nome}` : ''}`;
+// o tópico (2.6) diz mais que o módulo: "LinePBX › Equipamento"
+const ondeFica = (t: Pick<CartaoTutorial, 'produto' | 'modulo' | 'topico'>) => {
+  const parte = t.topico?.nome ?? t.modulo?.nome;
+  return `${t.produto?.nome ?? 'Geral'}${parte ? ` › ${parte}` : ''}`;
+};
 
 /** Um tutorial numa lista: a linha inteira é o link. `trecho`: onde a busca bateu. */
 export function LinhaDeTutorial({ t, trecho, semProduto = false }: { t: CartaoTutorial; trecho?: Array<{ texto: string; achado: boolean }> | null; semProduto?: boolean }) {

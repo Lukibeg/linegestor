@@ -1,0 +1,85 @@
+/**
+ * As Propostas do Comercial (Patch 2.6, decisão 0072): o quadro (Rascunhos, Geradas, No Comercial), a ficha, o Gerar (o
+ * gerar_proposta.py, no contêiner próprio), os arquivos de cada versão e a ligação com a negociação.
+ *
+ * Ver é de quem tem o Comercial (`sales.read`); criar, gerar, ligar e tirar, de quem também trabalha nas negociações
+ * (`tickets.work`), como no Simulador. Tudo o que muda vai para a auditoria (`proposal`).
+ */
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { LigarPropostaSchema, PropostaGravarSchema } from '@gestor/shared';
+import { atorDaPessoa } from '../services/atendimento/contexto.js';
+import * as svc from '../services/propostas.js';
+import { contentDisposition } from './portalArquivo.js';
+
+const tags = ['Propostas do Comercial'];
+const Id = z.object({ id: z.string().min(1) });
+
+const routes: FastifyPluginAsyncZod = async (app) => {
+  const ver = { preHandler: app.requirePermission('sales.read') };
+  const trabalhar = { preHandler: [app.requirePermission('sales.read'), app.requirePermission('tickets.work')] };
+  const ator = (req: { user: Parameters<typeof atorDaPessoa>[0] | null }) => atorDaPessoa(req.user!);
+  const auditar = (req: Parameters<typeof app.audit>[0], action: string, entityId: string, summary: string) => app.audit(req, { action, entityType: 'proposal', entityId, summary });
+
+  app.get('/', { ...ver, schema: { tags, summary: 'As propostas (o quadro): a coluna, o número, o cliente, os produtos, o total mensal, a versão e a negociação ligada' } },
+    async (req) => svc.listar(app.db, ator(req)));
+
+  app.get('/negociacoes', { ...ver, schema: { tags, summary: 'As negociações que dá para ligar (os painéis de Vendas que a pessoa vê), com os campos de arquivo do card', querystring: z.object({ busca: z.string().max(120).default('') }) } },
+    async (req) => svc.negociacoesParaLigar(app.db, ator(req), req.query.busca));
+
+  app.post('/', { ...trabalhar, schema: { tags, summary: 'Criar uma proposta (o número é o nome: o mesmo número é a mesma proposta)', body: PropostaGravarSchema } },
+    async (req, reply) => {
+      const r = await svc.criar(app.db, ator(req), req.body);
+      await auditar(req, 'create', r.proposta.id, r.resumo);
+      return reply.status(201).send(r.proposta);
+    });
+
+  app.get('/:id', { ...ver, schema: { tags, summary: 'Uma proposta: a ficha, as versões geradas e o e-mail', params: Id } },
+    async (req) => svc.ler(app.db, ator(req), req.params.id));
+
+  app.put('/:id', { ...trabalhar, schema: { tags, summary: 'Gravar a ficha (o rascunho): os valores ficam como foram escritos', params: Id, body: PropostaGravarSchema } },
+    async (req) => {
+      const r = await svc.gravar(app.db, ator(req), req.params.id, req.body);
+      await auditar(req, 'update', req.params.id, r.resumo);
+      return r.proposta;
+    });
+
+  app.post('/:id/gerar', { ...trabalhar, schema: { tags, summary: 'Gerar a versão nova (o gerar_proposta.py): o PDF e o .docx, e, ligada a uma negociação, o PDF no card', params: Id } },
+    async (req) => {
+      const r = await svc.gerar(app, ator(req), req.params.id);
+      await auditar(req, 'generate', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
+    });
+
+  app.get('/:id/versoes/:versaoId/arquivos/:arquivoId', {
+    ...ver, schema: { tags, summary: 'Um arquivo de uma versão (o PDF abre; com ?baixar=1, baixa)', params: Id.extend({ versaoId: z.string().min(1), arquivoId: z.string().min(1) }), querystring: z.object({ baixar: z.string().optional() }) },
+  }, async (req, reply) => {
+    const a = await svc.arquivo(app.db, ator(req), req.params.id, req.params.versaoId, req.params.arquivoId);
+    const baixar = !!req.query.baixar || a.mime !== 'application/pdf';
+    return reply.header('Content-Type', a.mime).header('Content-Disposition', contentDisposition(baixar ? 'attachment' : 'inline', a.nome))
+      .header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=3600').send(a.bytes);
+  });
+
+  app.post('/:id/ligar', { ...trabalhar, schema: { tags, summary: 'Ligar a uma negociação: o PDF da última versão vai para o campo de arquivo do card (ou numa anotação)', params: Id, body: LigarPropostaSchema } },
+    async (req) => {
+      const r = await svc.ligar(app, ator(req), req.params.id, req.body);
+      await auditar(req, 'link', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
+    });
+
+  app.post('/:id/desligar', { ...trabalhar, schema: { tags, summary: 'Desligar da negociação (o PDF continua no card)', params: Id } },
+    async (req) => {
+      const r = await svc.desligar(app.db, ator(req), req.params.id);
+      await auditar(req, 'unlink', req.params.id, r.resumo);
+      return r.proposta;
+    });
+
+  app.delete('/:id', { ...trabalhar, schema: { tags, summary: 'Mandar a proposta para a lixeira (Administração › Lixeira restaura)', params: Id } },
+    async (req, reply) => {
+      const r = await svc.apagar(app.db, ator(req), req.params.id);
+      await auditar(req, 'delete', req.params.id, r.resumo);
+      return reply.status(204).send();
+    });
+};
+
+export default routes;

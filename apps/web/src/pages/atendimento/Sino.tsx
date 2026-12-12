@@ -21,7 +21,7 @@ import { enderecoDoEvento } from '../calendario/comum.js';
 import { haQuanto, useAbrirChamado } from './comum.js';
 import { Interruptor } from './ajustes/Avisos.js';
 import {
-  ICONE_DO_AVISO, consultaDosAvisos, dentroDeOutraPagina, mudarComoAvisar, permissaoDoNavegador, segundaLinhaDoAviso, testarOAviso, useComoAvisar,
+  ICONE_DO_AVISO, consultaDosAvisos, dentroDeOutraPagina, haJanelaPorCima, mudarComoAvisar, oSinoFecha, permissaoDoNavegador, segundaLinhaDoAviso, testarOAviso, useComoAvisar,
 } from './AvisosQueChegam.js';
 
 const LUGAR_DA_LISTA = {
@@ -74,8 +74,13 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
 
   useEffect(() => {
     if (!aberto) return;
-    const fora = (e: MouseEvent) => { if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    // 11/12: com o chamado aberto por cima (a janela dele), o clique nela e o Esc são dela — a lista fica aberta embaixo
+    const fora = (e: MouseEvent) => {
+      const alvo = e.target as Element | null;
+      if (!caixa.current || caixa.current.contains(alvo)) return;
+      if (oSinoFecha('clique-fora', !!alvo?.closest?.('[aria-modal="true"]'))) setAberto(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && oSinoFecha('esc', haJanelaPorCima())) setAberto(false); };
     document.addEventListener('mousedown', fora);
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
@@ -93,8 +98,9 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
   // na aba "Todos" marca tudo; nas outras, só os daquela aba
   const marcarTodos = () => marcarLidos(aba === 'todos' ? undefined : pendentes.map((a) => a.id));
   const abrir = (a: AvisoNaTela) => {
-    setAberto(false);
-    // o chamado abre na janela grande, por cima da tela em que a pessoa está; o lembrete, no calendário (2.0.2)
+    // o chamado abre na janela grande, por cima da tela em que a pessoa está, e a lista fica aberta embaixo (11/12: fechado
+    // o chamado, a pessoa continua nos avisos); o lembrete muda de página (o calendário, 2.0.2) e fecha a lista
+    if (oSinoFecha(a.chamado ? 'abriu-o-chamado' : 'abriu-o-evento', false)) setAberto(false);
     if (a.chamado) abrirChamado(a.chamado.codigo);
     else if (a.evento) navegar(enderecoDoEvento(a.evento));
   };

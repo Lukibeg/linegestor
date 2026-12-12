@@ -497,11 +497,13 @@ export type { TutorialGravar, PortalAjustes, SituacaoAcesso, TipoArquivoPortal }
 // 2.5: os chamados, a implantação, a empresa, os avisos e o uso (os formatos moram no @gestor/shared)
 export type {
   MostraDoPortal, SecaoDoPortal, SituacaoNoPortal, ChamadoDoPortal, ChamadoDoPortalInteiro, ComentarioDoPortal, PortalNaFicha, FaseNoPortal, CampoNoPortal, ImplantacaoNoPortal,
-  EmpresaNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
+  FichaDaProposta, PropostaNaLista, Proposta, VersaoDaProposta, ArquivoDaProposta, NegociacaoParaLigar, NegociacaoDaProposta, LigarProposta, ColunaDaProposta, ResumoDoGerador,
+  EmpresaNoPortal, EquipamentosNoPortal, ModeloNoPortal, AparelhoNoPortal, ReciboNoPortal, ModalidadeNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
   UsoDoPortal, TutorialNoUso, BuscaNoUso, QuemNoTutorial, RespostaNoUso, VisitaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
 } from '@gestor/shared';
-import type { TipoDeArtigoDoPortal } from '@gestor/shared';
+import type { TipoDeArtigoDoPortal, TopicoNoCartao } from '@gestor/shared';
+export type { TopicoDoPortal, TopicoNoCartao, TopicoCriar } from '@gestor/shared';
 import type { SituacaoAcesso as _SitAcesso, TipoArquivoPortal as _TipoArq, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
 
 export type ProdutoDoPortal = { id: string; nome: string; cor: string };
@@ -511,6 +513,8 @@ export type CartaoTutorial = {
   /** tutorial ou notícia (08/12); o `caminho` da notícia é /portal/noticias/14-… */
   tipo: TipoDeArtigoDoPortal;
   produto: ProdutoDoPortal | null; modulo: { id: string; nome: string } | null;
+  /** o tópico (2.6): a parte do produto onde o tutorial aparece no portal; nulo = "Outros" (e sempre na notícia) */
+  topico: TopicoNoCartao | null;
   destaque: boolean; atualizadoEm: string; caminho: string;
   /** tem o vídeo principal (1.9) */
   temVideo: boolean;

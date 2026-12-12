@@ -14,9 +14,9 @@ describe('o grupo Técnico (2.0.2)', () => {
     const tecnico = NAV.find((x) => 'grupo' in x && x.grupo === 'tecnico');
     // os Projetos moram nele desde o 2.4.6 ("bote o projetos dentro de tecnico")
     expect(tecnico && 'itens' in tecnico ? tecnico.itens.map((i) => [i.label, i.to]) : null).toEqual([['Circuitos e DIDs', '/circuitos'], ['Inventário', '/inventario'], ['Projetos', '/projetos']]);
-    // o Simulador (2.0.2) mora no Comercial
+    // o Simulador (2.0.2) e as Propostas (2.6) moram no Comercial
     const comercial = NAV.find((x) => 'grupo' in x && x.grupo === 'comercial');
-    expect(comercial && 'itens' in comercial ? comercial.itens.map((i) => i.label) : null).toEqual(['Painel do Comercial', 'Relatórios', 'Simulador']);
+    expect(comercial && 'itens' in comercial ? comercial.itens.map((i) => i.label) : null).toEqual(['Painel do Comercial', 'Relatórios', 'Simulador', 'Propostas']);
   });
 });
 

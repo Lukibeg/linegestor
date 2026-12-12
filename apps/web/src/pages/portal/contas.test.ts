@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortalNaEquipe, EnvioDoAviso, QuemNoTutorial } from '@gestor/shared';
-import { contaDosDestinatarios, estadoDoEnvio, listaDoUso, naoResolveuEmCem, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal } from './contas.js';
+import { contaDosDestinatarios, estadoDoEnvio, listaDoUso, naoResolveuEmCem, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal, trocarDeLugar } from './contas.js';
 
 const AGORA = new Date('2026-12-07T15:00:00.000Z');
 const haMinutos = (n: number) => new Date(AGORA.getTime() - n * 60_000).toISOString();
@@ -132,5 +132,15 @@ describe('os painéis dos Meus chamados sem ninguém para avisar', () => {
     expect(paineisSemQuemAvisar(['sup'], paineis)).toEqual([]);
     expect(paineisSemQuemAvisar(['sup', 'sumiu'], paineis)).toEqual([]);
     expect(paineisSemQuemAvisar([], paineis)).toEqual([]);
+  });
+});
+
+describe('a ordem dos tópicos nos Ajustes (2.6)', () => {
+  it('subir e descer trocam com o vizinho; o primeiro não sobe e o último não desce', () => {
+    expect(trocarDeLugar(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
+    expect(trocarDeLugar(['a', 'b', 'c'], 'b', 1)).toEqual(['a', 'c', 'b']);
+    expect(trocarDeLugar(['a', 'b', 'c'], 'a', -1)).toEqual(['a', 'b', 'c']);
+    expect(trocarDeLugar(['a', 'b', 'c'], 'c', 1)).toEqual(['a', 'b', 'c']);
+    expect(trocarDeLugar(['a', 'b'], 'x', 1)).toEqual(['a', 'b']);
   });
 });

@@ -9,6 +9,7 @@
  * Entrar: qualquer um destes e-mails com a senha "demo":
  *   admin@gestor.local (Administrador) · tecnico@gestor.local (Técnico) · operador@gestor.local (Operador) · leitor@gestor.local (Leitor)
  */
+import { chaveDoNomeDoTopico, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, type TopicoDoPortal } from '@gestor/shared';
 import { problemaDoRecibo, problemaParaAnexar, ReciboAnexarSchema, relatoriosInventario, tipoDoRecibo, UsuarioAtualizarSchema, type BaseInventario } from '@gestor/shared';
 import { ALL_PERMISSIONS, DEFAULT_ROLES, FiltrosChamadosSchema, ListaChamadosSchema, MODULOS_INICIAIS, PainelChamadosSchema, type ItemPainel, PERMISSIONS, PRODUTOS_INICIAIS, VAZIO, VERSAO_PAINEL, camposDeLista, comFechamento, diaEmBrasilia, etapasDaEquipe, listarChamados, painelPadrao, primeiroDiaDe, resumirChamados, type Chamado, type ContextoChamados, cnpjLimpo, cnpjValido, diaAoMeioDia, paraBusca, temDataDeAtivacao, didFormatado, didLimpo, gerarFaixaDids, identificacaoAparelho, macFormatado, macLimpo, macValido, MODALIDADES, reais, serieLimpa } from '@gestor/shared';
 import {
@@ -44,6 +45,7 @@ import {
 } from '@gestor/shared';
 import { criarCalendarioDemo } from './demo-calendario.js';
 import { criarSimuladorDemo } from './demo-simulador.js';
+import { criarPropostasDemo } from './demo-propostas.js';
 import { criarHelenaDemo } from './demo-helena.js';
 import { CONTATOS_DOS_CLIENTES } from './demo-atendimento-exemplos.js';
 import { CARGOS_DE_FABRICA, ContatoGravarSchema, MAX_CONTATOS_DO_CLIENTE, cargoDaLista, numeroWhatsApp as foneDoWhatsApp, type ContatoDoCliente } from '@gestor/shared';
@@ -131,7 +133,11 @@ type TutorialRow = {
   videoPrincipalId: string | null;
   /** tutorial ou notícia (08/12: o feed do Início do portal) */
   tipo: TipoDeArtigoDoPortal;
+  /** o tópico (2.6): a parte do produto onde o tutorial aparece no portal; nulo = "Outros" */
+  topicoId: string | null;
 };
+/** Um tópico dos tutoriais do portal (2.6): uma lista por produto (nulo = Geral), na ordem da equipe. */
+type TopicoPortalRow = { id: string; produtoId: string | null; nome: string; ordem: number; criadoPorId: string | null; criadoEm: string; deletedAt: string | null };
 type ArqPortalRow = { id: string; tutorialId: string | null; tipo: TipoArquivoPortal; nome: string; mimeType: string; tamanho: number; url: string; porId: string | null; criadoEm: string; deletedAt: string | null };
 /** Um acesso ao portal: o login e a senha do suporte (1.9). Na prévia a senha fica em texto — é a cópia "do cofre". */
 type AcessoRow = {
@@ -162,6 +168,7 @@ const S = {
   // `portalSessao` é o login do portal, separado do da equipe: dá para abrir os dois lados. É o id do acesso do
   // cliente, ou "equipe:<id do usuário>" quando alguém da equipe entra com o login do Gestor (1.9, decisão 0044).
   tutoriais: [] as TutorialRow[], arqPortal: [] as ArqPortalRow[], acessosPortal: [] as AcessoRow[], proximoTutorial: 1, portalSemeado: false,
+  topicosPortal: [] as TopicoPortalRow[],
   portalSessao: null as string | null,
   ajustesPortal: { ...AJUSTES_PORTAL_PADRAO, email: 'suporte@exemplo.com.br' } as PortalAjustes,
   // a IA da base (1.8) já vem ligada na prévia — Anthropic, com um preço e um uso do mês de exemplo. A chave
@@ -2033,8 +2040,19 @@ function semearPortal() {
   const manual = arquivo('arquivo', 'Manual rápido do ramal.pdf', 'application/pdf', Math.round(PDF_MANUAL_RAMAL.length * 0.75), PDF_MANUAL_RAMAL, 20);
   const fop2 = arquivo('imagem', 'fop2-painel.png', 'image/png', 28_000, PRINT_FOP2, 15);
   const chat = arquivo('imagem', 'linechat-conversas.png', 'image/png', 26_000, PRINT_CHAT, 6);
-  const tutorial = (o: Pick<TutorialRow, 'titulo' | 'resumo' | 'texto' | 'produtoId' | 'moduloId'> & { destaque?: boolean; publicado?: boolean; autor: string; dias: number; views: number; editado?: number; video?: string; tipo?: TipoDeArtigoDoPortal }) => {
+  // os tópicos (2.6): no LinePBX, os dois que a atualização cria dos módulos (o FOP2 e o Omniboard) e dois da equipe; no LineChat, três
+  const topico = (produtoId: string, nome: string, ordem: number) => {
+    const t: TopicoPortalRow = { id: id(), produtoId, nome, ordem, criadoPorId: 'u3', criadoEm: daysAgo(3), deletedAt: null };
+    S.topicosPortal.push(t);
+    return t.id;
+  };
+  const tp = {
+    ligacoes: topico('plinepbx', 'Ligações', 0), equipamento: topico('plinepbx', 'Equipamento', 1), fop2: topico('plinepbx', 'FOP2', 2), omniboard: topico('plinepbx', 'Omniboard', 3),
+    atendimento: topico('plinechat', 'Atendimento', 0), campanhas: topico('plinechat', 'Campanhas', 1), supervisao: topico('plinechat', 'Supervisão', 2),
+  };
+  const tutorial = (o: Pick<TutorialRow, 'titulo' | 'resumo' | 'texto' | 'produtoId' | 'moduloId'> & { destaque?: boolean; publicado?: boolean; autor: string; dias: number; views: number; editado?: number; video?: string; tipo?: TipoDeArtigoDoPortal; topicoId?: string }) => {
     const t: TutorialRow = {
+      topicoId: o.topicoId ?? null,
       id: id(), numero: S.proximoTutorial++, titulo: o.titulo, resumo: o.resumo, texto: o.texto, produtoId: o.produtoId, moduloId: o.moduloId,
       destaque: !!o.destaque, situacao: o.publicado === false ? 'rascunho' : 'publicado', versao: o.editado != null ? 2 : 1, views: o.views,
       autorId: o.autor, atualizadoPorId: o.autor, publicadoEm: o.publicado === false ? null : daysAgo(o.dias, 10), criadoEm: daysAgo(o.dias, 9),
@@ -2049,34 +2067,34 @@ function semearPortal() {
     destaque: true, autor: 'u1', dias: 30, views: 41,
   });
   tutorial({
-    titulo: 'Como transferir uma ligação', resumo: 'Passe a ligação para outro ramal sem derrubar, em 3 toques.', produtoId: 'plinepbx', moduloId: null,
+    titulo: 'Como transferir uma ligação', resumo: 'Passe a ligação para outro ramal sem derrubar, em 3 toques.', produtoId: 'plinepbx', moduloId: null, topicoId: tp.ligacoes,
     // o vídeo principal (1.9): fica no topo, antes do passo a passo
     video,
     texto: `1. Com a ligação em andamento, aperte TRANSF.\n[print:${teclas}]\n2. Digite o número do ramal (por exemplo, 204).\n3. Aperte TRANSF de novo. Pronto: a ligação já está com o outro ramal.\n\nQuer falar antes com a pessoa do outro ramal? Aperte TRANSF, digite o ramal e espere ela atender; depois aperte TRANSF de novo.`,
     destaque: true, autor: 'u2', dias: 9, views: 58,
   });
   tutorial({
-    titulo: 'Como puxar uma ligação que está tocando em outro ramal', resumo: 'Atenda do seu ramal a ligação que toca na mesa ao lado.', produtoId: 'plinepbx', moduloId: null,
+    titulo: 'Como puxar uma ligação que está tocando em outro ramal', resumo: 'Atenda do seu ramal a ligação que toca na mesa ao lado.', produtoId: 'plinepbx', moduloId: null, topicoId: tp.ligacoes,
     texto: '1. Tire o telefone do gancho (ou aperte o viva-voz).\n2. Digite *8 e o número do ramal que está tocando:\n`*8204`\n3. A ligação vem para você.\n\nPara puxar qualquer ligação do seu grupo, sem saber o ramal, digite só *8.',
     autor: 'u3', dias: 25, views: 23,
   });
   tutorial({
-    titulo: 'Usar o seu ramal no celular', resumo: 'Atenda e faça ligações do ramal pelo celular, com o aplicativo Linphone.', produtoId: 'plinepbx', moduloId: null,
+    titulo: 'Usar o seu ramal no celular', resumo: 'Atenda e faça ligações do ramal pelo celular, com o aplicativo Linphone.', produtoId: 'plinepbx', moduloId: null, topicoId: tp.equipamento,
     texto: `1. Instale o aplicativo Linphone (Android ou iPhone).\n2. Abra e toque em "Usar conta SIP".\n3. Preencha com os dados do seu ramal (a Ingline manda para você):\n[print:${app}]\n4. Toque em Entrar. Quando aparecer "Conectado", é só ligar.\n\nOs atalhos do dia a dia estão no manual:\n[arquivo:${manual}]`,
     autor: 'u2', dias: 20, views: 17, editado: 4,
   });
   tutorial({
-    titulo: 'FOP2: ver quem está em ligação e transferir arrastando', resumo: 'O painel mostra cada ramal: verde está livre, vermelho em ligação.', produtoId: 'plinepbx', moduloId: 'mlinepbx_fop2',
+    titulo: 'FOP2: ver quem está em ligação e transferir arrastando', resumo: 'O painel mostra cada ramal: verde está livre, vermelho em ligação.', produtoId: 'plinepbx', moduloId: 'mlinepbx_fop2', topicoId: tp.fop2,
     texto: `1. Abra o FOP2 no navegador e entre com o seu ramal.\n2. Cada quadradinho é um ramal: verde está livre, vermelho está em ligação.\n[print:${fop2}]\n3. Para transferir, arraste a ligação até o ramal de destino.`,
     autor: 'u2', dias: 15, views: 12,
   });
   tutorial({
-    titulo: 'Omniboard: entrar na fila e fazer uma pausa', resumo: 'Comece o turno na fila e pause sem perder ligação.', produtoId: 'plinepbx', moduloId: 'mlinepbx_omniboard',
+    titulo: 'Omniboard: entrar na fila e fazer uma pausa', resumo: 'Comece o turno na fila e pause sem perder ligação.', produtoId: 'plinepbx', moduloId: 'mlinepbx_omniboard', topicoId: tp.omniboard,
     texto: '1. Entre no Omniboard com o seu usuário.\n2. Clique em "Entrar na fila": o seu nome aparece em "Agentes da fila".\n3. Para pausar (almoço, reunião), clique em "Pausa" e escolha o motivo.\n4. Na volta, clique em "Voltar da pausa". Pausa esquecida é o motivo nº 1 de "a ligação não chega para mim".',
     autor: 'u3', dias: 12, views: 9,
   });
   tutorial({
-    titulo: 'LineChat: responder e transferir uma conversa', resumo: 'Responda pelo computador ou pelo celular e passe a conversa para outra pessoa.', produtoId: 'plinechat', moduloId: null,
+    titulo: 'LineChat: responder e transferir uma conversa', resumo: 'Responda pelo computador ou pelo celular e passe a conversa para outra pessoa.', produtoId: 'plinechat', moduloId: null, topicoId: tp.atendimento,
     texto: `1. Abra o LineChat e escolha a conversa na coluna da esquerda.\n2. Escreva a resposta e aperte Enter.\n[print:${chat}]\n3. Para passar a conversa para outra pessoa, clique em "Transferir" e escolha o atendente ou o setor.`,
     destaque: true, autor: 'u3', dias: 6, views: 14,
   });
@@ -2106,6 +2124,37 @@ function semearPortal() {
   tutorial({
     tipo: 'noticia', titulo: 'LineChat: respostas prontas no celular', resumo: 'As respostas prontas agora aparecem também no aplicativo.', produtoId: 'plinechat', moduloId: null,
     texto: 'No aplicativo do LineChat, toque no raio ao lado da caixa de texto para escolher uma resposta pronta.', autor: 'u1', dias: 20, views: 4,
+  });
+
+  tutorial({
+    titulo: 'O telefone da mesa: as teclas e o que cada uma faz', resumo: 'Transferir, pôr em espera, conferência e o correio de voz, tecla por tecla.', produtoId: 'plinepbx', moduloId: null,
+    texto: `1. TRANSF: passa a ligação para outro ramal.\n2. HOLD: põe em espera (a pessoa ouve a música).\n[print:${teclas}]\n3. CONF: junta mais uma pessoa na ligação.`,
+    autor: 'u3', dias: 4, views: 3, topicoId: tp.equipamento,
+  });
+  tutorial({
+    titulo: 'Aba Atendimentos: as funções principais', resumo: 'As abas Novos, Meus e Outros, o filtro, a ordem da lista e a busca.', produtoId: 'plinechat', moduloId: null,
+    texto: '1. Novos: as conversas que ainda não têm dono.\n2. Meus: as suas.\n3. Outros: as dos colegas.\n4. Use o filtro para ver só as não lidas.',
+    autor: 'u3', dias: 5, views: 8, topicoId: tp.atendimento,
+  });
+  tutorial({
+    titulo: 'Atendimento ativo: começar a conversa com o cliente', resumo: 'Pelo Novo atendimento, ou pelo número, no campo do canto de baixo.', produtoId: 'plinechat', moduloId: null,
+    texto: '1. Clique em "Novo atendimento".\n2. Escolha o contato (ou escreva o número).\n3. Escolha o modelo de mensagem e envie.',
+    autor: 'u3', dias: 5, views: 5, topicoId: tp.atendimento,
+  });
+  tutorial({
+    titulo: 'Campanhas: criar, agendar e acompanhar', resumo: 'O canal e a equipe, o público, a mensagem, iniciar agora ou agendar, e o relatório.', produtoId: 'plinechat', moduloId: null,
+    texto: '1. Em Campanhas, clique em "Nova campanha".\n2. Escolha o canal, a equipe e o público.\n3. Escreva a mensagem e escolha: iniciar agora ou agendar.\n4. Acompanhe o resultado no relatório da campanha.',
+    autor: 'u3', dias: 4, views: 6, topicoId: tp.campanhas,
+  });
+  tutorial({
+    titulo: 'Supervisão: acompanhar a equipe em tempo real', resumo: 'Quem está atendendo, quantas conversas cada um tem e quem espera há mais tempo.', produtoId: 'plinechat', moduloId: null,
+    texto: '1. Abra o menu Supervisão.\n2. Veja os atendentes, as conversas de cada um e as que esperam.\n3. Clique numa conversa para acompanhar ou transferir.',
+    autor: 'u3', dias: 3, views: 2, topicoId: tp.supervisao,
+  });
+  tutorial({
+    titulo: 'Chat interno do LineChat', resumo: 'Converse com a sua equipe sem sair do LineChat: a conversa Todos, a da equipe e a privada.', produtoId: 'plinechat', moduloId: null,
+    texto: '1. Clique no balão do chat interno, no alto.\n2. Escolha Todos, a sua equipe ou um colega.\n3. Escreva e aperte Enter.',
+    autor: 'u3', dias: 3, views: 1,
   });
 
   tutorial({
@@ -2139,9 +2188,15 @@ const situacaoClienteDemo = (clienteId: string) => {
   return { nome: c?.tradeName ?? '—', naBase: clienteNaBase(dados), motivo: motivoForaDaBase(dados) };
 };
 const produtoDemo = (pid: string | null) => { const p = pid ? S.products.find((x) => x.id === pid) : null; return p ? { id: p.id, nome: p.name, cor: p.color } : null; };
+/** O tópico no cartão (2.6): só o vivo, e nunca na notícia (como o servidor). */
+const topicoNoCartaoDemo = (t: TutorialRow) => {
+  const x = t.tipo === 'tutorial' && t.topicoId ? S.topicosPortal.find((y) => y.id === t.topicoId && !y.deletedAt) : undefined;
+  return x ? { id: x.id, nome: x.nome, ordem: x.ordem } : null;
+};
 const cartaoDemo = (t: TutorialRow): CartaoTutorial => ({
   id: t.id, numero: t.numero, titulo: t.titulo, resumo: t.resumo, tipo: t.tipo, produto: produtoDemo(t.produtoId),
   modulo: t.moduloId ? { id: t.moduloId, nome: S.modules.find((m) => m.id === t.moduloId)?.name ?? '—' } : null,
+  topico: topicoNoCartaoDemo(t),
   destaque: t.destaque, atualizadoEm: t.atualizadoEm, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo), temVideo: !!t.videoPrincipalId,
 });
 /** Do publicado por último para o mais antigo (como o servidor). */
@@ -2163,7 +2218,7 @@ const arquivoDemo = (a: ArqPortalRow): ArquivoDoPortal => ({ id: a.id, tipo: a.t
 const arquivosDoTutorialDemo = (t: TutorialRow) => S.arqPortal.filter((a) => a.tutorialId === t.id && !a.deletedAt).map(arquivoDemo);
 const paraBuscaPortalDemo = (t: TutorialRow) => ({
   t, numero: t.numero, titulo: t.titulo, oQueAcontece: t.resumo, comoResolver: textoPuro(t.texto), porQueAcontece: null, palavrasDoCliente: [] as string[],
-  nomesLigados: [produtoDemo(t.produtoId)?.nome ?? 'Geral', t.moduloId ? S.modules.find((m) => m.id === t.moduloId)?.name ?? '' : ''].filter(Boolean),
+  nomesLigados: [produtoDemo(t.produtoId)?.nome ?? 'Geral', t.moduloId ? S.modules.find((m) => m.id === t.moduloId)?.name ?? '' : '', topicoNoCartaoDemo(t)?.nome ?? ''].filter(Boolean),
 });
 const acessoDemo = (a: AcessoRow): AcessoPortal => {
   const c = situacaoClienteDemo(a.clienteId);
@@ -2189,6 +2244,29 @@ function conferirProdutoDemo(d: TutorialGravar) {
   if (produtoId && !S.products.some((p) => p.id === produtoId && !p.deletedAt)) throw bad('O produto escolhido não existe (ou está na lixeira).');
   if (moduloId && S.modules.find((m) => m.id === moduloId && !m.deletedAt)?.productId !== produtoId) throw bad('O módulo escolhido não é deste produto.');
   return { produtoId, moduloId };
+}
+// ---- os tópicos dos tutoriais (2.6), como o servidor (`services/portalTopicos.ts`) ----
+const topicosVivosDemo = (produtoId: string | null) => { semearPortal(); return S.topicosPortal.filter((t) => t.produtoId === produtoId && !t.deletedAt).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR')); };
+const ondeDoTopicoDemo = (produtoId: string | null) => { const p = produtoDemo(produtoId); return p ? { no: `no ${p.nome}`, nome: p.nome } : { no: 'nos tutoriais gerais', nome: 'Geral' }; };
+function listaDeTopicosDemo(): TopicoDoPortal[] {
+  semearPortal();
+  const ordemDoProduto = (pid: string | null) => (pid ? S.products.find((p) => p.id === pid)?.sortOrder ?? 0 : Number.MAX_SAFE_INTEGER);
+  return S.topicosPortal.filter((t) => !t.deletedAt)
+    .sort((a, b) => ordemDoProduto(a.produtoId) - ordemDoProduto(b.produtoId) || (a.produtoId ?? '').localeCompare(b.produtoId ?? '') || a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map((t) => ({ id: t.id, produtoId: t.produtoId, nome: t.nome, ordem: t.ordem, tutoriais: S.tutoriais.filter((x) => !x.deletedAt && x.tipo === 'tutorial' && x.topicoId === t.id).length }));
+}
+function conferirNomeDoTopicoDemo(produtoId: string | null, nome: string, menosId?: string) {
+  const igual = topicosVivosDemo(produtoId).find((t) => t.id !== menosId && chaveDoNomeDoTopico(t.nome) === chaveDoNomeDoTopico(nome));
+  if (igual) throw new ApiError(409, `Já existe o tópico “${igual.nome}” ${ondeDoTopicoDemo(produtoId).no}.`);
+}
+/** O tópico que o tutorial guarda: sem o campo, fica (se ainda for do produto); a notícia não tem; tem de ser vivo e do produto. */
+function conferirTopicoDemo(topicoId: string | null | undefined, produtoId: string | null, tipo: TipoDeArtigoDoPortal, atual: string | null): string | null {
+  if (tipo === 'noticia') return null;
+  if (topicoId === undefined) return atual && S.topicosPortal.find((t) => t.id === atual)?.produtoId === produtoId ? atual : null;
+  if (!topicoId) return null;
+  const t = S.topicosPortal.find((x) => x.id === topicoId && !x.deletedAt);
+  if (!t || t.produtoId !== produtoId) throw bad('O tópico escolhido não é deste produto.');
+  return t.id;
 }
 /** O vídeo principal: um vídeo que subiu e não é de outro tutorial; passa a ser deste (como o servidor). */
 function ligarVideoPrincipalDemo(t: TutorialRow, videoId: string | null): string | null {
@@ -2380,6 +2458,8 @@ function respostaDemo(pergunta: string): RespostaIa {
 const calendarioDemo = criarCalendarioDemo({ S, id, wait, audit, requirePerm, requireAnyPerm });
 /** O Simulador do Comercial (2.0.2): as negociações e quem vê cada painel vêm da prévia dos chamados (demo-simulador.ts). */
 const simuladorDemo = criarSimuladorDemo({ S, id, wait, audit, requirePerm });
+/** As Propostas do Comercial (2.6): as negociações e o campo de arquivo do card vêm da prévia dos chamados (demo-propostas.ts). */
+const propostasDemo = criarPropostasDemo({ S, id, wait, audit, requirePerm });
 /** O Trazer do Helena (2.0.3): um Helena de exemplo; o que é trazido entra nos chamados da prévia (demo-helena.ts). */
 const helenaDemo = criarHelenaDemo({ id, wait, audit, requirePerm });
 
@@ -3917,8 +3997,9 @@ export const demoApi: Api = {
       if (d.publicar) { const falta = faltaParaPublicarTutorial({ ...campos, videoPrincipal: video }, d.tipo); if (falta) throw bad(falta); }
       const { produtoId, moduloId } = conferirProdutoDemo(d);
       semearPortal();
+      const topicoId = conferirTopicoDemo(d.topicoId, produtoId, d.tipo, null);
       const t: TutorialRow = {
-        id: id(), numero: S.proximoTutorial++, ...campos, produtoId, moduloId, situacao: d.publicar ? 'publicado' : 'rascunho', versao: 1, views: 0,
+        id: id(), numero: S.proximoTutorial++, ...campos, produtoId, moduloId, topicoId, situacao: d.publicar ? 'publicado' : 'rascunho', versao: 1, views: 0,
         autorId: S.me!.id, atualizadoPorId: S.me!.id, publicadoEm: d.publicar ? now() : null, criadoEm: now(), atualizadoEm: now(), deletedAt: null, videoPrincipalId: null,
         tipo: d.tipo,
       };
@@ -3943,10 +4024,11 @@ export const demoApi: Api = {
       const video = d.videoPrincipalId === undefined ? t.videoPrincipalId : d.videoPrincipalId;
       if (d.publicar) { const falta = faltaParaPublicarTutorial({ ...campos, videoPrincipal: video }, t.tipo); if (falta) throw bad(falta); }
       const { produtoId, moduloId } = conferirProdutoDemo(d);
+      const topicoId = conferirTopicoDemo(d.topicoId, produtoId, t.tipo, t.topicoId);
       ligarArquivosDemo({ ...t, texto: campos.texto });
       const videoPrincipalId = ligarVideoPrincipalDemo(t, video);
       const antes = t.situacao;
-      Object.assign(t, campos, { videoPrincipalId, produtoId, moduloId, situacao: d.publicar ? 'publicado' : 'rascunho', publicadoEm: t.publicadoEm ?? (d.publicar ? now() : null), versao: t.versao + 1, atualizadoPorId: S.me!.id, atualizadoEm: now() });
+      Object.assign(t, campos, { videoPrincipalId, produtoId, moduloId, topicoId, situacao: d.publicar ? 'publicado' : 'rascunho', publicadoEm: t.publicadoEm ?? (d.publicar ? now() : null), versao: t.versao + 1, atualizadoPorId: S.me!.id, atualizadoEm: now() });
       const acao = antes !== t.situacao ? (t.situacao === 'publicado' ? 'Publicou' : 'Tirou do portal (voltou a rascunho)') : 'Editou';
       audit('update', 'portal', `${acao} ${nomeDoArtigoDemo(t)} "${t.titulo}"`, t.id);
       return { numero: t.numero, versao: t.versao, situacao: t.situacao, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo) };
@@ -3956,6 +4038,58 @@ export const demoApi: Api = {
       const t = tutorialDemoOu404(numero);
       t.deletedAt = now();
       audit('delete', 'portal', `Mandou ${nomeDoArtigoDemo(t)} "${t.titulo}" para a lixeira`, t.id);
+      return { ok: true };
+    },
+    // os tópicos dos tutoriais (2.6)
+    async topicos() {
+      await wait(50); requirePerm('records.read');
+      return listaDeTopicosDemo();
+    },
+    async criarTopico(d0) {
+      await wait(120); requirePerm('portal.write');
+      const p = TopicoCriarSchema.safeParse(d0);
+      if (!p.success) throw bad(p.error.issues[0]?.message ?? 'Dados inválidos');
+      const d = p.data;
+      if (d.produtoId && !S.products.some((x) => x.id === d.produtoId && !x.deletedAt)) throw bad('O produto escolhido não existe (ou está na lixeira).');
+      conferirNomeDoTopicoDemo(d.produtoId, d.nome);
+      const vivos = topicosVivosDemo(d.produtoId);
+      const t: TopicoPortalRow = { id: id(), produtoId: d.produtoId, nome: d.nome, ordem: vivos.length ? Math.max(...vivos.map((x) => x.ordem)) + 1 : 0, criadoPorId: S.me!.id, criadoEm: now(), deletedAt: null };
+      S.topicosPortal.push(t);
+      audit('create', 'portal', `Criou o tópico “${t.nome}” (${ondeDoTopicoDemo(t.produtoId).nome}) dos tutoriais do portal`, t.id);
+      return listaDeTopicosDemo().find((x) => x.id === t.id)!;
+    },
+    async renomearTopico(idt, nome0) {
+      await wait(120); requirePerm('portal.write');
+      const p = TopicoRenomearSchema.safeParse({ nome: nome0 });
+      if (!p.success) throw bad(p.error.issues[0]?.message ?? 'Dados inválidos');
+      const t = S.topicosPortal.find((x) => x.id === idt && !x.deletedAt);
+      if (!t) throw notFound('Tópico');
+      conferirNomeDoTopicoDemo(t.produtoId, p.data.nome, t.id);
+      const antes = t.nome;
+      t.nome = p.data.nome;
+      if (antes !== t.nome) audit('update', 'portal', `Renomeou o tópico “${antes}” para “${t.nome}”`, t.id);
+      return listaDeTopicosDemo().find((x) => x.id === t.id)!;
+    },
+    async ordenarTopicos(d0) {
+      await wait(120); requirePerm('portal.write');
+      const p = TopicosOrdemSchema.safeParse(d0);
+      if (!p.success) throw bad(p.error.issues[0]?.message ?? 'Dados inválidos');
+      const d = p.data;
+      const vivos = topicosVivosDemo(d.produtoId);
+      const iguais = vivos.length === d.ids.length && new Set(d.ids).size === d.ids.length && vivos.every((t) => d.ids.includes(t.id));
+      if (!iguais) throw bad('A lista de tópicos mudou enquanto você arrumava. Abra de novo.');
+      d.ids.forEach((idt, i) => { S.topicosPortal.find((t) => t.id === idt)!.ordem = i; });
+      const lista = listaDeTopicosDemo().filter((t) => t.produtoId === d.produtoId);
+      const onde = ondeDoTopicoDemo(d.produtoId);
+      audit('update', 'portal', `Mudou a ordem dos tópicos ${d.produtoId ? `do ${onde.nome}` : 'dos tutoriais gerais'}: ${lista.map((t) => t.nome).join(', ')}`, d.produtoId ?? 'geral');
+      return lista;
+    },
+    async removerTopico(idt) {
+      await wait(); requirePerm('portal.write');
+      const t = S.topicosPortal.find((x) => x.id === idt && !x.deletedAt);
+      if (!t) throw notFound('Tópico');
+      t.deletedAt = now();
+      audit('delete', 'portal', `Mandou o tópico “${t.nome}” (${ondeDoTopicoDemo(t.produtoId).nome}) para a lixeira`, t.id);
       return { ok: true };
     },
     async subir(tipo, file, progresso) {
@@ -4196,6 +4330,8 @@ export const demoApi: Api = {
   calendario: calendarioDemo,
   // o Simulador do Comercial (2.0.2): o módulo inteiro mora em demo-simulador.ts
   simulador: simuladorDemo,
+  // as Propostas do Comercial (2.6): o módulo inteiro mora em demo-propostas.ts
+  propostas: propostasDemo,
   // o Trazer do Helena (2.0.3): o módulo inteiro mora em demo-helena.ts
   helena: helenaDemo,
   admin: {
@@ -4273,9 +4409,11 @@ export const demoApi: Api = {
         ...S.modules.filter((c) => c.deletedAt).map((c) => ({ type: 'productModule', id: c.id, label: `${S.products.find((p) => p.id === c.productId)?.name} › ${c.name}`, deletedAt: c.deletedAt! })),
         ...S.artigos.filter((c) => c.deletedAt).map((c) => ({ type: 'knowledgeArticle', id: c.id, label: `${codigoDoArtigo(c.numero)} · ${c.titulo}`, deletedAt: c.deletedAt! })),
         ...S.tutoriais.filter((c) => c.deletedAt).map((c) => ({ type: 'portalArticle', id: c.id, label: `${c.tipo === 'noticia' ? 'Notícia' : 'Tutorial'} ${c.numero} · ${c.titulo}`, deletedAt: c.deletedAt! })),
+        ...S.topicosPortal.filter((c) => c.deletedAt).map((c) => ({ type: 'portalTopic', id: c.id, label: `Tópico "${c.nome}" (${ondeDoTopicoDemo(c.produtoId).nome})`, deletedAt: c.deletedAt! })),
         ...lixeiraDosChamadosDemo(),
         ...calendarioDemo.lixeira(),
         ...simuladorDemo.lixeira(),
+        ...propostasDemo.lixeira(),
       ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
     },
     async restore(type, idr) {
@@ -4283,6 +4421,17 @@ export const demoApi: Api = {
       if (type === 'ticket') return restaurarChamadoDaLixeiraDemo(idr);
       if (type === 'calendarEvent') return calendarioDemo.restaurarDaLixeira(idr);
       if (type === 'salesSimulation') return simuladorDemo.restaurarDaLixeira(idr);
+      if (type === 'proposal') return propostasDemo.restaurarDaLixeira(idr);
+      if (type === 'portalTopic') {
+        const t = S.topicosPortal.find((x) => x.id === idr && x.deletedAt);
+        if (!t) throw notFound();
+        if (topicosVivosDemo(t.produtoId).some((x) => chaveDoNomeDoTopico(x.nome) === chaveDoNomeDoTopico(t.nome))) {
+          throw new ApiError(409, `Já existe outro tópico “${t.nome}” neste produto: renomeie antes de restaurar.`);
+        }
+        t.deletedAt = null;
+        audit('restore', 'portalTopic', `Restaurou o tópico “${t.nome}” dos tutoriais do portal da lixeira`, idr);
+        return { ok: true };
+      }
       const list: any[] = type === 'client' ? S.clients : type === 'circuit' ? S.circuits : type === 'did' ? S.dids : type === 'deviceModel' ? S.models : type === 'product' ? S.products : type === 'productModule' ? S.modules : type === 'releaseNote' ? S.notas : type === 'knowledgeArticle' ? S.artigos : type === 'portalArticle' ? S.tutoriais : S.devices;
       const it = list.find((x) => x.id === idr); if (!it) throw notFound();
       it.deletedAt = null;

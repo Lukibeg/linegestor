@@ -10,8 +10,8 @@ import {
   condicoesGuardadas, mensalidadeQueConta, passagensDosEventos, passagensNoPainel, relatorioDeVendas,
   type FiltroDoRelatorioDeVendas, type NegociacaoParaRelatorio, type RelatorioDeVendas,
 } from '@gestor/shared';
-import { BadRequest, NotFound } from '../../plugins/errors.js';
-import { carregarContexto, podeVerPainel, type Ator } from './contexto.js';
+import { BadRequest, Forbidden, NotFound } from '../../plugins/errors.js';
+import { carregarContexto, podeVerPainel, podeVerVendas, type Ator } from './contexto.js';
 import { margensDasNegociacoes } from '../simulador.js';
 
 export async function relatorioDoPainelDeVendas(app: FastifyInstance, ator: Ator, filtro: FiltroDoRelatorioDeVendas): Promise<RelatorioDeVendas> {
@@ -19,6 +19,8 @@ export async function relatorioDoPainelDeVendas(app: FastifyInstance, ator: Ator
   const ctx = await carregarContexto(db);
   const painel = ctx.paineis.find((p) => p.id === filtro.painel) ?? ctx.paineis.find((p) => p.sigla === filtro.painel.trim().toUpperCase());
   if (!painel || !podeVerPainel(painel, ator)) throw new NotFound('Painel');
+  // quem vê o painel de Vendas por estar na lista dele (2.6) vê o quadro, e não o relatório: ele continua do Comercial
+  if (!podeVerVendas(ator)) throw new Forbidden('O relatório de vendas é de quem tem o Comercial.');
   if (painel.tipo !== 'vendas') throw new BadRequest(`O painel ${painel.nome} não é de vendas: o relatório de vendas é dos painéis de Vendas.`);
 
   const linhas = await db.select().from(tickets).where(and(eq(tickets.panelId, painel.id), isNull(tickets.deletedAt)));

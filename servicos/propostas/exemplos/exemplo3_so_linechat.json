@@ -1,0 +1,20 @@
+{
+  "numero_proposta": "EXE.003",
+  "cliente": "Loja Exemplo",
+  "razao_social": "LOJA EXEMPLO LTDA",
+  "cnpj": "00.793.490/0001-20",
+  "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+  "email_comunicacoes": "contato@exemplo.com.br",
+  "email_financeiro": "financeiro@exemplo.com.br",
+  "data_emissao": "10/12/2026",
+  "linechat": {
+    "licencas": 5,
+    "canais": 3,
+    "valor_mensal": "420,00"
+  },
+  "ativacao": {
+    "valor_cheio": "1.500,00",
+    "valor_final": "1.200,00",
+    "parcelas": 3
+  }
+}

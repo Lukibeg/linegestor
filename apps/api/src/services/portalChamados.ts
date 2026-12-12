@@ -26,7 +26,7 @@ import {
   ticketAttachments, ticketPortalComments, tickets, type Db,
 } from '@gestor/db';
 import {
-  assuntoDoPrimeiroNivel, camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL,
+  caminhoDoAssuntoNoPortal, camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL,
   mostraDoPortal, periodoDoRelatorioDoPortal, relatorioDosChamadosNoPortal, situacaoNoPortal, valorPreenchido,
   type PeriodoDoRelatorioDoPortal, type RelatorioDosChamadosNoPortal,
   type CampoNoPortal, type CampoPersonalizado, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type EmpresaNoPortal, type Espera, type ImplantacaoNoPortal, type Painel,
@@ -58,7 +58,7 @@ function exigirCliente(s: SessaoPortal) {
 }
 
 /** A sessão é de um cliente e os ajustes do portal ligam esta parte. */
-async function exigir(db: Db, s: SessaoPortal, secao: SecaoDoPortal): Promise<PortalAjustes> {
+export async function exigir(db: Db, s: SessaoPortal, secao: SecaoDoPortal): Promise<PortalAjustes> {
   exigirCliente(s);
   const ajustes = await lerAjustes(db);
   if (!mostraDoPortal(ajustes, false)[secao]) throw new Forbidden('Esta parte do portal não está disponível. Fale com o suporte da Ingline.');
@@ -149,7 +149,7 @@ export async function listar(app: App, s: SessaoPortal): Promise<{ items: Chamad
 
 /**
  * O relatório dos Meus chamados (08/12): os chamados da empresa nos painéis dos Meus chamados abertos no período — no tempo,
- * por assunto (o de cima) e por tipo. O assunto e o tipo só contam no painel que usa o campo; sem nenhum painel com ele, o
+ * por assunto (até o 3º nível, 2.6) e por tipo, com a lista dos chamados de cada número (2.6). O assunto e o tipo só contam no painel que usa o campo; sem nenhum painel com ele, o
  * gráfico não vem. Todos os do período (e não só os 300 mais recentes da lista).
  */
 export async function relatorio(app: App, s: SessaoPortal, dias: PeriodoDoRelatorioDoPortal, agora: Date = new Date()): Promise<RelatorioDosChamadosNoPortal> {
@@ -160,14 +160,16 @@ export async function relatorio(app: App, s: SessaoPortal, dias: PeriodoDoRelato
   const usa = (painelId: string, campo: 'assunto' | 'tipo') => { const p = paineis.find((x) => x.id === painelId); return !!p && campoLigado(p.ajustes, campo); };
   // a meia-noite UTC do primeiro dia vem antes da de Brasília: a conta do dia certo fica com o relatorioDosChamadosNoPortal
   const desde = new Date(`${periodoDoRelatorioDoPortal(dias, agora).de}T00:00:00Z`);
+  // a linha inteira: a janela de cada número (2.6) mostra o código, o título e a situação nas palavras do cliente
   const linhas = paineis.length
-    ? await db.select({ criadoEm: tickets.createdAt, painelId: tickets.panelId, assuntoId: tickets.subjectId, tipo: tickets.type }).from(tickets)
+    ? await db.select().from(tickets)
       .where(and(eq(tickets.clientId, s.cliente.id), inArray(tickets.panelId, paineis.map((p) => p.id)), eq(tickets.kind, 'chamado'), isNull(tickets.deletedAt), gte(tickets.createdAt, desde)))
     : [];
   return relatorioDosChamadosNoPortal(linhas.map((t) => ({
-    abertoEm: t.criadoEm.toISOString(),
-    assunto: usa(t.painelId, 'assunto') ? assuntoDoPrimeiroNivel(t.assuntoId, ctx.assuntos) : null,
-    tipo: usa(t.painelId, 'tipo') ? t.tipo : null,
+    codigo: t.code, titulo: t.title, situacao: situacaoDaLinha(t, ctx), abertoEm: t.createdAt.toISOString(),
+    // o assunto até o 3º nível (2.6: "até o terceiro nível dos assuntos")
+    assunto: usa(t.panelId, 'assunto') ? caminhoDoAssuntoNoPortal(t.subjectId, ctx.assuntos) : null,
+    tipo: usa(t.panelId, 'tipo') ? t.type : null,
   })), { dias, agora, usaAssunto: paineis.some((p) => campoLigado(p.ajustes, 'assunto')), usaTipo: paineis.some((p) => campoLigado(p.ajustes, 'tipo')) });
 }
 
@@ -470,15 +472,19 @@ export async function empresa(app: App, s: SessaoPortal): Promise<EmpresaNoPorta
 
 /** O que o Início mostra de cada parte: os chamados em aberto, a implantação que está andando e o tamanho da empresa no cadastro. */
 export async function resumo(app: App, s: SessaoPortal): Promise<ResumoDoPortal> {
-  if (s.equipe) return { chamados: null, implantacao: null, empresa: null };
+  if (s.equipe) return { chamados: null, implantacao: null, empresa: null, equipamentos: null };
   const db = app.db;
   const ajustes = await lerAjustes(db);
   const mostra = mostraDoPortal(ajustes, false);
   const ctx = mostra.chamados || mostra.implantacao ? await carregarContexto(db) : null;
-  const [chamados, cards, numeros] = await Promise.all([
+  const [chamados, cards, numeros, aparelhos] = await Promise.all([
     mostra.chamados ? chamadosDoCliente(db, s, ctx!, ajustes) : Promise.resolve(null),
     mostra.implantacao ? cardsDoCliente(db, s, ctx!, ajustes) : Promise.resolve([]),
     mostra.empresa ? numerosDoCliente(db, s.cliente.id) : Promise.resolve(null),
+    // os Equipamentos (2.6): quantos aparelhos da Ingline estão com a empresa — sem nenhum, a página nem entra no menu
+    mostra.equipamentos
+      ? db.select({ n: sql<number>`count(*)::int` }).from(devices).where(and(eq(devices.clientId, s.cliente.id), isNull(devices.deletedAt))).then(([r]) => Number(r?.n ?? 0))
+      : Promise.resolve(0),
   ]);
   const abertos = chamados?.filter((x) => chamadoEmAbertoNoPortal(x.situacao)) ?? [];
   const card = cards[0];
@@ -486,5 +492,6 @@ export async function resumo(app: App, s: SessaoPortal): Promise<ResumoDoPortal>
     chamados: chamados ? { abertos: abertos.length, aguardandoVoce: abertos.filter((x) => x.situacao === 'aguardando_voce').length, ultimo: abertos[0] ?? null } : null,
     implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: card.campos.length - card.preenchidos, encerrada: card.encerrada } : null,
     empresa: numeros ? { produtos: s.ativos.produtos.length, numeros: numeros.length } : null,
+    equipamentos: aparelhos > 0 ? { total: aparelhos } : null,
   };
 }

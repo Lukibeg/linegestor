@@ -1,0 +1,947 @@
+Proposta
+comercial
+Escritório Exemplo
+LinePBX
+Proposta EXE.002
+
+
+
+
+Salvador, 10 de dezembro de 2026   Ingline Systems · (71) 3034-8350
+RESUMO
+
+
+Resumo da proposta
+Central telefônica em nuvem, com implantação em até 15
+dias úteis.
+
+O Q U E E S TÁ I N C L U S O
+
+
+          LinePBX
+          Central telefônica em nuvem, com 25 licenças de ramal.
+
+
+          Servidor em nuvem
+          1 servidor dedicado, no data center da Vultr em São Paulo.
+
+
+          Equipamentos em comodato
+          20 telefones IP e 5 headsets cedidos pela Ingline: sua empresa não precisa comprar os aparelhos.
+
+
+
+
+COMO FUNCIONA A IMPLANTAÇÃO                                                           Implantação em até 15 dias úteis
+
+
+ 01      Curadoria        Equipe de curadoria
+
+         A equipe de curadoria da Ingline levanta todas as informações da sua operação e ajuda a construir a
+         URA.
+
+
+ 02      Construção do servidor                 Equipe técnica
+
+         A equipe técnica da Ingline monta o servidor e faz todos os testes, pra tudo funcionar perfeitamente na
+         virada.
+
+
+ 03      Treinamento           Presencial
+
+         A equipe da Ingline treina a sua equipe, presencialmente.
+
+
+ 04      Virada      Presencial
+
+         A equipe da Ingline vai até a sua empresa pra fazer a virada, configurar os equipamentos necessários e
+         orientar os colaboradores.
+
+
+ 05      Acompanhamento                 1 a 3 dias
+
+         Depois da virada, a equipe da Ingline fica na sua empresa até todos se sentirem seguros com a
+         plataforma: 1, 2 ou 3 dias, se for preciso.
+
+
+ 06      Suporte       24/7
+
+         Suporte 24/7, presencial ou remoto, ilimitado, durante todo o contrato.
+
+
+Os valores estão na página Investimento, no final desta proposta.
+
+
+
+
+Proposta EXE.002 · Escritório Exemplo                                                                               02
+QUEM SOMOS
+
+
+Quem é a Ingline
+A tecnologia que faz sua operação evoluir e um
+suporte que está com a sua equipe em cada passo.
+Telefonia VoIP e atendimento omnichannel para empresas, do PABX em nuvem ao
+WhatsApp oficial. De Salvador para todo o Brasil.
+
+
+
+
+   +100                                      24/7                                  Bahia
+   empresas usam a Ingline                   suporte próprio, presencial e         os maiores call centers do
+                                             remoto                                estado estão com a gente
+
+
+
+           Suporte que trabalha junto                                  Plataforma que se adapta
+           Time próprio e ilimitado, do treinamento ao                 A gente desenha a solução sob medida pro
+           dia a dia da operação.                                      cenário de cada empresa.
+
+
+
+
+SOLUÇÕES
+
+
+           LinePBX                                  SIP Trunk                              LineChat
+           + LinePBX Web                            números e 0800                         + WebChat
+
+
+
+
+                             Um grupo que cuida da comunicação corporativa de ponta a ponta.
+                             A telefonia em nuvem e o atendimento omnichannel são a parte que a Ingline resolve.
+
+    Ingline Systems             Line Móvel        VoiceNet Telecom            Macrophony       ConnycTel
+
+
+
+
+                                        Quem já está com a gente
+
+                GRUPO LABCHECAP                  CLIVALE MAIS            HOSPITAL DO SUBÚRBIO
+
+                    LARCO PETRÓLEO                LOJAS GUAIBIM               HOSPITAL SOTERO
+
+            HOSPITAL DE ENDOSCOPIA RAMIRO MASCARENHAS                               CLÍNICA HUMANA
+
+             CLÍNICA DE BROTAS                CABRAL E SOUSA                 CURATIVOS – HOME CARE
+
+                  GEFPEL – AUTO PEÇAS                 MERCANTE DISTRIBUIDORA                  APAE
+
+                CLÍNICA ADS             HCOE – HOSPITAL DE OLHOS                   +100 EMPRESAS
+
+
+Proposta EXE.002 · Escritório Exemplo                                                                              03
+SOLUÇÃO 01
+
+
+
+LinePBX
+O PABX em nuvem da sua empresa.
+A central telefônica roda nos servidores da Ingline, sem central física no escritório, e fica
+configurada do jeito da sua operação.
+
+
+   Servidor na nuvem, ramais onde a sua equipe estiver.                                                    COMO FUNCIONA
+
+
+
+
+                                                                                                           Ramal pra ramal
+             Operadora
+             linhas e números                              LinePBX                                   Matriz, filiais e home
+                                                           Nuvem Vultr · São Paulo                   office se falam sem
+                                                                                                     passar pela operadora.
+
+
+                                                                     internet
+
+
+
+          M AT R I Z                                                                 FILIAIS                  HOME OFFICE
+
+
+            Call center                     Administrativo                         Filial 01                Em casa
+
+
+                                                                                                            Softphone com
+                                                                                                            headset
+          PA 01        PA 02    PA 03    Telefone IP      Softphone                Filial 02
+                                           na mesa        com headset                                     Mesmo ramal, pela
+        PAs com computador e                                                                              internet
+        headset                         Softphone: o ramal no
+                                                                                  Na mesma central
+                                        computador
+                                                                                  da matriz
+
+
+
+
+           URAs de atendimento                                              Filas ilimitadas
+           Menus que levam a ligação pro setor certo.                       Quantas precisar, com prioridade por setor.
+
+
+
+           Gravação de chamadas                                             NPS
+           Guardadas por até 364 dias (até 100 GB).                         Nota de 0 a 10 no fim de cada ligação.
+
+
+
+           Fora do expediente                                               Perfis de acesso
+           Horário na URA e recado por e-mail.                              Cada usuário vê só o que o perfil permite.
+
+
+Integração com o seu ERP ou CRM                                                                                               por API
+
+
+
+                                                                                                      Clínica Exemplo · agora
+     “Digite o CPF.”            ERP           MS
+                                                     Mariana Souza
+                                                                          Ligar                       Consulta confirmada:
+                                                     Cliente
+                                                                                                      amanhã, às 9h.
+
+      URA integrada                           Clique pra ligar                                    Avisos automáticos
+  A URA busca os dados do                 A ligação sai direto do cadastro do                  Consulta confirmada, pedido a
+  cliente no seu ERP ou CRM.              cliente no CRM.                                      caminho e outros avisos.
+
+
+
+
+Proposta EXE.002 · Escritório Exemplo                                                                                               04
+INFRAESTRUTURA
+
+
+Infraestrutura
+Servidor dedicado em nuvem, no data center
+da Vultr em São Paulo.
+
+
+              Servidor em nuvem dedicado                               Vultr
+
+   O LinePBX roda num servidor dedicado, no data
+   center da Vultr em São Paulo.
+                                                                  33
+                                                                  regiões no mundo, com data center em São
+   R E Q U I S I TO S M Í N I M O S
+                                                                  Paulo
+
+                                                                  Parceira da Ingline em nuvem: recursos
+          4 GB de RAM                 120 GB
+                                                                  dedicados pra plataforma e espaço pra crescer
+                                                                  junto com a sua operação.
+          Dual core
+
+
+
+
+            Gravações das chamadas
+            Guardadas por até 364 dias, até 100 GB. Dá pra ampliar a qualquer momento, por
+                                                                                                 364 dias
+            aditivo.                                                                                 até 100 GB
+
+
+
+
+O QUE A SUA EMPRESA PRECISA TER
+
+         Rede de dados organizada
+         Reduz latência, perda de pacotes e jitter, que prejudicam a qualidade das ligações.
+
+         Aparelhos
+         Telefones IP compatíveis, ou headsets USB com softphone no computador.
+
+         Internet estável
+         Acesso estável à internet em todas as máquinas conectadas.
+
+
+
+
+Proposta EXE.002 · Escritório Exemplo                                                                             05
+I N V E S T I M E N TO
+
+
+Investimento
+Valores da proposta EXE.002, para Escritório Exemplo.
+
+ATIVAÇÃO · COBRADA UMA VEZ
+
+
+
+    Montagem, configuração e ativação                                                    R$ 2.500,00
+    Do sistema, feitas pelo time da Ingline.
+
+
+
+          Treinamento ilimitado                                      Instalação de todos os equipamentos
+          Antes e depois da implantação, pra toda a sua              Telefones IP, softphones e gateways,
+          equipe.                                                    instalados pelo time da Ingline.
+
+
+
+Valor da ativação: R$ 2.500,00 (dois mil e quinhentos reais), em parcela única.
+
+
+MENSALIDADES
+
+Solução                          Item   Qtd.   O que está incluso                                           Valor mensal
+
+
+                                 01      25 Licenças de ramal
+                                               Para telefones IP e softphones
+       LinePBX                                                                                              R$ 750,00
+                                 02       1    Servidor em nuvem
+                                               Dedicado, para hospedar o sistema
+
+
+
+                                 03      20 Telefones IP
+       Equipamentos                                                                                            Incluso
+       Em comodato                                                                                 no valor do LinePBX
+                                 04       5 Headsets
+
+
+
+
+                                                                                       R$ 750,00
+    Total mensal
+    Setecentos e cinquenta reais.
+
+
+
+Valores mensais com desconto aplicado.
+
+
+
+
+Proposta EXE.002 · Escritório Exemplo                                                                                06
+AC E I T E
+
+
+Condições e aceite
+Tudo certo? É só assinar.
+
+             Suporte
+             Suporte próprio 24 horas por dia, 7 dias por semana, presencial e remoto, durante todo o
+             contrato.
+
+
+
+             Validade
+             Esta proposta vale por 10 (dez) dias a partir da emissão. Depois desse prazo, a Ingline poderá
+             rever os valores e os detalhes da proposta.
+
+
+
+
+COMO ASSINAR
+
+
+
+    01                                         02                                  03
+
+   Proposta                                   Contrato                            Termo Único
+   Esta parte: soluções, valores e            As cláusulas do serviço, logo       No fim do contrato. Uma
+   condições comerciais.                      depois desta página.                assinatura aprova a proposta e
+                                                                                  celebra o contrato.
+
+
+
+O aceite desta proposta e a assinatura do contrato são feitos juntos, no Termo Único de Aprovação e
+Celebração Contratual, no fim deste documento: Ingline e Escritório Exemplo assinam uma vez só, e
+a assinatura vale para a proposta e para o contrato.
+
+
+RESUMO DO QUE É ASSINADO
+
+
+   SOLUÇÕES                         ATIVAÇÃO                     VALIDADE                  TOTAL MENSAL
+
+   1                                R$ 2.500,00                  10 dias                   R$ 750,00
+   LinePBX                          em parcela única             até 20/12/2026            soma das mensalidades
+
+
+
+
+Proposta EXE.002 · Escritório Exemplo                                                                              07
+                                                                                                        Proposta EXE.002 · Escritório Exemplo
+
+
+
+
+          I N G L I N E S Y S T E M S · C O N T R AT O
+
+
+          CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE
+          LICENCIAMENTO E CESSÃO DE USO DE
+          SOFTWARE - LINEPBX
+             Proposta EXE.002 · Escritório Exemplo
+
+
+
+
+Pelo presente instrumento particular de direito, INGLINE SISTEMAS E TECNOLOGIA LTDA, sociedade limitada, neste
+ato representada por seus procuradores legais, doravante denominada simplesmente como “CONTRATADA” ou
+“INGLINE”; e ESCRITÓRIO EXEMPLO LTDA, neste ato representada por seus procuradores legais, doravante denomi-
+nada simplesmente como “CONTRATANTE”; ambas qualificadas nos quadros abaixo:
+
+
+      C O N T R ATA D A – P R E S TA D O R A D E S E R V I Ç O S   D A D O S D A E M P R E S A C O N T R ATA N T E
+
+      Empresa                                                      Empresa
+      INGLINE SISTEMAS E TECNOLOGIA LTDA                           ESCRITÓRIO EXEMPLO LTDA
+      CNPJ                                                         CNPJ
+      48.088.001/0001-66                                           00.793.490/0001-20
+      Endereço                                                     Endereço
+      Av. Luís Viana Filho, 6462, torre B, sala 507 — Paralela,    Rua Exemplo, 123, Centro, Salvador - BA, CEP
+      Salvador — BA, CEP 41.730-101                                40000-000
+
+
+
+Poderão a INGLINE e a CONTRATANTE serem denominados individualmente como “Parte” ou conjuntamente como
+“Partes”;
+
+Assim, devidamente representadas na forma de seus respectivos atos constitutivos, resolvem as Partes, de comum
+acordo, celebrar o presente ACORDO PARA PRESTAÇÃO DE SERVIÇOS DE LICENCIAMENTO E CESSÃO DE USO DE
+SOFTWARE (“Contrato”), o qual será regido conforme os termos e condições a seguir descritos:
+
+
+             CLÁUSULA PRIMEIRA
+ 01
+             DO OBJETO
+
+1.1          O presente Contrato tem por objeto a prestação de serviços de licenciamento e cessão de uso de sistema de
+             PABX (Central Telefônica LinePBX), e suporte à solução, configurado na forma solicitada pela CONTRATANTE,
+             doravante denominado simplesmente “sistema”;
+
+1.2          O “sistema” solicitado deverá ter especificado, formalmente, o número de troncos, ramais e as suas funcionali-
+             dades em documento que passará a fazer parte integrante deste contrato sob a forma de Proposta Técnico-Co-
+             mercial com o devido aceite do CONTRATANTE, sendo denominado, doravante, de “Aditivo”.
+
+
+             CLÁUSULA SEGUNDA
+ 02
+             DA GARANTIA E RESPONSABILIDADE
+
+2.1          A INGLINE garante a boa qualidade técnica do sistema disponibilizado.
+
+2.2          Possíveis falhas de funcionamento do sistema devem ser comunicadas à INGLINE, imediatamente após a sua
+             constatação.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                                   Página 1 de 9 – Contrato LinePBX
+                                                                                             Proposta EXE.002 · Escritório Exemplo
+
+
+
+
+2.3       A INGLINE se compromete, em caso de defeitos técnicos constatados, a dar manutenção ao sistema nos dias
+          úteis, de segunda a sábado, das 08h00min às 18h00min, em até 6 (seis) horas úteis após a abertura do cha-
+          mado técnico pela CONTRATANTE. Além disso, a INGLINE prestará suporte fora do horário comercial, mediante
+          disponibilidade do plantonista, para atendimento emergencial.
+
+2.4       A INGLINE fornecerá a CONTRATANTE acesso aos canais para abertura de Chamados Técnicos, podendo esses
+          ser abertos via:
+
+          a.    Ligações Telefônicas e WhatsApp (+55 71 3034-8350)
+
+          b.    E-Mail (suporte@inglinesystems.com.br)
+
+
+          CLÁUSULA TERCEIRA
+ 03
+          DA VIGÊNCIA
+
+3.1       A prestação dos serviços, objeto deste Contrato, vigorará pelo período de doze (12) corridos, contados a partir
+          da data de sua assinatura, vencendo-se a prestação desses serviços ao fim desse período;
+
+3.2       O presente Contrato poderá ser renovado, pelo período adicional desejado, desde que seja manifestada pela
+          CONTRATANTE à INGLINE, a intenção dessa renovação, até a data do término do prazo vigente no contrato;
+
+3.3       Na hipótese de a CONTRATANTE rescindir o presente instrumento, sem justo motivo, deverá efetuar o paga-
+          mento dos valores vencidos e dos dias relativos ao último mês de utilização, devidos à INGLINE, a título de loca-
+          ção, no prazo máximo de 10 (dez) dias, a contar da data em que a CONTRATANTE desinstalar o sistema, sob a
+          pena de incorrer em multa de dois por cento (2%) mais juros de um por cento (1%) ao mês, sobre o saldo do va-
+          lor devido;
+
+3.4       A INGLINE poderá rescindir o presente instrumento antes do referido prazo se a CONTRATANTE não efetuar o
+          pagamento dos serviços por mais de 60 (sessenta) dias corridos, contados da data fixada para o pagamento.
+
+3.5       a CONTRATANTE poderá reincidir o contrato a qualquer momento, apenas respeitando o aviso prévio de 60 dias
+          úteis, não havendo cobrança de multa ou taxas adicionais.
+
+
+          C L Á U S U L A Q U A R TA
+ 04
+          PREÇO E FORMA DE PAGAMENTO
+
+4.1       Pelos serviços prestados conforme o presente contrato, a CONTRATANTE efetuará o pagamento à INGLINE me-
+          diante depósito em conta corrente em nome da INGLINE, conforme os valores acordados.
+
+4.2       O pagamento dos serviços contratados obedecerá ao que for descrito na proposta EXE.002, já fornecida anteri-
+          ormente, que rege as regras de faturamento de ambas as plataformas.
+
+4.3       A INGLINE compromete-se a encaminhar à CONTRATANTE, até o décimo dia útil de cada mês, o documento fis-
+          cal correspondente aos serviços prestados, visando a observância do prazo estipulado para pagamento.
+
+4.4       Sem a prévia concordância escrita da CONTRATANTE, fica vedado à INGLINE emitir antecipadamente, bem
+          como proceder ao desconto ou negociação de quaisquer títulos de crédito emitidos com base no presente
+          contrato.
+
+4.5       A não efetivação dos pagamentos na forma e prazos pactuados, por culpa exclusiva e comprovada da
+          CONTRATANTE, acarretará a incidência de juros de mora de um por cento (1%) ao mês e de uma multa compen-
+          satória de dois por cento (2%), incidentes sobre o valor do débito em atraso. Caso o atraso seja superior a trinta
+          (30) dias, o valor do débito será corrigido monetariamente, “pro rata temporis”, com base na variação do Índice
+          de Preços ao Consumidor Amplo (IPC-A), verificada no período em atraso, sem prejuízo das demais sanções
+          aplicáveis, dentre as quais as prevista nos itens 3.4 e 3.5.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                      Página 2 de 9 – Contrato LinePBX
+                                                                                           Proposta EXE.002 · Escritório Exemplo
+
+
+
+          C L Á U S U L A Q U I N TA
+ 05
+          DO REAJUSTE
+
+5.1       Os valores indicados no “Aditivo” (Proposta Técnico-Comercial aceita pela CONTRATANTE) têm como base a
+          data de sua assinatura e poderão ser reajustados mediante negociação entre as partes, observada a periodici-
+          dade mínima permitida pela lei.
+
+5.2       As partes, desde já elegem como critério de reajuste o Índice Geral de Preços do Mercado (IGP-M), divulgado
+          pela Fundação Getúlio Vargas (FGV). Na hipótese de extinção do índice ora eleito, as partes deverão eleger de
+          comum acordo outro índice que melhor se adapte a este contrato.
+
+
+          C L Á U S U L A S E X TA
+ 06
+          OBRIGAÇÕES DA INGLINE
+
+6.1       Além de outras obrigações expressamente previstas neste instrumento, obriga-se a INGLINE as seguintes
+          condições:
+
+          a.    Proporcionar à CONTRATANTE plenas condições de utilização do sistema, provendo-lhe manutenção em
+                prazo hábil de modo a não prejudicar as atividades da CONTRATANTE, sem prejuízo, das condições estabe-
+                lecidas no item “b” abaixo;
+
+          b.    Atender as solicitações da CONTRATANTE de assistência técnica do sistema, por acesso remoto ou presen-
+                cial, caso seja necessário.
+
+6.2       O atendimento pela INGLINE ocorrerá nos dias úteis, de segunda a sábado, das 08h00min às 18h00min.
+
+6.3       A Ingline também poderá prestar suporte técnico fora deste período, mediante disponibilidade do plantonista de-
+          signado para atendimento ao cliente.
+
+
+          CLÁUSULA SÉTIMA
+ 07
+          OBRIGAÇÕES DA CONTRATANTE
+
+7.1       Além de outras obrigações expressamente previstas neste instrumento, obriga-se a CONTRATANTE as seguintes
+          condições:
+
+          a.    Efetuar o pagamento das notas fiscais apresentadas, observando os prazos e condições estabelecidas
+                neste contrato;
+
+          b.    Comunicar imediatamente à INGLINE qualquer ocorrência envolvendo o sistema, tais como falhas de funcio-
+                namento, acidentes ou danos;
+
+          c.    Permitir que somente a INGLINE ou terceiros por ela credenciados e identificados, realizem a manutenção
+                ou reparo no sistema;
+
+          d.    Acionar a INGLINE, quando do término ou da rescisão do presente contrato, para a desinstalação do sis-
+                tema, ficando este término ou rescisão condicionado a emissão de laudo técnico pela INGLINE;
+
+          e.    Usar o sistema de forma adequada, seguindo as instruções de seu uso para o fim a que se destinam;
+
+          f.    Não alterar, remover ou introduzir modificações no sistema.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                    Página 3 de 9 – Contrato LinePBX
+                                                                                                Proposta EXE.002 · Escritório Exemplo
+
+
+
+          C L Á U S U L A O I TA V A
+ 08
+          DA CONFIDENCIALIDADE E SIGILO
+
+8.1       As partes, por seus dirigentes, prepostos ou empregados, comprometem-se, mesmo após o término do presente
+          contrato, a manter completa confidencialidade e sigilo sobre quaisquer dados ou informações obtidas em razão
+          do presente contrato, reconhecendo que não poderão ser divulgados ou fornecidos a terceiros, salvo com ex-
+          pressa autorização, por escrito, da outra parte;
+
+8.2       As partes serão responsáveis por quaisquer danos causados à outra ou a terceiros em virtude da quebra da
+          confidencialidade e sigilo a que estão obrigadas.
+
+
+          CLÁUSULA NONA
+ 09
+          MANUTENÇÃO SISTÊMICA
+
+9.1       A INGLINE se encarregará, por si ou por terceiros por ela credenciados, dos serviços técnicos de suporte e ma-
+          nutenção do “sistema”, durante o período de validade do contrato. Estes serviços técnicos de suporte e manu-
+          tenção serão prestados, remotamente, durante o horário normal de expediente da CONTRATANTE;
+
+9.2       Os custos relacionados a Manutenção e Suporte Técnico estão integralmente inclusos no preço mensal acor-
+          dado na Proposta Técnico-Comercial, não havendo cobranças adicionais para a CONTRATANTE por tais
+          serviços.
+
+9.3       Nos casos especiais de deslocamento de equipe técnica da INGLINE para atendimento presencial de solicitação
+          de manutenção, por solicitação da CONTRATANTE, um ou mais técnicos serão enviados assim que possuírem
+          disponibilidade para atender à solicitação.
+
+          a.     A INGLINE arcará com todos os custos associados a este deslocamento, incluindo, mas não se limitando a
+                 transportes e alimentação.
+
+
+          CLÁUSULA DÉCIMA
+ 10
+          DA RESCISÃO
+
+10.1      O presente Contrato considerar-se-á rescindido de imediato, de pleno direito, independentemente de qualquer
+          notificação judicial ou extrajudicial, por justa causa, com base nas seguintes hipóteses:
+
+          a.     Falência, recuperação judicial, extrajudicial ou dissolução de quaisquer das Partes, sem necessidade de
+                 aviso prévio;
+
+          b.     Ocorrência de força maior, caso fortuito ou calamidade pública, especificamente incluindo, mas não se limi-
+                 tando a pandemias, epidemias, surtos de doenças contagiosas, desastres naturais como inundações, terre-
+                 motos ou incêndios graves, e outros eventos extraordinários e imprevisíveis que impossibilitem a operação
+                 segura ou legal de ambas as partes, ou impeçam substancialmente o cumprimento das obrigações contra-
+                 tuais por mais de 60 (sessenta) dias.
+
+          c.     Inadimplemento de obrigações contratuais que tenha sido notificado pela Parte prejudicada e não sanado
+                 pela outra Parte, num prazo superior a 60 (sessenta) dias, contados do recebimento do aviso por escrito en-
+                 viado pela Parte que se sentir prejudicada, sem prejuízo das medidas judiciais cabíveis;
+
+10.2      Qualquer uma das Partes poderá rescindir imotivadamente este Contrato, mediante envio de notificação à outra
+          Parte, por escrito, com 60 (sessenta) dias de antecedência, sem multas ou taxas adicionais.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                          Página 4 de 9 – Contrato LinePBX
+                                                                                               Proposta EXE.002 · Escritório Exemplo
+
+
+
+          CLÁUSULA DÉCIMA PRIMEIRA
+ 11
+          DISPOSIÇÕES GERAIS E BOAS PRÁTICAS
+
+11.1      Este Contrato e seus anexos constituem o único entendimento entre as Partes quanto ao seu objeto, prevale-
+          cendo sobre qualquer acordo verbal prévio, e constituem-se como título executivo extrajudicial para todos os
+          fins legais;
+
+11.2      a CONTRATANTE autoriza o uso de sua logomarca no site da INGLINE ou em outros meios de divulgação.
+
+11.3      As Partes declaram que continuarão atuando de forma independente, e que, portanto, nenhuma disposição
+          deste contrato será interpretada de forma a gerar qualquer vínculo societário entre CONTRATANTE e INGLINE;
+
+11.4      Cada uma das Partes será responsável pelos atos e omissões de seus empregados e prepostos, bem como por
+          quaisquer ações trabalhistas movidas por estes;
+
+11.5      O presente Contrato obriga as Partes, seus sucessores e eventuais cessionários, não podendo ser alterado ou
+          modificado exceto por termo aditivo devidamente assinado pelos seus representantes legais;
+
+11.6      As Partes declaram que as condições de declarações presentes neste Contrato foram convencionadas e mani-
+          festadas em atenção ao princípio da boa-fé objetiva e que estão cientes dos deveres impostos por tal princípio,
+          conforme previsto no artigo 422 do Código Civil.
+
+11.7      As partes reconhecem sua responsabilidade social, e declaram que são integralmente respeitados os conceitos
+          prescritos pela Lei n° 8.069/90 (Estatuto da Criança e do Adolescente), sendo certo que quaisquer das partes
+          poderão rescindir o presente Contrato, de pleno direito, caso a outra deixe de cumprir as obrigações estabeleci-
+          das no referido diploma legal;
+
+11.8      Declaram, ainda, as Partes, que não utilizarão, em hipótese alguma, trabalhadores submetidos ou forçados a
+          condições ilegais de domínio do empregador (trabalho escravo), sob pena de rescisão imediata e de pleno di-
+          reito deste Contrato, submetendo-se a parte que infringir esta Cláusula ao ressarcimento das perdas e danos
+          causados, além de pagamento de multa contratual, bem como às penalidades previstas em lei;
+
+11.9      As Partes concordam em não utilizar qualquer prática de discriminação negativa ou limitativa, tais como, mas
+          não se limitando a motivos de sexo, origem, raça, cor, condição física, religião, estado civil, idade, situação fami-
+          liar ou estado de gravidez, quanto aos seus empregados disponibilizados para a consecução deste Contrato,
+          bem como quanto aos assinantes que poderão ser atendidos por este.
+
+11.10     As disposições contratuais aqui descritas serão interpretadas com o fim de refletir a autonomia de vontade das
+          partes e caso alguma cláusula seja considerada inválida ou nula, o Contrato permanecerá válido e as Partes en-
+          vidarão os melhores esforços para supri-la;
+
+11.11     As Partes reconhecem que a cópia digitalizada e assinada pelas Partes do Contrato, anexos e qualquer tipo de
+          documento relacionado ao objeto do presente instrumento produz os mesmos efeitos legais da via física original,
+          nos termos da Lei 13.874/2019 e do Decreto nº 10.278/2020, e acordam não contestar sua validade, conteúdo e
+          integridade.
+
+11.12     As Partes convencionam ainda que o Contrato poderá ser assinado de forma manuscrita ou por meio eletrônico,
+          ainda que não por certificado emitido pela ICP-Brasil, nos termos do art. 10, § 2º, da Medida Provisória
+          nº 2.200-2/2001.
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                        Página 5 de 9 – Contrato LinePBX
+                                                                                                       Proposta EXE.002 · Escritório Exemplo
+
+
+
+          CLÁUSULA DÉCIMA SEGUNDA
+ 12
+          DA PROTEÇÃO DE DADOS
+
+12.1      A INGLINE, por si e por seus colaboradores, obriga-se a atuar no presente Contrato em conformidade com a Le-
+          gislação vigente sobre Proteção de Dados Pessoais e as determinações de órgãos reguladores/fiscalizadores
+          sobre a matéria, em especial a Lei 13.709/2018 (Lei Geral de Proteção de Dados Pessoais – LGPD), além das de-
+          mais normas e políticas de proteção de dados de cada país onde houver qualquer tipo de tratamento dos dados
+          dos clientes, o que inclui os dados dos clientes desta.
+
+12.2      No manuseio dos dados a INGLINE deverá:
+
+          a.    Tratar os dados pessoais a que tiver acesso apenas de acordo com as instruções da CONTRATANTE e em
+                conformidade com estas cláusulas, e que, na eventualidade, de não mais poder cumprir estas obrigações,
+                por qualquer razão, concorda em informar de modo formal este fato imediatamente à CONTRATANTE, que
+                terá o direito de rescindir o contrato sem qualquer ônus, multa ou encargo.
+
+          b.    Manter e utilizar medidas de segurança administrativas, técnicas e físicas apropriadas e suficientes para
+                proteger      a    confidencialidade           e   integridade   de   todos   os   dados   pessoais       mantidos       ou
+                consultados/transmitidos eletronicamente, para garantir a proteção desses dados contra acesso não autori-
+                zado, destruição, uso, modificação, divulgação ou perda acidental ou indevida.
+
+          c.    Garantir, por si própria ou quaisquer de seus empregados, prepostos, sócios, diretores, representantes ou
+                terceiros contratados, a confidencialidade dos dados processados, assegurando que todos os seus colabo-
+                radores prepostos, sócios, diretores, representantes ou terceiros contratados que lidam com os dados pes-
+                soais sob responsabilidade da CONTRATANTE assinaram Acordo de Confidencialidade com a INGLINE, bem
+                como a manter quaisquer Dados Pessoais estritamente confidenciais e de não os utilizar para outros fins,
+                com exceção da prestação de serviços à CONTRATANTE - ainda, treinará e orientará a sua equipe sobre as
+                disposições legais aplicáveis em relação à proteção de dados.
+
+12.3      Os dados pessoais não poderão ser revelados a terceiros, com exceção da prévia autorização por escrito da
+          CONTRATANTE, quer direta ou indiretamente, seja mediante a distribuição de cópias, resumos, compilações, ex-
+          tratos, análises, estudos ou outros meios que contenham ou de outra forma reflitam referidas Informações.
+
+12.4      Caso a INGLINE seja obrigada por determinação legal a fornecer dados pessoais a uma autoridade pública, de-
+          verá informar previamente a CONTRATANTE para que esta tome as medidas que julgar cabíveis.
+
+12.5      A INGLINE deverá notificar a CONTRATANTE em até 24 (vinte e quatro) horas a respeito de:
+
+          a.    Qualquer não cumprimento (ainda que suspeito) das disposições legais relativas à proteção de Dados Pes-
+                soais pela INGLINE, seus funcionários, ou terceiros autorizados;
+
+          b.    Qualquer outra violação de segurança no âmbito das atividades e responsabilidades da INGLINE.
+
+12.6      A INGLINE será integralmente responsável pelo pagamento de perdas e danos de ordem moral e material, bem
+          como pelo ressarcimento do pagamento de qualquer multa ou penalidade imposta à CONTRATANTE e/ou a ter-
+          ceiros diretamente resultantes do descumprimento pela INGLINE de qualquer das cláusulas previstas neste capí-
+          tulo quanto a proteção e uso dos dados pessoais.
+
+
+          CLÁUSULA DÉCIMA TERCEIRA
+ 13
+          DA COMUNICAÇÃO
+
+13.1      Todas as comunicações entre as Partes referentes a este Contrato serão consideradas efetivas e produzirão os
+          efeitos conforme disposto no presente acordo quando realizadas por meios acordados pelas Partes.
+          Tais comunicações podem incluir, mas não se limitam a:
+
+          a.    Comunicações feitas por escrito, incluindo entrega em mãos ou encaminhamento por e-mail durante o horá-
+                rio comercial de dias úteis, para os endereços eletrônicos indicados pelas Partes;
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                                Página 6 de 9 – Contrato LinePBX
+                                                                                                Proposta EXE.002 · Escritório Exemplo
+
+
+
+
+          b.    Outros meios de comunicação mutuamente acordados pelas Partes, desde que documentados de forma
+                adequada para garantir a rastreabilidade e validade das informações trocadas.
+
+13.2      Para fins das comunicações relativas a este Contrato devem ser considerados os seguintes dados e endereços
+          das Partes:
+
+
+               Para a INGLINE SISTEMAS E TECNOLOGIA LTDA
+               Endereço: Av. Luís Viana Filho, 6462 - Paralela,
+               Salvador - BA, torre B, sala 507, na cidade de
+               Salvador, estado da Bahia, CEP: 41730-101
+               E-mail: atendimento@inglinesystems.com.br
+
+
+13.3      Havendo mudanças de endereço de uma das Partes, aquela que alterou seu endereço deverá comunicar a outra,
+          preferencialmente com brevidade, para permitir a atualização em todos os cadastros e registros necessários.
+
+
+          C L Á U S U L A D É C I M A Q U A R TA
+ 14
+          DOS EQUIPAMENTOS EM COMODATO
+
+14.1      Para o pleno funcionamento do serviço objeto deste contrato, a INGLINE fornecerá à CONTRATANTE os seguin-
+          tes aparelhos no regime de comodato:
+
+          •     SERVIDOR PARA ALOCAÇÃO DO SISTEMA.
+
+          •     Telefones IPs
+
+          •     HeadSets Usb
+
+14.2      a CONTRATANTE deve conservar os equipamentos como próprios, utilizando-os de acordo com a sua finalidade
+          e nos termos autorizados pelo presente contrato;
+
+14.3      a CONTRATANTE deve assegurar o uso adequado e racional do equipamento, atendendo os padrões técnicos
+          recomendados, vedada à utilização para fins alheios aos preconizados neste contrato;
+
+14.4      a CONTRATANTE deverá devolver o dispositivo à INGLINE ao término do contrato, nas mesmas condições em
+          que estava quando o recebeu e em perfeita condição de uso, ressalvadas as alterações decorrentes do bom uso
+          das ações previstas neste contrato.
+
+14.5      Caso haja a necessidade de adicionar novos equipamentos ao comodato durante a vigência deste contrato, tais
+          equipamentos e as condições de seu fornecimento serão especificados em um Termo Aditivo, que passará a in-
+          tegrar este contrato. O Termo Aditivo detalhará os equipamentos adicionados, suas especificações e quaisquer
+          ajustes necessários nos termos do comodato.
+
+
+          C L Á U S U L A D É C I M A Q U I N TA
+ 15
+          NÍVEL DE SERVIÇO (SLA)
+
+15.1      A INGLINE compromete-se a atender às solicitações técnicas da CONTRATANTE com base nos seguintes níveis
+          de prioridade e prazos de atendimento:
+
+          a.    Prioridade Crítica:
+
+                Aplicável a falhas que interrompam totalmente o funcionamento do sistema, incluindo parada total no servi-
+                dor, falha generalizada nas chamadas, perda de acesso ao sistema ou problemas críticos na URA que impe-
+                çam o atendimento. O atendimento inicial será realizado em até 10 (dez) minutos e a solução em até 4 (qua-
+                tro) horas, disponível 24x7.
+
+          b.    Prioridade Alta:
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                         Página 7 de 9 – Contrato LinePBX
+                                                                                                         Proposta EXE.002 · Escritório Exemplo
+
+
+
+
+                  Aplicável a falhas que impactem parcialmente o funcionamento do sistema, como falhas parciais, problemas
+                  técnicos em chamadas específicas ou necessidade de ajustes urgentes em rotas. O atendimento inicial será
+                  realizado em até 30 (trinta) minutos e a solução em até 6 (seis) horas, durante dias úteis.
+
+          c.      Prioridade Média:
+
+                  Aplicável a solicitações de menor impacto, como criação de novos ramais/usuários, ajustes não críticos em
+                  URA, configuração de grupos de chamadas ou atualização de arquivos de áudio. O atendimento inicial será
+                  realizado em até 30 (trinta) minutos e a solução em até 24 (vinte e quatro) horas, durante dias úteis.
+
+          d.      Prioridade Baixa:
+
+                  Aplicável a solicitações de baixa complexidade ou impacto operacional, como geração de relatórios perso-
+                  nalizados, consultas de configuração não urgentes ou alterações em mensagens de áudio. O atendimento
+                  inicial será realizado em até 1 (uma) hora e a solução em até 36 (trinta e seis) horas, durante dias úteis.
+
+15.2      O suporte técnico para prioridades crítica e alta estará disponível 24 (vinte e quatro) horas por dia, 7 (sete) dias
+          por semana, enquanto para prioridades média e baixa o atendimento será realizado durante o horário comercial,
+          de segunda a sexta-feira, das 8h00 às 18h00, exceto feriados.
+
+15.3      Os prazos definidos nesta cláusula poderão ser revistos e ajustados em casos fortuitos ou de força maior, bem
+          como nas situações em que a solução dependa de terceiros ou da própria CONTRATANTE para fornecimento de
+          informações ou execução de ações necessárias à resolução da solicitação.
+
+15.4      Caso os prazos definidos para atendimento inicial ou solução sejam ultrapassados, o chamado será automatica-
+          mente escalonado para o próximo nível de suporte técnico. O escalonamento ocorrerá conforme as seguintes
+          etapas:
+
+          a.      Primeira Etapa:
+
+                  A equipe técnica responsável será notificada e terá prioridade máxima para resolver o chamado.
+
+          b.      Segunda Etapa:
+
+                  Persistindo a demora, o chamado será encaminhado diretamente à gerência técnica para priorização e alo-
+                  cação de recursos adicionais, se necessário.
+
+          c.      Terceira Etapa:
+
+                  Em caso de falha persistente, a diretoria da INGLINE será informada para decisão imediata de contingência,
+                  priorizando a retomada do serviço.
+          TA B E L A D E S L A ( S E R V I C E L E V E L A G R E E M E N T )
+
+
+               Prioridade      Exemplo de Solicitação                          Prazo para Atd. Inicial                Prazo para Solução
+
+
+               Crítica         - Parada total no servidor                      Até 10 minutos (24x7)                  Até 4 horas
+                               - Falha em todas as chamadas
+                               - Problema com URA que impede atendimento
+                               - Perda de acesso ao sistema
+
+               Alta            - Falha parcial no sistema                      Até 30 minutos (dias úteis)            Até 6 horas
+                               - Problemas em chamadas específicas
+                               - Ajuste de rota em chamadas
+
+               Média           - Criação de novos ramais/usuários              Até 30 minutos (dias úteis)            Até 24 horas
+                               - Ajustes em URA não críticos
+                               - Configuração de grupos de chamadas
+                               - Atualização de arquivos de áudio
+
+               Baixa           - Geração de relatórios personalizados          Até 1 hora (dias úteis)                Até 36 horas
+                               - Consultas de configuração não urgentes
+                               - Alteração de mensagens de áudio
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                                  Página 8 de 9 – Contrato LinePBX
+                                                                                                                              Proposta EXE.002 · Escritório Exemplo
+
+
+
+          C L Á U S U L A D É C I M A S E X TA
+ 16
+          DO FORO
+
+          As Partes elegem o Foro da Comarca de Salvador, Estado da Bahia, como o único para dirimir as questões oriun-
+          das do presente Contrato, renunciando a qualquer outro por mais privilegiado que seja ou venha a ser.
+
+
+
+
+                                                 A C E I T E D A P R O P O S TA E A S S I N AT U R A D O C O N T R AT O
+
+
+
+         TERMO ÚNICO DE APROVAÇÃO E CELEBRAÇÃO CONTRATUAL
+       Por este termo único, as Partes declaram estar de acordo com a Proposta Comercial nº EXE.002 e
+       celebram o Contrato de Prestação de Serviços de Licenciamento e Cessão de Uso de Software nos
+       termos e condições neles previstos. Esta assinatura vale, ao mesmo tempo, como aceite da proposta e
+       como assinatura do contrato.
+
+
+
+                                                       Salvador — BA, 10 de Dezembro de 2026.
+
+
+
+
+               INGLINE SISTEMAS E TECNOLOGIA LTDA                                                         ESCRITÓRIO EXEMPLO LTDA
+                           CNPJ 48.088.001/0001-66                                                           CNPJ 00.793.490/0001-20
+                                 C O N T R ATA D A                                                                 C O N T R ATA N T E
+
+
+
+
+Ingline Sistemas e Tecnologia Ltda · CNPJ 48.088.001/0001-66                                                                        Página 9 de 9 – Contrato LinePBX
+

@@ -1,0 +1,3269 @@
+{
+ "exemplo 1 completo": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "170",
+    "agentes": "12",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "2.690,00"
+   },
+   "chat": {
+    "licencas": "12",
+    "canais": "1",
+    "valor": "",
+    "cheio": "860,40"
+   },
+   "ativ": {
+    "cheio": "6.000,00",
+    "final": "5.000,00",
+    "parcelas": "2",
+    "isento": false
+   },
+   "vn": {
+    "canais": "30",
+    "ddr": "100",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "890,00",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 170,
+    "agentes_voz": 12,
+    "servidores": 1,
+    "valor_mensal": "2.690,00"
+   },
+   "linechat": {
+    "licencas": 12,
+    "canais": 1,
+    "valor_mensal": "860,40"
+   },
+   "ativacao": {
+    "valor_cheio": "6.000,00",
+    "valor_final": "5.000,00",
+    "parcelas": 2
+   },
+   "voicenet": {
+    "canais": 30,
+    "ddrs": 100,
+    "valor_mensal": "890,00"
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 2690,
+    "cheio": 2690,
+    "ramais": 170,
+    "agentes": 12,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "chat": {
+    "valor": 860.4,
+    "cheio": 860.4,
+    "licencas": 12,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 6000,
+    "final": 5000,
+    "parcelas": 2,
+    "isento": false
+   },
+   "vn": {
+    "canais": 30,
+    "ddr": 100,
+    "mens": 890,
+    "mensCheio": 890,
+    "docs": false,
+    "numero": "EXE.001"
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 170 ramais corporativos e 12 posições de agentes de Call Center (voz). Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 12 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta inclui o SIP Trunk com 30 canais simultâneos e 100 números DDR para a portabilidade, com minutagem ilimitada: a conta não muda com o volume de ligações.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 2.690,00 por mês<br>• LineChat: R$ 860,40 por mês<br>• SIP Trunk: R$ 890,00 por mês<br>• Total mensal: R$ 4.440,40<br>• Ativação: de R$ 6.000,00 por R$ 5.000,00, em 2 parcelas de R$ 2.500,00<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "exemplo 2 LinePBX com comodato": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.002",
+    "cliente": "Escritório Exemplo",
+    "razao": "ESCRITÓRIO EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "25",
+    "agentes": "0",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "20",
+    "eq_head": "5",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "750,00"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "2.500,00",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.002",
+   "cliente": "Escritório Exemplo",
+   "razao_social": "ESCRITÓRIO EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 25,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "comodato": {
+     "telefones_ip": 20,
+     "headsets": 5
+    },
+    "valor_mensal": "750,00"
+   },
+   "ativacao": {
+    "valor_cheio": "2.500,00"
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 750,
+    "cheio": 750,
+    "ramais": 25,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": true,
+    "eq": {
+     "telefones_ip": 20,
+     "headsets": 5
+    }
+   },
+   "ativ": {
+    "cheio": 2500,
+    "final": 2500,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Escritório Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.002 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 25 ramais corporativos. Os equipamentos (20 telefones IP e 5 headsets) ficam em regime de comodato, ou seja, a Escritório Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Escritório Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Escritório Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 750,00 por mês<br>• Ativação: R$ 2.500,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Escritório Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.002 – Ingline Systems"
+  }
+ },
+ "exemplo 3 só LineChat": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.003",
+    "cliente": "Loja Exemplo",
+    "razao": "LOJA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "5",
+    "canais": "3",
+    "valor": "",
+    "cheio": "420,00"
+   },
+   "ativ": {
+    "cheio": "1.500,00",
+    "final": "1.200,00",
+    "parcelas": "3",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.003",
+   "cliente": "Loja Exemplo",
+   "razao_social": "LOJA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linechat": {
+    "licencas": 5,
+    "canais": 3,
+    "valor_mensal": "420,00"
+   },
+   "ativacao": {
+    "valor_cheio": "1.500,00",
+    "valor_final": "1.200,00",
+    "parcelas": 3
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "chat": {
+    "valor": 420,
+    "cheio": 420,
+    "licencas": 5,
+    "canais": 3
+   },
+   "ativ": {
+    "cheio": 1500,
+    "final": 1200,
+    "parcelas": 3,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Loja Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.003 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 5 licenças de atendente e 3 canais de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Loja Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Loja Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LineChat: R$ 420,00 por mês<br>• Ativação: de R$ 1.500,00 por R$ 1.200,00, em 3 parcelas de R$ 400,00<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Loja Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.003 – Ingline Systems"
+  }
+ },
+ "exemplo 4 sem comodato": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.004",
+    "cliente": "Indústria Exemplo",
+    "razao": "INDÚSTRIA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "60",
+    "agentes": "8",
+    "servidores": "1",
+    "comodato": false,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "1.480,00"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "4.000,00",
+    "final": "4.000,00",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "10",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "390,00",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.004",
+   "cliente": "Indústria Exemplo",
+   "razao_social": "INDÚSTRIA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 60,
+    "agentes_voz": 8,
+    "servidores": 1,
+    "comodato": false,
+    "valor_mensal": "1.480,00"
+   },
+   "ativacao": {
+    "valor_cheio": "4.000,00",
+    "valor_final": "4.000,00"
+   },
+   "voicenet": {
+    "canais": 10,
+    "valor_mensal": "390,00"
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 1480,
+    "cheio": 1480,
+    "ramais": 60,
+    "agentes": 8,
+    "servidores": 1,
+    "comodato": false,
+    "eq": null
+   },
+   "ativ": {
+    "cheio": 4000,
+    "final": 4000,
+    "parcelas": 1,
+    "isento": false
+   },
+   "vn": {
+    "canais": 10,
+    "ddr": 0,
+    "mens": 390,
+    "mensCheio": 390,
+    "docs": false,
+    "numero": "EXE.004"
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Indústria Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.004 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 60 ramais corporativos e 8 posições de agentes de Call Center (voz). Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta inclui o SIP Trunk com 10 canais simultâneos, com minutagem ilimitada: a conta não muda com o volume de ligações.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Indústria Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Indústria Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 1.480,00 por mês<br>• SIP Trunk: R$ 390,00 por mês<br>• Total mensal: R$ 1.870,00<br>• Ativação: R$ 4.000,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Indústria Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.004 – Ingline Systems"
+  }
+ },
+ "exemplo 5 VoiceNet com documentos": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.005",
+    "cliente": "Clínica Exemplo 5",
+    "razao": "CLÍNICA EXEMPLO 5 LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "40",
+    "agentes": "7",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "1.200,00"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "3.000,00",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "30",
+    "ddr": "100",
+    "valor": "749,90",
+    "docs": true,
+    "numero": "BA-EXE.005",
+    "operadora": "Algar Telecom",
+    "cheio": "900,00",
+    "ativ_cheio": "1.500,00",
+    "isento": true,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.005",
+   "cliente": "Clínica Exemplo 5",
+   "razao_social": "CLÍNICA EXEMPLO 5 LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 40,
+    "agentes_voz": 7,
+    "servidores": 1,
+    "valor_mensal": "1.200,00"
+   },
+   "ativacao": {
+    "valor_cheio": "3.000,00"
+   },
+   "voicenet": {
+    "canais": 30,
+    "ddrs": 100,
+    "valor_mensal": "749,90",
+    "valor_mensal_cheio": "900,00",
+    "numero_proposta": "BA-EXE.005",
+    "operadora_doadora": "Algar Telecom",
+    "ativacao": {
+     "valor_cheio": "1.500,00",
+     "valor_final": "ISENTO"
+    }
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 1200,
+    "cheio": 1200,
+    "ramais": 40,
+    "agentes": 7,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "ativ": {
+    "cheio": 3000,
+    "final": 3000,
+    "parcelas": 1,
+    "isento": false
+   },
+   "vn": {
+    "canais": 30,
+    "ddr": 100,
+    "mens": 749.9,
+    "mensCheio": 900,
+    "docs": true,
+    "numero": "BA-EXE.005",
+    "operadora": "Algar Telecom",
+    "ativCheio": 1500,
+    "ativFinal": 0,
+    "isento": true,
+    "parcelas": 1
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo 5. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.005 da Ingline Systems e a Proposta Comercial BA-EXE.005 da VoiceNet Telecom, já com os respectivos contratos. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 40 ramais corporativos e 7 posições de agentes de Call Center (voz). Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo 5 não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta inclui o SIP Trunk com 30 canais simultâneos e 100 números DDR para a portabilidade (hoje na Algar Telecom), com minutagem ilimitada: a conta não muda com o volume de ligações. O serviço é prestado pela VoiceNet Telecom, que envia proposta e contrato próprios (BA-EXE.005), também em anexo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo 5 acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo 5 decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 1.200,00 por mês<br>• SIP Trunk: de R$ 900,00 por R$ 749,90 por mês<br>• Total mensal: R$ 1.949,90<br>• Ativação: R$ 3.000,00, em parcela única<br>• Ativação VoiceNet: isenta (valor cheio de R$ 1.500,00)<br>As propostas são válidas por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo 5 entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.005 – Ingline Systems"
+  }
+ },
+ "exemplo 6 ativação isenta": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.006",
+    "cliente": "Clínica Exemplo 6",
+    "razao": "CLÍNICA EXEMPLO 6 LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "40",
+    "agentes": "7",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "1.200,00"
+   },
+   "chat": {
+    "licencas": "10",
+    "canais": "1",
+    "valor": "",
+    "cheio": "717,00"
+   },
+   "ativ": {
+    "cheio": "3.000,00",
+    "final": "",
+    "parcelas": "1",
+    "isento": true
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.006",
+   "cliente": "Clínica Exemplo 6",
+   "razao_social": "CLÍNICA EXEMPLO 6 LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 40,
+    "agentes_voz": 7,
+    "servidores": 1,
+    "valor_mensal": "1.200,00"
+   },
+   "linechat": {
+    "licencas": 10,
+    "canais": 1,
+    "valor_mensal": "717,00"
+   },
+   "ativacao": {
+    "valor_cheio": "3.000,00",
+    "valor_final": "ISENTO"
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 1200,
+    "cheio": 1200,
+    "ramais": 40,
+    "agentes": 7,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "chat": {
+    "valor": 717,
+    "cheio": 717,
+    "licencas": 10,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 3000,
+    "final": 0,
+    "parcelas": 1,
+    "isento": true
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo 6. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.006 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 40 ramais corporativos e 7 posições de agentes de Call Center (voz). Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo 6 não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo 6 acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo 6 decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 1.200,00 por mês<br>• LineChat: R$ 717,00 por mês<br>• Total mensal: R$ 1.917,00<br>• Ativação: isenta (valor cheio de R$ 3.000,00)<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo 6 entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.006 – Ingline Systems"
+  }
+ },
+ "exemplo 7 desconto na mensalidade": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.007",
+    "cliente": "Clínica Exemplo 7",
+    "razao": "CLÍNICA EXEMPLO 7 LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "170",
+    "agentes": "12",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "150",
+    "eq_head": "20",
+    "eq_gw": "2",
+    "valor": "2.690,00",
+    "cheio": "3.100,00"
+   },
+   "chat": {
+    "licencas": "12",
+    "canais": "1",
+    "valor": "860,40",
+    "cheio": "990,00"
+   },
+   "ativ": {
+    "cheio": "6.000,00",
+    "final": "5.000,00",
+    "parcelas": "2",
+    "isento": false
+   },
+   "vn": {
+    "canais": "30",
+    "ddr": "100",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "890,00",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.007",
+   "cliente": "Clínica Exemplo 7",
+   "razao_social": "CLÍNICA EXEMPLO 7 LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 170,
+    "agentes_voz": 12,
+    "servidores": 1,
+    "comodato": {
+     "telefones_ip": 150,
+     "headsets": 20,
+     "gateways": 2
+    },
+    "valor_mensal": "2.690,00",
+    "valor_mensal_cheio": "3.100,00"
+   },
+   "linechat": {
+    "licencas": 12,
+    "canais": 1,
+    "valor_mensal": "860,40",
+    "valor_mensal_cheio": "990,00"
+   },
+   "ativacao": {
+    "valor_cheio": "6.000,00",
+    "valor_final": "5.000,00",
+    "parcelas": 2
+   },
+   "voicenet": {
+    "canais": 30,
+    "ddrs": 100,
+    "valor_mensal": "890,00"
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 2690,
+    "cheio": 3100,
+    "ramais": 170,
+    "agentes": 12,
+    "servidores": 1,
+    "comodato": true,
+    "eq": {
+     "telefones_ip": 150,
+     "headsets": 20,
+     "gateways": 2
+    }
+   },
+   "chat": {
+    "valor": 860.4,
+    "cheio": 990,
+    "licencas": 12,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 6000,
+    "final": 5000,
+    "parcelas": 2,
+    "isento": false
+   },
+   "vn": {
+    "canais": 30,
+    "ddr": 100,
+    "mens": 890,
+    "mensCheio": 890,
+    "docs": false,
+    "numero": "EXE.007"
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo 7. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.007 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 170 ramais corporativos e 12 posições de agentes de Call Center (voz). Os equipamentos (150 telefones IP, 20 headsets e 2 gateways) ficam em regime de comodato, ou seja, a Clínica Exemplo 7 não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 12 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta inclui o SIP Trunk com 30 canais simultâneos e 100 números DDR para a portabilidade, com minutagem ilimitada: a conta não muda com o volume de ligações.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo 7 acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo 7 decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: de R$ 3.100,00 por R$ 2.690,00 por mês<br>• LineChat: de R$ 990,00 por R$ 860,40 por mês<br>• SIP Trunk: R$ 890,00 por mês<br>• Total mensal: R$ 4.440,40<br>• Ativação: de R$ 6.000,00 por R$ 5.000,00, em 2 parcelas de R$ 2.500,00<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo 7 entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.007 – Ingline Systems"
+  }
+ },
+ "vazia": {
+  "ficha": {
+   "geral": {
+    "numero": "",
+    "cliente": "",
+    "razao": "",
+    "cnpj": "",
+    "endereco": "",
+    "email_com": "",
+    "email_fin": "",
+    "data": "2026-12-11"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": false,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "",
+   "cliente": "",
+   "razao_social": "",
+   "cnpj": "",
+   "endereco": "",
+   "email_comunicacoes": "",
+   "data_emissao": "11/12/2026"
+  },
+  "faltas": [
+   "Nº da proposta",
+   "Razão social",
+   "CNPJ",
+   "Endereço",
+   "Marque ao menos um produto"
+  ],
+  "avisos": [],
+  "resumo": {},
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Marque um produto para montar o e-mail.</p>",
+   "assunto": ""
+  }
+ },
+ "só o SIP Trunk, sem os documentos": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": false,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "10",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "390",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "voicenet": {
+    "canais": 10,
+    "valor_mensal": "390"
+   }
+  },
+  "faltas": [
+   "Só SIP Trunk: marque LinePBX ou LineChat, ou gere a proposta e o contrato próprios da VoiceNet"
+  ],
+  "avisos": [],
+  "resumo": {
+   "vn": {
+    "canais": 10,
+    "ddr": 0,
+    "mens": 390,
+    "mensCheio": 390,
+    "docs": false,
+    "numero": "EXE.001"
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Marque um produto para montar o e-mail.</p>",
+   "assunto": ""
+  }
+ },
+ "só o SIP Trunk, com os documentos e sem nada": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": false,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": true,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "voicenet": {
+    "canais": 0,
+    "valor_mensal": "",
+    "operadora_doadora": "",
+    "ativacao": {
+     "valor_cheio": ""
+    }
+   }
+  },
+  "faltas": [
+   "SIP Trunk: canais",
+   "SIP Trunk: valor cheio da mensalidade",
+   "VoiceNet: DDRs (o contrato da VoiceNet pede a faixa portada)",
+   "VoiceNet: operadora doadora",
+   "VoiceNet: ativação (valor cheio)"
+  ],
+  "avisos": [],
+  "resumo": {
+   "vn": {
+    "canais": 0,
+    "ddr": 0,
+    "mens": 0,
+    "mensCheio": 0,
+    "docs": true,
+    "numero": "EXE.001",
+    "operadora": "",
+    "ativCheio": 0,
+    "ativFinal": 0,
+    "isento": false,
+    "parcelas": 1
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da VoiceNet Telecom, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta da VoiceNet contempla SIP Trunking com <span class=\"ph\">[canais]</span>, com minutagem ilimitada: a conta não muda com o volume de ligações. A implantação é feita em até 3 semanas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• SIP Trunk: <span class=\"ph\">[valor]</span> por mês<br>• Ativação: <span class=\"ph\">[valor]</span><br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – VoiceNet Telecom"
+  }
+ },
+ "só a VoiceNet, com os documentos": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": false,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "30",
+    "ddr": "100",
+    "valor": "749,90",
+    "docs": true,
+    "numero": "",
+    "operadora": "Claro",
+    "cheio": "900",
+    "ativ_cheio": "1.500,00",
+    "isento": false,
+    "ativ_final": "1.000",
+    "parcelas": "2"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Bárbara",
+    "saudacao": "boa tarde",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "voicenet": {
+    "canais": 30,
+    "ddrs": 100,
+    "valor_mensal": "749,90",
+    "valor_mensal_cheio": "900",
+    "operadora_doadora": "Claro",
+    "ativacao": {
+     "valor_cheio": "1.500,00",
+     "valor_final": "1.000",
+     "parcelas": 2
+    }
+   }
+  },
+  "faltas": [],
+  "avisos": [
+   "VoiceNet: ativação com desconto: \"1.000\" vai ser lido como R$ 1,00. Se for milhar, escreva 1.000,00."
+  ],
+  "resumo": {
+   "vn": {
+    "canais": 30,
+    "ddr": 100,
+    "mens": 749.9,
+    "mensCheio": 900,
+    "docs": true,
+    "numero": "EXE.001",
+    "operadora": "Claro",
+    "ativCheio": 1500,
+    "ativFinal": 1,
+    "isento": false,
+    "parcelas": 2
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Bárbara, boa tarde!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da VoiceNet Telecom, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta da VoiceNet contempla SIP Trunking com 30 canais simultâneos e 100 números DDR para a portabilidade (hoje na Claro), com minutagem ilimitada: a conta não muda com o volume de ligações. A implantação é feita em até 3 semanas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• SIP Trunk: de R$ 900,00 por R$ 749,90 por mês<br>• Ativação: de R$ 1.500,00 por R$ 1,00, em 2 parcelas de R$ 0,50<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – VoiceNet Telecom"
+  }
+ },
+ "sem CNPJ e sem nome curto": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "3",
+    "canais": "1",
+    "valor": "",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "CLÍNICA EXEMPLO LTDA",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linechat": {
+    "licencas": 3,
+    "canais": 1,
+    "valor_mensal": "300"
+   },
+   "ativacao": {
+    "valor_cheio": "1000"
+   }
+  },
+  "faltas": [
+   "CNPJ"
+  ],
+  "avisos": [
+   "Sem nome curto: capa, rodapé e assinatura usam a razão social."
+  ],
+  "resumo": {
+   "chat": {
+    "valor": 300,
+    "cheio": 300,
+    "licencas": 3,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1000,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da CLÍNICA EXEMPLO LTDA. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 3 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na CLÍNICA EXEMPLO LTDA acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a CLÍNICA EXEMPLO LTDA decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LineChat: R$ 300,00 por mês<br>• Ativação: R$ 1.000,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a CLÍNICA EXEMPLO LTDA entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "CNPJ que não confere e e-mails incompletos": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "11.222.333/0001-00",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@",
+    "email_fin": "fin",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "3",
+    "canais": "1",
+    "valor": "",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "11.222.333/0001-00",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@",
+   "email_financeiro": "fin",
+   "data_emissao": "10/12/2026",
+   "linechat": {
+    "licencas": 3,
+    "canais": 1,
+    "valor_mensal": "300"
+   },
+   "ativacao": {
+    "valor_cheio": "1000"
+   }
+  },
+  "faltas": [],
+  "avisos": [
+   "CNPJ não confere (formato ou dígito verificador).",
+   "E-mail de comunicações parece incompleto.",
+   "E-mail financeiro parece incompleto."
+  ],
+  "resumo": {
+   "chat": {
+    "valor": 300,
+    "cheio": 300,
+    "licencas": 3,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1000,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 3 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LineChat: R$ 300,00 por mês<br>• Ativação: R$ 1.000,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "CNPJ alfanumérico": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "12.ABC.345/01DE-35",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "3",
+    "canais": "1",
+    "valor": "",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "12.ABC.345/01DE-35",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linechat": {
+    "licencas": 3,
+    "canais": 1,
+    "valor_mensal": "300"
+   },
+   "ativacao": {
+    "valor_cheio": "1000"
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "chat": {
+    "valor": 300,
+    "cheio": 300,
+    "licencas": 3,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1000,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 3 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LineChat: R$ 300,00 por mês<br>• Ativação: R$ 1.000,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "sem e-mail de comunicações": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "",
+    "email_fin": "",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "10",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 10,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "valor_mensal": "500"
+   },
+   "ativacao": {
+    "valor_cheio": "1000"
+   }
+  },
+  "faltas": [],
+  "avisos": [
+   "Sem e-mail de comunicações: o contrato Ingline sai com \"-\"."
+  ],
+  "resumo": {
+   "pbx": {
+    "valor": 500,
+    "cheio": 500,
+    "ramais": 10,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1000,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 ramais corporativos. Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 500,00 por mês<br>• Ativação: R$ 1.000,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "valor com milhar e valor não reconhecido": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "10",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "1.673"
+   },
+   "chat": {
+    "licencas": "2",
+    "canais": "1",
+    "valor": "",
+    "cheio": "mil reais"
+   },
+   "ativ": {
+    "cheio": "R$ 2.500,00",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 10,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "valor_mensal": "1.673"
+   },
+   "linechat": {
+    "licencas": 2,
+    "canais": 1,
+    "valor_mensal": "mil reais"
+   },
+   "ativacao": {
+    "valor_cheio": "R$ 2.500,00"
+   }
+  },
+  "faltas": [
+   "LineChat: valor cheio da mensalidade: valor não reconhecido"
+  ],
+  "avisos": [
+   "LinePBX: valor cheio da mensalidade: \"1.673\" vai ser lido como R$ 1,67. Se for milhar, escreva 1.673,00."
+  ],
+  "resumo": {
+   "pbx": {
+    "valor": 1.673,
+    "cheio": 1.673,
+    "ramais": 10,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "chat": {
+    "valor": null,
+    "cheio": null,
+    "licencas": 2,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 2500,
+    "final": 2500,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 ramais corporativos. Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 2 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 1,67 por mês<br>• LineChat: <span class=\"ph\">[valor]</span> por mês<br>• Total mensal: R$ 1,67<br>• Ativação: R$ 2.500,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "desconto maior que o cheio e desconto zero": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "10",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "600",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "2",
+    "canais": "1",
+    "valor": "0",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "0",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 10,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "valor_mensal": "600"
+   },
+   "linechat": {
+    "licencas": 2,
+    "canais": 1,
+    "valor_mensal": "0"
+   },
+   "ativacao": {
+    "valor_cheio": "1000",
+    "valor_final": "0"
+   }
+  },
+  "faltas": [
+   "LineChat: mensalidade com desconto precisa ser maior que zero (sem desconto, deixe vazio)"
+  ],
+  "avisos": [
+   "LinePBX: a mensalidade com desconto está maior que a cheia.",
+   "Ativação do sistema com desconto 0: o gerador ignora e cobra o valor cheio. Para não cobrar, marque Isentar a ativação."
+  ],
+  "resumo": {
+   "pbx": {
+    "valor": 600,
+    "cheio": 500,
+    "ramais": 10,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "chat": {
+    "valor": 0,
+    "cheio": 300,
+    "licencas": 2,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1000,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 ramais corporativos. Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 2 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 600,00 por mês<br>• LineChat: <span class=\"ph\">[valor]</span> por mês<br>• Total mensal: R$ 600,00<br>• Ativação: R$ 1.000,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "ativação com o desconto maior que o cheio": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "10",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "1500",
+    "parcelas": "3",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 10,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "valor_mensal": "500"
+   },
+   "ativacao": {
+    "valor_cheio": "1000",
+    "valor_final": "1500",
+    "parcelas": 3
+   }
+  },
+  "faltas": [],
+  "avisos": [
+   "Ativação do sistema: o valor com desconto está maior que o cheio."
+  ],
+  "resumo": {
+   "pbx": {
+    "valor": 500,
+    "cheio": 500,
+    "ramais": 10,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1500,
+    "parcelas": 3,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 ramais corporativos. Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 500,00 por mês<br>• Ativação: R$ 1.500,00, em 3 parcelas de R$ 500,00<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "ativação ISENTO escrito no desconto": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "10",
+    "agentes": "",
+    "servidores": "0",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "isento",
+    "parcelas": "4",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 10,
+    "agentes_voz": 0,
+    "servidores": 0,
+    "valor_mensal": "500"
+   },
+   "ativacao": {
+    "valor_cheio": "1000",
+    "valor_final": "ISENTO"
+   }
+  },
+  "faltas": [],
+  "avisos": [
+   "LinePBX sem servidor em nuvem: o card e a linha do servidor saem da proposta."
+  ],
+  "resumo": {
+   "pbx": {
+    "valor": 500,
+    "cheio": 500,
+    "ramais": 10,
+    "agentes": 0,
+    "servidores": 0,
+    "comodato": true,
+    "eq": null
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 0,
+    "parcelas": 1,
+    "isento": true
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 ramais corporativos. Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 500,00 por mês<br>• Ativação: isenta (valor cheio de R$ 1.000,00)<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "comodato marcado sem quantidades e licenças zeradas": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "0",
+    "agentes": "",
+    "servidores": "",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "",
+    "valor": "",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "0",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 0,
+    "agentes_voz": 0,
+    "servidores": 0,
+    "valor_mensal": "500"
+   },
+   "linechat": {
+    "licencas": 0,
+    "canais": 1,
+    "valor_mensal": "300"
+   },
+   "ativacao": {
+    "valor_cheio": "0"
+   }
+  },
+  "faltas": [
+   "LinePBX: licenças de ramal",
+   "LineChat: licenças de atendente",
+   "Ativação do sistema: valor cheio precisa ser maior que zero"
+  ],
+  "avisos": [
+   "LinePBX sem servidor em nuvem: o card e a linha do servidor saem da proposta."
+  ],
+  "resumo": {
+   "pbx": {
+    "valor": 500,
+    "cheio": 500,
+    "ramais": 0,
+    "agentes": 0,
+    "servidores": 0,
+    "comodato": true,
+    "eq": null
+   },
+   "chat": {
+    "valor": 300,
+    "cheio": 300,
+    "licencas": 0,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 0,
+    "final": 0,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 500,00 por mês<br>• LineChat: R$ 300,00 por mês<br>• Total mensal: R$ 800,00<br>• Ativação: <span class=\"ph\">[valor]</span><br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "VoiceNet com documentos e as duas ativações cobradas": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "10",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "10",
+    "ddr": "0",
+    "valor": "",
+    "docs": true,
+    "numero": "",
+    "operadora": "",
+    "cheio": "400",
+    "ativ_cheio": "ISENTO",
+    "isento": false,
+    "ativ_final": "200",
+    "parcelas": "2"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 10,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "valor_mensal": "500"
+   },
+   "ativacao": {
+    "valor_cheio": "1000"
+   },
+   "voicenet": {
+    "canais": 10,
+    "valor_mensal": "400",
+    "operadora_doadora": "",
+    "ativacao": {
+     "valor_cheio": "ISENTO",
+     "valor_final": "200",
+     "parcelas": 2
+    }
+   }
+  },
+  "faltas": [
+   "VoiceNet: DDRs (o contrato da VoiceNet pede a faixa portada)",
+   "VoiceNet: operadora doadora"
+  ],
+  "avisos": [
+   "Ativação cobrada nos dois PDFs: a da Ingline já cobre o tronco SIP. Confira se a da VoiceNet não devia ser isenta."
+  ],
+  "resumo": {
+   "pbx": {
+    "valor": 500,
+    "cheio": 500,
+    "ramais": 10,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1000,
+    "parcelas": 1,
+    "isento": false
+   },
+   "vn": {
+    "canais": 10,
+    "ddr": 0,
+    "mens": 400,
+    "mensCheio": 400,
+    "docs": true,
+    "numero": "EXE.001",
+    "operadora": "",
+    "ativCheio": 0,
+    "ativFinal": 200,
+    "isento": false,
+    "parcelas": 2
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems e a Proposta Comercial EXE.001 da VoiceNet Telecom, já com os respectivos contratos. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 ramais corporativos. Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta inclui o SIP Trunk com 10 canais simultâneos, com minutagem ilimitada: a conta não muda com o volume de ligações. O serviço é prestado pela VoiceNet Telecom, que envia proposta e contrato próprios (EXE.001), também em anexo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 500,00 por mês<br>• SIP Trunk: R$ 400,00 por mês<br>• Total mensal: R$ 900,00<br>• Ativação: R$ 1.000,00, em parcela única<br>• Ativação VoiceNet: R$ 200,00, em 2 parcelas de R$ 100,00<br>As propostas são válidas por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "VoiceNet com o valor cheio da ativação vazio": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": false,
+    "chat": true,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": ""
+   },
+   "chat": {
+    "licencas": "2",
+    "canais": "1",
+    "valor": "",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "10",
+    "ddr": "20",
+    "valor": "",
+    "docs": true,
+    "numero": "",
+    "operadora": "Oi",
+    "cheio": "400",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linechat": {
+    "licencas": 2,
+    "canais": 1,
+    "valor_mensal": "300"
+   },
+   "ativacao": {
+    "valor_cheio": "1000"
+   },
+   "voicenet": {
+    "canais": 10,
+    "ddrs": 20,
+    "valor_mensal": "400",
+    "operadora_doadora": "Oi",
+    "ativacao": {
+     "valor_cheio": ""
+    }
+   }
+  },
+  "faltas": [
+   "VoiceNet: ativação (valor cheio)"
+  ],
+  "avisos": [],
+  "resumo": {
+   "chat": {
+    "valor": 300,
+    "cheio": 300,
+    "licencas": 2,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 1000,
+    "parcelas": 1,
+    "isento": false
+   },
+   "vn": {
+    "canais": 10,
+    "ddr": 20,
+    "mens": 400,
+    "mensCheio": 400,
+    "docs": true,
+    "numero": "EXE.001",
+    "operadora": "Oi",
+    "ativCheio": 0,
+    "ativFinal": 0,
+    "isento": false,
+    "parcelas": 1
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems e a Proposta Comercial EXE.001 da VoiceNet Telecom, já com os respectivos contratos. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 2 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta inclui o SIP Trunk com 10 canais simultâneos e 20 números DDR para a portabilidade (hoje na Oi), com minutagem ilimitada: a conta não muda com o volume de ligações. O serviço é prestado pela VoiceNet Telecom, que envia proposta e contrato próprios (EXE.001), também em anexo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LineChat: R$ 300,00 por mês<br>• SIP Trunk: R$ 400,00 por mês<br>• Total mensal: R$ 700,00<br>• Ativação: R$ 1.000,00, em parcela única<br>• Ativação VoiceNet: <span class=\"ph\">[valor]</span><br>As propostas são válidas por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "e-mail sem a visita, com o ERP e sem o desconto": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "1",
+    "agentes": "1",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "1",
+    "eq_head": "1",
+    "eq_gw": "1",
+    "valor": "450",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "1",
+    "canais": "1",
+    "valor": "",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "",
+    "parcelas": "1",
+    "isento": true
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "",
+    "saudacao": "boa noite",
+    "obs": "",
+    "erp": "Tasy",
+    "topicos": {
+     "visita": false,
+     "erp": true,
+     "desconto": false,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 1,
+    "agentes_voz": 1,
+    "servidores": 1,
+    "comodato": {
+     "telefones_ip": 1,
+     "headsets": 1,
+     "gateways": 1
+    },
+    "valor_mensal": "450",
+    "valor_mensal_cheio": "500"
+   },
+   "linechat": {
+    "licencas": 1,
+    "canais": 1,
+    "valor_mensal": "300"
+   },
+   "ativacao": {
+    "valor_cheio": "1000",
+    "valor_final": "ISENTO"
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 450,
+    "cheio": 500,
+    "ramais": 1,
+    "agentes": 1,
+    "servidores": 1,
+    "comodato": true,
+    "eq": {
+     "telefones_ip": 1,
+     "headsets": 1,
+     "gateways": 1
+    }
+   },
+   "chat": {
+    "valor": 300,
+    "cheio": 300,
+    "licencas": 1,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 0,
+    "parcelas": 1,
+    "isento": true
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, <span class=\"ph\">[nome do contato]</span>, boa noite!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Agradecemos pela atenção e pelo interesse nas soluções da Ingline Systems.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 1 ramal corporativo e 1 posição de agente de Call Center (voz). Os equipamentos (1 telefone IP, 1 headset e 1 gateway) ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 1 licença de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com o Tasy: as confirmações automáticas de agendamento saem direto do Tasy, sem trabalho manual da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 450,00 por mês<br>• LineChat: R$ 300,00 por mês<br>• Total mensal: R$ 750,00<br>• Ativação: isenta<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "e-mail com o ERP sem LineChat e sem nome do ERP": {
+  "ficha": {
+   "geral": {
+    "numero": "",
+    "cliente": "",
+    "razao": "",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": false,
+    "vn": false
+   },
+   "pbx": {
+    "ramais": "30",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": false,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "",
+    "cheio": "900"
+   },
+   "chat": {
+    "licencas": "",
+    "canais": "1",
+    "valor": "",
+    "cheio": ""
+   },
+   "ativ": {
+    "cheio": "1000",
+    "final": "800",
+    "parcelas": "1",
+    "isento": false
+   },
+   "vn": {
+    "canais": "",
+    "ddr": "",
+    "valor": "",
+    "docs": false,
+    "numero": "",
+    "operadora": "",
+    "cheio": "",
+    "ativ_cheio": "",
+    "isento": false,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Ana",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": true,
+     "desconto": true,
+     "implantacao": false,
+     "suporte": false,
+     "multa": false,
+     "clientes": false
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "",
+   "cliente": "",
+   "razao_social": "",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 30,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "comodato": false,
+    "valor_mensal": "900"
+   },
+   "ativacao": {
+    "valor_cheio": "1000",
+    "valor_final": "800"
+   }
+  },
+  "faltas": [
+   "Nº da proposta",
+   "Razão social"
+  ],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 900,
+    "cheio": 900,
+    "ramais": 30,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": false,
+    "eq": null
+   },
+   "ativ": {
+    "cheio": 1000,
+    "final": 800,
+    "parcelas": 1,
+    "isento": false
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Ana, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da <span class=\"ph\">[cliente]</span>. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial <span class=\"ph\">[nº da proposta]</span> da Ingline Systems, já com o respectivo contrato. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 30 ramais corporativos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:0 0 12px\">Também está prevista a integração com o <span class=\"ph\">[nome do ERP]</span> para as confirmações automáticas de agendamento.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: R$ 900,00 por mês<br>• Ativação: de R$ 1.000,00 por R$ 800,00, em parcela única<br>A proposta é válida por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a <span class=\"ph\">[cliente]</span> entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial [nº da proposta] – Ingline Systems"
+  }
+ },
+ "e-mail com o desconto e a VoiceNet isenta": {
+  "ficha": {
+   "geral": {
+    "numero": "EXE.001",
+    "cliente": "Clínica Exemplo",
+    "razao": "CLÍNICA EXEMPLO LTDA",
+    "cnpj": "00.793.490/0001-20",
+    "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+    "email_com": "contato@exemplo.com.br",
+    "email_fin": "financeiro@exemplo.com.br",
+    "data": "2026-12-10"
+   },
+   "prod": {
+    "pbx": true,
+    "chat": true,
+    "vn": true
+   },
+   "pbx": {
+    "ramais": "10",
+    "agentes": "",
+    "servidores": "1",
+    "comodato": true,
+    "eq_tel": "",
+    "eq_head": "",
+    "eq_gw": "",
+    "valor": "400",
+    "cheio": "500"
+   },
+   "chat": {
+    "licencas": "2",
+    "canais": "1",
+    "valor": "250",
+    "cheio": "300"
+   },
+   "ativ": {
+    "cheio": "2000",
+    "final": "",
+    "parcelas": "1",
+    "isento": true
+   },
+   "vn": {
+    "canais": "10",
+    "ddr": "50",
+    "valor": "350",
+    "docs": true,
+    "numero": "BA-EXE.009",
+    "operadora": "Vivo",
+    "cheio": "400",
+    "ativ_cheio": "800",
+    "isento": true,
+    "ativ_final": "",
+    "parcelas": "1"
+   },
+   "email": {
+    "gerar": false,
+    "contato": "Carlos",
+    "saudacao": "bom dia",
+    "obs": "",
+    "erp": "",
+    "topicos": {
+     "visita": true,
+     "erp": false,
+     "desconto": true,
+     "implantacao": true,
+     "suporte": true,
+     "multa": true,
+     "clientes": true
+    },
+    "html": "",
+    "assunto": "",
+    "sig": "",
+    "ia": false
+   },
+   "ver": {
+    "mens": 2
+   }
+  },
+  "dados": {
+   "numero_proposta": "EXE.001",
+   "cliente": "Clínica Exemplo",
+   "razao_social": "CLÍNICA EXEMPLO LTDA",
+   "cnpj": "00.793.490/0001-20",
+   "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+   "email_comunicacoes": "contato@exemplo.com.br",
+   "email_financeiro": "financeiro@exemplo.com.br",
+   "data_emissao": "10/12/2026",
+   "linepbx": {
+    "ramais": 10,
+    "agentes_voz": 0,
+    "servidores": 1,
+    "valor_mensal": "400",
+    "valor_mensal_cheio": "500"
+   },
+   "linechat": {
+    "licencas": 2,
+    "canais": 1,
+    "valor_mensal": "250",
+    "valor_mensal_cheio": "300"
+   },
+   "ativacao": {
+    "valor_cheio": "2000",
+    "valor_final": "ISENTO"
+   },
+   "voicenet": {
+    "canais": 10,
+    "ddrs": 50,
+    "valor_mensal": "350",
+    "valor_mensal_cheio": "400",
+    "numero_proposta": "BA-EXE.009",
+    "operadora_doadora": "Vivo",
+    "ativacao": {
+     "valor_cheio": "800",
+     "valor_final": "ISENTO"
+    }
+   }
+  },
+  "faltas": [],
+  "avisos": [],
+  "resumo": {
+   "pbx": {
+    "valor": 400,
+    "cheio": 500,
+    "ramais": 10,
+    "agentes": 0,
+    "servidores": 1,
+    "comodato": true,
+    "eq": null
+   },
+   "chat": {
+    "valor": 250,
+    "cheio": 300,
+    "licencas": 2,
+    "canais": 1
+   },
+   "ativ": {
+    "cheio": 2000,
+    "final": 0,
+    "parcelas": 1,
+    "isento": true
+   },
+   "vn": {
+    "canais": 10,
+    "ddr": 50,
+    "mens": 350,
+    "mensCheio": 400,
+    "docs": true,
+    "numero": "BA-EXE.009",
+    "operadora": "Vivo",
+    "ativCheio": 800,
+    "ativFinal": 0,
+    "isento": true,
+    "parcelas": 1
+   }
+  },
+  "email": {
+   "html": "<p style=\"margin:0 0 12px\">Olá, Carlos, bom dia!!<br>Tudo bem?</p><p style=\"margin:0 0 12px\">Queremos começar agradecendo pela visita de hoje e por toda a atenção que você nos dedicou. Foi muito bom conhecer vocês e entender de perto a rotina da Clínica Exemplo. Saímos da conversa ainda mais animados com a possibilidade de caminharmos juntos.</p><p style=\"margin:0 0 12px\">Como combinado, encaminhamos em anexo a Proposta Comercial EXE.001 da Ingline Systems e a Proposta Comercial BA-EXE.009 da VoiceNet Telecom, já com os respectivos contratos. Abaixo, resumimos os principais pontos.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de PABX IP – LinePBX</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 10 ramais corporativos. Os telefones IP, headsets e gateways ficam em regime de comodato, ou seja, a Clínica Exemplo não precisa investir em equipamentos. Entre os principais benefícios:</p><p style=\"margin:0 0 12px\">• Comunicação unificada: recepção, setores e Call Center se falam de forma rápida e eficiente, agilizando o atendimento aos pacientes.<br>• Mobilidade: os ramais funcionam de qualquer lugar, por telefone IP ou softphone no computador.<br>• Solução escalável e segura: a estrutura cresce junto com a clínica, sem complicação.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Plataforma de Atendimento Omnichannel – LineChat</span></b></p><p style=\"margin:0 0 12px\">A proposta contempla 2 licenças de atendente e 1 canal de atendimento (WhatsApp oficial, WhatsApp não oficial, WebChat, Instagram ou Messenger), com recursos como:</p><p style=\"margin:0 0 12px\">• Atendimento 24/7: os pacientes são atendidos a qualquer hora, inclusive fora do expediente.<br>• Automação de processos: fluxos automáticos para agendamentos, confirmações, pré-consultas, lembretes e pós-atendimento, reduzindo a carga da equipe.<br>• Integração com CRM: acompanhamento completo de cada solicitação e interação dos pacientes.<br>• Relatórios gerenciais: indicadores como TMA (Tempo Médio de Atendimento) e TME (Tempo Médio de Espera) para acompanhar a performance da equipe.<br>• Multicanal: WhatsApp, Instagram Direct e Facebook Messenger centralizados em um único ambiente.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Telefonia SIP Trunk</span></b></p><p style=\"margin:0 0 12px\">A proposta inclui o SIP Trunk com 10 canais simultâneos e 50 números DDR para a portabilidade (hoje na Vivo), com minutagem ilimitada: a conta não muda com o volume de ligações. O serviço é prestado pela VoiceNet Telecom, que envia proposta e contrato próprios (BA-EXE.009), também em anexo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Implantação: estamos com vocês em cada etapa</span></b></p><p style=\"margin:0 0 12px\">• Antes: liberamos a plataforma com antecedência para que a equipe possa usar e testar com calma, começando a operação com segurança desde o primeiro dia.<br>• Durante: uma ou duas pessoas da nossa equipe ficam presencialmente na Clínica Exemplo acompanhando a entrada em funcionamento e ajustando na hora ramais, filas e fluxos de atendimento.<br>• Depois: seguimos ao lado de vocês pelo tempo que for necessário, até a equipe estar totalmente à vontade com as ferramentas.<br>O prazo estimado de implantação é de até 15 dias úteis a partir da assinatura do contrato.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Suporte e nível de serviço (SLA)</span></b></p><p style=\"margin:0 0 12px\">Nosso suporte é feito de forma remota e também presencial sempre que necessário, e o deslocamento da nossa equipe em Salvador é por nossa conta. Manutenção e suporte já estão incluídos na mensalidade, sem nenhum custo extra. Os prazos ficam garantidos em contrato:</p><p style=\"margin:0 0 12px\">• Ocorrências críticas (por exemplo, sistema parado): primeiro atendimento em até 10 minutos e solução em até 4 horas, 24 horas por dia, 7 dias por semana.<br>• Alta prioridade (falhas parciais): atendimento em até 30 minutos e solução em até 6 horas, também 24/7.<br>• Solicitações do dia a dia (novos ramais, ajustes em fluxos e URA): atendimento em até 30 minutos e solução em até 24 horas, de segunda a sábado, das 6h às 22h.<br>Além disso, trabalhamos com meta de disponibilidade de 99,5% ao mês para as plataformas.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Sem multa contratual</span></b></p><p style=\"margin:0 0 12px\">Nosso contrato não tem multa por cancelamento. Se em algum momento a Clínica Exemplo decidir encerrar, basta nos avisar com 60 dias de antecedência, sem taxas adicionais. Acreditamos que um cliente deve ficar pela qualidade do serviço, e não por uma cláusula.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Condições comerciais</span></b></p><p style=\"margin:0 0 12px\">• LinePBX: de R$ 500,00 por R$ 400,00 por mês<br>• LineChat: de R$ 300,00 por R$ 250,00 por mês<br>• SIP Trunk: de R$ 400,00 por R$ 350,00 por mês<br>• Total mensal: R$ 1.000,00<br>• Ativação: isenta (valor cheio de R$ 2.000,00)<br>• Ativação VoiceNet: isenta (valor cheio de R$ 800,00)<br>As propostas são válidas por 10 dias a partir da emissão.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Clientes que confiam em nossas soluções</span></b></p><p style=\"margin:0 0 12px\">A Ingline Systems já atende diversos clientes, entre eles: Labchecap, Clínica de Brotas, Clínica ADS, Clínica Humana, Mercante &amp; Rofe Distribuidora, Mais Saúde, ClivaleMais Pro Saúde, Avanço Distribuidora, Mercante Distribuidora, CMR Pharma, Casa Dez, Hospital HCOE, Maris Distribuidora, JDR, Cabral &amp; Sousa, Apae - Bahia, Clínica Eliz, Clínica da Graça, Oftalmocenter, Distribuidora São Roque, Cedep Distribuidora, Lojas Guaibim, Casa+Facil e Grupo Ramiro Campelo.</p><p style=\"margin:18px 0 8px\"><b><span style=\"font-size:16pt\">Próximos passos</span></b></p><p style=\"margin:0 0 12px\">Ficamos à inteira disposição para esclarecer qualquer dúvida ou marcar uma nova conversa, presencial ou on-line. Mais uma vez, muito obrigado pela atenção e pela receptividade de hoje. Será uma alegria ter a Clínica Exemplo entre os nossos clientes!</p><p style=\"margin:0 0 12px\">Um grande abraço,</p>",
+   "assunto": "Proposta Comercial EXE.001 – Ingline Systems"
+  }
+ },
+ "pedido das observações": {
+  "obs": "dizer que a visita técnica fica para segunda",
+  "html": "<p style=\"margin:0 0 12px\">Olá</p>",
+  "pedido": "Você escreve o e-mail que acompanha uma proposta comercial da Ingline Systems (telefonia em nuvem e atendimento omnichannel). O e-mail é em português do Brasil e vai do vendedor para o cliente.\nAbaixo, entre <email> e </email>, está o e-mail montado no modelo da Ingline com os dados da ficha. Aplique a ele as instruções do vendedor que estão entre <instrucoes> e </instrucoes>. Regras:\n- Mude só o que as instruções pedem. O resto do texto, a ordem das partes, o tom cordial e a formatação ficam iguais.\n- Não invente valores, prazos, quantidades, nomes, números de proposta nem condições comerciais. Use só o que está no e-mail ou nas instruções, e não mude os valores e números que já estão no e-mail.\n- Se uma instrução depender de um dado que não foi informado (uma data, por exemplo), escreva <span class=\"ph\">[o que falta]</span> no lugar.\n- Mantenha como estão os marcadores <span class=\"ph\">[...]</span> que já existem.\n- Parágrafos novos no mesmo formato dos outros: <p style=\"margin:0 0 12px\">...</p>. Título novo, se precisar, no mesmo formato dos títulos que já existem.\n- Responda só com o HTML completo do corpo do e-mail, sem explicações, sem comentários e sem ```.\n\n<instrucoes>\ndizer que a visita técnica fica para segunda\n</instrucoes>\n\n<email>\n<p style=\"margin:0 0 12px\">Olá</p>\n</email>"
+ }
+}

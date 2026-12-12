@@ -66,8 +66,13 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [knowledge_comments](#knowledge_comments) — Um comentário no artigo: o que a equipe viu depois ("aconteceu de novo, era outra coisa"), sem mexer no texto.
 - [portal_users](#portal_users) — Uma pessoa do cliente com acesso ao portal.
 - [portal_sessions](#portal_sessions) — A sessão de quem entrou no portal (como `sessions`, mas do cliente).
-- [portal_articles](#portal_articles) — Um tutorial do portal.
+- [portal_topics](#portal_topics) — Um tópico dos tutoriais do portal (Patch 2.6): uma parte de um produto ("Equipamento", "LinePBX Web", "Campanhas"), na ordem que a equipe escolhe.
+- [portal_articles](#portal_articles) — 
 - [portal_files](#portal_files) — Um arquivo do portal: `imagem` (print no texto), `video` ou `arquivo` (para baixar).
+- [portal_notices](#portal_notices) — Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada.
+- [portal_feedback](#portal_feedback) — O "ISSO RESOLVEU?" de um tutorial (2.5): a última resposta de cada pessoa do cliente (sim ou não).
+- [portal_views](#portal_views) — QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ver quem marcou como resolveu e não resolveu, quem visualizou"): uma linha por pessoa e texto, com quantas vezes ela abriu e a primeira e a última vez.
+- [portal_searches](#portal_searches) — Uma BUSCA feita no portal por uma pessoa do cliente (2.5): o que ela escreveu e quantos tutoriais achou.
 - [ticket_panels](#ticket_panels) — Um PAINEL (o Kanban de uma equipe): Suporte, Desenvolvimento, e os que a administração criar (Interno, Administrativo, Comercial…).
 - [ticket_stages](#ticket_stages) — Uma ETAPA (coluna) de um painel, na ordem do quadro.
 - [ticket_subjects](#ticket_subjects) — Um ASSUNTO, em árvore (até 3 níveis), de um painel.
@@ -76,6 +81,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [ticket_events](#ticket_events) — O HISTÓRICO do chamado: cada mudança vira uma linha (etapa, responsável, campo, prioridade, espera, ligação, aviso…), com quem fez e quando.
 - [ticket_notes](#ticket_notes) — Uma ANOTAÇÃO no chamado (o que a equipe registra no meio do caminho).
 - [ticket_attachments](#ticket_attachments) — Um ANEXO de anotação (print, PDF, planilha, áudio), no próprio banco como os anexos dos projetos: entra no backup sem mudar nada.
+- [ticket_portal_comments](#ticket_portal_comments) — Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do cliente.
 - [ticket_links](#ticket_links) — Uma LIGAÇÃO feita à mão entre dois chamados: relacionado, duplicado de, repete.
 - [ticket_time_entries](#ticket_time_entries) — O TEMPO GASTO: quem trabalhou no chamado, quanto e quando (o relatório da visita técnica).
 - [ticket_carrier_cases](#ticket_carrier_cases) — O CHAMADO ABERTO NA OPERADORA: o protocolo, quando abriu, o prazo que a operadora prometeu e as cobranças — num lugar só, em vez de perdido nas anotações.
@@ -89,6 +95,8 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [calendar_series](#calendar_series) — Uma SÉRIE do calendário (2.4.6): o evento que se repete (todo dia, todo dia útil, toda semana, todo mês).
 - [calendar_events](#calendar_events) — Um EVENTO do calendário: o que acontece, de que equipe, com quem, em qual cliente e quando.
 - [sales_simulations](#sales_simulations) — Uma SIMULAÇÃO do Comercial: o nome, os cenários e a negociação ligada.
+- [proposals](#proposals) — Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai trazida para o Gestão.
+- [proposal_versions](#proposal_versions) — Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o script imprimiu, a versão do gerador (o sha256 dos arquivos dele) e os arquivos — no volume do servidor (`PROPOSTAS_DIR`, uma pasta por versão).
 
 
 ---
@@ -1023,9 +1031,24 @@ A sessão de quem entrou no portal (como `sessions`, mas do cliente). Dura 30 di
 | `ip` | texto | — | — |
 | `user_agent` | texto | — | — |
 
+## portal_topics
+
+Um tópico dos tutoriais do portal (Patch 2.6): uma parte de um produto ("Equipamento", "LinePBX Web", "Campanhas"), na ordem que a equipe escolhe. Só organiza a lista do portal — quem vê o tutorial continua sendo o produto e o módulo. Um nível só. O nome não repete no mesmo produto (a regra fica no servidor: sem maiúscula, acento nem espaço a mais). Tirar manda para a lixeira: os tutoriais guardam o tópico e voltam para ele se for restaurado (até lá, ficam em "Outros").
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `product_id` | texto | De qual produto (nulo = os tutoriais gerais) | liga com **products** |
+| `name` | texto | — | obrigatório |
+| `position` | número inteiro | A ordem dentro do produto (0 primeiro) | obrigatório · padrão: 0 |
+| `created_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
+| `updated_at` | data e hora | Última alteração | — |
+| `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
 ## portal_articles
 
-Um tutorial do portal. O texto é o "texto simples" da base de conhecimento — linha com número vira passo, crases viram comando com Copiar, `[print:<id>]` é um print — e mais `[video:<id>]` (o player) e `[arquivo:<id>]` (o botão de baixar). Sem produto = Geral (todos os clientes veem).
+
 
 | Coluna | Tipo | O que guarda | Regras |
 |---|---|---|---|
@@ -1036,7 +1059,9 @@ Um tutorial do portal. O texto é o "texto simples" da base de conhecimento — 
 | `body` | texto | — | — |
 | `product_id` | texto | De qual produto (nulo = Geral) | liga com **products** |
 | `module_id` | texto | De qual módulo do produto (nulo = o produto inteiro) | liga com **productModules** |
-| `featured` | sim/não | Em destaque na página inicial do portal | obrigatório · padrão: false |
+| `topic_id` | texto | O tópico (2.6): a parte do produto onde o tutorial aparece no portal (nulo = "Outros"; a notícia não tem) | liga com **portalTopics** |
+| `kind` | texto | tutorial | noticia (08/12): a notícia é o feed do Início do portal (no lugar do "Em destaque" dos tutoriais), com o mesmo texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado. | obrigatório · padrão: 'tutorial' |
+| `featured` | sim/não | Em destaque na página inicial do portal (até 08/12; o Início passou a mostrar as notícias e isto ficou sem uso) | obrigatório · padrão: false |
 | `main_video_id` | texto | O vídeo principal (1.9): fica no topo do tutorial, logo acima do passo a passo | — |
 | `status` | texto | rascunho = só a equipe vê · publicado = os clientes veem | obrigatório · padrão: 'rascunho' |
 | `version` | número inteiro | Sobe a cada gravação: quem salvou no meio não é atropelado | obrigatório · padrão: 1 |
@@ -1065,6 +1090,73 @@ Um arquivo do portal: `imagem` (print no texto), `video` ou `arquivo` (para baix
 | `uploaded_by_id` | texto | — | liga com **users** |
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
+## portal_notices
+
+Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada. Vale para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do envio fica em `deliveries`.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `title` | texto | — | obrigatório |
+| `body` | texto | — | — |
+| `tone` | texto | info | atencao | manutencao | resolvido (a cor e o ícone da faixa) | obrigatório · padrão: 'info' |
+| `audience` | texto | todos | produtos | clientes | obrigatório · padrão: 'todos' |
+| `product_ids` | texto | Com `audience = produtos`: os clientes que têm algum destes produtos ativos | obrigatório · padrão: [] · lista |
+| `client_ids` | texto | Com `audience = clientes`: só estes clientes | obrigatório · padrão: [] · lista |
+| `starts_at` | data e hora | — | obrigatório |
+| `ends_at` | data e hora | Até quando aparece (nulo: até alguém encerrar) | — |
+| `active` | sim/não | false = encerrado à mão (sai do portal na hora) | obrigatório · padrão: true |
+| `send_email` | sim/não | Quem publicou pediu para mandar também por e-mail e pelo WhatsApp | obrigatório · padrão: false |
+| `send_whatsapp` | sim/não | — | obrigatório · padrão: false |
+| `deliveries` | JSON | Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) | — |
+| `created_by_id` | texto | — | liga com **users** |
+| `updated_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
+| `updated_at` | data e hora | Última alteração | — |
+| `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
+## portal_feedback
+
+O "ISSO RESOLVEU?" de um tutorial (2.5): a última resposta de cada pessoa do cliente (sim ou não). Até o 2.4.12 a resposta não era guardada. A da equipe (quem entra no portal com o login do Gestor) não conta. Serve ao relatório de Uso: os tutoriais que não resolvem.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `article_id` | texto | — | obrigatório · liga com **portalArticles** |
+| `portal_user_id` | texto | — | obrigatório · liga com **portalUsers** |
+| `client_id` | texto | — | liga com **clients** |
+| `helped` | sim/não | — | obrigatório |
+| `created_at` | data e hora | Quando a linha foi criada | — |
+| `updated_at` | data e hora | Última alteração | — |
+
+## portal_views
+
+QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ver quem marcou como resolveu e não resolveu, quem visualizou"): uma linha por pessoa e texto, com quantas vezes ela abriu e a primeira e a última vez. A equipe (o login do Gestor) não conta. O total de sempre continua em `portal_articles.views` (as visitas de antes desta tabela não têm dono).
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `article_id` | texto | — | obrigatório · liga com **portalArticles** |
+| `portal_user_id` | texto | — | obrigatório · liga com **portalUsers** |
+| `client_id` | texto | — | liga com **clients** |
+| `times` | número inteiro | — | obrigatório · padrão: 1 |
+| `first_at` | data e hora | — | obrigatório |
+| `last_at` | data e hora | — | obrigatório |
+
+## portal_searches
+
+Uma BUSCA feita no portal por uma pessoa do cliente (2.5): o que ela escreveu e quantos tutoriais achou. Serve ao relatório de Uso: o que os clientes procuram e não acham (os próximos tutoriais a escrever). A da equipe não entra.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `query` | texto | Como a pessoa escreveu | obrigatório |
+| `term` | texto | Sem acento e em minúsculas, para juntar "transferência" com "transferencia" | obrigatório |
+| `results` | número inteiro | Quantos tutoriais a busca achou (0 = não achou nada) | obrigatório · padrão: 0 |
+| `portal_user_id` | texto | — | liga com **portalUsers** |
+| `client_id` | texto | — | liga com **clients** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
 
 ## ticket_panels
 
@@ -1148,6 +1240,7 @@ Um CAMPO de um painel (o pedido do Luan na prévia: "vou ter outros painéis, en
 | `follows_field_id` | texto | O checklist dos módulos (2.3): o campo de módulos de onde vêm as opções — só os marcados lá (a Curadoria) aparecem aqui (a Configuração). Nulo: o campo é a escolha. | — |
 | `accepts_attachments` | sim/não | Recebe anexos (2.3): o Anexar do campo e o clipe de cada caixinha (os do modelo Implantação: os da Curadoria) | obrigatório · padrão: false |
 | `width` | texto | A largura no grupo do meio da ficha (2.4.7): metade ou inteiro; nulo, pelo tipo (o texto longo, a linha inteira; o curto, metade) | — |
+| `portal` | sim/não | O cliente preenche no portal (2.5, o Luan: "uma opção que o cliente vai preencher algumas informações necessárias para a curadoria como ramais, usuários do callcenter, estrutura da URA … e isso já deve refletir no campo de curadoria"): o campo aparece no formulário da implantação do portal do cliente, e o que ele escrever lá é o valor do campo no card (o mesmo `tickets.custom_fields`). A equipe continua preenchendo pela ficha. Só nos tipos que o portal sabe mostrar (`TIPOS_DE_CAMPO_NO_PORTAL`, no @gestor/shared). | obrigatório · padrão: false |
 | `source_field_ids` | JSON | De onde vêm os itens do Checklist do card (2.4.8): os ids dos campos deste painel cujo conteúdo vira item (cada linha da Lista de ramais da Curadoria). Vazio nos outros tipos e no checklist só com itens incluídos à mão. | obrigatório · padrão: [] |
 | `active` | sim/não | — | obrigatório · padrão: true |
 | `sort_order` | número inteiro | — | obrigatório · padrão: 0 |
@@ -1218,6 +1311,7 @@ Um CHAMADO. O código (SUP-12) é o do painel em que nasceu e não muda, nem se 
 | `field_marks` | JSON | Quem marcou cada caixinha e quando (2.3), pelo id do campo e da opção: {campo: {opção: {porId, porNome, em}}}. O valor do campo (as marcadas) continua em `custom_fields`; desmarcar tira a marca. | obrigatório · padrão: {} |
 | `field_lists` | JSON | Os itens dos campos Checklist do card (2.4.8), pelo id do campo: {campo: [{id, texto, feito, porId, em, doAssunto}]}. Cada card monta a sua lista (os ramais do telefone mudam de cliente para cliente), ao contrário das caixinhas, que são as mesmas em todos os cards do painel. O valor do campo em `custom_fields` fica vazio. | obrigatório · padrão: {} |
 | `source_ticket_id` | texto | A negociação que abriu este card na implantação (2.3, a etapa que abre a implantação no painel de Vendas). Uma negociação abre um card só (fora da lixeira). | — |
+| `portal_user_id` | texto | Quem do cliente abriu o chamado pelo portal (2.5, a origem `portal`): o portal mostra "aberto por Maria", e só o chamado aberto por lá mostra o relato (são as palavras do próprio cliente). Nulo nos outros. | liga com **portalUsers** |
 | `created_by_id` | texto | — | liga com **users** |
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `updated_at` | data e hora | Última alteração | — |
@@ -1269,6 +1363,21 @@ Um ANEXO de anotação (print, PDF, planilha, áudio), no próprio banco como os
 | `size_bytes` | número inteiro | — | obrigatório · padrão: 0 |
 | `data_base64` | texto | — | obrigatório |
 | `uploaded_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
+| `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
+## ticket_portal_comments
+
+Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do cliente. Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê; o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada pela ficha do chamado). Apagar só marca.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `ticket_id` | texto | — | obrigatório · liga com **tickets** |
+| `portal_user_id` | texto | A pessoa do cliente que escreveu (nulo: foi a equipe) | liga com **portalUsers** |
+| `user_id` | texto | Quem da equipe respondeu (nulo: foi o cliente) | liga com **users** |
+| `author_name` | texto | O nome de quem escreveu, como aparece no portal (o da pessoa do cliente; o primeiro nome de quem é da equipe) | obrigatório |
+| `body` | texto | — | obrigatório |
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
 
@@ -1401,7 +1510,7 @@ Um AVISO NA TELA (o sininho): recebeu um chamado, o prazo está vencendo, o clie
 | `user_id` | texto | — | obrigatório · liga com **users** |
 | `ticket_id` | texto | — | liga com **tickets** |
 | `calendar_event_id` | texto | O evento do calendário do lembrete (2.0.2): o aviso é do calendário, e não de um chamado | liga com **calendarEvents** |
-| `kind` | texto | recebeu | etapa | prazo_perto | prazo_vencido | sem_dono | critico | cliente_respondeu | pai | observador | lembrete (o do calendário, 2.0.2) | obrigatório |
+| `kind` | texto | recebeu | citado | etapa | prazo_perto | prazo_vencido | sem_dono | critico | cliente_respondeu | pai | observador | anotacao (a anotação num chamado observado, 04/12) | lembrete (o do calendário, 2.0.2) | evento_novo | obrigatório |
 | `body` | texto | — | obrigatório |
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `read_at` | data e hora | — | — |
@@ -1508,4 +1617,40 @@ Uma SIMULAÇÃO do Comercial: o nome, os cenários e a negociação ligada.
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `updated_at` | data e hora | Última alteração | — |
 | `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
+## proposals
+
+Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai trazida para o Gestão. O número é o nome (o Comercial escreve, como na ficha: PDS.004) e o mesmo número é a mesma proposta — gerar de novo cria a v2, a v3… (`proposal_versions`). A coluna do quadro sai do que ela tem: sem versão é Rascunho; com versão, Gerada; ligada a uma negociação, No Comercial (o PDF vai para o campo de arquivo do card).
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `number` | texto | O número, como foi escrito (vai na capa e no nome do arquivo) | obrigatório |
+| `number_key` | texto | O número sem diferença de maiúscula e de espaços: o mesmo número é a mesma proposta (entre as fora da lixeira) | obrigatório |
+| `client_id` | texto | O cliente do cadastro (o da negociação ligada; ou o escolhido ao preencher) | liga com **clients** |
+| `ticket_id` | texto | A negociação ligada (um card de um painel de Vendas) | liga com **tickets** |
+| `ticket_field_id` | texto | O campo de arquivo do card que recebe o PDF (nulo com a negociação ligada: vai numa anotação) | liga com **ticketFields** |
+| `form` | JSON | A ficha inteira (o formato de `FichaDaProposta`, `@gestor/shared`): o rascunho que a pessoa preenche | obrigatório |
+| `email` | JSON | O e-mail de envio gerado: o HTML, o assunto, a assinatura da ficha quando foi gerado e se a IA entrou | — |
+| `created_by_id` | texto | — | liga com **users** |
+| `updated_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
+| `updated_at` | data e hora | Última alteração | — |
+| `deleted_at` | data e hora | Preenchido quando está na lixeira | — |
+
+## proposal_versions
+
+Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o script imprimiu, a versão do gerador (o sha256 dos arquivos dele) e os arquivos — no volume do servidor (`PROPOSTAS_DIR`, uma pasta por versão). Com o JSON e a versão do gerador, qualquer versão pode ser refeita igual.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `proposal_id` | texto | — | obrigatório · liga com **proposals** |
+| `n` | número inteiro | 1, 2, 3… | obrigatório |
+| `data` | JSON | — | obrigatório |
+| `summary` | JSON | — | obrigatório |
+| `generator` | texto | — | obrigatório |
+| `files` | JSON | Os arquivos: o id, o nome, o tipo (pdf, docx), a empresa (Ingline, VoiceNet), os bytes e o caminho no volume | obrigatório · padrão: [] |
+| `created_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
 

@@ -126,6 +126,8 @@ export function PaineisDeChamados() {
 
 function CartaoDoPainel({ p, r, carregando, cuidar, meu }: { p: Painel; r: ResumoDoPainel | undefined; carregando: boolean; cuidar: boolean; meu: boolean }) {
   const [configurando, setConfigurando] = useState(false);
+  // o relatório de vendas é do Comercial: quem vê o painel de Vendas por estar na lista dele (2.6) não tem o atalho
+  const { can } = useAuth();
   const nav = useNavigate();
   const quadro = `/atendimento/quadro?painel=${encodeURIComponent(p.id)}`;
   // o mouse parado no Abrir o quadro já lê o quadro (2.1.2)
@@ -179,7 +181,7 @@ function CartaoDoPainel({ p, r, carregando, cuidar, meu }: { p: Painel; r: Resum
         {/* o "mexido há…" saiu (o pedido do Luan na prévia: "não precisa"); o painel vazio ainda diz que está vazio */}
         {r && !r.ultimaAtividadeEm && <span className="text-[12px] text-muted">{p.tipo === 'vendas' ? 'nenhuma negociação ainda' : 'nenhum chamado ainda'}</span>}
         <div className="ml-auto flex items-center gap-1">
-          {p.tipo === 'vendas' && (
+          {p.tipo === 'vendas' && can('sales.read') && (
             <Link to={enderecoDoRelatorio(p.id)} className="btn-ghost btn-sm" title="O relatório de vendas: os números do período e o funil">
               <ChartColumn size={15} aria-hidden /> Relatório
             </Link>
@@ -217,6 +219,7 @@ function Numero({ rotulo, valor, carregando, para, tom, titulo, sub }: {
  * barra), o que está sem dono e as suas (como no cartão dos chamados).
  */
 function NumerosDaVenda({ p, r, carregando, lista }: { p: Painel; r: ResumoDoPainel | undefined; carregando: boolean; lista: (extra?: Record<string, string>) => string }) {
+  const { can } = useAuth();
   const v = r?.vendas;
   const meta = v?.metaMensal ?? null;
   const parte = meta ? Math.min(100, Math.round(((v?.ganhoNoMes ?? 0) / meta) * 100)) : 0;
@@ -226,7 +229,7 @@ function NumerosDaVenda({ p, r, carregando, lista }: { p: Painel; r: ResumoDoPai
       <div className="grid grid-cols-2 gap-1.5">
         <Numero rotulo="Em negociação" valor={v ? reaisInteiros(v.emAndamento) : undefined} carregando={carregando} para={lista()} titulo="A soma das mensalidades das negociações abertas (a ativação não soma)"
           sub={v ? plural(v.emAndamentoQtd, 'aberta', 'abertas') : undefined} />
-        <Numero rotulo="Ganho no mês" valor={v ? reaisInteiros(v.ganhoNoMes) : undefined} carregando={carregando} para={enderecoDoRelatorio(p.id)} tom={v?.ganhoNoMes ? 'ok' : undefined}
+        <Numero rotulo="Ganho no mês" valor={v ? reaisInteiros(v.ganhoNoMes) : undefined} carregando={carregando} para={can('sales.read') ? enderecoDoRelatorio(p.id) : lista()} tom={v?.ganhoNoMes ? 'ok' : undefined}
           titulo="As mensalidades ganhas neste mês (pelo dia em que fechou; a ativação não soma)" sub={v ? `${plural(v.ganhosNoMes, 'ganha', 'ganhas')}, ${plural(v.perdidosNoMes, 'perdida', 'perdidas')}` : undefined} />
         <Numero rotulo="Sem dono" valor={r?.semDono} carregando={carregando} para={lista({ responsavel: 'ninguem' })} tom={r?.semDono ? 'signal' : undefined} titulo="Negociações sem responsável" />
         <Numero rotulo="Minhas" valor={r?.meus} carregando={carregando} para={lista({ responsavel: 'eu' })} titulo="As suas em aberto" />

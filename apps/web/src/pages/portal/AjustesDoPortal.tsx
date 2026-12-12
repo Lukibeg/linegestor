@@ -4,6 +4,7 @@
  *  - O que o cliente vê (1.8): o nome do portal, as boas-vindas e o contato do suporte.
  *  - O que o portal mostra (2.5): os Meus chamados (e de quais painéis eles vêm), o Abrir chamado, a Implantação e a Minha
  *    empresa. Desligado, some do menu do cliente e o servidor recusa o pedido.
+ *  - Os tópicos dos tutoriais (2.6): as partes de cada produto no portal, na ordem da equipe (`Topicos.tsx`).
  *  - O e-mail de envio (2.5): a conta que manda os avisos do portal por e-mail. A senha vai para o cofre e nunca volta
  *    para a tela.
  *  - O endereço do portal e o espaço usado.
@@ -25,6 +26,7 @@ import { useAuth } from '../../lib/auth.js';
 import { data, plural } from '../../lib/format.js';
 import { linkDoPortal, tamanhoDoArquivo } from '../../portal/Corpo.js';
 import { paineisSemQuemAvisar } from './contas.js';
+import { TopicosDosTutoriais } from './Topicos.js';
 
 export function AjustesDoPortal() {
   const { can } = useAuth();
@@ -35,6 +37,7 @@ export function AjustesDoPortal() {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
       <div className="flex flex-col gap-4 min-w-0">
         <OPortal pode={pode} />
+        <TopicosDosTutoriais />
         <EmailDeEnvio pode={pode} />
       </div>
       <div className="flex flex-col gap-4">

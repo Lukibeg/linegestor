@@ -39,6 +39,7 @@ import {
   type GrupoDaMargem, type LucroDasGanhas, type MesDeVendas, type NegociacaoDoRelatorio, type OpcoesAtendimento, type Painel, type RelatorioDeVendas,
 } from '@gestor/shared';
 import { api } from '../../api/index.js';
+import { useAuth } from '../../lib/auth.js';
 import { Carregando, Modal, Vazio, mensagemErro } from '../../components/ui/index.js';
 import { CabecalhoAtendimento, ChipResultado, LinkDoChamado, ValorDaColuna, useOpcoes } from './comum.js';
 import { ChipDoSinal } from '../comercial/simulador/comum.js';
@@ -59,6 +60,7 @@ type Aberta = { titulo: string; ids: string[]; medida?: 'mensalidade' | 'ativaca
 
 export function RelatorioDoPainel() {
   const opcoes = useOpcoes();
+  const { can } = useAuth();
   const { valor } = useFiltrosNoEndereco();
   const pedido = valor('painel');
   const paineis = opcoes.data?.paineis ?? [];
@@ -73,6 +75,10 @@ export function RelatorioDoPainel() {
       ) : painel.tipo !== 'vendas' ? (
         // os painéis de chamados têm os Relatórios deles (2.1, decisão 0055)
         <RelatoriosDoPainelDeChamados key={painel.id} painel={painel} opcoes={opcoes.data!} />
+      ) : !can('sales.read') ? (
+        // quem vê o painel de Vendas por estar na lista dele (2.6) não tem o relatório: ele é do Comercial
+        <Vazio titulo="O relatório de vendas é do Comercial" texto="Você vê o quadro e a lista deste painel porque está na lista de quem vê. Os números de vendas ficam com quem tem o Comercial."
+          acao={<Link to={`/atendimento/quadro?painel=${encodeURIComponent(painel.id)}`} className="btn-secondary"><ArrowLeft size={15} /> Ver o quadro</Link>} />
       ) : (
         <RelatorioDeVendasDoPainel key={painel.id} painel={painel} opcoes={opcoes.data!} />
       )}

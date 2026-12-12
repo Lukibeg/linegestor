@@ -264,6 +264,14 @@ export type Api = {
     /** `versao` é a que a pessoa abriu: se outra pessoa salvou no meio, vem erro 409 */
     atualizar(numero: number, d: T.TutorialGravar): Promise<T.GravadoTutorial>;
     remover(numero: number): Promise<{ ok: boolean }>;
+    // os tópicos dos tutoriais (2.6): uma lista por produto (e do Geral), na ordem da equipe
+    topicos(): Promise<T.TopicoDoPortal[]>;
+    criarTopico(d: T.TopicoCriar): Promise<T.TopicoDoPortal>;
+    renomearTopico(id: string, nome: string): Promise<T.TopicoDoPortal>;
+    /** a lista inteira dos tópicos do produto, na ordem nova; devolve os tópicos do produto */
+    ordenarTopicos(d: { produtoId: string | null; ids: string[] }): Promise<T.TopicoDoPortal[]>;
+    /** para a lixeira: os tutoriais dele vão para "Outros" até restaurar */
+    removerTopico(id: string): Promise<{ ok: boolean }>;
     /** sobe um arquivo (o vídeo até 300 MB); `progresso` recebe de 0 a 1 */
     subir(tipo: T.TipoArquivoPortal, arquivo: File, progresso?: (p: number) => void): Promise<T.ArquivoDoPortal>;
     espaco(): Promise<T.EspacoPortal>;
@@ -334,6 +342,8 @@ export type Api = {
     /** o formulário da implantação (pelo id do campo); devolve o card atualizado */
     preencher(codigo: string, campos: Record<string, unknown>): Promise<T.ImplantacaoNoPortal>;
     empresa(): Promise<T.EmpresaNoPortal>;
+    /** os Equipamentos (2.6): os aparelhos da Ingline com a empresa, por modelo, e os recibos de entrega */
+    equipamentos(): Promise<T.EquipamentosNoPortal>;
   };
   /**
    * Os chamados do Gestor (Patch 2.0, decisão 0047): os painéis, o quadro, a lista, o Meu dia, a
@@ -532,6 +542,20 @@ export type Api = {
    * O Simulador do Comercial (Patch 2.0.2, decisão 0052): a conta de uma venda antes de fechar. Quem tem o
    * Comercial vê tudo; quem também trabalha nas negociações cria e muda; os Ajustes, quem cuida dos painéis.
    */
+  /** as Propostas do Comercial (2.6, decisão 0072): o quadro, a ficha, o Gerar e a ligação com a negociação */
+  propostas: {
+    listar(): Promise<T.PropostaNaLista[]>;
+    /** as negociações que dá para ligar (os painéis de Vendas que a pessoa vê), com os campos de arquivo do card */
+    negociacoes(busca?: string): Promise<T.NegociacaoParaLigar[]>;
+    criar(ficha: T.FichaDaProposta): Promise<T.Proposta>;
+    ler(id: string): Promise<T.Proposta>;
+    gravar(id: string, ficha: T.FichaDaProposta): Promise<T.Proposta>;
+    /** gera a versão nova (o gerar_proposta.py, no servidor; na prévia, os arquivos de exemplo) */
+    gerar(id: string): Promise<T.Proposta>;
+    ligar(id: string, d: T.LigarProposta): Promise<T.Proposta>;
+    desligar(id: string): Promise<T.Proposta>;
+    apagar(id: string): Promise<void>;
+  };
   simulador: {
     /** os Ajustes (a tabela de custos, os modelos, o imposto, o sinal, o prazo) e o que a pessoa pode fazer */
     opcoes(): Promise<SimuladorOpcoes>;

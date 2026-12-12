@@ -5,6 +5,7 @@
 import {
   chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, valorPreenchido,
   type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ProdutoNoPortal, type ResumoDoPortal,
+  NOME_SEM_TOPICO, type TopicoNoCartao, type AparelhoNoPortal,
 } from '@gestor/shared';
 
 // ---------- o Abrir chamado (08/12) ----------
@@ -27,6 +28,26 @@ export function mensagemParaAbrirChamado(d: { nome: string; empresa: string; sob
   return `Olá! Sou ${d.nome}, da empresa ${d.empresa}. Quero abrir um chamado${sobre ? ` ${sobre}` : ''}.${d.link ? `\n${d.link}` : ''}`;
 }
 
+// ---------- pedir ajuda com um aparelho (os Equipamentos, 2.6) ----------
+
+/** O MAC, o número de série ou nada (headset, cabo), do jeito que está na etiqueta. */
+export const etiquetaDoAparelho = (a: Pick<AparelhoNoPortal, 'identificacao'>) =>
+  a.identificacao ? `${a.identificacao.tipo === 'mac' ? 'MAC' : 'N/S'} ${a.identificacao.texto}` : null;
+
+/**
+ * O que o Pedir ajuda de um aparelho já leva: o título do formulário (até 140 letras) e o complemento da mensagem do WhatsApp —
+ * o modelo, o MAC ou a série e a unidade, para a equipe achar o aparelho sem perguntar.
+ */
+export function assuntoDoAparelho(modelo: string, a: Pick<AparelhoNoPortal, 'identificacao' | 'unidade'>): { titulo: string; sobre: string } {
+  const etiqueta = etiquetaDoAparelho(a);
+  const fim = etiqueta ? ` (${etiqueta})` : '';
+  const nome = modelo.length + fim.length + 9 > 140 ? `${modelo.slice(0, Math.max(10, 140 - 10 - fim.length))}…` : modelo;
+  return {
+    titulo: `Aparelho ${nome}${fim}`,
+    sobre: `sobre o aparelho ${modelo}${fim}${a.unidade ? `, da unidade ${a.unidade}` : ''}`,
+  };
+}
+
 // ---------- o destaque dos Tutoriais (08/12) ----------
 
 /**
@@ -37,15 +58,51 @@ export function destaquesDosTutoriais<T extends { destaque: boolean }>(itens: re
   return itens.filter((t) => t.destaque).slice(0, max);
 }
 
+/** Um grupo de tutoriais no portal (2.6): o produto (nome vazio na página de um produto só) e os tópicos dele. */
+export type GrupoDeTutoriais<T> = { chave: string; nome: string; cor: string | null; topicos: Array<{ chave: string; nome: string; itens: T[] }> };
+
+/**
+ * Os tutoriais agrupados (2.6, o Luan: "quero que fique separado por produto, que é o que já tem hoje […] e dentro dos produtos
+ * tem os tópicos"). Com `porProduto` (a página Todos): um grupo por produto, pelo nome, com o Geral por último; sem (a página de
+ * um produto, ou a do Geral): um grupo só. Dentro, os tópicos na ordem da equipe e os sem tópico no fim, em "Outros"; sem tópico
+ * nenhum, uma lista só (o `nome` vazio: a tela não põe subtítulo). A ordem dos itens é a que veio.
+ */
+export function gruposDosTutoriais<T extends { produto: { id: string; nome: string; cor: string } | null; topico: TopicoNoCartao | null }>(
+  itens: readonly T[], porProduto: boolean,
+): GrupoDeTutoriais<T>[] {
+  const produtos = new Map<string, { nome: string; cor: string | null; itens: T[] }>();
+  for (const t of itens) {
+    const chave = porProduto ? t.produto?.id ?? 'geral' : '';
+    if (!produtos.has(chave)) produtos.set(chave, { nome: porProduto ? t.produto?.nome ?? 'Geral' : '', cor: porProduto ? t.produto?.cor ?? null : null, itens: [] });
+    produtos.get(chave)!.itens.push(t);
+  }
+  const topicosDe = (lista: T[]) => {
+    if (!lista.some((t) => t.topico)) return [{ chave: '', nome: '', itens: lista }];
+    const m = new Map<string, { topico: TopicoNoCartao | null; itens: T[] }>();
+    for (const t of lista) {
+      const k = t.topico?.id ?? '';
+      if (!m.has(k)) m.set(k, { topico: t.topico, itens: [] });
+      m.get(k)!.itens.push(t);
+    }
+    return [...m.values()]
+      .sort((a, b) => (a.topico ? 0 : 1) - (b.topico ? 0 : 1) || (a.topico?.ordem ?? 0) - (b.topico?.ordem ?? 0) || (a.topico?.nome ?? '').localeCompare(b.topico?.nome ?? '', 'pt-BR'))
+      .map((g) => ({ chave: g.topico?.id ?? 'outros', nome: g.topico?.nome ?? NOME_SEM_TOPICO, itens: g.itens }));
+  };
+  return [...produtos.entries()]
+    .sort(([a, ga], [b, gb]) => Number(a === 'geral') - Number(b === 'geral') || ga.nome.localeCompare(gb.nome, 'pt-BR'))
+    .map(([chave, g]) => ({ chave, nome: g.nome, cor: g.cor, topicos: topicosDe(g.itens) }));
+}
+
 // ---------- o menu ----------
 
-export type IdDoDestino = 'inicio' | 'tutoriais' | 'chamados' | 'implantacao' | 'empresa';
+export type IdDoDestino = 'inicio' | 'tutoriais' | 'chamados' | 'implantacao' | 'equipamentos' | 'empresa';
 export type Destino = { id: IdDoDestino; nome: string; para: string };
 
 /**
- * Os destinos do menu (o de cima, no computador, e a barra de baixo, no celular: no máximo cinco). O Início e os Tutoriais
- * existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, só enquanto a empresa tem uma
- * andando — depois de concluída, ela sai do menu (a página continua abrindo pelo link da Minha empresa).
+ * Os destinos do menu (o de cima, no computador, e a barra de baixo, no celular: no máximo cinco, ver `destinosDaBarra`). O
+ * Início e os Tutoriais existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, só enquanto a
+ * empresa tem uma andando — depois de concluída, ela sai do menu (a página continua abrindo pelo link da Minha empresa); os
+ * Equipamentos (2.6), quando os ajustes ligam e a empresa tem aparelho da Ingline (sem nenhum, seria uma aba vazia).
  */
 export function destinosDoMenu(mostra: MostraDoPortal, resumo?: ResumoDoPortal): Destino[] {
   const implantando = mostra.implantacao && !!resumo?.implantacao && !resumo.implantacao.encerrada;
@@ -54,8 +111,18 @@ export function destinosDoMenu(mostra: MostraDoPortal, resumo?: ResumoDoPortal):
     { id: 'tutoriais' as const, nome: 'Tutoriais', para: '/portal/tutoriais' },
     ...(mostra.chamados ? [{ id: 'chamados' as const, nome: 'Chamados', para: '/portal/chamados' }] : []),
     ...(implantando ? [{ id: 'implantacao' as const, nome: 'Implantação', para: '/portal/implantacao' }] : []),
+    ...(mostra.equipamentos && !!resumo?.equipamentos?.total ? [{ id: 'equipamentos' as const, nome: 'Equipamentos', para: '/portal/equipamentos' }] : []),
     ...(mostra.empresa ? [{ id: 'empresa' as const, nome: 'Empresa', para: '/portal/empresa' }] : []),
   ];
+}
+
+/** A barra de baixo do celular cabe cinco destinos. Com seis, a Empresa (só para ler, a menos visitada) vai para o menu da logo. */
+export const MAX_NA_BARRA = 5;
+export function destinosDaBarra(destinos: readonly Destino[]): { naBarra: Destino[]; noMenuDaConta: Destino[] } {
+  if (destinos.length <= MAX_NA_BARRA) return { naBarra: [...destinos], noMenuDaConta: [] };
+  const fora = destinos.filter((d) => d.id === 'empresa');
+  const naBarra = destinos.filter((d) => d.id !== 'empresa').slice(0, MAX_NA_BARRA);
+  return { naBarra, noMenuDaConta: [...fora, ...destinos.filter((d) => d.id !== 'empresa').slice(MAX_NA_BARRA)] };
 }
 
 /** O destino que a página de agora marca no menu (a busca e o tutorial são dos Tutoriais; a conta, de nenhum). */
@@ -64,7 +131,7 @@ export function destinoAtual(pathname: string): IdDoDestino | null {
   // as notícias (08/12) moram no Início: o feed é dele
   if (!resto || resto === 'noticias') return 'inicio';
   if (resto === 'tutoriais' || resto === 'produto' || resto === 'busca' || resto === 'a') return 'tutoriais';
-  if (resto === 'chamados' || resto === 'implantacao' || resto === 'empresa') return resto;
+  if (resto === 'chamados' || resto === 'implantacao' || resto === 'equipamentos' || resto === 'empresa') return resto;
   return null;
 }
 

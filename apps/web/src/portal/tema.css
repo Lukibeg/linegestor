@@ -137,6 +137,17 @@
 .p-lista > .p-linha:last-child { border-radius: 0 0 15px 15px; }
 .p-lista > .p-linha:only-child { border-radius: 15px; }
 .p-linha:has(.p-linha-link:hover) { background: var(--surface-2); }
+/*
+ * os tutoriais em cartões separados (2.6, o Luan: "ficou muito junto […] os tópicos, só que separados um do outro"): o mesmo
+ * retângulo da linha, cada um com a sua borda, um embaixo do outro
+ */
+.p-cartoes { display: flex; flex-direction: column; gap: 10px; }
+.p-cartoes > .p-linha { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.p-cartoes > .p-linha:has(.p-linha-link:hover) { background: var(--surface); border-color: var(--line-strong); box-shadow: var(--sombra); }
+/* o título do tópico, dentro do produto (2.6) */
+.p-topico { font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 700; font-size: 14px; line-height: 20px; color: var(--ink-2); margin: 18px 0 8px; }
+.p-topico-primeiro { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .p-cartoes > .p-linha { transition: none; } }
 /* a linha inteira é o link (o texto do link é o título) */
 .p-linha-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 /* o foco do teclado vai para a linha inteira — só onde o navegador sabe o ":has"; nos outros, fica o contorno do próprio link */

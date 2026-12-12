@@ -1090,8 +1090,11 @@ describe('o painel de Vendas na prévia (como o servidor)', () => {
       'CNPJ', 'Origem de lead', 'Indicação',
       // os que vieram do Helena (2.3), nos Detalhes da proposta
       'Licenças Coorporativas Voz', 'Licenças Callcenter Voz', 'Canais Simultâneos', 'Faixa Numérica', 'Licenças Callcenter WhatsApp', 'Licenças Números Oficiais',
+      // o arquivo da proposta (2.6: as Propostas do Comercial põem o PDF nele)
+      'Proposta',
     ]);
-    expect(campos.filter((c) => c.parte === 'Detalhes da proposta').map((c) => c.nome)).toHaveLength(6);
+    expect(campos.filter((c) => c.parte === 'Detalhes da proposta').map((c) => c.nome)).toHaveLength(7);
+    expect(campos.find((c) => c.nome === 'Proposta')).toMatchObject({ tipo: 'documento', anexos: true });
     expect(campos.find((c) => c.nome === 'CNPJ')!.parte).toBeNull();
     // a Padaria Estrela com os números da proposta
     expect(estrela.campos[campos.find((c) => c.nome === 'Licenças Coorporativas Voz')!.id]).toBe(32);
@@ -1854,5 +1857,29 @@ describe('quem não recebe as Novidades na prévia (2.4.12, como o servidor)', (
     await demoApi.admin.updateUser(leitor.id, { recebeNovidades: true });
     await entrar('leitor');
     expect(await demoApi.novidades.pendente()).not.toBeNull();
+  }, DEMORA);
+});
+
+describe('2.6: quem está no "Quem vê" de um painel de Vendas vê o painel, mesmo sem o Comercial (como o servidor)', () => {
+  it('o Técnico na lista de um painel de Vendas de pessoas escolhidas vê o painel e o quadro; o "todos" não; o relatório continua do Comercial', async () => {
+    const tecnico = await entrar('tecnico');
+    await entrar('admin');
+    const escolhido = await api.salvarPainel(null, { nome: 'Vendas de parceiros', sigla: 'VPA', cor: 'ok', tipo: 'vendas', acesso: 'escolhidos', pessoas: [tecnico.id], ajustes: {} });
+    const aberto = await api.salvarPainel(null, { nome: 'Vendas abertas', sigla: 'VAB', cor: 'ok', tipo: 'vendas', acesso: 'todos', ajustes: {} });
+    await entrar('tecnico');
+    const dele = (await api.opcoes()).paineis.map((p) => p.id);
+    expect(dele).toContain(escolhido.id);
+    expect(dele).not.toContain(aberto.id);
+    const quadro = await api.quadro({ painel: escolhido.id });
+    expect(quadro.colunas.length).toBeGreaterThan(0);
+    // o lucro das colunas vem do Simulador: é do Comercial
+    expect(quadro.colunas.every((c) => c.lucro === undefined)).toBe(true);
+    const hoje = diaLocal(new Date());
+    const rel = await erroDe(api.relatorioDeVendas({ painel: escolhido.id, de: hoje, ate: hoje }));
+    expect(rel.status).toBe(403);
+    expect(rel.message).toBe('O relatório de vendas é de quem tem o Comercial.');
+    await entrar('admin');
+    // quem tem o Comercial continua com o relatório
+    expect((await api.relatorioDeVendas({ painel: escolhido.id, de: hoje, ate: hoje })).negociacoes).toEqual([]);
   }, DEMORA);
 });

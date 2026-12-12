@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AvisoNaTela } from '@gestor/shared';
-import { NA_TELA, juntarCartoes, oQueChegou, segundaLinhaDoAviso } from './AvisosQueChegam.js';
+import { NA_TELA, juntarCartoes, oQueChegou, oSinoFecha, segundaLinhaDoAviso } from './AvisosQueChegam.js';
 
 const aviso = (id: string, em: string, m: Partial<AvisoNaTela> = {}): AvisoNaTela => ({
   id, tipo: 'recebeu', texto: `Você recebeu o chamado ${id}`, chamado: { id: `c-${id}`, codigo: id, titulo: 'Ramal mudo' }, evento: null, em, lido: false, ...m,
@@ -54,5 +54,22 @@ describe('o lembrete do calendário (2.0.2)', () => {
     const lembrete = aviso('l1', '2026-10-20T12:00:00.000Z', { tipo: 'lembrete', texto: 'Lembrete: Visita, amanhã, 21/10, às 09:00', chamado: null, evento: { id: 'e1', titulo: 'Visita', inicio: '2026-10-21' } });
     expect(segundaLinhaDoAviso(lembrete)).toBe('Calendário · 21/10');
     expect(segundaLinhaDoAviso(aviso('SUP-1', '2026-10-20T12:00:00.000Z'))).toBeNull();
+  });
+});
+
+describe('quando o sininho fecha (11/12)', () => {
+  // o Luan: "eu tô na tela de avisos, clico para abrir um chamado em pop-up, ele abre. Quando eu clico no xizinho para
+  // fechar o chamado, a tela de aviso ainda fique lá e não feche"
+  it('abrir o chamado de um aviso não fecha a lista; abrir um lembrete (que muda de página) fecha', () => {
+    expect(oSinoFecha('abriu-o-chamado', false)).toBe(false);
+    expect(oSinoFecha('abriu-o-evento', false)).toBe(true);
+  });
+  it('com o chamado aberto por cima, o clique nele e o Esc são da janela do chamado: a lista fica', () => {
+    expect(oSinoFecha('clique-fora', true)).toBe(false);
+    expect(oSinoFecha('esc', true)).toBe(false);
+  });
+  it('sem janela por cima, o clique fora e o Esc fecham a lista, como antes', () => {
+    expect(oSinoFecha('clique-fora', false)).toBe(true);
+    expect(oSinoFecha('esc', false)).toBe(true);
   });
 });

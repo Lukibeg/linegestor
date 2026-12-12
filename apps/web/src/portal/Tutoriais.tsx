@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BookOpen, Check, ChevronRight, Copy, Search, Share2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { api } from '../api/index.js';
-import { ApiError, type EuPortal, type TutorialAchado, type TutorialDoCliente } from '../api/types.js';
+import { ApiError, type EuPortal, type TutorialDoCliente } from '../api/types.js';
 import { mensagemErro, useToast } from '../components/ui/index.js';
 import { data as dataCurta } from '../lib/format.js';
 import { CorpoDoTutorial, linkDoPortal, mapaDeArquivos, temCorpo, VideoDoTutorial } from './Corpo.js';
@@ -21,7 +21,7 @@ import { useInicio } from './Inicio.js';
 import {
   BotaoAbrirChamado, CaixaDeBusca, CapaDeTutorial, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, Pilula, Secao, useComoAbrirChamado, Vazio,
 } from './pecas.js';
-import { destaquesDosTutoriais } from './logica.js';
+import { destaquesDosTutoriais, gruposDosTutoriais } from './logica.js';
 
 // ---------- a lista: tudo, ou um produto ----------
 
@@ -33,19 +33,8 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
   const produto = id === 'geral' ? { nome: 'Geral', cor: null as string | null } : id ? inicio.data?.produtos.find((x) => x.id === id) : undefined;
   useTituloDaAba(produto?.nome ?? 'Tutoriais', eu.portal.titulo);
 
-  // tudo: um grupo por produto (o "Geral" por último); um produto: um grupo por módulo (o do produto inteiro primeiro)
-  const grupos = useMemo(() => {
-    const itens = lista.data?.items ?? [];
-    const m = new Map<string, { nome: string; cor: string | null; itens: TutorialAchado[] }>();
-    for (const t of itens) {
-      const chave = id ? t.modulo?.id ?? '' : t.produto?.id ?? 'geral';
-      const nome = id ? t.modulo?.nome ?? (id === 'geral' ? 'Geral' : `${produto?.nome ?? 'Produto'}: o geral`) : t.produto?.nome ?? 'Geral';
-      if (!m.has(chave)) m.set(chave, { nome, cor: id ? null : t.produto?.cor ?? null, itens: [] });
-      m.get(chave)!.itens.push(t);
-    }
-    const ordem = (chave: string) => (id ? (chave === '' ? -1 : 0) : chave === 'geral' ? 1 : 0);
-    return [...m.entries()].sort(([a, ga], [b, gb]) => ordem(a) - ordem(b) || ga.nome.localeCompare(gb.nome, 'pt-BR')).map(([chave, g]) => ({ chave, ...g }));
-  }, [lista.data, id, produto?.nome]);
+  // tudo: um grupo por produto (o "Geral" por último); um produto: um grupo só. Dentro, os tópicos (2.6), com "Outros" no fim
+  const grupos = useMemo(() => gruposDosTutoriais(lista.data?.items ?? [], !id), [lista.data, id]);
   const destaques = useMemo(() => destaquesDosTutoriais(lista.data?.items ?? []), [lista.data]);
 
   const pilula = (para: string, nome: string, n: number | null, ativo: boolean) => <Pilula key={para} para={para} ativo={ativo} n={n}>{nome}</Pilula>;
@@ -80,13 +69,18 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
             </Secao>
           )}
           {grupos.map((g) => (
-            <section key={g.chave} className="mt-6" aria-label={g.nome}>
-              {(grupos.length > 1 || !id) && (
+            <section key={g.chave || 'produto'} className="mt-6" aria-label={g.nome || produto?.nome || 'Tutoriais'} data-produto={g.chave || undefined}>
+              {!id && (
                 <h2 className="p-h3 mb-2 flex items-center gap-2">
-                  {!id && <span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: g.cor ?? 'var(--accent)' }} />}{g.nome}
+                  <span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: g.cor ?? 'var(--accent)' }} />{g.nome}
                 </h2>
               )}
-              <ul className="p-superficie p-lista">{g.itens.map((t) => <LinhaDeTutorial key={t.id} t={t} semProduto />)}</ul>
+              {g.topicos.map((tp, i) => (
+                <div key={tp.chave || 'todos'} data-topico={tp.nome || undefined}>
+                  {tp.nome && <h3 className={`p-topico ${i === 0 ? 'p-topico-primeiro' : ''}`}>{tp.nome}</h3>}
+                  <ul className="p-cartoes">{tp.itens.map((t) => <LinhaDeTutorial key={t.id} t={t} semProduto />)}</ul>
+                </div>
+              ))}
             </section>
           ))}
         </div>
@@ -118,7 +112,7 @@ export function Busca({ eu }: { eu: EuPortal }) {
         : lista.isLoading ? <Carregando texto="Procurando…" /> : lista.isError ? <Erro e={lista.error} onTentar={() => void lista.refetch()} /> : n > 0 ? (
           <>
             <p className="p-miudo mt-5 mb-2" role="status">{n} {n === 1 ? 'tutorial' : 'tutoriais'} para “{q}”</p>
-            <ul className="p-superficie p-lista" id="portal-achados">{lista.data!.items.map((t) => <LinhaDeTutorial key={t.id} t={t} trecho={t.trecho} />)}</ul>
+            <ul className="p-cartoes" id="portal-achados">{lista.data!.items.map((t) => <LinhaDeTutorial key={t.id} t={t} trecho={t.trecho} />)}</ul>
           </>
         ) : (
           <div className="mt-5" id="portal-sem-resultado">

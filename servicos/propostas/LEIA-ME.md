@@ -1,0 +1,13 @@
+# O gerador de propostas (Patch 2.6, decisão 0072)
+
+O `gerador/` é o pacote do projeto "Luan - Propostas", **sem mudança nenhuma** (o `VERSAO.txt` traz o sha256 de cada arquivo).
+O `servidor.py` só recebe o JSON do Gestão, roda o `gerar_proposta.py` e devolve o resumo e os arquivos.
+
+- **Versão nova do gerador:** chega num patch, como qualquer atualização. Troque os arquivos de `gerador/` pelos do pacote
+  novo (o `VERSAO.txt` junto) e rode os exemplos. O `publicar.sh` refaz o contêiner quando os arquivos mudam.
+- **Os exemplos (o critério de aceite):** `exemplos/*.json` e o texto dos PDFs de referência (`exemplos/texto-de-referencia/`).
+  No servidor: `docker compose -f docker-compose.prod.yml exec propostas python3 testar_exemplos.py http://127.0.0.1:8080`.
+  Aqui, sem o Docker: `cd servicos/propostas && PORTA=8091 python3 servidor.py` e, noutro terminal,
+  `python3 testar_exemplos.py http://127.0.0.1:8091`.
+- **Uma geração por vez** (duas conversões do LibreOffice ao mesmo tempo falham) e **sem internet** (a rede `propostas` é
+  interna; o Chrome tenta falar com o Google em segundo plano e não faz falta).

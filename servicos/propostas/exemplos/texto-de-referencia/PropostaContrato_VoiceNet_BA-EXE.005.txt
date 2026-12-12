@@ -1,0 +1,412 @@
+                                       Salvador – BA, 10 de Dezembro de 2026
+
+                                                     Anexo BA-EXE.005
+                                                    Proposta Comercial
+A
+Clínica Exemplo 5
+
+Prezados,
+Apresentamos aos senhores, a proposta referente ao Fornecimento de Link de Voz
+(SIP TRUNK) com 30 Canais + Portabilidade da Faixa DDR 100 Números.
+Incluídos neste fornecimento estão: a instalação, customização e suporte técnico a
+este produto, bem como o treinamento, no serviço, de equipe multiplicadora na
+utilização deste software (on-the-job training).
+A Voicenet Telecom agradece a confiança e a oportunidade de participação no
+presente projeto, reafirmando nosso compromisso com a busca incessante das
+melhores soluções para nossos clientes baseada nos mais altos padrões de qualidade,
+inovação e transparência.
+Colocamo-nos à disposição para quaisquer esclarecimentos que forem necessários.
+Atenciosamente,
+Voicenet Telecom
+luan.franca@grupolinesolucoes.com.br
++55 71 9 9728-9794
+
+
+
+
+Voicenet Telecom
+Av. Luís Viana, n° 7532 – Edf. Helbor Cosmopolitan Office, Sala 1008
+Salvador/ Bahia/Brasil
+www.voicenettelecom.com.br                                                 Página 1 de 4 – Proposta BA-EXE.005
+1. Descrição do Serviço
+
+
+
+
+O SIP Trunk é uma tecnologia de comunicação que permite a transmissão de
+chamadas de voz pela Internet utilizando o protocolo SIP (Session Initiation Protocol).
+Em vez de utilizar linhas telefônicas tradicionais, um SIP Trunk usa a infraestrutura de
+rede IP para estabelecer conexões de voz. Isso significa que as chamadas telefônicas
+são convertidas em pacotes de dados e transmitidas pela Internet.
+Uma das principais vantagens do SIP Trunk é a capacidade de estabelecer chamadas
+de longa distância e internacionais a custos mais baixos, uma vez que utiliza a Internet
+para transmitir as chamadas. Isso é especialmente útil para empresas com presença
+global ou que precisam fazer chamadas frequentes para diferentes regiões.
+Em resumo, o SIP Trunk é uma solução moderna e eficiente de comunicação que
+utiliza a Internet para transmitir chamadas de voz, oferecendo benefícios como
+redução de custos, flexibilidade e recursos avançados.
+
+2. Taxa de Ativação do Serviço
+
+É apresentado na planilha abaixo o valor de ativação da assinatura do serviço de STFC
+(Telefonia Fixa):
+                                                        Ativação do Serviço STFC
+  Ite
+          Qtde.     Descrição                                                       Valor Unitário     Valor Total
+  m
+  01      01        SIP Trunking com 30 Canais + Portabilidade de Faixa DDR         R$ 1.500,00          ISENTO
+                                           Valor total referente a Ativação:                             ISENTO
+
+
+
+
+Voicenet Telecom
+Av. Luís Viana, n° 7532 – Edf. Helbor Cosmopolitan Office, Sala 1008
+Salvador/ Bahia/Brasil
+www.voicenettelecom.com.br                                                         Página 2 de 4 – Proposta BA-EXE.005
+3. Assinatura de STFC (Serviço Telefônico Fixo Comutado)
+
+É apresentado na planilha abaixo o valor de mensalidade cobrada pela assinatura do
+serviço de STFC (Telefonia Fixa):
+                                                      Licenciamento da Plataforma
+  Ite
+          Qtde.     Descrição                                                           Valor Unitário     Valor Total
+  m
+  01      01        SIP Trunking com 30 Canais + Portabilidade de Faixa DDR             R$ 900,00         R$ 900,00
+                            Valor total referente a Assinatura C/Desconto negociado:                      R$ 749,90
+
+
+
+4. Prazo para Fornecimento e Implantação dos Serviços
+
+O fornecimento e a instalação do software do objeto poderão ser efetuados no prazo
+de no máximo três semanas, dependendo da disponibilização pelo Cliente, para a
+Voicenet Telecom, do acesso ao seu ambiente de Telecom.
+
+5. Suporte Técnico à Solução
+
+Será prestado suporte ao sistema por acesso remoto nos dias úteis, de segunda a
+sábado, das 08:00 às 18:00h, pelo período de duração do contrato.
+Os detalhes da prestação desse serviço serão discutidos durante a fase de contratação.
+
+A Voicenet também poderá prestar suporte técnico fora deste período, mediante
+disponibilidade do plantonista designado para atendimento ao cliente.
+
+6. Validade
+
+Esta proposta é válida por 10 (dez) dias após sua emissão.
+A Voicenet poderá rever a validade desta proposta sempre que ocorrer um fato ou ato
+superveniente que resulte na imposição de um ônus excessivo refletido nos valores e
+preços mencionados.
+
+
+
+
+Voicenet Telecom
+Av. Luís Viana, n° 7532 – Edf. Helbor Cosmopolitan Office, Sala 1008
+Salvador/ Bahia/Brasil
+www.voicenettelecom.com.br                                                             Página 3 de 4 – Proposta BA-EXE.005
+7. Aceite da proposta
+
+Uma vez aceita a presente proposta, solicita-se que seja enviada uma via para a
+Voicenet Telecom, assinada pelo representante responsável no campo abaixo e
+rubricada nas demais páginas.
+
+
+
+
+De acordo,
+
+
+Salvador, BA, 10 de Dezembro de 2026.
+
+
+   ___________________________________                                 __________________________________
+          VOICENET TELECOM                                                     Clínica Exemplo 5
+
+
+
+
+Voicenet Telecom
+Av. Luís Viana, n° 7532 – Edf. Helbor Cosmopolitan Office, Sala 1008
+Salvador/ Bahia/Brasil
+www.voicenettelecom.com.br                                                        Página 4 de 4 – Proposta BA-EXE.005
+               CONTRATO DE PRESTAÇÃO DE SERVIÇO DE TELEFONIA FIXA COMUTADA – STFC
+
+Pelo presente instrumento particular de direito, VOICENETTELECOM VOZ E INTERNET EM TELECOMUNICACAO
+LTDA, sociedade limitada, devidamente inscrita no CNPJ sob o n° 52.949.991/0001-57, com sede na: RUA FRANCISCO
+DRUMOND 41 SALA SU 02, na cidade de Camaçari, estado da Bahia, CEP: 42800-919, neste ato representada por seus
+procuradores legais, doravante denominada simplesmente como “CONTRATADA” ou “VOICENET”; e CLÍNICA
+EXEMPLO 5 LTDA, devidamente inscrita no CNPJ sob o n° 00.793.490/0001-20, com sede na: Rua Exemplo, 123, Centro,
+Salvador - BA, CEP 40000-000, neste ato representada por seus procuradores legais, doravante denominada
+simplesmente como “CONTRATANTE”;
+
+Poderão a VOICENET e a CONTRATANTE serem denominados individualmente como “Parte” ou conjuntamente
+como “Partes”;
+
+Assim, devidamente representadas na forma de seus respectivos atos constitutivos, resolvem as Partes, de comum
+acordo, celebrar o presente ACORDO PARA PRESTAÇÃO DE SERVIÇO DE TELEFONIA FIXA COMUTADA – STFC
+(“Contrato”), o qual será regido conforme os termos e condições a seguir descritos:
+
+DEFINIÇÕES
+
+      ANATEL: Agência Nacional de Telecomunicações, com endereço para correspondência na rua SAUS
+       Quadra 06, Bloco F, 2º andar, Brasília – DF, CEP: 70.070-940, e-mail www.anatel.gov.br e central de
+       atendimento acessível pelos números 1331 e 1332, este para pessoas com necessidades especiais de fala e
+       audição;
+      Área de Prestação de Serviço: área geográfica, onde o serviço é prestado conforme condições
+       preestabelecidas pela Anatel;
+      Atendimento: qualquer interação entre a CONTRATANTE e a VOICENET, independentemente de seu
+       originador e do canal de comunicação utilizado;
+      Fraude: atividade que tenha como objetivo causar dolo deliberado à prestadora ou terceiros, através da
+       utilização inadequada dos recursos de telecomunicações e/ou prestação incorreta/inverídicas de
+       informações cadastrais.
+      Habilitação: valor devido pela CONTRATANTE à VOICENET, no início da prestação de serviço, que lhe
+       possibilita a fruição do serviço contratado.
+      LGT: Lei Geral de Telecomunicações nº 9.472, de 1997.
+      Mensalidade: valor fixo pago mensalmente pela CONTRATANTE a VOICENET pela contraprestação ao
+       serviço, objeto do presente Contrato.
+      Proposta Comercial (Plano de Serviço ): documento que descreve as condições de prestação do Serviço
+       quanto às suas características, ao seu acesso, preços associados, e as regras e critérios de sua aplicação.
+
+
+
+
+                                                                           Página 1 de 7 – Contrato BA-EXE.005
+           Regulamento do STFC: regulamento do Serviço Telefônico Fixo Comutado – STFC, aprovado pela Resolução
+            ANATEL nº 426/ 2005.
+           Regulamento RGC: regulamento Geral de Direitos do Consumidor de Serviços de Telecomunicações – RGC,
+            aprovado pela Resolução da Anatel n° 632/2014.
+           Serviço ou Serviços: Serviço Telefônico Fixo Comutado (STFC), no âmbito do presente Contrato.
+           Serviço Telefônico Fixo Comutado (“STFC”) : serviço de telecomunicações de interesse coletivo, prestado
+            pela VOICENET em regime público e em regime privado que, por meio de transmissão de voz e de outros
+            sinais, destina-se à comunicação entre pontos fixos determinados, utilizando processos de telefonia,
+            observado o disposto no Regulamento do STFC, nas modalidades local, longa distância nacional e longa
+            distância internacional.
+
+1.        CLÁUSULA PRIMEIRA – DO OBJETO
+1.1       O objeto do presente Contrato é a prestação do Serviço Telefônico Fixo Comutado – STFC pela VOICENET à
+          CONTRATANTE. O Serviço contratado será prestado especificamente para a faixa numérica designada
+          préviamente, mediante processo de portabilidade. A CONTRATANTE deverá formalizar o aceite da solicitação
+          de portabilidade junto à operadora doadora (Algar Telecom) para que o serviço seja ativado pela VOICENET.
+1.2       Os serviços, objeto deste Contrato, destinam-se ao uso lícito da CONTRATANTE, sendo-lhe autorizado utilizá-lo,
+          em plataforma de telefonia própria da VoiceNet, ou como parte integrante de outros sistemas de PABX,
+          conforme o Plano de Serviço.
+1.3       O serviço, objeto deste contrato, estará disponível 24 (vinte e quatro) horas por dia, durante os 07 (sete) dias da
+          semana, a partir de sua ativação até o término da relação contratual, ressalvadas as interrupções causadas por
+          caso fortuito ou motivo de força maior, dentre outras hipóteses prevista neste instrumento.
+1.4       Quando do aceite eletrônico do Termo de Contratação, a CONTRATANTE declara que teve amplo e total
+          conhecimento prévio de todas as garantias de atendimento, condições do serviço ofertado, valores e critérios
+          de cobrança.
+
+2.        CLÁUSULA SEGUNDA – DO SERVIÇO TELEFÔNICO FIXO COMUTADO – REGIÕES I, II e III
+
+2.1 A prestação e utilização do Serviço Telefônico Fixo Comutado – STFC, nas Regiões I, II e III do Plano Geral de
+    Outorgas – PGO, doravante denominado simplesmente STFC, se dará entre a VOICENET e a CONTRATANTE, de
+    acordo com a legislação aplicável, com o Regulamento do Serviço Telefônico Fixo Comutado, sem prejuízo de
+    regulamentos presentes e futuros expedidos pela Agência Nacional de Telecomunicações – Anatel, que sejam
+    aplicáveis à prestação do STFC.
+
+2.2 A CONTRATANTE será identificada na prestação do serviço por meio do Número do Telefone, definido por um
+    conjunto de caracteres numéricos ou alfanuméricos.
+
+2.3 O uso do Serviço pela CONTRATANTE implica a anuência e aceitação integral dos termos deste Contrato e do
+    plano e/ou pacote de serviços contratado.
+
+
+
+
+                                                                                    Página 2 de 7 – Contrato BA-EXE.005
+2.4 A VOICENET poderá bloquear os serviços de telefonia se a CONTRATANTE não efetuar o pagamento dos serviços
+    por mais de 15 (quinze) dias corridos, contados da data fixada para o pagamento;
+2.5 A VOICENET somente poderá rescindir o presente instrumento antes do referido prazo se a CONTRATANTE não
+    efetuar o pagamento dos serviços por mais de 30 (trinta) dias corridos, contados da data fixada para o pagamento.
+
+3.     CLÁUSULA TERCEIRA – PREÇO E FORMA DE PAGAMENTO
+3.1 Pelos serviços ora contratados, a CONTRATANTE pagará diretamente à VOICENET, por meio de estabelecimento
+    bancário previamente indicado por escrito, a Mensalidade Fixa de R$ 749,90 (setecentos e quarenta e nove reais e
+    noventa centavos).
+
+3.2 O pagamento dos serviços contratados obedecerá ao que foi descrito no documento “Aditivo” (Proposta Técnico-
+    Comercial com o devido aceite da CONTRATANTE).
+3.3 Os pagamentos à VOICENET somente serão efetuados pela CONTRATANTE mediante apresentação do
+    respectivo documento fiscal, até o 5º (quinto) dia de cada mês, o qual deverá ser pago pela CONTRATANTE até o
+    10º (décimo) dia útil de cada mês.
+3.4 Sem a prévia concordância escrita da CONTRATANTE, fica vedado à VOICENET emitir antecipadamente, bem
+    como proceder ao desconto ou negociação de quaisquer títulos de crédito emitidos com base no presente
+    contrato.
+3.5 A não efetivação dos pagamentos na forma e prazos pactuados, por culpa exclusiva e comprovada da
+    CONTRATANTE, acarretará a incidência de juros de mora de um por cento (1%) ao mês e de uma multa
+    compensatória de dois por cento (2%), incidentes sobre o valor do débito em atraso. Caso o atraso seja superior a
+    trinta (30) dias, o valor do débito será corrigido monetariamente, “pro rata temporis”, com base na variação do
+    Índice de Preços ao Consumidor Amplo (IPC-A), verificada no período em atraso, sem prejuízo das demais sanções
+    aplicáveis, dentre as quais as prevista nos itens 3.4 e 3.5.
+3.6 A VOICENET se compromete a isentar a CONTRATANTE da cobrança de Taxa de Instalação para a ativação do
+    serviço objeto deste Contrato.
+
+4.     CLÁUSULA QUARTA – DO REAJUSTE
+4.1    Os valores indicados no “Aditivo” (Proposta Técnico-Comercial aceita pela CONTRATANTE) têm como base a
+       data de sua assinatura e poderão ser reajustados mediante negociação entre as partes, observada a
+       periodicidade mínima permitida pela lei.
+
+
+4.2    As partes, desde já elegem como critério de reajuste o Índice Geral de Preços do Mercado (IGP-M), divulgado
+       pela Fundação Getúlio Vargas (FGV). Na hipótese de extinção do índice ora eleito, as partes deverão eleger de
+       comum acordo outro índice que melhor se adapte a este contrato.
+
+
+
+
+                                                                             Página 3 de 7 – Contrato BA-EXE.005
+5.    CLÁUSULA QUINTA – OBRIGAÇÕES DA VOICENET
+5.1   Além de outras obrigações expressamente previstas neste instrumento, obriga-se a VOICENET as seguintes
+      condições:
+           a. Proporcionar à CONTRATANTE plenas condições de utilização do serviço, provendo-lhe manutenção
+              em prazo hábil de modo a não prejudicar as atividades da CONTRATANTE, sem prejuízo, das
+              condições estabelecidas no item “b” abaixo;
+           b. Atender as solicitações da CONTRATANTE de assistência técnica do serviço, por acesso remoto ou
+              presencial, caso seja necessário.
+5.2   O atendimento pela VOICENET ocorrerá nos dias úteis, de segunda a sábado, das 08h00min às 18h00min.
+
+6.    CLÁUSULA SEXTA – OBRIGAÇÕES DA CONTRATANTE
+6.1   Além de outras obrigações expressamente previstas neste instrumento, obriga-se a CONTRATANTE as
+      seguintes condições:
+           a. Efetuar o pagamento das notas fiscais apresentadas, observando os prazos e condições
+              estabelecidas neste contrato;
+           b. Comunicar imediatamente à VOICENET qualquer ocorrência envolvendo o serviço, tais como falhas
+              de funcionamento, acidentes ou danos;
+           c. Permitir que somente a VOICENET ou terceiros por ela credenciados e identificados, realizem a
+              manutenção ou reparo no serviço;
+           d. Acionar a VOICENET, quando do término ou da rescisão do presente contrato, para a desativação do
+              serviço, ficando este término ou rescisão condicionado a emissão de laudo técnico pela VOICENET;
+           e. Usar o serviço de forma adequada, seguindo as instruções de seu uso para o fim a que se destinam.
+
+7.    CLÁUSULA SÉTIMA – DA CONFIDENCIALIDADE E SIGILO
+7.1   As partes, por seus dirigentes, prepostos ou empregados, comprometem-se, mesmo após o término do
+      presente contrato, a manter completa confidencialidade e sigilo sobre quaisquer dados ou informações
+      obtidas em razão do presente contrato, reconhecendo que não poderão ser divulgados ou fornecidos a
+      terceiros, salvo com expressa autorização, por escrito, da outra parte;
+7.2   As partes serão responsáveis por quaisquer danos causados à outra ou a terceiros em virtude da quebra da
+      confidencialidade e sigilo a que estão obrigadas.
+
+8.    CLÁUSULA OITAVA – MANUTENÇÃO SISTÊMICA
+8.1   A VOICENET se encarregará, por si ou por terceiros por ela credenciados, dos serviços técnicos de suporte e
+      manutenção do serviço, durante o período de validade do contrato. Estes serviços técnicos de suporte e
+      manutenção serão prestados, remotamente, durante o horário normal de expediente da CONTRATANTE;
+8.2   Nos casos especiais de deslocamento de equipe técnica da VOICENET para atendimento presencial de
+      solicitação de manutenção, por solicitação da CONTRATANTE, um ou mais técnicos serão enviados assim que
+      possuírem disponibilidade para atender à solicitação.
+
+
+
+                                                                           Página 4 de 7 – Contrato BA-EXE.005
+ 9.    CLÁUSULA NONA - DA RESCISÃO
+9.1    O presente Contrato considerar-se-á rescindido de imediato, de pleno direito, independentemente de
+       qualquer notificação judicial ou extrajudicial, por justa causa, com base nas seguintes hipóteses:
+            a. Falência, recuperação judicial, extrajudicial ou dissolução de quaisquer das Partes, sem necessidade
+               de aviso prévio;
+            b. Ocorrência de força maior, caso fortuito ou calamidade pública sem resolução por mais de 60
+               (sessenta) dias;
+            c. Inadimplemento de obrigações contratuais que tenha sido notificado pela Parte prejudicada e não
+               sanado pela outra Parte, num prazo superior a 30 (trinta) dias, contados do recebimento do aviso por
+               escrito enviado pela Parte que se sentir prejudicada, sem prejuízo das medidas judiciais cabíveis;
+9.2    Qualquer uma das Partes poderá rescindir imotivadamente este Contrato, mediante envio de notificação à
+       outra Parte, por escrito, com 90 (noventa) dias de antecedência.
+
+10.    CLÁUSULA DÉCIMA - DISPOSIÇÕES GERAIS E BOAS PRÁTICAS
+10.1   Este Contrato e seus anexos constituem o único entendimento entre as Partes quanto ao seu objeto,
+       prevalecendo sobre qualquer acordo verbal prévio, e constituem-se como título executivo extrajudicial para
+       todos os fins legais;
+10.2   A CONTRATANTE autoriza o uso de sua logomarca no site da VOICENET ou em outros meios de divulgação.
+10.3   As Partes declaram que continuarão atuando de forma independente, e que, portanto, nenhuma disposição
+       deste contrato será interpretada de forma a gerar qualquer vínculo societário entre CONTRATANTE e VOICENET;
+10.4   Cada uma das Partes será responsável pelos atos e omissões de seus empregados e prepostos, bem como por
+       quaisquer ações trabalhistas movidas por estes;
+10.5   O presente Contrato obriga as Partes, seus sucessores e eventuais cessionários, não podendo ser alterado ou
+       modificado exceto por termo aditivo devidamente assinado pelos seus representantes legais;
+
+
+10.6   As Partes declaram que as condições de declarações presentes neste Contrato foram convencionadas e
+       manifestadas em atenção ao princípio da boa-fé objetiva e que estão cientes dos deveres impostos por tal
+       princípio, conforme previsto no artigo 422 do Código Civil.
+10.7   As partes reconhecem sua responsabilidade social, e declaram que são integralmente respeitados os conceitos
+       prescritos pela Lei n° 8.069/90 (Estatuto da Criança e do Adolescente), sendo certo que quaisquer das partes
+       poderão rescindir o presente Contrato, de pleno direito, caso a outra deixe de cumprir as obrigações
+       estabelecidas no referido diploma legal;
+10.8   Declaram, ainda, as Partes, que não utilizarão, em hipótese alguma, trabalhadores submetidos ou forçados a
+       condições ilegais de domínio do empregador (trabalho escravo), sob pena de rescisão imediata e de pleno direito
+       deste Contrato, submetendo-se a parte que infringir esta Cláusula ao ressarcimento das perdas e danos
+       causados, além de pagamento de multa contratual, bem como às penalidades previstas em lei;
+
+
+
+
+                                                                              Página 5 de 7 – Contrato BA-EXE.005
+10.9    As Partes concordam em não utilizar qualquer prática de discriminação negativa ou limitativa, tais como, mas
+        não se limitando a, motivos de sexo, origem, raça, cor, condição física, religião, estado civil, idade, situação familiar
+        ou estado de gravidez, quanto aos seus empregados disponibilizados para a consecução deste Contrato, bem
+        como quanto aos assinantes que poderão ser atendidos por este.
+10.10 As disposições contratuais aqui descritas serão interpretadas com o fim de refletir a autonomia de vontade das
+      partes e caso alguma cláusula seja considerada inválida ou nula, o Contrato permanecerá válido e as Partes
+      envidarão os melhores esforços para supri-la;
+10.11   As Partes reconhecem que a cópia digitalizada e assinada pelas Partes e testemunhas do Contrato, anexos e
+        qualquer tipo de documento relacionado ao objeto do presente instrumento produz os mesmos efeitos legais da
+        via física original, nos termos da Lei 13.874/2019 e do Decreto nº 10.278/2020, e acordam não contestar sua
+        validade, conteúdo e integridade.
+10.12 As Partes convencionam ainda que o Contrato poderá ser assinado, inclusive pelas testemunhas, de forma
+      manuscrita ou por meio eletrônico, ainda que não por certificado emitido pela ICP-Brasil, nos termos do art. 10, §
+      2º, da Medida Provisória nº 2.200-2/2001.
+
+ 11.    CLÁUSULA DÉCIMA PRIMEIRA – DA PROTEÇÃO DE DADOS
+11.1    A VOICENET, por si e por seus colaboradores, obriga-se a atuar no presente Contrato em conformidade com a
+        Legislação vigente sobre Proteção de Dados Pessoais e as determinações de órgãos
+        reguladores/fiscalizadores sobre a matéria, em especial a Lei 13.709/2018 (Lei Geral de Proteção de Dados
+        Pessoais – LGPD), além das demais normas e políticas de proteção de dados de cada país onde houver
+        qualquer tipo de tratamento dos dados dos clientes, o que inclui os dados dos clientes desta.
+11.2    No manuseio dos dados a VOICENET deverá:
+               a. Tratar os dados pessoais a que tiver acesso apenas de acordo com as instruções da CONTRATANTE
+                  e em conformidade com estas cláusulas, e que, na eventualidade, de não mais poder cumprir estas
+                  obrigações, por qualquer razão, concorda em informar de modo formal este fato imediatamente à
+                  CONTRATANTE, que terá o direito de rescindir o contrato sem qualquer ônus, multa ou encargo.
+               b. Manter e utilizar medidas de segurança administrativas, técnicas e físicas apropriadas e suficientes
+                  para proteger a confidencialidade e integridade de todos os dados pessoais mantidos ou
+                  consultados/transmitidos eletronicamente, para garantir a proteção desses dados contra acesso
+                  não autorizado, destruição, uso, modificação, divulgação ou perda acidental ou indevida.
+               c. Garantir, por si própria ou quaisquer de seus empregados, prepostos, sócios, diretores,
+                  representantes ou terceiros contratados, a confidencialidade dos dados processados, assegurando
+                  que todos os seus colaboradores prepostos, sócios, diretores, representantes ou terceiros
+                  contratados que lidam com os dados pessoais sob responsabilidade da CONTRATANTE assinaram
+                  Acordo de Confidencialidade com a VOICENET, bem como a manter quaisquer Dados Pessoais
+                  estritamente confidenciais e de não os utilizar para outros fins, com exceção da prestação de
+                  serviços à CONTRATANTE - ainda, treinará e orientará a sua equipe sobre as disposições legais
+                  aplicáveis em relação à proteção de dados.
+11.3    Os dados pessoais não poderão ser revelados a terceiros, com exceção da prévia autorização por escrito da
+        CONTRATANTE, quer direta ou indiretamente, seja mediante a distribuição de cópias, resumos, compilações,
+        extratos, análises, estudos ou outros meios que contenham ou de outra forma reflitam referidas Informações.
+                                                                                      Página 6 de 7 – Contrato BA-EXE.005
+11.4   Caso a VOICENET seja obrigada por determinação legal a fornecer dados pessoais a uma autoridade pública,
+       deverá informar previamente a CONTRATANTE para que esta tome as medidas que julgar cabíveis.
+11.5   A VOICENET deverá notificar a CONTRATANTE em até 24 (vinte e quatro) horas a respeito de:
+             a. Qualquer não cumprimento (ainda que suspeito) das disposições legais relativas à proteção de
+                Dados Pessoais pela VOICENET, seus funcionários, ou terceiros autorizados;
+             b. Qualquer outra violação de segurança no âmbito das atividades e responsabilidades da VOICENET.
+11.6   A VOICENET será integralmente responsável pelo pagamento de perdas e danos de ordem moral e material,
+       bem como pelo ressarcimento do pagamento de qualquer multa ou penalidade imposta à CONTRATANTE e/ou
+       a terceiros diretamente resultantes do descumprimento pela VOICENET de qualquer das cláusulas previstas
+       neste capítulo quanto a proteção e uso dos dados pessoais.
+12.     FORO
+       As Partes elegem o Foro da Comarca de Salvador, Estado da Bahia, como o único para dirimir as questões
+       oriundas do presente Contrato, renunciando a qualquer outro por mais privilegiado que seja ou venha a ser.
+       E por estarem as Partes em comum, firmam o presente Contrato em 02 (duas) vias de igual teor e forma para que
+       produzam um só efeito, por meio de seus representantes legais.
+       Salvador, 10 de Dezembro de 2026.
+
+
+
+               VoiceNet Telecom                                           CLÍNICA EXEMPLO 5 LTDA
+
+
+
+
+                                                                             Página 7 de 7 – Contrato BA-EXE.005
+

@@ -7,12 +7,13 @@ import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, Mostr
 import {
   andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
   lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
+  gruposDosTutoriais, destinosDaBarra, assuntoDoAparelho,
 } from './logica.js';
 
-const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, empresa: true };
-const NADA: MostraDoPortal = { chamados: false, abrirChamado: false, implantacao: false, empresa: false };
+const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, equipamentos: true, empresa: true };
+const NADA: MostraDoPortal = { chamados: false, abrirChamado: false, implantacao: false, equipamentos: false, empresa: false };
 const fases = (...m: Array<FaseNoPortal['momento']>): FaseNoPortal[] => m.map((momento, i) => ({ nome: `Fase ${i + 1}`, momento }));
-const resumo = (o: Partial<ResumoDoPortal> = {}): ResumoDoPortal => ({ chamados: null, implantacao: null, empresa: null, ...o });
+const resumo = (o: Partial<ResumoDoPortal> = {}): ResumoDoPortal => ({ chamados: null, implantacao: null, empresa: null, equipamentos: null, ...o });
 const andando = { codigo: 'IMP-2', titulo: 'Implantação', etapa: 'Curadoria', fases: fases('feita', 'atual', 'adiante'), pendentes: 6, encerrada: false };
 
 describe('o menu do portal', () => {
@@ -30,6 +31,23 @@ describe('o menu do portal', () => {
     // desligada nos ajustes, não aparece nem com o card
     expect(ids({ ...TUDO, implantacao: false }, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
   });
+  it('os Equipamentos (2.6) entram entre a Implantação e a Empresa, só quando a empresa tem aparelho (e os ajustes ligam)', () => {
+    const comAparelho = resumo({ equipamentos: { total: 3 } });
+    expect(ids(TUDO, comAparelho)).toEqual(['inicio', 'tutoriais', 'chamados', 'equipamentos', 'empresa']);
+    expect(ids(TUDO, resumo({ implantacao: andando, equipamentos: { total: 3 } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'equipamentos', 'empresa']);
+    expect(ids(TUDO, resumo())).not.toContain('equipamentos');
+    expect(ids(TUDO)).not.toContain('equipamentos');
+    expect(ids({ ...TUDO, equipamentos: false }, comAparelho)).not.toContain('equipamentos');
+    expect(destinosDoMenu(TUDO, comAparelho).find((d) => d.id === 'equipamentos')).toEqual({ id: 'equipamentos', nome: 'Equipamentos', para: '/portal/equipamentos' });
+  });
+  it('a barra do celular leva até cinco; com seis, a Empresa vai para o menu da logo', () => {
+    const cinco = destinosDoMenu(TUDO, resumo({ equipamentos: { total: 3 } }));
+    expect(destinosDaBarra(cinco)).toEqual({ naBarra: cinco, noMenuDaConta: [] });
+    const seis = destinosDoMenu(TUDO, resumo({ implantacao: andando, equipamentos: { total: 3 } }));
+    const { naBarra, noMenuDaConta } = destinosDaBarra(seis);
+    expect(naBarra.map((d) => d.id)).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'equipamentos']);
+    expect(noMenuDaConta.map((d) => d.id)).toEqual(['empresa']);
+  });
   it('cada página marca o destino dela', () => {
     expect(destinoAtual('/portal')).toBe('inicio');
     expect(destinoAtual('/portal/')).toBe('inicio');
@@ -46,6 +64,7 @@ describe('o menu do portal', () => {
     expect(destinoAtual('/portal/noticias/14-o-relatorio-chegou')).toBe('inicio');
     expect(destinoAtual('/portal/implantacao')).toBe('implantacao');
     expect(destinoAtual('/portal/empresa')).toBe('empresa');
+    expect(destinoAtual('/portal/equipamentos')).toBe('equipamentos');
     expect(destinoAtual('/portal/conta')).toBeNull();
   });
 });
@@ -248,5 +267,55 @@ describe('o destaque da página Tutoriais (08/12: "o tutorial geral com todo o p
     expect(destaquesDosTutoriais([t('a', false), t('b', true), t('c', false), t('d', true)]).map((x) => x.id)).toEqual(['b', 'd']);
     expect(destaquesDosTutoriais([t('a', false)])).toEqual([]);
     expect(destaquesDosTutoriais(Array.from({ length: 9 }, (_, i) => t(`x${i}`, true)))).toHaveLength(6);
+  });
+});
+
+describe('os tutoriais agrupados no portal (2.6: por produto e, dentro, pelos tópicos)', () => {
+  const pbx = { id: 'p1', nome: 'LinePBX', cor: '#1d4ed8' };
+  const chat = { id: 'p2', nome: 'LineChat', cor: '#16a34a' };
+  const equipamento = { id: 't1', nome: 'Equipamento', ordem: 0 };
+  const web = { id: 't2', nome: 'LinePBX Web', ordem: 1 };
+  const t = (titulo: string, produto: typeof pbx | null, topico: typeof equipamento | null) => ({ titulo, produto, topico });
+  const itens = [
+    t('Como transferir', pbx, null), t('O telefone da mesa', pbx, equipamento), t('Entrar na fila', pbx, web), t('Ramal no celular', pbx, equipamento),
+    t('Responder uma conversa', chat, null), t('Abrir um chamado', null, null),
+  ];
+  const resumo = (g: ReturnType<typeof gruposDosTutoriais<(typeof itens)[number]>>) =>
+    g.map((x) => [x.nome, x.topicos.map((y) => [y.nome, y.itens.map((i) => i.titulo)])]);
+
+  it('a página Todos: um grupo por produto, pelo nome, o Geral por último; dentro, os tópicos na ordem e "Outros" no fim', () => {
+    expect(resumo(gruposDosTutoriais(itens, true))).toEqual([
+      ['LineChat', [['', ['Responder uma conversa']]]],
+      ['LinePBX', [['Equipamento', ['O telefone da mesa', 'Ramal no celular']], ['LinePBX Web', ['Entrar na fila']], ['Outros', ['Como transferir']]]],
+      ['Geral', [['', ['Abrir um chamado']]]],
+    ]);
+  });
+
+  it('a página do produto: um grupo só, com os tópicos; sem tópico nenhum, uma lista só, sem subtítulo', () => {
+    const doPbx = itens.filter((i) => i.produto?.id === 'p1');
+    expect(resumo(gruposDosTutoriais(doPbx, false))).toEqual([
+      ['', [['Equipamento', ['O telefone da mesa', 'Ramal no celular']], ['LinePBX Web', ['Entrar na fila']], ['Outros', ['Como transferir']]]],
+    ]);
+    expect(resumo(gruposDosTutoriais(itens.filter((i) => i.produto?.id === 'p2'), false))).toEqual([['', [['', ['Responder uma conversa']]]]]);
+  });
+});
+
+describe('pedir ajuda com um aparelho (os Equipamentos, 2.6)', () => {
+  const aparelho = (o: Record<string, unknown> = {}) => ({ id: 'd1', identificacao: { tipo: 'mac' as const, texto: '00:0B:82:A1:B2:C3' }, macSecundario: null, unidade: 'Matriz', modalidade: 'comodato' as const, ativo: true, desde: null, ...o });
+  it('o título do chamado e o complemento da mensagem dizem o modelo, o MAC ou a série, e a unidade', () => {
+    expect(assuntoDoAparelho('Grandstream GXP1610', aparelho())).toEqual({
+      titulo: 'Aparelho Grandstream GXP1610 (MAC 00:0B:82:A1:B2:C3)',
+      sobre: 'sobre o aparelho Grandstream GXP1610 (MAC 00:0B:82:A1:B2:C3), da unidade Matriz',
+    });
+    expect(assuntoDoAparelho('Grandstream DP722', aparelho({ identificacao: { tipo: 'serie', texto: 'DP722SN0041' }, unidade: null }))).toEqual({
+      titulo: 'Aparelho Grandstream DP722 (N/S DP722SN0041)',
+      sobre: 'sobre o aparelho Grandstream DP722 (N/S DP722SN0041)',
+    });
+    expect(assuntoDoAparelho('Headset Genérico', aparelho({ identificacao: null }))).toEqual({
+      titulo: 'Aparelho Headset Genérico', sobre: 'sobre o aparelho Headset Genérico, da unidade Matriz',
+    });
+  });
+  it('o título cabe no formulário (até 140 letras), mesmo com o nome do modelo comprido', () => {
+    expect(assuntoDoAparelho('M'.repeat(200), aparelho()).titulo.length).toBeLessThanOrEqual(140);
   });
 });

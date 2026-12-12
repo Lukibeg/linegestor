@@ -302,6 +302,20 @@
       "when": 1796743814762,
       "tag": "0042_portal_quem_viu",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796931293814,
+      "tag": "0043_portal_topicos",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796993475965,
+      "tag": "0044_propostas",
+      "breakpoints": true
     }
   ]
 }

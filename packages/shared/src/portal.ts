@@ -74,6 +74,8 @@ export const TutorialGravarSchema = z.object({
   publicar: z.boolean().default(false),
   /** o vídeo principal (1.9): fica no topo do tutorial, antes do passo a passo; nulo = sem */
   videoPrincipalId: z.string().min(1).nullable().optional(),
+  /** o tópico (2.6): um da lista do produto; nulo = sem tópico ("Outros"); sem o campo, ao atualizar, fica como estava */
+  topicoId: z.string().min(1).nullable().optional(),
   /** a versão que a pessoa abriu: se outra pessoa salvou no meio, o servidor avisa */
   versao: z.number().int().min(0).optional(),
   /** tutorial ou notícia (08/12): só vale ao criar — o tutorial não vira notícia depois */
@@ -245,26 +247,29 @@ export function situacaoDoAcesso(u: { ativo: boolean; temSenha: boolean }, naBas
 // ---------- os ajustes do portal ----------
 
 /**
- * O que o portal mostra além dos tutoriais (2.5): os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa. Cada um
- * liga e desliga nos Ajustes do portal (Base dos clientes › Ajustes); desligado, some do menu e o servidor recusa o pedido.
+ * O que o portal mostra além dos tutoriais (2.5): os Meus chamados, o Abrir chamado, a Implantação, os Equipamentos (2.6) e a
+ * Minha empresa. Cada um liga e desliga nos Ajustes do portal (Base dos clientes › Ajustes); desligado, some do menu e o
+ * servidor recusa o pedido.
  *
  * O `abrirChamado` é o **formulário** do portal. Desde 08/12 nasce desligado (o Luan: "por enquanto não quero que tenha a
  * opção de abrir chamados pelo portal… quando clicar em abrir chamado vai ser direcionado para nosso WhatsApp"): com ele
  * desligado, o botão Abrir chamado continua no portal e abre o WhatsApp do suporte, com a mensagem pronta.
  */
-export const SECOES_DO_PORTAL = ['chamados', 'abrirChamado', 'implantacao', 'empresa'] as const;
+export const SECOES_DO_PORTAL = ['chamados', 'abrirChamado', 'implantacao', 'equipamentos', 'empresa'] as const;
 export type SecaoDoPortal = (typeof SECOES_DO_PORTAL)[number];
 export type MostraDoPortal = Record<SecaoDoPortal, boolean>;
 export const NOME_SECAO_DO_PORTAL: Record<SecaoDoPortal, { titulo: string; dica: string }> = {
   chamados: { titulo: 'Meus chamados', dica: 'O cliente vê os chamados da empresa dele: o código, o título, a situação e as mensagens trocadas pelo portal. Nunca as anotações, a descrição, a solução nem os anexos.' },
   abrirChamado: { titulo: 'Abrir chamado pelo formulário do portal', dica: 'Ligado: o cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do painel dos Meus chamados. Desligado: o botão Abrir chamado abre o WhatsApp do suporte, com a mensagem pronta.' },
   implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, preenche os campos marcados "O cliente preenche no portal" e troca mensagens com a equipe.' },
+  equipamentos: { titulo: 'Equipamentos', dica: 'A página dos aparelhos da Ingline com a empresa (aparece no menu quando ela tem algum): o modelo com a foto, o MAC ou o número de série, a unidade, desde quando e como chegou (comodato, locação ou comprado), e os recibos de entrega. Nunca o valor, o IP, o login nem a senha do aparelho.' },
   empresa: { titulo: 'Minha empresa', dica: 'Os produtos e módulos ativos, os números, os aparelhos e os contatos cadastrados — só para ler.' },
 };
 /** O painel dos Meus chamados enquanto ninguém escolher outro: o Suporte (o id é fixo desde a migração 0015). */
 export const PAINEL_DOS_CHAMADOS_DO_PORTAL = 'painel-suporte';
 const MostrarSchema = z.object({
-  chamados: z.boolean().default(true), abrirChamado: z.boolean().default(false), implantacao: z.boolean().default(true), empresa: z.boolean().default(true),
+  chamados: z.boolean().default(true), abrirChamado: z.boolean().default(false), implantacao: z.boolean().default(true), equipamentos: z.boolean().default(true),
+  empresa: z.boolean().default(true),
 });
 
 export const PortalAjustesSchema = z.object({
@@ -297,7 +302,7 @@ export const AJUSTES_PORTAL_PADRAO: PortalAjustes = {
   boasVindas: 'Passo a passo, vídeos e manuais dos seus produtos. Procure do seu jeito, ou fale com a gente.',
   whatsapp: '(71) 3034-8350', email: null, horario: null,
   // o formulário do Abrir chamado nasce desligado (08/12): o botão leva para o WhatsApp
-  mostrar: { chamados: true, abrirChamado: false, implantacao: true, empresa: true },
+  mostrar: { chamados: true, abrirChamado: false, implantacao: true, equipamentos: true, empresa: true },
   paineisDosChamados: [PAINEL_DOS_CHAMADOS_DO_PORTAL],
 };
 
@@ -321,7 +326,7 @@ export function ajustesDoPortalCompletos(guardado: unknown): PortalAjustes {
  * chamados, a implantação e a empresa são de um cliente. Sem os Meus chamados, não há Abrir chamado (ele não teria onde ver).
  */
 export function mostraDoPortal(a: Pick<PortalAjustes, 'mostrar'>, equipe: boolean): MostraDoPortal {
-  if (equipe) return { chamados: false, abrirChamado: false, implantacao: false, empresa: false };
+  if (equipe) return { chamados: false, abrirChamado: false, implantacao: false, equipamentos: false, empresa: false };
   return { ...a.mostrar, abrirChamado: a.mostrar.chamados && a.mostrar.abrirChamado };
 }
 
@@ -457,6 +462,8 @@ export type ResumoDoPortal = {
   chamados: { abertos: number; aguardandoVoce: number; ultimo: ChamadoDoPortal | null } | null;
   implantacao: { codigo: string; titulo: string; etapa: string; fases: FaseNoPortal[]; pendentes: number; encerrada: boolean } | null;
   empresa: { produtos: number; numeros: number } | null;
+  /** os aparelhos da Ingline com a empresa (2.6): nulo com a página desligada ou sem aparelho — aí ela nem entra no menu */
+  equipamentos: { total: number } | null;
 };
 
 // ---------- o relatório dos Meus chamados (08/12) ----------
@@ -480,8 +487,29 @@ export const PortalRelatorioSchema = z.object({
 /** O assunto ou o tipo que a equipe ainda não escolheu (ou que o painel não pede). */
 export const NAO_CLASSIFICADO_NO_PORTAL = 'Não classificado';
 
-export type ChamadoParaORelatorioDoPortal = { abertoEm: string; assunto: string | null; tipo: string | null };
+/** O pedaço do assunto que não desce para o nível de baixo (2.6): "Linechat" sem dizer se foi Atendimento ou Campanhas. */
+export const SEM_DETALHE_NO_PORTAL = 'Sem detalhe';
+/** Até que nível o cliente vê o assunto (2.6: "eu quero que tenha até o terceiro nível dos assuntos"). */
+export const NIVEIS_DO_ASSUNTO_NO_PORTAL = 3;
+
+/**
+ * Um chamado do relatório (2.6): o que a janela mostra (o código, o título, a situação e o dia) e o que os números contam — o
+ * assunto como caminho, do de cima para baixo, até o 3º nível (nulo: não classificado), e o tipo.
+ */
+export type ChamadoParaORelatorioDoPortal = {
+  codigo: string; titulo: string; situacao: SituacaoNoPortal; abertoEm: string; assunto: string[] | null; tipo: string | null;
+};
+/** O chamado na lista do relatório: `coluna` é o id do ponto do gráfico (o dia, a segunda-feira da semana ou o mês). */
+export type ChamadoNoRelatorioDoPortal = ChamadoParaORelatorioDoPortal & { coluna: string };
+/**
+ * O que um número do relatório conta (2.6: clicar mostra os chamados por trás dele): uma coluna do gráfico; um assunto (o ramo e
+ * tudo o que está embaixo dele; `exato`: só os que param nele, o "Sem detalhe"; nulo: o não classificado); ou um tipo (nulo: o não
+ * classificado).
+ */
+export type FiltroDoRelatorioDoPortal = { coluna: string } | { assunto: string[] | null; exato?: boolean } | { tipo: string | null };
 export type ContaNoRelatorioDoPortal = { nome: string; n: number };
+/** Um ramo do Por assunto: o nome, quantos e os de baixo (vazio no 3º nível, no "Sem detalhe" e no "Não classificado"). */
+export type RamoDoAssuntoNoPortal = ContaNoRelatorioDoPortal & { filtro: FiltroDoRelatorioDoPortal; filhos: RamoDoAssuntoNoPortal[] };
 export type RelatorioDosChamadosNoPortal = {
   dias: PeriodoDoRelatorioDoPortal; de: string; ate: string;
   /** os chamados abertos no período */
@@ -489,8 +517,10 @@ export type RelatorioDosChamadosNoPortal = {
   /** os chamados no tempo; `destaque`: a coluna de hoje (do dia, da semana ou do mês) */
   serie: { titulo: string; sub: string; pontos: Array<{ id: string; rotulo: string; n: number; destaque: boolean }> };
   /** nulo: nenhum painel dos Meus chamados usa o campo (o gráfico não aparece) */
-  assuntos: ContaNoRelatorioDoPortal[] | null;
-  tipos: ContaNoRelatorioDoPortal[] | null;
+  assuntos: RamoDoAssuntoNoPortal[] | null;
+  tipos: Array<ContaNoRelatorioDoPortal & { filtro: FiltroDoRelatorioDoPortal }> | null;
+  /** os chamados do período (os que os números contam), do aberto por último para o primeiro: a janela filtra daqui */
+  chamados: ChamadoNoRelatorioDoPortal[];
 };
 
 const rotuloDoDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
@@ -508,29 +538,75 @@ export function periodoDoRelatorioDoPortal(dias: PeriodoDoRelatorioDoPortal, ago
   return { de: `${somarMeses(ate.slice(0, 7), -11)}-01`, ate };
 }
 
-/** O assunto de cima ("Ramal", e não "Ramal › Configuração › Identidade"): o cliente vê o assunto grande. Nulo: sem assunto (ou um que saiu). */
-export function assuntoDoPrimeiroNivel(id: string | null | undefined, assuntos: ReadonlyArray<{ id: string; paiId: string | null; nome: string }>): string | null {
+/**
+ * O caminho do assunto, do de cima para baixo ("Linechat › Atendimento › Transferência"), cortado nos `niveis` primeiros (2.6: até
+ * o 3º; antes, só o de cima). Nulo: sem assunto, ou um que saiu da árvore (no meio do caminho também).
+ */
+export function caminhoDoAssuntoNoPortal(
+  id: string | null | undefined, assuntos: ReadonlyArray<{ id: string; paiId: string | null; nome: string }>, niveis = NIVEIS_DO_ASSUNTO_NO_PORTAL,
+): string[] | null {
   if (!id) return null;
   const porId = new Map(assuntos.map((a) => [a.id, a]));
+  const caminho: string[] = [];
   let atual = porId.get(id);
-  for (let n = 0; atual?.paiId && n < 5; n++) {
-    const pai = porId.get(atual.paiId);
-    if (!pai) break;
-    atual = pai;
+  for (let n = 0; atual && n < 20; n++) {
+    caminho.unshift(atual.nome);
+    if (!atual.paiId) return caminho.slice(0, niveis);
+    atual = porId.get(atual.paiId);
   }
-  return atual?.nome ?? null;
+  return null;
 }
 
-/** Do maior para o menor (no empate, pelo nome); o não classificado por último. */
-function contarNoRelatorio(valores: ReadonlyArray<string | null>): ContaNoRelatorioDoPortal[] {
+const doMaiorParaOMenor = (a: ContaNoRelatorioDoPortal, b: ContaNoRelatorioDoPortal) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR');
+const limpoDoRelatorio = (v: string | null | undefined) => v?.trim() || null;
+
+/** Por tipo: do maior para o menor (no empate, pelo nome); o não classificado por último. */
+function contarOsTipos(valores: ReadonlyArray<string | null>): NonNullable<RelatorioDosChamadosNoPortal['tipos']> {
   const conta = new Map<string, number>();
   let sem = 0;
-  for (const v of valores) {
-    const k = v?.trim();
-    if (k) conta.set(k, (conta.get(k) ?? 0) + 1); else sem++;
-  }
-  const out = [...conta].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR'));
-  return sem ? [...out, { nome: NAO_CLASSIFICADO_NO_PORTAL, n: sem }] : out;
+  for (const v of valores) { const k = limpoDoRelatorio(v); if (k) conta.set(k, (conta.get(k) ?? 0) + 1); else sem++; }
+  const out = [...conta].map(([nome, n]) => ({ nome, n, filtro: { tipo: nome } as FiltroDoRelatorioDoPortal })).sort(doMaiorParaOMenor);
+  return sem ? [...out, { nome: NAO_CLASSIFICADO_NO_PORTAL, n: sem, filtro: { tipo: null } }] : out;
+}
+
+/**
+ * Por assunto, em árvore: cada ramo com os de baixo, do maior para o menor; quando um ramo tem filhos e alguns chamados param
+ * nele, o último filho é o "Sem detalhe" (assim os filhos somam o ramo). O não classificado por último, no 1º nível.
+ */
+function arvoreDosAssuntos(caminhos: ReadonlyArray<readonly string[] | null>): RamoDoAssuntoNoPortal[] {
+  const ramos = (lista: ReadonlyArray<readonly string[]>, acima: string[]): RamoDoAssuntoNoPortal[] => {
+    const grupos = new Map<string, Array<readonly string[]>>();
+    for (const c of lista) { const nome = c[acima.length]!; grupos.set(nome, [...(grupos.get(nome) ?? []), c]); }
+    return [...grupos].map(([nome, deste]) => {
+      const caminho = [...acima, nome];
+      const descem = deste.filter((c) => c.length > caminho.length);
+      const filhos = descem.length ? ramos(descem, caminho) : [];
+      const param = deste.length - descem.length;
+      if (filhos.length && param) filhos.push({ nome: SEM_DETALHE_NO_PORTAL, n: param, filtro: { assunto: caminho, exato: true }, filhos: [] });
+      return { nome, n: deste.length, filtro: { assunto: caminho } as FiltroDoRelatorioDoPortal, filhos };
+    }).sort(doMaiorParaOMenor);
+  };
+  const com = caminhos.map((c) => c?.map((x) => x.trim()).filter(Boolean) ?? []).filter((c) => c.length);
+  const sem = caminhos.length - com.length;
+  const out = ramos(com, []);
+  return sem ? [...out, { nome: NAO_CLASSIFICADO_NO_PORTAL, n: sem, filtro: { assunto: null }, filhos: [] }] : out;
+}
+
+/** Os chamados de um número do relatório (a janela), na ordem da lista: do aberto por último para o primeiro. */
+export function chamadosDoFiltro(r: Pick<RelatorioDosChamadosNoPortal, 'chamados'>, f: FiltroDoRelatorioDoPortal): ChamadoNoRelatorioDoPortal[] {
+  if ('coluna' in f) return r.chamados.filter((c) => c.coluna === f.coluna);
+  if ('tipo' in f) return r.chamados.filter((c) => limpoDoRelatorio(c.tipo) === f.tipo);
+  const alvo = f.assunto;
+  if (!alvo) return r.chamados.filter((c) => !c.assunto?.length);
+  return r.chamados.filter((c) => !!c.assunto && (f.exato ? c.assunto.length === alvo.length : c.assunto.length >= alvo.length) && alvo.every((x, i) => c.assunto![i] === x));
+}
+
+/** O título da janela: "Semana de 23/11", "Linechat › Atendimento", "Tipo: Incidente"… */
+export function tituloDoFiltro(r: Pick<RelatorioDosChamadosNoPortal, 'dias'>, f: FiltroDoRelatorioDoPortal): string {
+  if ('coluna' in f) return r.dias === 30 ? `Dia ${rotuloDoDia(f.coluna)}` : r.dias === 90 ? `Semana de ${rotuloDoDia(f.coluna)}` : `Mês: ${mesCurto(f.coluna)}`;
+  if ('tipo' in f) return f.tipo ? `Tipo: ${f.tipo}` : 'Tipo não classificado';
+  if (!f.assunto) return 'Assunto não classificado';
+  return f.exato ? `${f.assunto.join(' › ')} (sem detalhe)` : f.assunto.join(' › ');
 }
 
 export function relatorioDosChamadosNoPortal(
@@ -560,8 +636,10 @@ export function relatorioDosChamadosNoPortal(
   return {
     dias, de, ate, total: no.length,
     serie: { ...serie, pontos },
-    assuntos: o.usaAssunto ? contarNoRelatorio(no.map((x) => x.c.assunto)) : null,
-    tipos: o.usaTipo ? contarNoRelatorio(no.map((x) => x.c.tipo)) : null,
+    assuntos: o.usaAssunto ? arvoreDosAssuntos(no.map((x) => x.c.assunto)) : null,
+    tipos: o.usaTipo ? contarOsTipos(no.map((x) => x.c.tipo)) : null,
+    chamados: [...no].sort((a, b) => (a.c.abertoEm < b.c.abertoEm ? 1 : a.c.abertoEm > b.c.abertoEm ? -1 : 0))
+      .map((x) => ({ ...x.c, coluna: coluna(x.dia) })),
   };
 }
 

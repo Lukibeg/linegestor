@@ -70,7 +70,7 @@ export function CabecalhoDoPainel({ paineis, atual, vista, outraVista, className
   const podeConfigurar = usePodeConfigurar();
   const [configurando, setConfigurando] = useState(false);
   const { sp } = useFiltrosNoEndereco();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const vendas = atual.tipo === 'vendas';
   const outros = paineisDoTrocar(paineis, atual.id, user?.id);
   const para = (p: Painel) => {
@@ -121,7 +121,8 @@ export function CabecalhoDoPainel({ paineis, atual, vista, outraVista, className
       <nav className="inline-flex rounded-lg border border-line bg-surface p-0.5" aria-label="Ver o painel em" id="vista-do-painel">
         {opcao('quadro', Kanban, 'Quadro')}
         {opcao('lista', List, 'Lista')}
-        {opcao('relatorio', ChartColumn, vendas ? 'Relatório' : 'Relatórios')}
+        {/* o relatório de vendas é do Comercial (2.6: quem está na lista do painel de Vendas vê o quadro e a lista) */}
+        {(!vendas || can('sales.read')) && opcao('relatorio', ChartColumn, vendas ? 'Relatório' : 'Relatórios')}
         {/* o calendário dos prazos do painel (04/12); o de Vendas não tem prazo */}
         {!vendas && opcao('calendario', CalendarDays, 'Calendário')}
       </nav>

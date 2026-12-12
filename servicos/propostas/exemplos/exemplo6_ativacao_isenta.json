@@ -1,0 +1,25 @@
+{
+  "numero_proposta": "EXE.006",
+  "cliente": "Clínica Exemplo 6",
+  "razao_social": "CLÍNICA EXEMPLO 6 LTDA",
+  "cnpj": "00.793.490/0001-20",
+  "endereco": "Rua Exemplo, 123, Centro, Salvador - BA, CEP 40000-000",
+  "email_comunicacoes": "contato@exemplo.com.br",
+  "email_financeiro": "financeiro@exemplo.com.br",
+  "data_emissao": "10/12/2026",
+  "linepbx": {
+    "ramais": 40,
+    "agentes_voz": 7,
+    "servidores": 1,
+    "valor_mensal": "1.200,00"
+  },
+  "linechat": {
+    "licencas": 10,
+    "canais": 1,
+    "valor_mensal": "717,00"
+  },
+  "ativacao": {
+    "valor_cheio": "3.000,00",
+    "valor_final": "ISENTO"
+  }
+}

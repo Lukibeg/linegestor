@@ -7,6 +7,8 @@ import * as baseSvc from '../services/base.js';
 import * as calendarioSvc from '../services/calendario.js';
 import * as simuladorSvc from '../services/simulador.js';
 import * as portalSvc from '../services/portal.js';
+import { restaurarTopico } from '../services/portalTopicos.js';
+import * as propostasSvc from '../services/propostas.js';
 import * as audit from '../services/audit.js';
 import * as clientsSvc from '../services/clients.js';
 import * as circuitsSvc from '../services/circuits.js';
@@ -71,7 +73,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   // ---- lixeira ----
   app.get('/trash', { preHandler: app.requirePermission('records.delete'), schema: { tags: ['Administração'], summary: 'O que está na lixeira' } }, async () => svc.listTrash(app.db));
-  app.post('/trash/:type/:id/restore', { preHandler: app.requirePermission('records.delete'), schema: { tags: ['Administração'], summary: 'Restaurar um item da lixeira', params: z.object({ type: z.enum(['client', 'circuit', 'did', 'deviceModel', 'device', 'product', 'productModule', 'releaseNote', 'project', 'knowledgeArticle', 'portalArticle', 'ticket', 'calendarEvent', 'salesSimulation']), id: z.string() }) } },
+  app.post('/trash/:type/:id/restore', { preHandler: app.requirePermission('records.delete'), schema: { tags: ['Administração'], summary: 'Restaurar um item da lixeira', params: z.object({ type: z.enum(['client', 'circuit', 'did', 'deviceModel', 'device', 'product', 'productModule', 'releaseNote', 'project', 'knowledgeArticle', 'portalArticle', 'portalTopic', 'ticket', 'calendarEvent', 'salesSimulation', 'proposal']), id: z.string() }) } },
     async (req) => {
       const { type, id } = req.params;
       // o chamado do Gestor (2.0) é da lixeira de quem cuida dos chamados
@@ -88,9 +90,11 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       else if (type === 'project') label = (await svc.restoreProject(app.db, id)).name;
       else if (type === 'knowledgeArticle') { const a = await baseSvc.restaurar(app.db, id); label = `o artigo BC-${a.number} "${a.title}"`; }
       else if (type === 'portalArticle') { const t = await portalSvc.restaurarTutorial(app.db, id); label = `o tutorial ${t.number} "${t.title}" do portal`; }
+      else if (type === 'portalTopic') { const t = await restaurarTopico(app.db, id); label = `o tópico “${t.name}” dos tutoriais do portal`; }
       else if (type === 'ticket') { const t = await svc.restoreTicket(app.db, id, req.user!); label = `o chamado ${t.code} "${t.title}"`; }
       else if (type === 'calendarEvent') { const e = await calendarioSvc.restaurar(app.db, id); label = `o evento do calendário "${e.title}" (${textoDoPeriodo({ inicio: e.startsOn, fim: e.endsOn })}${e.juntos > 1 ? ` e as outras ${e.juntos - 1} datas da repetição` : ''})`; }
       else if (type === 'salesSimulation') { const s = await simuladorSvc.restaurar(app.db, id); label = `a simulação "${s.name}" do Comercial`; }
+      else if (type === 'proposal') { const p = await propostasSvc.restaurar(app.db, id); label = `a proposta ${p.number} do Comercial`; }
       else throw new BadRequest('Tipo desconhecido');
       // o evento do calendário e a simulação ficam na auditoria com o mesmo nome das outras ações deles (calendar_event, sales_simulation)
       await app.audit(req, { action: 'restore', entityType: type === 'calendarEvent' ? 'calendar_event' : type === 'salesSimulation' ? 'sales_simulation' : type, entityId: id, summary: `Restaurou ${label} da lixeira` });

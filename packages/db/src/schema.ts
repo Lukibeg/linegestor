@@ -1455,6 +1455,29 @@ export const portalSessions = pgTable(
  * vira passo, crases viram comando com Copiar, `[print:<id>]` é um print — e mais `[video:<id>]`
  * (o player) e `[arquivo:<id>]` (o botão de baixar). Sem produto = Geral (todos os clientes veem).
  */
+/**
+ * Um tópico dos tutoriais do portal (Patch 2.6): uma parte de um produto ("Equipamento", "LinePBX Web", "Campanhas"), na ordem
+ * que a equipe escolhe. Só organiza a lista do portal — quem vê o tutorial continua sendo o produto e o módulo. Um nível só.
+ * O nome não repete no mesmo produto (a regra fica no servidor: sem maiúscula, acento nem espaço a mais). Tirar manda para a
+ * lixeira: os tutoriais guardam o tópico e voltam para ele se for restaurado (até lá, ficam em "Outros").
+ */
+export const portalTopics = pgTable(
+  'portal_topics',
+  {
+    id: id(),
+    /** De qual produto (nulo = os tutoriais gerais) */
+    productId: text('product_id').references(() => products.id),
+    name: text('name').notNull(),
+    /** A ordem dentro do produto (0 primeiro) */
+    position: integer('position').notNull().default(0),
+    createdById: text('created_by_id').references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+  },
+  (t) => [index('portal_topics_product_idx').on(t.productId)],
+);
+
 export const portalArticles = pgTable(
   'portal_articles',
   {
@@ -1469,6 +1492,8 @@ export const portalArticles = pgTable(
     productId: text('product_id').references(() => products.id),
     /** De qual módulo do produto (nulo = o produto inteiro) */
     moduleId: text('module_id').references(() => productModules.id),
+    /** O tópico (2.6): a parte do produto onde o tutorial aparece no portal (nulo = "Outros"; a notícia não tem) */
+    topicId: text('topic_id').references(() => portalTopics.id),
     /**
      * tutorial | noticia (08/12): a notícia é o feed do Início do portal (no lugar do "Em destaque" dos tutoriais), com o mesmo
      * texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado.
@@ -2442,6 +2467,65 @@ export const salesSimulations = pgTable(
     deletedAt: deletedAt(),
   },
   (t) => [index('sales_simulations_ticket_idx').on(t.ticketId)],
+);
+
+/**
+ * Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai trazida para o Gestão. O número é o nome
+ * (o Comercial escreve, como na ficha: PDS.004) e o mesmo número é a mesma proposta — gerar de novo cria a v2, a v3…
+ * (`proposal_versions`). A coluna do quadro sai do que ela tem: sem versão é Rascunho; com versão, Gerada; ligada a uma
+ * negociação, No Comercial (o PDF vai para o campo de arquivo do card).
+ */
+export const proposals = pgTable(
+  'proposals',
+  {
+    id: id(),
+    /** O número, como foi escrito (vai na capa e no nome do arquivo) */
+    number: text('number').notNull(),
+    /** O número sem diferença de maiúscula e de espaços: o mesmo número é a mesma proposta (entre as fora da lixeira) */
+    numberKey: text('number_key').notNull(),
+    /** O cliente do cadastro (o da negociação ligada; ou o escolhido ao preencher) */
+    clientId: text('client_id').references(() => clients.id),
+    /** A negociação ligada (um card de um painel de Vendas) */
+    ticketId: text('ticket_id').references(() => tickets.id),
+    /** O campo de arquivo do card que recebe o PDF (nulo com a negociação ligada: vai numa anotação) */
+    ticketFieldId: text('ticket_field_id').references(() => ticketFields.id),
+    /** A ficha inteira (o formato de `FichaDaProposta`, `@gestor/shared`): o rascunho que a pessoa preenche */
+    form: jsonb('form').notNull(),
+    /** O e-mail de envio gerado: o HTML, o assunto, a assinatura da ficha quando foi gerado e se a IA entrou */
+    email: jsonb('email'),
+    createdById: text('created_by_id').references(() => users.id),
+    updatedById: text('updated_by_id').references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+  },
+  (t) => [
+    uniqueIndex('proposals_number_uq').on(t.numberKey).where(sql`deleted_at is null`),
+    index('proposals_ticket_idx').on(t.ticketId),
+  ],
+);
+
+/**
+ * Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o script imprimiu, a versão do gerador (o sha256
+ * dos arquivos dele) e os arquivos — no volume do servidor (`PROPOSTAS_DIR`, uma pasta por versão). Com o JSON e a versão do
+ * gerador, qualquer versão pode ser refeita igual.
+ */
+export const proposalVersions = pgTable(
+  'proposal_versions',
+  {
+    id: id(),
+    proposalId: text('proposal_id').notNull().references(() => proposals.id, { onDelete: 'cascade' }),
+    /** 1, 2, 3… */
+    n: integer('n').notNull(),
+    data: jsonb('data').notNull(),
+    summary: jsonb('summary').notNull(),
+    generator: text('generator').notNull(),
+    /** Os arquivos: o id, o nome, o tipo (pdf, docx), a empresa (Ingline, VoiceNet), os bytes e o caminho no volume */
+    files: jsonb('files').notNull().default([]),
+    createdById: text('created_by_id').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('proposal_versions_n_uq').on(t.proposalId, t.n)],
 );
 
 // ---------------------------------------------------------------------

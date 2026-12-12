@@ -64,7 +64,7 @@ function Acontecendo({ eu, r }: { eu: EuPortal; r: ResumoDoPortal }) {
     <section className={`mt-5 sm:mt-6 p-superficie grid grid-cols-1 ${colunas} divide-y lg:divide-y-0 lg:divide-x divide-line`} aria-label="O que está acontecendo com a sua empresa" id="portal-acontecendo">
       {r.chamados && <ParteDosChamados c={r.chamados} eu={eu} />}
       {implantacao && <ParteDaImplantacao i={implantacao} />}
-      {r.empresa && <ParteDaEmpresa e={r.empresa} nome={eu.cliente.nome} />}
+      {r.empresa && <ParteDaEmpresa e={r.empresa} aparelhos={eu.mostra.equipamentos ? r.equipamentos?.total ?? 0 : 0} nome={eu.cliente.nome} />}
     </section>
   );
 }
@@ -128,8 +128,10 @@ function ParteDaImplantacao({ i }: { i: NonNullable<ResumoDoPortal['implantacao'
   );
 }
 
-function ParteDaEmpresa({ e, nome }: { e: NonNullable<ResumoDoPortal['empresa']>; nome: string }) {
-  const conta = [`${e.produtos} ${e.produtos === 1 ? 'produto' : 'produtos'}`, ...(e.numeros ? [`${e.numeros} ${e.numeros === 1 ? 'número' : 'números'}`] : [])].join(' e ');
+function ParteDaEmpresa({ e, aparelhos, nome }: { e: NonNullable<ResumoDoPortal['empresa']>; aparelhos: number; nome: string }) {
+  const partes = [`${e.produtos} ${e.produtos === 1 ? 'produto' : 'produtos'}`, ...(e.numeros ? [`${e.numeros} ${e.numeros === 1 ? 'número' : 'números'}`] : []),
+    ...(aparelhos ? [`${aparelhos} ${aparelhos === 1 ? 'aparelho' : 'aparelhos'}`] : [])];
+  const conta = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
   return (
     <Parte id="portal-resumo-empresa" icone={<Building2 size={18} />} titulo="Sua empresa" acoes={<Link to="/portal/empresa" className="btn-secondary btn-sm">Ver o cadastro</Link>}>
       <p className="p-subtitulo break-words">{nome}</p>
@@ -159,7 +161,7 @@ function Tutoriais({ d, equipe }: { d: InicioPortal; equipe: boolean }) {
         </Secao>
         {novos.length > 0 && (
           <Secao titulo="Novos por aqui" id="portal-novos">
-            <ul className="p-superficie p-lista">{novos.map((t) => <LinhaDeTutorial key={t.id} t={t} />)}</ul>
+            <ul className="p-cartoes">{novos.map((t) => <LinhaDeTutorial key={t.id} t={t} />)}</ul>
           </Secao>
         )}
       </div>
