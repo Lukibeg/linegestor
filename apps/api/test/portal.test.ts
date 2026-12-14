@@ -235,15 +235,16 @@ describe('o acesso: o suporte cria o login e a senha (1.9)', () => {
 });
 
 describe('o que cada cliente vê', () => {
-  it('Geral e os produtos e módulos que ele tem; arquivo só de tutorial que ele vê', async () => {
+  it('todo cliente vê todos os tutoriais publicados, de todos os produtos e módulos (2.6.1: é divulgação); o rascunho, não', async () => {
     const maria = new Cliente(app);
     await maria.entrar('maria@aurora.com.br', 'Aurora2026!');
     const inicio = (await maria.get('/portal/inicio')).json();
-    expect(inicio.produtos.map((p: any) => p.id)).toEqual([ids.linepbx]);
+    // os produtos com tutorial, mais os dela, na ordem do cadastro: o LineChat ela não tem, e aparece
+    expect(inicio.produtos.map((p: any) => p.id)).toEqual([ids.linepbx, ids.linechat]);
     const vistos = (await maria.get('/portal/tutoriais')).json().items.map((t: any) => t.numero).sort();
-    expect(vistos).toEqual([numeros.geral, numeros.linepbx, numeros.fop2].sort());
-    expect((await maria.get(`/portal/tutoriais/${numeros.linechat}`)).statusCode).toBe(404);
-    expect((await maria.get(`/portal/tutoriais/${numeros.omniboard}`)).statusCode).toBe(404);
+    expect(vistos).toEqual([numeros.geral, numeros.linepbx, numeros.fop2, numeros.omniboard, numeros.linechat].sort());
+    expect((await maria.get(`/portal/tutoriais/${numeros.linechat}`)).statusCode).toBe(200);
+    expect((await maria.get(`/portal/tutoriais/${numeros.omniboard}`)).statusCode).toBe(200);
     expect((await maria.get(`/portal/tutoriais/${numeros.rascunho}`)).statusCode).toBe(404);
     const t = await maria.get(`/portal/tutoriais/${numeros.linepbx}-qualquer-coisa`);
     expect(t.statusCode).toBe(200);

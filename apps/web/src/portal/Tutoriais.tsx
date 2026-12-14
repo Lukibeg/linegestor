@@ -42,7 +42,7 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
   return (
     <>
       <h1 className="p-titulo">Tutoriais</h1>
-      <p className="p-texto mt-1">O passo a passo, os vídeos e os manuais {eu.equipe ? 'de todos os produtos.' : 'dos produtos da sua empresa.'}</p>
+      <p className="p-texto mt-1">O passo a passo, os vídeos e os manuais de todos os produtos da Ingline.</p>
       <div className="mt-4 max-w-[620px]"><CaixaDeBusca clara /></div>
 
       {inicio.data && (produtos.length > 0 || inicio.data.geral > 0) && (
@@ -55,7 +55,7 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
 
       {lista.isLoading ? <Carregando /> : lista.isError ? <Erro e={lista.error} onTentar={() => void lista.refetch()} /> : !lista.data?.items.length ? (
         <div className="mt-6"><Vazio icone={<BookOpen size={20} />} titulo={id ? 'Nenhum tutorial aqui ainda' : 'Os tutoriais aparecem aqui'}
-          texto={id ? 'Este produto ainda não tem passo a passo publicado. Enquanto isso, o suporte ajuda.' : 'Assim que a equipe publicar o passo a passo dos seus produtos, ele aparece nesta página.'}
+          texto={id ? 'Este produto ainda não tem passo a passo publicado. Enquanto isso, o suporte ajuda.' : 'Assim que a equipe publicar o passo a passo dos produtos, ele aparece nesta página.'}
           acao={id ? <Link to="/portal/tutoriais" className="btn-secondary">Ver todos os tutoriais</Link> : undefined} /></div>
       ) : (
         <div className={lista.isPlaceholderData ? 'opacity-60' : ''}>
@@ -151,7 +151,7 @@ export function TutorialPagina({ eu }: { eu: EuPortal }) {
     const naoTem = q.error instanceof ApiError && q.error.status === 404;
     return (
       <Vazio icone={<BookOpen size={20} />} titulo={naoTem ? 'Este tutorial não está disponível' : 'Não deu para abrir o tutorial'}
-        texto={naoTem ? 'Ele saiu do ar ou não é de um produto da sua empresa.' : mensagemErro(q.error)}
+        texto={naoTem ? 'Ele saiu do ar ou foi tirado do portal.' : mensagemErro(q.error)}
         acao={<><Link to="/portal/tutoriais" className="btn-primary">Ver os tutoriais</Link><Link to="/portal/busca" className="btn-secondary"><Search size={15} aria-hidden /> Buscar</Link></>} />
     );
   }

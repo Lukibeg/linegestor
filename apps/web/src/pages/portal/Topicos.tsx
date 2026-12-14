@@ -63,7 +63,7 @@ export function TopicosDosTutoriais() {
         <h2 className="font-display font-semibold">Tópicos dos tutoriais</h2>
         <p className="text-[12.5px] text-muted mt-0.5">
           As partes de cada produto no portal (“Equipamento”, “Campanhas”), na ordem em que aparecem para o cliente. O tutorial sem
-          tópico vai para “{NOME_SEM_TOPICO}”, no fim do produto. O tópico só organiza: quem vê continua sendo o produto e o módulo.
+          tópico vai para “{NOME_SEM_TOPICO}”, no fim do produto. Todo cliente vê todos os produtos e tópicos (é divulgação).
         </p>
       </div>
       <label className="flex flex-col gap-1 max-w-[320px]">

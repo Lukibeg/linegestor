@@ -31,7 +31,7 @@ import {
 import {
   AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AJUSTES_PORTAL_PADRAO, arquivosDoTexto, caminhoDoArtigo, capaDoTexto, clienteNaBase, faltaParaPublicarTutorial, motivoForaDaBase, NOTICIAS_NO_INICIO,
   numeroDoCaminho, NOME_DA_EQUIPE_NO_PORTAL, PortalAjustesSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema, PortalTrocarSenhaSchema, problemaDoArquivo, situacaoDoAcesso,
-  TIPOS_IMAGEM_PORTAL, TutoriaisListarSchema, TutorialGravarSchema, tutorialValePara, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar,
+  TIPOS_IMAGEM_PORTAL, TutoriaisListarSchema, TutorialGravarSchema, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar,
 } from '@gestor/shared';
 import type { Api } from './index.js';
 import { acessoDoEnvioDemo, acessoDoPortalDemo, chamadosDoContatoDemo, criarAtendimentoDemo, lixeiraDosChamadosDemo, restaurarChamadoDaLixeiraDemo, type CadastroDaPrevia, type SessaoDoPortalDemo } from './demo-atendimento.js';
@@ -2331,8 +2331,9 @@ function entrarComoEquipeDemo(u: UserRow, como?: 'codigo' | 'recuperacao'): EuPo
 }
 /** Senha nova ou usuário desativado no Gestor: a sessão do portal dele cai. */
 const derrubarPortalDaEquipeDemo = (idUsuario: string) => { if (S.portalSessao === PREFIXO_EQUIPE + idUsuario) S.portalSessao = null; };
-const visiveisDemo = (ativos: { produtos: string[]; modulos: string[] }, tipo: TipoDeArtigoDoPortal = 'tutorial') =>
-  tutoriaisVivos().filter((t) => t.tipo === tipo && t.situacao === 'publicado' && tutorialValePara({ produtoId: t.produtoId, moduloId: t.moduloId }, ativos));
+// 2.6.1: todo cliente vê todos os publicados, de todos os produtos (é divulgação); os `ativos` ficam na assinatura
+const visiveisDemo = (_ativos: { produtos: string[]; modulos: string[] }, tipo: TipoDeArtigoDoPortal = 'tutorial') =>
+  tutoriaisVivos().filter((t) => t.tipo === tipo && t.situacao === 'publicado');
 // o portal do cliente novo (2.5): os avisos, o e-mail de envio, o Uso, a Minha empresa e a ponte para os chamados — o módulo
 // mora em demo-portal.ts (e as regras dos chamados do cliente, em demo-atendimento.ts)
 const portalNovoDemo = criarPortalDemo({
@@ -4253,7 +4254,8 @@ export const demoApi: Api = {
       await wait(90);
       const { ativos } = sessaoPortalDemo();
       const rows = visiveisDemo(ativos);
-      const produtos = S.products.filter((p) => !p.deletedAt && ativos.produtos.includes(p.id)).sort((a, b) => a.sortOrder - b.sortOrder);
+      // os produtos que têm tutorial (os que ele não tem também: é divulgação, 2.6.1) e os dele, na ordem do cadastro
+      const produtos = S.products.filter((p) => !p.deletedAt && (ativos.produtos.includes(p.id) || rows.some((t) => t.produtoId === p.id))).sort((a, b) => a.sortOrder - b.sortOrder);
       return {
         portal: S.ajustesPortal,
         produtos: produtos.map((p) => ({ id: p.id, nome: p.name, cor: p.color, tutoriais: rows.filter((t) => t.produtoId === p.id).length })),

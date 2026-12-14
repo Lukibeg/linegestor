@@ -105,12 +105,8 @@ export function faltaParaPublicarTutorial(
   return null;
 }
 
-/** O tutorial vale para este cliente? Geral vale para todos; o de produto, para quem tem o produto ativo. */
-export function tutorialValePara(t: { produtoId: string | null; moduloId: string | null }, ativos: { produtos: Iterable<string>; modulos: Iterable<string> }): boolean {
-  if (!t.produtoId) return true;
-  if (![...ativos.produtos].includes(t.produtoId)) return false;
-  return !t.moduloId || [...ativos.modulos].includes(t.moduloId);
-}
+// 2.6.1 (14/12): o "tutorialValePara" (o tutorial só para quem tem o produto e o módulo) saiu — todo cliente vê todos os
+// tutoriais e notícias publicados, de todos os produtos: "é como uma forma de divulgar". O produto e o tópico só organizam.
 
 // ---------- o link ----------
 
