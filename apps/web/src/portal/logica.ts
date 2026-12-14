@@ -100,17 +100,17 @@ export type Destino = { id: IdDoDestino; nome: string; para: string };
 
 /**
  * Os destinos do menu (o de cima, no computador, e a barra de baixo, no celular: no máximo cinco, ver `destinosDaBarra`). O
- * Início e os Tutoriais existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, só enquanto a
- * empresa tem uma andando — depois de concluída, ela sai do menu (a página continua abrindo pelo link da Minha empresa); os
+ * Início e os Tutoriais existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, quando a
+ * empresa tem uma — andando ou concluída (2.6.1, o Luan em 14/12: concluída, continua no menu para o cliente rever); os
  * Equipamentos (2.6), quando os ajustes ligam e a empresa tem aparelho da Ingline (sem nenhum, seria uma aba vazia).
  */
 export function destinosDoMenu(mostra: MostraDoPortal, resumo?: ResumoDoPortal): Destino[] {
-  const implantando = mostra.implantacao && !!resumo?.implantacao && !resumo.implantacao.encerrada;
+  const temImplantacao = mostra.implantacao && !!resumo?.implantacao;
   return [
     { id: 'inicio' as const, nome: 'Início', para: '/portal' },
     { id: 'tutoriais' as const, nome: 'Tutoriais', para: '/portal/tutoriais' },
     ...(mostra.chamados ? [{ id: 'chamados' as const, nome: 'Chamados', para: '/portal/chamados' }] : []),
-    ...(implantando ? [{ id: 'implantacao' as const, nome: 'Implantação', para: '/portal/implantacao' }] : []),
+    ...(temImplantacao ? [{ id: 'implantacao' as const, nome: 'Implantação', para: '/portal/implantacao' }] : []),
     ...(mostra.equipamentos && !!resumo?.equipamentos?.total ? [{ id: 'equipamentos' as const, nome: 'Equipamentos', para: '/portal/equipamentos' }] : []),
     ...(mostra.empresa ? [{ id: 'empresa' as const, nome: 'Empresa', para: '/portal/empresa' }] : []),
   ];

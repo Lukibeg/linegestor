@@ -6,20 +6,19 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Building2, Mail, MessageCircle, Phone } from 'lucide-react';
+import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { telefoneLegivel } from '@gestor/shared';
 import { api, logoSrc } from '../api/index.js';
 import type { EuPortal } from '../api/types.js';
 import { LogoCliente } from '../components/ui/index.js';
 import { cnpjFormatado, data as dataCurta, didFormatado } from '../lib/format.js';
-import { useResumo, useTituloDaAba } from './comum.js';
+import { useTituloDaAba } from './comum.js';
 import { AzulejoDoProduto, Carregando, CartaoSuporte, Erro, Secao } from './pecas.js';
 
 const NUMEROS_A_VISTA = 12;
 
 export function Empresa({ eu }: { eu: EuPortal }) {
   const q = useQuery({ queryKey: ['portal', 'empresa'], queryFn: () => api.portal.empresa(), staleTime: 60_000 });
-  const resumo = useResumo(eu);
   // quem tem uma faixa inteira de números vê os primeiros, e abre o resto se quiser
   const [todosOsNumeros, setTodosOsNumeros] = useState(false);
   useTituloDaAba('Minha empresa', eu.portal.titulo);
@@ -114,9 +113,6 @@ export function Empresa({ eu }: { eu: EuPortal }) {
       </Secao>
 
       {/* a implantação concluída sai do menu, mas continua aqui para quem quiser rever */}
-      {eu.mostra.implantacao && resumo.data?.implantacao?.encerrada && (
-        <p className="mt-6"><Link to="/portal/implantacao" className="link font-semibold inline-flex items-center gap-2 min-h-[44px]"><Building2 size={16} aria-hidden /> Rever a implantação concluída</Link></p>
-      )}
 
       <CartaoSuporte titulo="Alguma coisa mudou?" texto="Um contato novo, um número que não é mais seu, um produto que falta: avise e a equipe atualiza o cadastro."
         mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso atualizar o cadastro da empresa.`}
