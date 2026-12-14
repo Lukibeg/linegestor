@@ -30,7 +30,10 @@ COPY --from=build --chown=node:node /src ./
 # /portal: os vídeos do portal do cliente (1.8) e o vídeo de cada patch, nas Novidades (1.9). A
 # pasta nasce do usuário "node", e o volume "portal" do docker-compose.prod.yml herda o dono na
 # primeira vez que é montado (no volume que já existe, a pasta "novidades" o sistema cria sozinho).
-RUN mkdir -p /home/node/.pnpm /home/node/.cache /portal/videos /portal/novidades && chown -R node:node /home/node /portal
+# /propostas (2.6.1): os PDFs e os .docx das propostas geradas, pelo mesmo caminho. No 2.6 ela não nascia aqui, o volume
+# "propostas" ficou do root e o Gerar dava "Erro interno" (14/12); no servidor que já tem o volume, o comando do
+# servicos/propostas/LEIA-ME.md acerta o dono uma vez.
+RUN mkdir -p /home/node/.pnpm /home/node/.cache /portal/videos /portal/novidades /propostas && chown -R node:node /home/node /portal /propostas
 USER node
 EXPOSE 3333
 # aplica migrações e sobe a API (que também serve a interface em produção)

@@ -4,7 +4,7 @@
  * `servicos/propostas/testar_exemplos.py`, com os 7 exemplos): o que se testa é o Gestão em volta dele — o número que é o
  * nome, o JSON que vai, as versões, os arquivos, a ligação com a negociação (o PDF no campo do card) e quem pode o quê.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -127,6 +127,21 @@ describe('gerar: o JSON da ficha vai ao gerador, sem mudar o que foi escrito', (
     const r = await camila.post(`/comercial/propostas/${id}/gerar`, {});
     expect(r.statusCode).toBe(400);
     expect(r.json().error).toBe('Campo obrigatório vazio: cnpj');
+  });
+
+  it('a pasta das propostas sem permissão no servidor: a mensagem diz o que é, e nenhuma versão é criada (o caso de 14/12)', async () => {
+    // o volume "propostas" nasceu do root, e o sistema (o usuário node) não gravava: a tela dizia só "Erro interno"
+    const arquivo = join(pasta, 'nao-e-pasta');
+    await writeFile(arquivo, 'x');
+    usarFerramentasDasPropostas({ pasta: () => join(arquivo, 'dentro'), gerar: async (d) => respostaDoGerador(d) });
+    try {
+      const r = await camila.post(`/comercial/propostas/${id}/gerar`, {});
+      expect(r.statusCode).toBe(500);
+      expect(r.json().error).toBe('A proposta saiu do gerador, mas o servidor não deixou guardar os arquivos na pasta das propostas. Quem cuida do servidor resolve com o comando do servicos/propostas/LEIA-ME.md (a permissão da pasta /propostas). Depois, é só gerar de novo.');
+      expect((await camila.get(`/comercial/propostas/${id}`)).json().versoes).toEqual([]);
+    } finally {
+      usarFerramentasDasPropostas({ pasta: () => pasta, gerar: async (d) => { pedidos.push(d); return respostaDoGerador(d); } });
+    }
   });
 
   it('gera a v1 e a v2: o JSON é o da ficha, os arquivos ficam guardados e baixam', async () => {

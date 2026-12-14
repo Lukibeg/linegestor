@@ -24,7 +24,7 @@ import {
   brlDaProposta, type ArquivoDaProposta, type DadosDaProposta, type EmailDaProposta, type FichaDaProposta, type LigarProposta, type NegociacaoDaProposta,
   type NegociacaoParaLigar, type Proposta, type PropostaNaLista, type ResumoDoGerador, type VersaoDaProposta,
 } from '@gestor/shared';
-import { BadRequest, Conflict, Forbidden, NotFound } from '../plugins/errors.js';
+import { AppError, BadRequest, Conflict, Forbidden, NotFound } from '../plugins/errors.js';
 import { carregarCampos, carregarPaineis, podeTrabalhar, podeVerPainel, podeVerVendas, type Ator } from './atendimento/contexto.js';
 import { anexarNoCampo, anotar } from './atendimento/chamados.js';
 
@@ -223,13 +223,20 @@ export async function gerar(app: App, ator: Ator, id: string) {
   const n = Number(ultimo ?? 0) + 1;
   const versaoId = newId();
   const pasta = join(ferramentas.pasta(), id, `v${n}`);
-  await mkdir(pasta, { recursive: true });
   const arquivos: ArquivoGuardado[] = [];
-  for (const a of r.arquivos) {
-    const nome = a.nome.replace(/[\\/]+/g, '-').slice(0, 200);
-    const bytes = Buffer.from(a.base64, 'base64');
-    await writeFile(join(pasta, nome), bytes);
-    arquivos.push({ id: newId(), nome, tipo: a.tipo, empresa: a.empresa, bytes: bytes.length, caminho: join(id, `v${n}`, nome) });
+  try {
+    await mkdir(pasta, { recursive: true });
+    for (const a of r.arquivos) {
+      const nome = a.nome.replace(/[\\/]+/g, '-').slice(0, 200);
+      const bytes = Buffer.from(a.base64, 'base64');
+      await writeFile(join(pasta, nome), bytes);
+      arquivos.push({ id: newId(), nome, tipo: a.tipo, empresa: a.empresa, bytes: bytes.length, caminho: join(id, `v${n}`, nome) });
+    }
+  } catch (e) {
+    // 14/12: o volume "propostas" nasceu do root e o sistema (o usuário node) não gravava; a tela dizia só "Erro interno"
+    app.log.error({ err: e, pasta }, 'propostas: não deu para guardar os arquivos gerados');
+    await rm(pasta, { recursive: true, force: true }).catch(() => undefined);
+    throw new AppError(500, 'A proposta saiu do gerador, mas o servidor não deixou guardar os arquivos na pasta das propostas. Quem cuida do servidor resolve com o comando do servicos/propostas/LEIA-ME.md (a permissão da pasta /propostas). Depois, é só gerar de novo.');
   }
   try {
     await db.insert(proposalVersions).values({ id: versaoId, proposalId: id, n, data: m.dados, summary: r.resumo, generator: r.gerador || '?', files: arquivos, createdById: ator.id });
