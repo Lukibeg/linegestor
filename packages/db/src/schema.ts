@@ -2493,6 +2493,11 @@ export const proposals = pgTable(
     form: jsonb('form').notNull(),
     /** O e-mail de envio gerado: o HTML, o assunto, a assinatura da ficha quando foi gerado e se a IA entrou */
     email: jsonb('email'),
+    /**
+     * O gerador ajustado pela IA (2.6.1): os arquivos do pacote que a conversa mudou ou criou nesta proposta — o nome dentro do
+     * gerador, o sha256, os bytes e o caminho no volume. Entram por cima do pacote em toda geração dela, inclusive o Gerar da ficha
+     */
+    aiFiles: jsonb('ai_files').notNull().default([]),
     createdById: text('created_by_id').references(() => users.id),
     updatedById: text('updated_by_id').references(() => users.id),
     createdAt: createdAt(),
@@ -2526,6 +2531,51 @@ export const proposalVersions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('proposal_versions_n_uq').on(t.proposalId, t.n)],
+);
+
+/**
+ * A CONVERSA COM A IA de uma proposta (2.6.1, decisão 0074): cada pedido do Luan ("qualquer coisa, inclusive a estrutura") e o que
+ * a IA fez. A IA trabalha numa pasta do contêiner das propostas; o resultado (os arquivos gerados e o gerador ajustado) fica
+ * guardado aqui até ele aplicar (vira uma versão) ou descartar. O pedido seguinte continua do último resultado ainda não aplicado.
+ */
+export const proposalAiTurns = pgTable(
+  'proposal_ai_turns',
+  {
+    id: id(),
+    proposalId: text('proposal_id').notNull().references(() => proposals.id, { onDelete: 'cascade' }),
+    /** 1, 2, 3… na proposta */
+    n: integer('n').notNull(),
+    /** O que a pessoa pediu */
+    request: text('request').notNull(),
+    /** trabalhando, pronto, respondido, erro, aplicado, descartado, substituido (`SITUACOES_DO_PEDIDO`) */
+    status: text('status').notNull().default('trabalhando'),
+    /** O que a IA respondeu */
+    answer: text('answer'),
+    /** Os passos, em frases curtas, enquanto ela trabalha */
+    steps: jsonb('steps').notNull().default([]),
+    /** Os arquivos gerados (como os da versão), quando ela mudou alguma coisa */
+    files: jsonb('files').notNull().default([]),
+    /** O gerador ajustado depois deste pedido (como `proposals.ai_files`) */
+    aiFiles: jsonb('ai_files').notNull().default([]),
+    /** A ficha depois deste pedido (a de partida, se ela não mexeu) */
+    form: jsonb('form').notNull(),
+    formChanged: boolean('form_changed').notNull().default(false),
+    /** A ficha da proposta quando o pedido começou (aplicar com a ficha mudada depois: ver a decisão) */
+    baseFormHash: text('base_form_hash').notNull(),
+    /** O resumo que o gerador imprimiu na última geração */
+    summary: jsonb('summary'),
+    /** Os dados que o gerador recebeu na última geração */
+    data: jsonb('data'),
+    /** O que gastou: os tokens lidos e escritos, os passos e o modelo */
+    usage: jsonb('usage'),
+    error: text('error'),
+    /** A versão em que virou, quando aplicado */
+    versionId: text('version_id').references(() => proposalVersions.id),
+    createdById: text('created_by_id').references(() => users.id),
+    createdAt: createdAt(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('proposal_ai_turns_n_uq').on(t.proposalId, t.n), index('proposal_ai_turns_status_idx').on(t.status)],
 );
 
 // ---------------------------------------------------------------------

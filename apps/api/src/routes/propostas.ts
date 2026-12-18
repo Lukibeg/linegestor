@@ -7,9 +7,10 @@
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { LigarPropostaSchema, PropostaGravarSchema } from '@gestor/shared';
+import { EmailComIaSchema, LigarPropostaSchema, PedidoNaConversaSchema, PreencherComIaSchema, PropostaGravarSchema } from '@gestor/shared';
 import { atorDaPessoa } from '../services/atendimento/contexto.js';
 import * as svc from '../services/propostas.js';
+import * as ia from '../services/propostasIa.js';
 import { contentDisposition } from './portalArquivo.js';
 
 const tags = ['Propostas do Comercial'];
@@ -33,6 +34,56 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       await auditar(req, 'create', r.proposta.id, r.resumo);
       return reply.status(201).send(r.proposta);
     });
+
+  // ---------- a IA (2.6.1, decisão 0074): as observações do e-mail, o Preencher com IA e a conversa ----------
+
+  app.post('/email-ia', { ...trabalhar, schema: { tags, summary: 'O e-mail de envio com as "Outras observações": a IA aplica as instruções ao modelo montado (a resposta passa pela limpeza)', body: EmailComIaSchema } },
+    async (req) => {
+      const r = await ia.emailComIa(app, ator(req), req.body);
+      await app.audit(req, { action: 'ai_email', entityType: 'proposal', entityId: null, summary: `Pediu à IA o e-mail de uma proposta com as observações: ${req.body.obs.slice(0, 160)}` });
+      return r;
+    });
+
+  app.post('/preencher', { ...trabalhar, schema: { tags, summary: 'Preencher com IA: o texto colado vira os campos da ficha (a tela preenche e destaca; nunca gera)', body: PreencherComIaSchema } },
+    async (req) => {
+      const r = await ia.preencher(app, ator(req), req.body);
+      await app.audit(req, { action: 'ai_fill', entityType: 'proposal', entityId: null, summary: `Preencheu uma ficha de proposta com a IA (${r.preenchidos.length} campos)` });
+      return r;
+    });
+
+  app.get('/:id/conversa', { ...ver, schema: { tags, summary: 'A conversa com a IA da proposta: a IA (ligada ou não) e os pedidos, com os passos, a resposta e o resultado', params: Id } },
+    async (req) => ia.conversa(app.db, ator(req), req.params.id));
+
+  app.post('/:id/conversa', { ...trabalhar, schema: { tags, summary: 'Pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos até ficar pronta)', params: Id, body: PedidoNaConversaSchema } },
+    async (req, reply) => {
+      const r = await ia.pedir(app, ator(req), req.params.id, req.body.texto);
+      await auditar(req, 'ai_request', req.params.id, r.resumo);
+      return reply.status(202).send(r.conversa);
+    });
+
+  const IdDoPedido = Id.extend({ pedidoId: z.string().min(1) });
+  app.post('/:id/conversa/:pedidoId/aplicar', { ...trabalhar, schema: { tags, summary: 'Aplicar o resultado da IA: vira a versão nova, e a proposta passa a guardar o gerador ajustado', params: IdDoPedido } },
+    async (req) => {
+      const r = await ia.aplicar(app, ator(req), req.params.id, req.params.pedidoId);
+      await auditar(req, 'ai_apply', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
+    });
+
+  app.post('/:id/conversa/:pedidoId/descartar', { ...trabalhar, schema: { tags, summary: 'Descartar o resultado da IA (a proposta fica como estava)', params: IdDoPedido } },
+    async (req) => {
+      const r = await ia.descartar(app, ator(req), req.params.id, req.params.pedidoId);
+      await auditar(req, 'ai_discard', req.params.id, r.resumo);
+      return r.conversa;
+    });
+
+  app.get('/:id/conversa/:pedidoId/arquivos/:arquivoId', {
+    ...ver, schema: { tags, summary: 'Um arquivo do resultado da IA (o PDF abre; com ?baixar=1, baixa)', params: IdDoPedido.extend({ arquivoId: z.string().min(1) }), querystring: z.object({ baixar: z.string().optional() }) },
+  }, async (req, reply) => {
+    const a = await ia.arquivoDoPedido(app.db, ator(req), req.params.id, req.params.pedidoId, req.params.arquivoId);
+    const baixar = !!req.query.baixar || a.mime !== 'application/pdf';
+    return reply.header('Content-Type', a.mime).header('Content-Disposition', contentDisposition(baixar ? 'attachment' : 'inline', a.nome))
+      .header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=3600').send(a.bytes);
+  });
 
   app.get('/:id', { ...ver, schema: { tags, summary: 'Uma proposta: a ficha, as versões geradas e o e-mail', params: Id } },
     async (req) => svc.ler(app.db, ator(req), req.params.id));

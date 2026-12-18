@@ -316,6 +316,13 @@
       "when": 1796993475965,
       "tag": "0044_propostas",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797604563133,
+      "tag": "0045_conversa_das_propostas",
+      "breakpoints": true
     }
   ]
 }

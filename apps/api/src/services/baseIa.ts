@@ -162,10 +162,10 @@ async function gravarComTrava(db: Db, mudar: (v: AjustesIa) => Partial<AjustesIa
   });
 }
 
-async function registrarUso(db: Db, tipo: 'perguntas' | 'rascunhos', uso: { entrada: number; saida: number }) {
+async function registrarUso(db: Db, tipo: 'perguntas' | 'rascunhos' | 'propostas', uso: { entrada: number; saida: number }) {
   await gravarComTrava(db, (v) => {
     const u = usoDoMes(v);
-    return { uso: { ...u, [tipo]: u[tipo] + 1, entrada: u.entrada + uso.entrada, saida: u.saida + uso.saida } };
+    return { uso: { ...u, [tipo]: (u[tipo] ?? 0) + 1, entrada: u.entrada + uso.entrada, saida: u.saida + uso.saida } };
   });
 }
 
@@ -354,6 +354,153 @@ async function conversar(cfg: ConfigIa, p: Pedido): Promise<Resposta> {
     : Array.isArray(conteudo) ? conteudo.filter((x: any) => x?.type === 'text' && typeof x.text === 'string').map((x: any) => x.text).join('') : '';
   return { texto, uso: { entrada: num(u.prompt_tokens), saida: num(u.completion_tokens) }, cortada: c.finish_reason === 'length' };
 }
+
+// ---------- a conversa com ferramentas (2.6.1: a IA da conversa das Propostas) ----------
+
+export type FerramentaDoAgente = { nome: string; descricao: string; parametros: Record<string, unknown> };
+export type ChamadaDoAgente = { id: string; nome: string; args: Record<string, unknown> };
+export type MensagemDoAgente =
+  | { papel: 'user'; texto: string; imagens?: string[] }
+  /** `bruto`: a fala da IA como veio (a Anthropic e o Google pedem de volta igual: o pensamento e a assinatura dele) */
+  | { papel: 'assistant'; texto: string; chamadas: ChamadaDoAgente[]; bruto?: unknown }
+  | { papel: 'tool'; resultados: Array<{ id: string; nome: string; texto: string; imagens?: string[] }> };
+export type PedidoDoAgente = { sistema: string; mensagens: MensagemDoAgente[]; ferramentas: FerramentaDoAgente[]; maxTokens: number };
+export type RespostaDoAgente = { texto: string; chamadas: ChamadaDoAgente[]; bruto: unknown; uso: { entrada: number; saida: number }; cortada: boolean };
+export type ConfigDaIa = ConfigIa;
+
+const png = (b: string) => `data:image/png;base64,${b}`;
+function argsDe(bruto: unknown): Record<string, unknown> {
+  if (bruto && typeof bruto === 'object' && !Array.isArray(bruto)) return bruto as Record<string, unknown>;
+  if (typeof bruto !== 'string' || !bruto.trim()) return {};
+  try {
+    const j = JSON.parse(bruto) as unknown;
+    return j && typeof j === 'object' && !Array.isArray(j) ? (j as Record<string, unknown>) : { __erro: `Os argumentos não vieram num objeto JSON: ${bruto.slice(0, 200)}` };
+  } catch {
+    return { __erro: `Os argumentos não vieram em JSON válido: ${bruto.slice(0, 200)}` };
+  }
+}
+
+/**
+ * Uma volta da conversa com ferramentas: as instruções, a conversa até aqui (as falas, as chamadas e os resultados, com as imagens
+ * das páginas) e as ferramentas. Devolve o texto, as chamadas que a IA quer fazer e o que gastou. Cada provedor no formato dele.
+ */
+export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente): Promise<RespostaDoAgente> {
+  const tempo = 180_000;
+  if (cfg.provedor === 'anthropic') {
+    const imagem = (b: string) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: b } });
+    const messages = p.mensagens.map((m) => {
+      if (m.papel === 'user') return { role: 'user', content: [{ type: 'text', text: m.texto }, ...(m.imagens ?? []).map(imagem)] };
+      if (m.papel === 'assistant') {
+        return { role: 'assistant', content: Array.isArray(m.bruto) ? m.bruto : [
+          ...(m.texto ? [{ type: 'text', text: m.texto }] : []),
+          ...m.chamadas.map((c) => ({ type: 'tool_use', id: c.id, name: c.nome, input: c.args })),
+        ] };
+      }
+      return { role: 'user', content: m.resultados.map((r) => ({ type: 'tool_result', tool_use_id: r.id, content: [{ type: 'text', text: r.texto }, ...(r.imagens ?? []).map(imagem)] })) };
+    });
+    const j = await pedir(cfg, `${ANTHROPIC}/messages`, {
+      model: cfg.modelo, max_tokens: p.maxTokens, system: p.sistema, messages,
+      tools: p.ferramentas.map((f) => ({ name: f.nome, description: f.descricao, input_schema: f.parametros })),
+    }, tempo);
+    if (j.stop_reason === 'refusal') throw new BadRequest('A IA se recusou a fazer esse pedido. Tente com outras palavras.');
+    const blocos: any[] = Array.isArray(j.content) ? j.content : [];
+    const u = j.usage ?? {};
+    return {
+      texto: blocos.filter((b) => b?.type === 'text').map((b) => String(b.text ?? '')).join(''),
+      chamadas: blocos.filter((b) => b?.type === 'tool_use').map((b) => ({ id: String(b.id), nome: String(b.name), args: argsDe(b.input) })),
+      bruto: blocos,
+      uso: { entrada: num(u.input_tokens) + num(u.cache_creation_input_tokens) + num(u.cache_read_input_tokens), saida: num(u.output_tokens) },
+      cortada: j.stop_reason === 'max_tokens',
+    };
+  }
+  if (cfg.provedor === 'google') {
+    const imagem = (b: string) => ({ inlineData: { mimeType: 'image/png', data: b } });
+    const contents = p.mensagens.map((m) => {
+      if (m.papel === 'user') return { role: 'user', parts: [{ text: m.texto }, ...(m.imagens ?? []).map(imagem)] };
+      if (m.papel === 'assistant') {
+        return { role: 'model', parts: Array.isArray(m.bruto) ? m.bruto : [
+          ...(m.texto ? [{ text: m.texto }] : []),
+          ...m.chamadas.map((c) => ({ functionCall: { name: c.nome, args: c.args } })),
+        ] };
+      }
+      return { role: 'user', parts: [
+        ...m.resultados.map((r) => ({ functionResponse: { name: r.nome, response: { resultado: r.texto } } })),
+        ...m.resultados.flatMap((r) => (r.imagens ?? []).map(imagem)),
+      ] };
+    });
+    const j = await pedir(cfg, `${GOOGLE}/models/${encodeURIComponent(modeloDoGoogle(cfg.modelo))}:generateContent`, {
+      systemInstruction: { parts: [{ text: p.sistema }] }, contents,
+      tools: [{ functionDeclarations: p.ferramentas.map((f) => ({ name: f.nome, description: f.descricao, parameters: f.parametros })) }],
+      generationConfig: { maxOutputTokens: p.maxTokens },
+    }, tempo);
+    if (j.promptFeedback?.blockReason) throw new BadRequest(`O Google bloqueou o pedido (${String(j.promptFeedback.blockReason)}). Tente com outras palavras.`);
+    const c = Array.isArray(j.candidates) ? j.candidates[0] : null;
+    if (!c) throw new BadRequest('A IA do Google não devolveu resposta. Tente de novo.');
+    const partes: any[] = Array.isArray(c.content?.parts) ? c.content.parts : [];
+    const u = j.usageMetadata ?? {};
+    return {
+      texto: partes.filter((x) => !x?.thought && typeof x?.text === 'string').map((x) => x.text).join(''),
+      chamadas: partes.filter((x) => x?.functionCall).map((x, i) => ({ id: String(x.functionCall.id ?? `g${i}`), nome: String(x.functionCall.name), args: argsDe(x.functionCall.args) })),
+      bruto: partes,
+      uso: { entrada: num(u.promptTokenCount), saida: num(u.candidatesTokenCount) + num(u.thoughtsTokenCount) },
+      cortada: c.finishReason === 'MAX_TOKENS',
+    };
+  }
+  // a OpenAI e os compatíveis (chat/completions): o resultado de uma ferramenta é texto; as imagens vão numa fala da pessoa logo depois
+  const openai = cfg.provedor === 'openai';
+  const messages: any[] = [{ role: 'system', content: p.sistema }];
+  for (const m of p.mensagens) {
+    if (m.papel === 'user') {
+      messages.push({ role: 'user', content: m.imagens?.length ? [{ type: 'text', text: m.texto }, ...m.imagens.map((b) => ({ type: 'image_url', image_url: { url: png(b) } }))] : m.texto });
+    } else if (m.papel === 'assistant') {
+      messages.push({
+        role: 'assistant', content: m.texto || null,
+        ...(m.chamadas.length ? { tool_calls: m.chamadas.map((c) => ({ id: c.id, type: 'function', function: { name: c.nome, arguments: JSON.stringify(c.args) } })) } : {}),
+      });
+    } else {
+      for (const r of m.resultados) messages.push({ role: 'tool', tool_call_id: r.id, content: r.texto });
+      const imagens = m.resultados.flatMap((r) => r.imagens ?? []);
+      if (imagens.length) messages.push({ role: 'user', content: [{ type: 'text', text: 'As imagens das páginas pedidas, em ordem:' }, ...imagens.map((b) => ({ type: 'image_url', image_url: { url: png(b) } }))] });
+    }
+  }
+  const j = await pedir(cfg, `${baseDaOpenAi(cfg)}/chat/completions`, {
+    model: cfg.modelo, messages,
+    tools: p.ferramentas.map((f) => ({ type: 'function', function: { name: f.nome, description: f.descricao, parameters: f.parametros } })),
+    ...(openai ? { max_completion_tokens: p.maxTokens } : { max_tokens: Math.min(p.maxTokens, 8192) }),
+  }, tempo);
+  const c = Array.isArray(j.choices) ? j.choices[0] : null;
+  if (!c) throw new BadRequest(`A IA ${INFO_PROVEDORES[cfg.provedor].de} não devolveu resposta. Tente de novo.`);
+  if (c.message?.refusal) throw new BadRequest('A IA se recusou a fazer esse pedido. Tente com outras palavras.');
+  const u = j.usage ?? {};
+  const conteudo = c.message?.content;
+  const texto = typeof conteudo === 'string' ? conteudo
+    : Array.isArray(conteudo) ? conteudo.filter((x: any) => x?.type === 'text' && typeof x.text === 'string').map((x: any) => x.text).join('') : '';
+  const chamadas = (Array.isArray(c.message?.tool_calls) ? c.message.tool_calls : [])
+    .filter((t: any) => t?.function?.name)
+    .map((t: any) => ({ id: String(t.id), nome: String(t.function.name), args: argsDe(t.function.arguments) }));
+  return { texto, chamadas, bruto: null, uso: { entrada: num(u.prompt_tokens), saida: num(u.completion_tokens) }, cortada: c.finish_reason === 'length' };
+}
+
+/**
+ * A IA das Propostas (2.6.1): a mesma da base e dos chamados (o provedor, a chave no cofre e o modelo de Administração › Ajustes ›
+ * IA da base). Desligada lá, desligada aqui. O uso conta no mês, como "propostas".
+ */
+export async function iaDasPropostas(db: Db, vault: SecretsVault) {
+  const { cfg } = await prontaOuErro(db, vault);
+  return {
+    modelo: cfg.modelo,
+    provedor: INFO_PROVEDORES[cfg.provedor].nome,
+    conversar: (p: PedidoDoAgente) => conversarComFerramentas(cfg, p),
+    /** um pedido de texto (as observações do e-mail, o Preencher com IA) */
+    texto: async (p: { sistema: string; texto: string; maxTokens: number; json?: boolean }) => {
+      const r = await conversar(cfg, { sistema: p.sistema, mensagens: [{ papel: 'user', texto: p.texto }], maxTokens: limite(cfg, p.maxTokens), json: p.json });
+      if (r.cortada && !r.texto.trim()) throw new BadRequest('A resposta da IA veio cortada. Tente de novo.');
+      return r;
+    },
+    registrar: (uso: { entrada: number; saida: number }) => registrarUso(db, 'propostas', uso),
+  };
+}
+export type IaDasPropostas = Awaited<ReturnType<typeof iaDasPropostas>>;
 
 // ---------- os modelos que a chave pode usar ----------
 
