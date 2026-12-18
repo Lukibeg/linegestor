@@ -6,13 +6,17 @@
 FROM mcr.microsoft.com/playwright/python:v1.63.0-noble
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libreoffice-writer fonts-liberation fonts-crosextra-carlito fonts-inter fonts-montserrat fontconfig \
+ && apt-get install -y --no-install-recommends libreoffice-writer fonts-liberation fonts-crosextra-carlito fonts-inter fonts-montserrat fontconfig poppler-utils \
  && fc-cache -f \
  && rm -rf /var/lib/apt/lists/*
 COPY gerador/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --break-system-packages -r /tmp/requirements.txt
+# 2.6.1: a conversa com a IA (sessoes.py): o pdftoppm (poppler-utils, acima) mostra as páginas à IA, e o python-docx ajuda a
+# mexer nos modelos .docx
+RUN pip install --no-cache-dir --break-system-packages python-docx==1.1.2
 WORKDIR /app
-COPY servidor.py testar_exemplos.py ./
+COPY servidor.py sessoes.py testar_exemplos.py teste_sessoes.py ./
+COPY referencia/ ./referencia/
 COPY gerador/ ./gerador/
 COPY exemplos/ ./exemplos/
 USER pwuser
