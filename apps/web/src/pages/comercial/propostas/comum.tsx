@@ -3,13 +3,18 @@
  * chip da negociação ligada, os produtos e quem pode o quê.
  */
 import { Link2 } from 'lucide-react';
-import type { NegociacaoDaProposta } from '@gestor/shared';
+import type { ArquivoDaProposta, NegociacaoDaProposta } from '@gestor/shared';
+import { logoSrc } from '../../../api/index.js';
 import { ApiError } from '../../../api/types.js';
 import { mensagemErro, Vazio } from '../../../components/ui/index.js';
 import { useAuth } from '../../../lib/auth.js';
 import { LinkDoChamado } from '../../atendimento/comum.js';
 
 export const CHAVE_DAS_PROPOSTAS = ['propostas'] as const;
+
+/** O endereço para baixar um arquivo de uma versão ou da conversa (o PDF abre na tela; com ?baixar=1, baixa). */
+export const enderecoParaBaixar = (a: ArquivoDaProposta) => { const s = logoSrc(a.url)!; return s.startsWith('data:') ? s : `${s}?baixar=1`; };
+export const tamanhoDoArquivo = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1000))} KB`);
 
 export function erroDasPropostas(e: unknown): string {
   if (e instanceof ApiError && e.status === 403) return 'Para mexer nas propostas, peça à administração o papel Comercial.';

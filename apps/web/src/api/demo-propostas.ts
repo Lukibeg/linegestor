@@ -10,6 +10,7 @@
  */
 import {
   FichaDaPropostaSchema, LigarPropostaSchema, PropostaGravarSchema, brlDaProposta, chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, montarProposta,
+  aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, type PedidoDaConversa, type ResultadoDoPreenchimento,
   nomeDoArquivoDaProposta, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha,
   type ArquivoDaProposta, type EmailDaProposta, type FichaDaProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type Proposta, type PropostaNaLista,
   type ResumoDoGerador, type VersaoDaProposta, type DadosDaProposta,
@@ -30,9 +31,11 @@ export type ContextoPropostasDemo = {
 
 type ArquivoRow = Omit<ArquivoDaProposta, 'url'> & { conteudo: string };
 type VersaoRow = { id: string; n: number; dados: DadosDaProposta; resumo: ResumoDoGerador; gerador: string; arquivos: ArquivoRow[]; criadoPorId: string | null; criadoEm: string };
+/** um pedido da conversa com a IA (2.6.1): na prévia, a IA não roda; o resultado é o exemplo */
+type PedidoRow = Omit<PedidoDaConversa, 'arquivos' | 'por' | 'versao'> & { arquivos: ArquivoRow[]; criadoPorId: string | null; versaoId: string | null };
 type PropostaRow = {
   id: string; numero: string; chave: string; clienteId: string | null; negociacaoId: string | null; campoId: string | null; ficha: FichaDaProposta;
-  email: (EmailDaProposta & { assinatura: string; ia: boolean }) | null; versoes: VersaoRow[];
+  email: (EmailDaProposta & { assinatura: string; ia: boolean }) | null; versoes: VersaoRow[]; pedidos: PedidoRow[];
   criadoPorId: string | null; alteradoPorId: string | null; criadoEm: string; alteradoEm: string; deletedAt: string | null;
 };
 type Midia = typeof import('./propostas-demo-midia.js');
@@ -46,6 +49,11 @@ const erro = (status: number, mensagem: string) => new ApiError(status, mensagem
 const bad = (m: string) => erro(400, m);
 const copia = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const GERADOR_DA_PREVIA = 'prévia (o PDF é o de exemplo)';
+/** as conversas da prévia em andamento (os testes esperam) */
+const conversas = new Set<Promise<void>>();
+export async function esperarConversasDemo() { while (conversas.size) await Promise.allSettled([...conversas]); }
+const PASSOS_DA_PREVIA = ['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'];
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   const { S } = ctx;
@@ -91,6 +99,17 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     }));
     return { ...naLista(r, a), ficha: copia(r.ficha), versoes, email: r.email ? copia(r.email) : null, campoId: r.campoId };
   }
+  // a conversa com a IA (2.6.1)
+  const ajustesDe = (r: PropostaRow) => (r.pedidos.some((p) => p.situacao === 'aplicado' || p.situacao === 'pronto') ? ['gerar_proposta.py'] : []);
+  function conversaDe(r: PropostaRow) {
+    return {
+      ia: { ativa: true, modelo: 'prévia (a IA não roda aqui)', provedor: 'Prévia' },
+      pedidos: r.pedidos.map(({ arquivos, criadoPorId, versaoId, ...p }): PedidoDaConversa => ({
+        ...copia(p), arquivos: arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })), por: nomeDe(criadoPorId),
+        versao: versaoId ? r.versoes.find((v) => v.id === versaoId)?.n ?? null : null,
+      })),
+    };
+  }
   function linhaOu404(id: string): PropostaRow {
     const r = X.propostas.find((p) => p.id === id && !p.deletedAt);
     if (!r) throw erro(404, 'Proposta não encontrado');
@@ -117,7 +136,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   function criarLinha(ficha: FichaDaProposta, quem: string | null, quando: string): PropostaRow {
     const r: PropostaRow = {
       id: ctx.id(), numero: ficha.geral.numero.trim(), chave: conferirNumero(ficha.geral.numero, null), clienteId: null, negociacaoId: null, campoId: null,
-      ficha, email: null, versoes: [], criadoPorId: quem, alteradoPorId: quem, criadoEm: quando, alteradoEm: quando, deletedAt: null,
+      ficha, email: null, versoes: [], pedidos: [], criadoPorId: quem, alteradoPorId: quem, criadoEm: quando, alteradoEm: quando, deletedAt: null,
     };
     X.propostas.push(r);
     return r;
@@ -286,6 +305,82 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       r.deletedAt = agora().toISOString();
       ctx.audit('delete', 'proposal', `Mandou a proposta ${r.numero} para a lixeira`, id);
     },
+    // ---------- a IA (2.6.1): na prévia ela não roda; o resultado é o exemplo, e a resposta diz ----------
+    async conversa(id) { await ctx.wait(80); exigirVer(); await preparar(); return conversaDe(linhaOu404(id)); },
+    async pedirIa(id, texto) {
+      await ctx.wait(150); exigirTrabalhar(); await preparar();
+      const r = linhaOu404(id);
+      const t = texto.trim();
+      if (t.length < 3) throw bad('Escreva o que a IA deve fazer.');
+      if (r.pedidos.some((p) => p.situacao === 'trabalhando')) throw erro(409, 'A IA ainda está trabalhando no pedido anterior desta proposta. Espere ela terminar.');
+      const a = eu();
+      const p: PedidoRow = {
+        id: ctx.id(), n: r.pedidos.length + 1, texto: t, situacao: 'trabalhando', resposta: null, passos: [], arquivos: [], ajustes: ajustesDe(r), mudouFicha: false,
+        resumo: null, erro: null, criadoPorId: a.id, versaoId: null, em: agora().toISOString(), fim: null,
+      };
+      r.pedidos.push(p);
+      ctx.audit('ai_request', 'proposal', `Pediu à IA na proposta ${r.numero}: ${t.slice(0, 160)}`, id);
+      const pergunta = /\?\s*$/.test(t);
+      const job = (async () => {
+        for (const passo of pergunta ? ['Olhando os arquivos'] : PASSOS_DA_PREVIA) { await ctx.wait(450); p.passos = [...p.passos, passo]; }
+        await ctx.wait(400);
+        p.fim = agora().toISOString();
+        if (pergunta) {
+          p.situacao = 'respondido';
+          p.resposta = 'Na prévia, a IA não roda de verdade. No servidor, ela lê a proposta e o gerador e responde aqui, sem mudar nada.';
+          return;
+        }
+        p.situacao = 'pronto';
+        p.ajustes = ['gerar_proposta.py'];
+        p.arquivos = arquivosNaPrevia(r.ficha, r.numero);
+        p.resumo = { total_mensal: resumoNaPrevia(r.ficha).total_mensal, ativacao: resumoNaPrevia(r.ficha).ativacao };
+        p.resposta = `Na prévia, a IA não roda de verdade: este é um exemplo do resultado. No servidor, ela faz o que você pediu ("${t.slice(0, 120)}"), gera a proposta e confere as páginas antes de devolver.`;
+        for (const o of r.pedidos) if (o !== p && o.situacao === 'pronto') o.situacao = 'substituido';
+      })();
+      conversas.add(job);
+      void job.finally(() => conversas.delete(job));
+      return conversaDe(r);
+    },
+    async aplicarIa(id, pedidoId) {
+      await ctx.wait(250); exigirTrabalhar(); await preparar();
+      const r = linhaOu404(id);
+      const p = r.pedidos.find((x) => x.id === pedidoId);
+      if (!p) throw erro(404, 'Pedido não encontrado');
+      if (p.situacao !== 'pronto') throw bad(p.situacao === 'respondido' ? 'Esse pedido foi só uma resposta: não tem o que aplicar.' : p.situacao === 'aplicado' ? 'Esse pedido já foi aplicado.' : 'Só o último resultado pronto da conversa se aplica.');
+      const a = eu();
+      const quando = agora().toISOString();
+      const v: VersaoRow = {
+        id: ctx.id(), n: (r.versoes[r.versoes.length - 1]?.n ?? 0) + 1, dados: montarProposta(r.ficha, diaEmBrasilia(agora())).dados, resumo: resumoNaPrevia(r.ficha),
+        gerador: `ajustado pela IA (pedido ${p.n})`, arquivos: p.arquivos.map((x) => ({ ...x, id: ctx.id() })), criadoPorId: a.id, criadoEm: quando,
+      };
+      r.versoes.push(v);
+      Object.assign(r, { alteradoEm: quando, alteradoPorId: a.id });
+      Object.assign(p, { situacao: 'aplicado', versaoId: v.id });
+      let noCard: string | null = null;
+      if (r.negociacaoId) { try { noCard = levarAoCard(r, v, a); } catch (e) { noCard = `A v${v.n} não entrou no card: ${(e as Error).message}`; } }
+      ctx.audit('ai_apply', 'proposal', `Aplicou o pedido ${p.n} da IA na proposta ${r.numero} (virou a v${v.n})${noCard ? `; ${noCard}` : ''}`, id);
+      return paraTela(r, a);
+    },
+    async descartarIa(id, pedidoId) {
+      await ctx.wait(120); exigirTrabalhar(); await preparar();
+      const r = linhaOu404(id);
+      const p = r.pedidos.find((x) => x.id === pedidoId);
+      if (!p) throw erro(404, 'Pedido não encontrado');
+      if (p.situacao !== 'pronto') throw bad('Só dá para descartar um resultado pronto (ainda não aplicado).');
+      p.situacao = 'descartado';
+      ctx.audit('ai_discard', 'proposal', `Descartou o pedido ${p.n} da IA na proposta ${r.numero}`, id);
+      return conversaDe(r);
+    },
+    async emailIa(d) {
+      await ctx.wait(1200); exigirTrabalhar();
+      const paragrafo = `<p style="margin:0 0 12px">${esc(d.obs.trim())} <span class="ph">[na prévia, a IA não reescreve: o pedido entra aqui, como exemplo]</span></p>`;
+      return { html: limparHtmlDoEmail(d.html + paragrafo) };
+    },
+    async preencher(texto) {
+      await ctx.wait(900); exigirTrabalhar();
+      if (texto.trim().length < 10) throw bad('Cole o texto do cliente (o CNPJ, a razão social, o que ele pediu).');
+      return preencherNaPrevia(texto);
+    },
     lixeira: () => X.propostas.filter((p) => p.deletedAt).map((p) => {
       const quem = p.ficha.geral.cliente.trim() || p.ficha.geral.razao.trim();
       return { type: 'proposal', id: p.id, label: `Proposta ${p.numero}${quem ? ` · ${quem}` : ''}`, deletedAt: p.deletedAt! } as TrashItem;
@@ -299,4 +394,34 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       return { ok: true };
     },
   };
+}
+
+/**
+ * O Preencher com IA da prévia: sem IA, umas regras simples (o CNPJ, a razão social em maiúsculas, o e-mail, a linha com o CEP e
+ * as quantidades) e o mesmo caminho do servidor para entrar na ficha (`aplicarCamposNaFicha`).
+ */
+export function preencherNaPrevia(texto: string): ResultadoDoPreenchimento {
+  const linhas = texto.split(/\n|\s\/\s/).map((l) => l.trim()).filter(Boolean);
+  const achados: Record<string, string | boolean> = {};
+  const cnpj = /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/.exec(texto)?.[0];
+  if (cnpj && cnpjDaPropostaLimpo(cnpj).length === 14) achados['geral.cnpj'] = cnpj;
+  const razao = linhas.find((l) => /\b(LTDA|EIRELI|S\/A|S\.A\.|ME|EPP)\b/.test(l) && l === l.toUpperCase());
+  if (razao) achados['geral.razao'] = razao;
+  const email = /[\w.+-]+@[\w-]+\.[\w.-]+/.exec(texto)?.[0];
+  if (email) achados['geral.email_com'] = email;
+  const endereco = linhas.find((l) => /\b\d{5}-?\d{3}\b/.test(l) && !/@/.test(l));
+  if (endereco) achados['geral.endereco'] = endereco;
+  const ramais = /(\d+)\s*ramais/i.exec(texto)?.[1];
+  if (ramais) Object.assign(achados, { 'prod.pbx': true, 'pbx.ramais': ramais });
+  const licencas = /(\d+)\s*licen[cç]as?(?:\s+de)?\s*(?:linechat|atendente)/i.exec(texto)?.[1];
+  if (licencas) Object.assign(achados, { 'prod.chat': true, 'chat.licencas': licencas });
+  const canais = /(\d+)\s*canais/i.exec(texto)?.[1];
+  if (canais) Object.assign(achados, { 'prod.vn': true, 'vn.canais': canais });
+  const a = aplicarCamposNaFicha(FichaDaPropostaSchema.parse({}), achados);
+  const campos: Record<string, string | boolean> = {};
+  for (const nome of a.preenchidos) {
+    const [secao, chave] = nome.split('.') as [keyof FichaDaProposta, string];
+    campos[nome] = (a.ficha[secao] as Record<string, string | boolean>)[chave]!;
+  }
+  return { campos, preenchidos: a.preenchidos, ignorados: a.ignorados };
 }

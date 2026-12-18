@@ -450,6 +450,12 @@ export const realApi: Api = {
     ligar: (id, d) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/ligar`, d),
     desligar: (id) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/desligar`, {}),
     apagar: (id) => http('DELETE', `/comercial/propostas/${encodeURIComponent(id)}`),
+    conversa: (id) => http('GET', `/comercial/propostas/${encodeURIComponent(id)}/conversa`),
+    pedirIa: (id, texto) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/conversa`, { texto }),
+    aplicarIa: (id, pedidoId) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/conversa/${encodeURIComponent(pedidoId)}/aplicar`, {}),
+    descartarIa: (id, pedidoId) => http('POST', `/comercial/propostas/${encodeURIComponent(id)}/conversa/${encodeURIComponent(pedidoId)}/descartar`, {}),
+    emailIa: (d) => http('POST', '/comercial/propostas/email-ia', d),
+    preencher: (texto) => http('POST', '/comercial/propostas/preencher', { texto }),
   },
   simulador: {
     opcoes: () => http('GET', '/comercial/simulador/opcoes'),

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { FichaDaPropostaSchema, type FichaDaProposta } from '@gestor/shared';
 import { demoApi } from './demo.js';
 import { ApiError } from './types.js';
+import { esperarConversasDemo } from './demo-propostas.js';
 
 const api = demoApi.propostas;
 type Quem = 'admin' | 'operador' | 'leitor' | 'camila';
@@ -100,5 +101,52 @@ describe('as Propostas na prévia', () => {
     await demoApi.admin.restore('proposal', p.id);
     await entrar('camila');
     expect((await api.ler(p.id)).numero).toBe('EXE.030');
+  }, DEMORA);
+});
+
+describe('a IA nas Propostas, na prévia (2.6.1: a IA não roda de verdade, e a tela diz)', () => {
+  it('o pedido trabalha, fica pronto com os PDFs de exemplo e o Aplicar vira a versão', async () => {
+    await entrar('camila');
+    const p = await api.criar(ficha('EXE.050'));
+    const c = await api.pedirIa(p.id, 'Coloque "válida até o Natal" no rodapé.');
+    expect(c.ia).toMatchObject({ ativa: true });
+    expect(c.pedidos).toEqual([expect.objectContaining({ n: 1, situacao: 'trabalhando' })]);
+    expect((await erroDe(api.pedirIa(p.id, 'Outra coisa.'))).status).toBe(409);
+    await esperarConversasDemo();
+    const pronto = (await api.conversa(p.id)).pedidos[0]!;
+    expect(pronto).toMatchObject({ situacao: 'pronto', ajustes: ['gerar_proposta.py'], passos: ['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'] });
+    expect(pronto.resposta).toMatch(/Na prévia, a IA não roda de verdade/);
+    expect(pronto.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.050.pdf', 'PropostaContrato_Ingline_EXE.050.docx']);
+    const v = await api.aplicarIa(p.id, pronto.id);
+    expect(v.versoes[0]).toMatchObject({ n: 1, gerador: 'ajustado pela IA (pedido 1)' });
+    expect((await api.conversa(p.id)).pedidos[0]).toMatchObject({ situacao: 'aplicado', versao: 1 });
+    expect((await erroDe(api.aplicarIa(p.id, pronto.id))).status).toBe(400);
+  }, DEMORA);
+
+  it('a pergunta é só respondida; o Descartar volta ao que estava; quem só lê não pede', async () => {
+    await entrar('camila');
+    const p = await api.criar(ficha('EXE.051'));
+    await api.pedirIa(p.id, 'Quantas páginas tem a proposta?');
+    await esperarConversasDemo();
+    expect((await api.conversa(p.id)).pedidos[0]).toMatchObject({ situacao: 'respondido', arquivos: [] });
+    await api.pedirIa(p.id, 'Tire a página do call center.');
+    await esperarConversasDemo();
+    const segundo = (await api.conversa(p.id)).pedidos[1]!;
+    expect((await api.descartarIa(p.id, segundo.id)).pedidos[1]!.situacao).toBe('descartado');
+    await entrar('leitor');
+    expect((await erroDe(api.pedirIa(p.id, 'Mude a capa.'))).status).toBe(403);
+  }, DEMORA);
+
+  it('o e-mail com observações ganha o parágrafo marcado, e o Preencher com IA lê o CNPJ, a razão social e as quantidades', async () => {
+    await entrar('camila');
+    const e = await api.emailIa({ html: '<p>Olá, Rosa.</p>', obs: 'diga que a visita fica para segunda' });
+    expect(e.html).toContain('<p>Olá, Rosa.</p>');
+    expect(e.html).toContain('diga que a visita fica para segunda');
+    expect(e.html).toContain('class="ph"');
+    const r = await api.preencher('00793490000120\nCDTO - CLINICA DE DIAGNOSE LTDA\nRua Senador Theotonio Vilela 190, Brotas, Salvador BA 40279-435\ncontato@cdto.com.br\n40 ramais e 6 licenças de LineChat');
+    expect(r.campos).toMatchObject({
+      'geral.cnpj': '00.793.490/0001-20', 'geral.razao': 'CDTO - CLINICA DE DIAGNOSE LTDA', 'geral.email_com': 'contato@cdto.com.br',
+      'geral.endereco': 'Rua Senador Theotonio Vilela 190, Brotas, Salvador BA 40279-435', 'pbx.ramais': '40', 'prod.pbx': true, 'chat.licencas': '6', 'prod.chat': true,
+    });
   }, DEMORA);
 });

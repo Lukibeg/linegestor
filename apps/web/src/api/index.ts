@@ -555,6 +555,17 @@ export type Api = {
     ligar(id: string, d: T.LigarProposta): Promise<T.Proposta>;
     desligar(id: string): Promise<T.Proposta>;
     apagar(id: string): Promise<void>;
+    // a IA (2.6.1, decisão 0074)
+    /** a conversa com a IA da proposta: a IA (ligada ou não) e os pedidos */
+    conversa(id: string): Promise<T.ConversaDaProposta>;
+    /** pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos) */
+    pedirIa(id: string, texto: string): Promise<T.ConversaDaProposta>;
+    aplicarIa(id: string, pedidoId: string): Promise<T.Proposta>;
+    descartarIa(id: string, pedidoId: string): Promise<T.ConversaDaProposta>;
+    /** o e-mail com as "Outras observações", pela IA */
+    emailIa(d: { html: string; obs: string }): Promise<{ html: string }>;
+    /** o Preencher com IA: o texto colado vira campos da ficha */
+    preencher(texto: string): Promise<T.ResultadoDoPreenchimento>;
   };
   simulador: {
     /** os Ajustes (a tabela de custos, os modelos, o imposto, o sinal, o prazo) e o que a pessoa pode fazer */

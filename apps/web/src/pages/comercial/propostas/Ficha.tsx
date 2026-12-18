@@ -10,7 +10,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Check, Download, Eye, FileText, Link2, Trash2, Unlink } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bot, Check, Download, Eye, FileText, Link2, Trash2, Unlink, WandSparkles } from 'lucide-react';
 import {
   cnpjNaMascara, dicaDoValor, fichaNova, FichaDaPropostaSchema, hojeNaFicha, montarProposta,
   type ArquivoDaProposta, type FichaDaProposta, type Proposta, type VersaoDaProposta,
@@ -18,11 +18,12 @@ import {
 import { api, IS_DEMO, logoSrc } from '../../../api/index.js';
 import { ApiError } from '../../../api/types.js';
 import { Pagina } from '../../../components/layout/AppShell.js';
-import { Carregando, Confirmar, Modal, Spinner, Vazio, useToast } from '../../../components/ui/index.js';
-import { linhasDoResumo, textoDaEtapaDoGerar } from './logica.js';
+import { Abas, Carregando, Confirmar, Modal, Spinner, Vazio, useToast } from '../../../components/ui/index.js';
+import { estadoDaConversa, linhasDoResumo, mesclarPreenchimento, textoDaEtapaDoGerar } from './logica.js';
+import { ConversaComIa, chaveDaConversa } from './Conversa.js';
 import { JanelaDeLigar } from './Ligar.js';
 import { Marcar, SecaoDoEmail } from './Email.js';
-import { CHAVE_DAS_PROPOSTAS, ChipDaNegociacaoDaProposta, SemOComercialNasPropostas, erroDasPropostas, quandoDaProposta, usePermissoesDasPropostas } from './comum.js';
+import { CHAVE_DAS_PROPOSTAS, ChipDaNegociacaoDaProposta, SemOComercialNasPropostas, enderecoParaBaixar, erroDasPropostas, quandoDaProposta, tamanhoDoArquivo, usePermissoesDasPropostas } from './comum.js';
 
 const LeitorDePdf = lazy(() => import('../../../components/LeitorDePdf.js'));
 const ESPERA_PARA_SALVAR = 1200;
@@ -60,6 +61,9 @@ function Editor({ inicial, podeMexer }: { inicial: Proposta | null; podeMexer: b
   const [desligar, setDesligar] = useState(false);
   const [lixeira, setLixeira] = useState(false);
   const [vendo, setVendo] = useState<ArquivoDaProposta | null>(null);
+  const [aba, setAba] = useState<'ficha' | 'conversa'>('ficha');
+  const [preenchendo, setPreenchendo] = useState(false);
+  const [preenchidos, setPreenchidos] = useState<string[]>([]);
   const agora = JSON.stringify(ficha);
   const m = useMemo(() => montarProposta(ficha, hojeNaFicha()), [ficha]);
   const caixas = useMemo(() => linhasDoResumo(ficha, m), [ficha, m]);
@@ -156,6 +160,19 @@ function Editor({ inicial, podeMexer }: { inicial: Proposta | null; podeMexer: b
     onError: (e) => toast.push('erro', erroDasPropostas(e)),
   });
 
+  const conversa = useQuery({ queryKey: chaveDaConversa(proposta?.id ?? '-'), queryFn: () => api.propostas.conversa(proposta!.id), enabled: !!proposta,
+    refetchInterval: (query) => (query.state.data?.pedidos.some((x) => x.situacao === 'trabalhando') ? 3000 : false) });
+  const naConversa = conversa.data?.pedidos.length ?? 0;
+  const iaTrabalhando = !!estadoDaConversa(conversa.data?.pedidos ?? []).trabalhando;
+  /** o Aplicar da conversa: a versão nova e, se a IA mudou a ficha, a ficha nova na tela */
+  const aplicada = (p: Proposta) => {
+    const f = normal(p.ficha);
+    const texto = JSON.stringify(f);
+    setFicha(f); fichaRef.current = f;
+    setSalvo(texto); salvoRef.current = texto;
+    setProposta(p); propostaRef.current = p; depois(p);
+  };
+
   const g = ficha.geral, P = ficha.prod;
   const titulo = proposta ? `Proposta ${proposta.numero}` : 'Nova proposta';
   const desativado = !podeMexer;
@@ -167,6 +184,23 @@ function Editor({ inicial, podeMexer }: { inicial: Proposta | null; podeMexer: b
       acoes={podeMexer ? <AvisoDoSalvar estado={estado} pendente={pendente} semNumero={!proposta && !temNumero} tentar={() => void salvarAgora()} /> : <span className="chip bg-surface-2 text-muted">Só lendo</span>}>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
         <div className="flex flex-col gap-4 min-w-0" id="proposta-ficha">
+          {proposta && (
+            <Abas<'ficha' | 'conversa'> atual={aba} onChange={setAba} abas={[
+              { id: 'ficha', label: 'Ficha' },
+              { id: 'conversa', label: <span className="inline-flex items-center gap-1.5"><Bot size={14} aria-hidden /> Conversa com a IA{naConversa ? <span className="chip py-0 px-1.5 text-[11px] bg-surface-2 text-muted">{naConversa}</span> : null}{iaTrabalhando && <Spinner className="h-3 w-3" />}</span> },
+            ]} />
+          )}
+          {aba === 'conversa' && proposta ? (
+            <ConversaComIa proposta={proposta} podeMexer={podeMexer} salvarAntes={salvarAgora} onAplicada={aplicada} ver={setVendo} />
+          ) : (<>
+          {podeMexer && (
+            <div className="card p-3 flex items-center justify-between gap-3 flex-wrap" id="proposta-preencher">
+              <p className="text-[13px] text-muted min-w-0 flex-1">{preenchidos.length
+                ? <><b className="text-ink">A IA preencheu:</b> {preenchidos.join(', ')}. Confira antes de gerar.</>
+                : 'Tem o pedido do cliente num e-mail ou numa conversa? Cole aqui e a IA preenche a ficha.'}</p>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setPreenchendo(true)} id="proposta-preencher-abrir"><WandSparkles size={14} aria-hidden /> Preencher com IA</button>
+            </div>
+          )}
           <fieldset disabled={desativado} className="flex flex-col gap-4 min-w-0">
             <Secao id="cli" titulo="Cliente" intro={<>Campos com <Req /> são obrigatórios.</>}>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -284,7 +318,8 @@ function Editor({ inicial, podeMexer }: { inicial: Proposta | null; podeMexer: b
           </fieldset>
 
           <SecaoDoEmail ficha={ficha} montada={m} mudar={(d) => mudar('email', d)} desativado={desativado} />
-          <p className="text-[12.5px] text-muted px-1">Já vêm prontos nos modelos, não precisa preencher: gravação de 364 dias / 100 GB, validade de 10 dias, implantação em 15 dias úteis, treinamento ilimitado, instalação dos equipamentos, textos institucionais e cláusulas dos contratos.</p>
+          <p className="text-[12.5px] text-muted px-1">Já vêm prontos nos modelos, não precisa preencher: gravação de 364 dias / 100 GB, validade de 10 dias, implantação em 15 dias úteis, treinamento ilimitado, instalação dos equipamentos, textos institucionais e cláusulas dos contratos. Para mudar algo deles numa proposta, peça na Conversa com a IA.</p>
+          </>)}
         </div>
 
         {/* o lado: o resumo, o Gerar, a negociação e as versões */}
@@ -356,6 +391,13 @@ function Editor({ inicial, podeMexer }: { inicial: Proposta | null; podeMexer: b
         </aside>
       </div>
 
+      {preenchendo && <JanelaDePreencher onFechar={() => setPreenchendo(false)} onPreenchido={(campos) => {
+        const r = mesclarPreenchimento(fichaRef.current, campos);
+        setFicha(r.ficha);
+        setPreenchidos(r.nomes);
+        setPreenchendo(false);
+        toast.push(r.nomes.length ? 'ok' : 'erro', r.nomes.length ? `A IA preencheu ${r.nomes.length === 1 ? '1 campo' : `${r.nomes.length} campos`}. Confira antes de gerar.` : 'A IA não achou nada para a ficha nesse texto.');
+      }} />}
       {ligando && proposta && <JanelaDeLigar proposta={proposta} onFechar={() => setLigando(false)} onLigada={(p) => { setProposta(p); depois(p); }} />}
       <Confirmar open={desligar} onClose={() => setDesligar(false)} onConfirm={() => tirarDaNegociacao.mutate()} loading={tirarDaNegociacao.isPending} botao="Desligar"
         titulo="Desligar da negociação?" texto={<>A proposta volta para Geradas. Os PDFs que já foram para o card da {proposta?.negociacao?.codigo ?? 'negociação'} continuam lá.</>} />
@@ -374,8 +416,29 @@ function Editor({ inicial, podeMexer }: { inicial: Proposta | null; podeMexer: b
   );
 }
 
-const enderecoParaBaixar = (a: ArquivoDaProposta) => { const s = logoSrc(a.url)!; return s.startsWith('data:') ? s : `${s}?baixar=1`; };
-const tamanho = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1000))} KB`);
+
+function JanelaDePreencher({ onFechar, onPreenchido }: { onFechar: () => void; onPreenchido: (campos: Record<string, string | boolean>) => void }) {
+  const [texto, setTexto] = useState('');
+  const m = useMutation({ mutationFn: () => api.propostas.preencher(texto), onSuccess: (r) => onPreenchido(r.campos) });
+  return (
+    <Modal open onClose={onFechar} titulo="Preencher com IA" largura="max-w-2xl"
+      rodape={<>
+        <button type="button" className="btn-ghost" onClick={onFechar}>Cancelar</button>
+        <button type="button" className="btn-primary" id="proposta-preencher-ir" disabled={texto.trim().length < 10 || m.isPending} onClick={() => m.mutate()}>
+          {m.isPending ? <><Spinner className="text-white" /> Lendo o texto</> : <><WandSparkles size={15} aria-hidden /> Preencher</>}
+        </button>
+      </>}>
+      <div className="flex flex-col gap-2">
+        <p className="text-[13.5px] text-muted">Cole o e-mail, a conversa ou as anotações do cliente: CNPJ, razão social, endereço, quantos ramais, licenças, canais, valores. A IA põe na ficha só o que achar; o número da proposta não muda, e o que o texto não traz fica como está.</p>
+        {IS_DEMO && <p className="text-[12.5px] text-signal font-semibold">Na prévia, quem lê é uma regra simples (CNPJ, razão social, e-mail, CEP, ramais, licenças, canais). No servidor, é a IA.</p>}
+        <label className="label mb-0" htmlFor="proposta-preencher-texto">O texto do cliente</label>
+        <textarea id="proposta-preencher-texto" className="input min-h-[200px] py-2 leading-relaxed" value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus
+          placeholder={'Ex.: Padaria Estrela - PADARIA ESTRELA LTDA - CNPJ 00.793.490/0001-20\nRua A, 10, Centro, Salvador - BA, CEP 40000-000\nQuer 40 ramais e 6 licenças de LineChat'} />
+        {m.isError && <p className="text-bad text-[13px]" role="alert">{erroDasPropostas(m.error)}</p>}
+      </div>
+    </Modal>
+  );
+}
 
 function Versoes({ versoes, ver }: { versoes: VersaoDaProposta[]; ver: (a: ArquivoDaProposta) => void }) {
   return (
@@ -399,7 +462,7 @@ function Versoes({ versoes, ver }: { versoes: VersaoDaProposta[]; ver: (a: Arqui
                 <li key={a.id} className="flex items-center gap-2 text-[12.5px] min-w-0">
                   <FileText size={14} className={`shrink-0 ${a.tipo === 'pdf' ? 'text-bad' : 'text-accent'}`} aria-hidden />
                   <span className="min-w-0 flex-1 truncate" title={a.nome}>{a.nome}</span>
-                  <span className="text-muted tabular-nums shrink-0">{tamanho(a.bytes)}</span>
+                  <span className="text-muted tabular-nums shrink-0">{tamanhoDoArquivo(a.bytes)}</span>
                   {a.tipo === 'pdf' && <button type="button" className="btn-ghost btn-xs px-1.5" onClick={() => ver(a)} title={`Ver ${a.nome}`} aria-label={`Ver ${a.nome}`}><Eye size={14} /></button>}
                   <a className="btn-ghost btn-xs px-1.5" href={enderecoParaBaixar(a)} download={a.nome} title={`Baixar ${a.nome}`} aria-label={`Baixar ${a.nome}`}><Download size={14} /></a>
                 </li>

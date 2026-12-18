@@ -481,7 +481,7 @@ export type AjustesIa = {
   chaveEndereco: string | null;
   ultimoTesteEm: string | null; ultimoTesteOk: boolean | null; ultimoTesteMsg: string | null;
   /** custo: null = sem o preço do modelo */
-  uso: { mes: string; perguntas: number; rascunhos: number; entrada: number; saida: number; custo: number | null };
+  uso: { mes: string; perguntas: number; rascunhos: number; propostas?: number; entrada: number; saida: number; custo: number | null };
 };
 export type SalvarAjustesIa = {
   ativo: boolean; provedor: ProvedorIa; modelo: string; modeloNome: string | null; endereco: string | null;
@@ -497,6 +497,7 @@ export type { TutorialGravar, PortalAjustes, SituacaoAcesso, TipoArquivoPortal }
 // 2.5: os chamados, a implantação, a empresa, os avisos e o uso (os formatos moram no @gestor/shared)
 export type {
   MostraDoPortal, SecaoDoPortal, SituacaoNoPortal, ChamadoDoPortal, ChamadoDoPortalInteiro, ComentarioDoPortal, PortalNaFicha, FaseNoPortal, CampoNoPortal, ImplantacaoNoPortal,
+  PedidoDaConversa, ResultadoDoPreenchimento, SituacaoDoPedido,
   FichaDaProposta, PropostaNaLista, Proposta, VersaoDaProposta, ArquivoDaProposta, NegociacaoParaLigar, NegociacaoDaProposta, LigarProposta, ColunaDaProposta, ResumoDoGerador,
   EmpresaNoPortal, EquipamentosNoPortal, ModeloNoPortal, AparelhoNoPortal, ReciboNoPortal, ModalidadeNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
@@ -590,3 +591,6 @@ export type {
   TipoDePainel, ResultadoDaVenda, RelatorioDeVendas, FiltroDoRelatorioDeVendas,
   RelatoriosDoPainel, FiltroDosRelatorios, ArrumacaoDosRelatorios, ArrumacaoDosRelatoriosLida, ChamadoDoRelatorio,
 } from '@gestor/shared';
+
+/** A conversa com a IA de uma proposta (2.6.1): a IA da base (ligada ou não) e os pedidos */
+export type ConversaDaProposta = { ia: { ativa: boolean; modelo: string; provedor: string }; pedidos: import('@gestor/shared').PedidoDaConversa[] };
