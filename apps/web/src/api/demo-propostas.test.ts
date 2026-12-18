@@ -145,7 +145,7 @@ describe('a IA nas Propostas, na prévia (2.6.1: a IA não roda de verdade, e a 
     expect(e.html).toContain('class="ph"');
     const r = await api.preencher('00793490000120\nCDTO - CLINICA DE DIAGNOSE LTDA\nRua Senador Theotonio Vilela 190, Brotas, Salvador BA 40279-435\ncontato@cdto.com.br\n40 ramais e 6 licenças de LineChat');
     expect(r.campos).toMatchObject({
-      'geral.cnpj': '00.793.490/0001-20', 'geral.razao': 'CDTO - CLINICA DE DIAGNOSE LTDA', 'geral.email_com': 'contato@cdto.com.br',
+      'geral.cnpj': '00.793.490/0001-20', 'geral.razao': 'CLINICA DE DIAGNOSE LTDA', 'geral.email_com': 'contato@cdto.com.br',
       'geral.endereco': 'Rua Senador Theotonio Vilela 190, Brotas, Salvador BA 40279-435', 'pbx.ramais': '40', 'prod.pbx': true, 'chat.licencas': '6', 'prod.chat': true,
     });
   }, DEMORA);

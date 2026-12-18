@@ -401,7 +401,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
  * as quantidades) e o mesmo caminho do servidor para entrar na ficha (`aplicarCamposNaFicha`).
  */
 export function preencherNaPrevia(texto: string): ResultadoDoPreenchimento {
-  const linhas = texto.split(/\n|\s\/\s/).map((l) => l.trim()).filter(Boolean);
+  const linhas = texto.split(/\n|\s[-/–]\s/).map((l) => l.trim()).filter(Boolean);
   const achados: Record<string, string | boolean> = {};
   const cnpj = /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/.exec(texto)?.[0];
   if (cnpj && cnpjDaPropostaLimpo(cnpj).length === 14) achados['geral.cnpj'] = cnpj;

@@ -155,7 +155,7 @@ function instrucoes(l: Linha, ficha: FichaDaProposta, anteriores: Turno[]): stri
   const historico = anteriores.slice(-6).map((t) => `- Pedido ${t.n} (${t.status}): ${t.request.slice(0, 300)}${t.answer ? `\n  Resposta: ${t.answer.slice(0, 300)}` : ''}`).join('\n');
   return [
     'Você é a IA das Propostas da Ingline Systems, dentro do Ingline Gestão. O vendedor (o Luan) pede ajustes numa proposta comercial que já foi gerada, e você faz.',
-    'Você pode mudar qualquer coisa que ele pedir: textos, páginas, a ordem, o layout, a estrutura da proposta e as cláusulas do contrato. A regra do guia que diz para nunca ajustar a proposta à mão NÃO vale aqui: o dono pediu que você possa.',
+    'Você pode mudar qualquer coisa que ele pedir: textos, páginas, a ordem, o layout, a estrutura da proposta e as cláusulas do contrato. O dono pediu que você possa.',
     '',
     'A pasta de trabalho:',
     '- gerador/: a cópia do gerador desta proposta (gerar_proposta.py, o proposta_base.pdf com as páginas fixas e o layout anexado, os modelos contrato_*.docx e os da VoiceNet). É aqui que você muda. As mudanças ficam só nesta proposta.',

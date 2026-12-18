@@ -4,7 +4,7 @@
 
 Este guia complementa o `INSTRUCOES_DO_PROJETO.md`. Ele mostra, página por página, o que é fixo, o que muda e qual campo do JSON muda cada parte. Use-o pra montar o JSON certo, responder dúvidas do usuário e conferir o PDF gerado.
 
-Regra de ouro: quem escreve a proposta é o `gerar_proposta.py`. Este guia só explica o resultado. Nunca escreva ou ajuste a proposta à mão.
+Regra de ouro: quem escreve a proposta é o `gerar_proposta.py`. Este guia só explica o resultado. No Ingline Gestão (2.6.1), o que o Luan pedir na Conversa com a IA de uma proposta pode mudar qualquer coisa nela, inclusive o gerador e a estrutura (só naquela proposta).
 
 ---
 

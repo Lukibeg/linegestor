@@ -197,13 +197,17 @@ describe('a conversa com a IA na proposta', () => {
   });
 
   it('um pedido por vez em cada proposta', async () => {
+    // soltar só depois que a IA (falsa) foi chamada: o pedido roda em segundo plano e pode demorar a chegar nela
     let soltar: () => void = () => {};
-    responderCom(() => new Promise((_ok, falha) => { soltar = () => falha(new Error('cancelado')); }));
+    let chamada: () => void = () => {};
+    const chamou = new Promise<void>((ok) => { chamada = ok; });
+    responderCom(() => new Promise((_ok, falha) => { soltar = () => falha(new Error('cancelado')); chamada(); }));
     const r1 = await camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'Mais uma coisa.' });
     expect(r1.statusCode).toBe(202);
     const r2 = await camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'E outra.' });
     expect(r2.statusCode).toBe(409);
     expect(r2.json().error).toMatch(/ainda está trabalhando/);
+    await chamou;
     soltar();
     await esperarConversas();
     const p = (await conversa(id)).pedidos.at(-1);
