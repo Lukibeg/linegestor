@@ -3,11 +3,11 @@
  * Início, o formulário da implantação e a conferência do print antes de mandar.
  */
 import { describe, expect, it } from 'vitest';
-import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
+import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseDaImplantacao, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
 import {
   andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
   lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
-  gruposDosTutoriais, destinosDaBarra, assuntoDoAparelho,
+  gruposDosTutoriais, destinosDaBarra, assuntoDoAparelho, datasDaFase, faseAberta, gruposDosItensDaFase,
 } from './logica.js';
 
 const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, equipamentos: true, empresa: true };
@@ -318,5 +318,39 @@ describe('pedir ajuda com um aparelho (os Equipamentos, 2.6)', () => {
   });
   it('o título cabe no formulário (até 140 letras), mesmo com o nome do modelo comprido', () => {
     expect(assuntoDoAparelho('M'.repeat(200), aparelho()).titulo.length).toBeLessThanOrEqual(140);
+  });
+});
+
+describe('a fase da implantação aberta (2.6.2)', () => {
+  const fase = (o: Partial<FaseDaImplantacao>): FaseDaImplantacao => ({ nome: 'Curadoria', momento: 'feita', inicio: null, fim: null, itens: [], ...o });
+  const em = (dia: string) => `2026-11-${dia}T15:00:00.000Z`;
+  it('as datas em palavras: de quando a quando, em andamento, concluída, ainda vem, sem data', () => {
+    expect(datasDaFase(fase({ inicio: em('03'), fim: em('10') }), false)).toBe('De 03/11/2026 a 10/11/2026');
+    expect(datasDaFase(fase({ inicio: em('03'), fim: em('03') }), false)).toBe('Em 03/11/2026');
+    expect(datasDaFase(fase({ momento: 'atual', inicio: em('20') }), false)).toBe('Começou em 20/11/2026 e está em andamento');
+    expect(datasDaFase(fase({ momento: 'atual', inicio: em('25') }), true)).toBe('Concluída em 25/11/2026');
+    expect(datasDaFase(fase({ momento: 'adiante' }), false)).toBe('Ainda vem');
+    expect(datasDaFase(fase({}), false)).toBe('Sem data registrada');
+  });
+  it('a fase que abre sozinha: a de agora; sem itens nela (o "Implantado - Concluído"), a última de antes que tem; sem nenhuma, a primeira', () => {
+    const item = { nome: 'x', produto: null, feitos: 1, total: 1 };
+    expect(faseAberta([fase({ itens: [item] }), fase({ nome: 'Configuração', momento: 'atual', itens: [item] }), fase({ nome: 'Testes', momento: 'adiante' })])).toBe(1);
+    expect(faseAberta([fase({ itens: [item] }), fase({ nome: 'Testes', itens: [item] }), fase({ nome: 'Implantado', momento: 'atual' })])).toBe(1);
+    expect(faseAberta([fase({}), fase({ nome: 'Implantado', momento: 'atual' })])).toBe(1);
+    expect(faseAberta([fase({ momento: 'adiante' })])).toBe(0);
+  });
+  it('os itens: separados pelo produto quando a fase tem mais de um; o feito e a conta', () => {
+    const itens = [
+      { nome: 'Observação', produto: null, feitos: 1, total: 1 },
+      { nome: 'URA configurada', produto: 'LinePBX', feitos: 1, total: 1 },
+      { nome: 'Usuários', produto: 'LineChat', feitos: 2, total: 5 },
+    ];
+    expect(gruposDosItensDaFase(itens)).toEqual([
+      { produto: null, itens: [{ nome: 'Observação', feito: true, conta: null }] },
+      { produto: 'LinePBX', itens: [{ nome: 'URA configurada', feito: true, conta: null }] },
+      { produto: 'LineChat', itens: [{ nome: 'Usuários', feito: false, conta: '2 de 5' }] },
+    ]);
+    // um produto só: um grupo, sem o nome
+    expect(gruposDosItensDaFase([itens[1]!])).toEqual([{ produto: null, itens: [{ nome: 'URA configurada', feito: true, conta: null }] }]);
   });
 });

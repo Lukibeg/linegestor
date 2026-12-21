@@ -2165,7 +2165,8 @@ function semearPortal() {
   // quem tem acesso: o login e a senha que o suporte criou (a senha das pessoas da prévia é "demo", como a da equipe)
   const acesso = (clienteNome: string, nome: string, login: string, o: Partial<AcessoRow>) => {
     const clienteId = cli(clienteNome);
-    if (!clienteId) return;
+    // o cliente que nasce da negociação (a Ótica, dos exemplos dos chamados) ainda não existe: o acesso espera por ele
+    if (!clienteId) { acessosQueEsperam.push({ clienteNome, nome, login, o }); return; }
     S.acessosPortal.push({ id: id(), clienteId, nome, login, senha: 'demo', senhaGuardada: true, ativo: true, ultimoAcesso: daysAgo(2, 15), acessos: 6, criadoPorId: 'u1', criadoEm: daysAgo(20), ...o });
   };
   acesso('Clínica Aurora', 'Maria Souza', 'maria@clinicaaurora.com.br', { acessos: 14 });
@@ -2174,10 +2175,25 @@ function semearPortal() {
   acesso('Hospital Vale Verde', 'Carlos Lima', 'carlos@hvaleverde.org.br', { acessos: 5, ultimoAcesso: daysAgo(6, 9) });
   acesso('Distribuidora Norte', 'Joana Prado', 'joana@distnorte.com.br', { ativo: false, acessos: 3, ultimoAcesso: daysAgo(40, 9) });
   acesso('Farmácia Central (arquivada)', 'Pedro Alves', 'pedro@centralfarma.com.br', { acessos: 21, ultimoAcesso: daysAgo(90, 9) });
+  // a implantação que já acabou (2.6.2): quem entra pela Ótica abre as fases de antes
+  acesso('Ótica Visão Clara', 'Fernanda Dias', 'fernanda@oticavisaoclara.com.br', { acessos: 4, ultimoAcesso: daysAgo(3, 10) });
 }
 
 const tutoriaisVivos = () => { semearPortal(); return S.tutoriais.filter((t) => !t.deletedAt); };
-const acessosVivos = () => { semearPortal(); return S.acessosPortal; };
+/** os acessos cujo cliente ainda não existia quando o portal semeou (a Ótica nasce da negociação ganha): entram quando ele existe */
+const acessosQueEsperam: Array<{ clienteNome: string; nome: string; login: string; o: Partial<AcessoRow> }> = [];
+const acessosVivos = () => {
+  semearPortal();
+  for (const e of [...acessosQueEsperam]) {
+    const clienteId = S.clients.find((c) => c.tradeName === e.clienteNome)?.id;
+    if (!clienteId) continue;
+    acessosQueEsperam.splice(acessosQueEsperam.indexOf(e), 1);
+    if (!S.acessosPortal.some((a) => a.login === e.login)) {
+      S.acessosPortal.push({ id: id(), clienteId, nome: e.nome, login: e.login, senha: 'demo', senhaGuardada: true, ativo: true, ultimoAcesso: daysAgo(2, 15), acessos: 6, criadoPorId: 'u1', criadoEm: daysAgo(20), ...e.o });
+    }
+  }
+  return S.acessosPortal;
+};
 const ativosDoClienteDemo = (clienteId: string) => {
   const subs = activeSubs(clienteId);
   return { produtos: subs.map((s) => `p${s.productCode}`), modulos: subs.flatMap((s) => activeMods(s.id).map((m) => m.moduleId)) };
@@ -2313,6 +2329,8 @@ const sessaoParaOsChamados = (x: SessaoPortalDemo): SessaoDoPortalDemo => (x.u
  * (ou a senha não for a dele), o usuário ativo da equipe com este e-mail e a senha do Gestor.
  */
 function conferirSenhaDoPortalDemo(login: string, senha: string): { a: AcessoRow; u: null } | { a: null; u: UserRow } {
+  // os exemplos dos chamados primeiro: o cliente que nasce da negociação (a Ótica) já existe para o login dele
+  try { acessoDoPortalDemo().preparar(); } catch { /* a prévia sem os chamados */ }
   const a = acessosVivos().find((x) => x.login === login);
   if (a?.senha && a.senha === senha) {
     if (!a.ativo || !situacaoClienteDemo(a.clienteId).naBase) throw new ApiError(403, 'Seu acesso ao portal está suspenso. Fale com o suporte da Ingline.');

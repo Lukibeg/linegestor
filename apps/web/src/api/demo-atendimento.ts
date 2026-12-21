@@ -397,6 +397,8 @@ type Instancia = {
  * do portal (demo.ts) e escreve a auditoria; aqui moram as regras.
  */
 export type AcessoDoPortalDemo = {
+  /** os exemplos dos chamados semeados (2.6.2: o cliente que nasce da negociação, como a Ótica, já existe ao entrar no portal) */
+  preparar: () => void;
   listar: (s: SessaoDoPortalDemo) => { items: ChamadoDoPortal[] };
   /** o relatório dos Meus chamados (08/12) */
   relatorio: (s: SessaoDoPortalDemo, dias: PeriodoDoRelatorioDoPortal) => RelatorioDosChamadosNoPortal;
@@ -6360,6 +6362,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     },
     // o portal do cliente (2.5): o demo-portal.ts confere a sessão do portal e escreve a auditoria; as regras são as daqui
     portal: {
+      preparar,
       listar: (s) => { preparar(); return listarDoPortal(s); },
       relatorio: (s, dias) => { preparar(); return relatorioDoPortal(s, dias); },
       ler: (s, codigo) => { preparar(); return lerDoPortal(s, codigo); },

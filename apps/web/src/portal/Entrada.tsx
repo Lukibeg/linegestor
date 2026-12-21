@@ -174,6 +174,7 @@ function DicaDaPrevia() {
         {conta('maria@clinicaaurora.com.br', 'Clínica Aurora, com um chamado aberto pelo portal, uma implantação andando (com o formulário para preencher) e um aviso de manutenção')}
         {conta('recepcao.aurora', 'a recepção da Clínica Aurora, com um login que não é e-mail')}
         {conta('carlos@hvaleverde.org.br', 'Hospital Vale Verde (LinePBX, LineReports, FOP2 e Omniboard)')}
+        {conta('fernanda@oticavisaoclara.com.br', 'Ótica Visão Clara, com a implantação concluída: clique nas fases para ver as datas e o que foi feito')}
         {conta('pedro@centralfarma.com.br', 'cliente que saiu da base: o acesso cai sozinho')}
       </ul>
       <p className="mt-1.5">A equipe entra com o <b>mesmo login do Gestor</b> (<span className="font-mono text-[12px] text-ink">admin@gestor.local</span>, <span className="font-mono text-[12px] text-ink">tecnico@gestor.local</span>…) e vê todos os tutoriais; os chamados, a implantação e a empresa são de cada cliente.</p>

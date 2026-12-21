@@ -182,7 +182,7 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 
 /* ---------- as fases da implantação (uma sequência de verdade: por isso os números) ---------- */
 .p-fases { display: flex; flex-direction: column; gap: 0; counter-reset: fase; }
-.p-fase { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
+.p-fase { position: relative; padding-bottom: 18px; }
 .p-fase:last-child { padding-bottom: 0; }
 .p-fase::before { content: ''; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line-strong); }
 .p-fase:last-child::before { display: none; }
@@ -196,10 +196,23 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 .p-fase[data-momento='feita'] .p-fase-nome { color: var(--ink-2); }
 .p-fase[data-momento='atual'] .p-fase-nome { color: var(--ink); font-weight: 700; }
 @media (prefers-color-scheme: dark) { :root.portal-tema:not([data-theme='light']) .p-fase[data-momento='feita'] .p-fase-bola { color: #0b0f2b; } }
+/* cada fase abre (2.6.2): o botão é a fase inteira; a aberta ganha o anel e o nome forte */
+.p-fase-botao { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.p-fase-botao:focus-visible .p-fase-bola { outline: 2px solid var(--accent); outline-offset: 3px; }
+.p-fase-botao:hover .p-fase-nome { color: var(--ink); }
+.p-fase[data-aberta] .p-fase-bola { outline: 2px solid var(--accent); outline-offset: 3px; }
+.p-fase[data-aberta] .p-fase-nome { color: var(--ink); }
+.p-fase[data-aberta] .p-fase-titulo { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--accent); }
+.p-fase-detalhe { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.p-itens-da-fase { display: flex; flex-direction: column; gap: 6px; }
+.p-itens-da-fase li { display: flex; align-items: flex-start; gap: 8px; font-size: 14.5px; line-height: 20px; color: var(--muted); }
+.p-itens-da-fase li[data-feito] { color: var(--ink); }
+.p-itens-da-fase li svg { margin-top: 2px; }
 /* no computador, as fases ficam deitadas */
 @media (min-width: 760px) {
   .p-fases { flex-direction: row; }
-  .p-fase { flex: 1 1 0; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-bottom: 0; padding-right: 10px; }
+  .p-fase { flex: 1 1 0; min-width: 0; padding-bottom: 0; padding-right: 10px; }
+  .p-fase-botao { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .p-fase::before { left: 38px; right: 0; top: 14px; bottom: auto; width: auto; height: 2px; }
   .p-fase-nome { padding-top: 0; font-size: 13.5px; line-height: 18px; }
 }

@@ -585,6 +585,10 @@ describe('a implantação no portal na prévia', () => {
     const otica = await clientePeloNome('Ótica Visão Clara');
     const acessos = await admin.acessosDoCliente(otica.id);
     expect(acessos.naBase).toBe(true);
+    // o login de exemplo da Ótica (2.6.2), com a senha da prévia, já entra
+    await portal.sair();
+    await portal.entrar('fernanda@oticavisaoclara.com.br', 'demo');
+    expect((await minha())[0]).toMatchObject({ encerrada: true });
     // (a senha é sorteada, como a que a tela do suporte sugere)
     const senha = senhaSugerida();
     await admin.darAcesso(otica.id, { nome: 'Fernanda Dias', login: 'fernanda.otica', senha });
