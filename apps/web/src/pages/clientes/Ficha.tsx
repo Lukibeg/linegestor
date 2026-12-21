@@ -877,8 +877,9 @@ function RedePadraoForm({ c, onClose }: { c: ClientFull; onClose: () => void }) 
 // ---------- Unidades ----------
 
 /**
- * As unidades do cliente (Matriz, filiais, lojas). Todo cliente tem a Matriz, que é a padrão.
- * É desta lista que sai a escolha de unidade na hora de movimentar aparelhos.
+ * As unidades do cliente (Matriz, filiais, lojas). Todo cliente tem uma padrão (nasce a Matriz;
+ * desde o 2.6.3, a equipe troca qual é). É desta lista que sai a escolha de unidade na hora de
+ * movimentar aparelhos.
  */
 function Unidades({ c }: { c: ClientFull }) {
   const q = useQuery({ queryKey: ['client-units', c.id], queryFn: () => api.clients.units(c.id) });
@@ -888,6 +889,7 @@ function Unidades({ c }: { c: ClientFull }) {
   const [novoIp, setNovoIp] = useState('');
   const [editando, setEditando] = useState<ClientUnit | null>(null);
   const [remover, setRemover] = useState<ClientUnit | null>(null);
+  const [padrao, setPadrao] = useState<ClientUnit | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const atualizar = () => Promise.all(['client-units', 'client', 'client-devices', 'devices'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
   const adicionar = async () => {
@@ -901,8 +903,15 @@ function Unidades({ c }: { c: ClientFull }) {
     try { await api.clients.removeUnit(c.id, remover.id); setRemover(null); await atualizar(); toast.push('ok', 'Unidade removida'); }
     catch (e) { toast.push('erro', mensagemErro(e)); } finally { setBusy(false); }
   };
+  const tornarPadrao = async () => {
+    if (!padrao) return;
+    setBusy(true);
+    try { await api.clients.tornarPadrao(c.id, padrao.id); toast.push('ok', `${padrao.name} agora é a unidade padrão`); setPadrao(null); await atualizar(); }
+    catch (e) { toast.push('erro', mensagemErro(e)); } finally { setBusy(false); }
+  };
   if (q.isLoading) return <Carregando />;
   const unidades = q.data ?? [];
+  const atual = unidades.find((u) => u.isMain);
   return (
     <div className="grid gap-4 md:grid-cols-3 items-start">
       <div className="card overflow-x-auto md:col-span-2">
@@ -911,13 +920,14 @@ function Unidades({ c }: { c: ClientFull }) {
           <tbody>{unidades.map((u, i) => (
             <tr key={u.id}>
               <TdN n={contar(i)} />
-              <td className="font-medium"><span className="inline-flex items-center gap-1.5">{u.name}{u.isMain && <Chip tone="accent" title="Unidade padrão: todo cliente tem"><Star size={11} /> padrão</Chip>}</span></td>
+              <td className="font-medium"><span className="inline-flex items-center gap-1.5">{u.name}{u.isMain && <Chip tone="accent" title="Unidade padrão: aparelho movimentado sem unidade escolhida fica nela"><Star size={11} /> padrão</Chip>}</span></td>
               <td className="text-ink-2 max-w-[280px]">{u.address ?? <span className="text-muted">—</span>}</td>
               <td className="font-mono tnum">{u.egressIp ?? <span className="text-muted">—</span>}</td>
               <td className="text-muted">{u.note ?? '—'}</td>
               <td className="text-right tnum">{u.deviceCount}</td>
               <td className="text-right whitespace-nowrap">
                 <Can permission="records.write">
+                  {!u.isMain && <button className="btn-ghost btn-sm text-muted" data-tornar-padrao={u.name} onClick={() => setPadrao(u)} title="Tornar padrão" aria-label={`Tornar ${u.name} a unidade padrão`}><Star size={14} /></button>}
                   <button className="btn-ghost btn-sm" onClick={() => setEditando(u)}>Editar</button>
                   {!u.isMain && <button className="btn-ghost btn-sm text-muted" onClick={() => setRemover(u)} disabled={u.deviceCount > 0} title={u.deviceCount > 0 ? 'Tem aparelhos: mova-os antes de remover' : 'Remover'}><Trash2 size={14} /></button>}
                 </Can>
@@ -934,10 +944,11 @@ function Unidades({ c }: { c: ClientFull }) {
           <Campo label="IP fixo de saída" dica="o IP da internet desta unidade (o que chega ao servidor)"><InputIp placeholder="200.180.10.5" value={novoIp} onChange={setNovoIp} /></Campo>
           <button className="btn-primary self-start" disabled={busy || !nova.trim()} onClick={adicionar}>{busy ? <Spinner className="text-white" /> : <><Plus size={15} /> Cadastrar</>}</button>
           {err && <div className="text-bad text-sm">{err}</div>}
-          <p className="text-[12.5px] text-muted">A <b>Matriz</b> existe em todo cliente e é a unidade padrão: aparelho movimentado sem unidade escolhida fica nela.</p>
+          <p className="text-[12.5px] text-muted">A unidade <b>padrão</b> (a da estrela) é onde fica o aparelho movimentado sem unidade escolhida. Para trocar, clique na estrela da unidade.</p>
         </div>
       </Can>
       {editando && <UnidadeForm c={c} u={editando} onClose={() => setEditando(null)} onSaved={async () => { setEditando(null); await atualizar(); }} />}
+      <Confirmar open={!!padrao} onClose={() => setPadrao(null)} onConfirm={tornarPadrao} loading={busy} titulo="Tornar padrão" botao="Tornar padrão" texto={<><b>{padrao?.name}</b> passa a ser a unidade padrão de {c.tradeName}{atual ? <>, no lugar de <b>{atual.name}</b></> : null}. Aparelho movimentado sem unidade escolhida vai para ela. Os aparelhos de hoje ficam onde estão.</>} />
       <Confirmar open={!!remover} onClose={() => setRemover(null)} onConfirm={tirar} loading={busy} titulo="Remover unidade" botao="Remover" texto={<>A unidade <b>{remover?.name}</b> sai da lista de {c.tradeName}. O histórico das movimentações continua mostrando o nome dela.</>} />
     </div>
   );

@@ -4,7 +4,7 @@
  *
  * O valor não se informa aqui: ele é do modelo (ou do próprio aparelho) e é o que soma na
  * ficha do cliente. Aqui só se diz o que vai, para onde — cliente e unidade —, e em que
- * condição fica. A unidade sai das unidades cadastradas no cliente; a Matriz é a padrão.
+ * condição fica. A unidade sai das unidades cadastradas no cliente; a da estrela é a padrão.
  * Para cliente, o recibo de entrega pode ir junto (1.9, decisão 0042): primeiro a movimentação é
  * gravada, depois sobe cada arquivo — se um falhar, a movimentação fica e o recibo se anexa depois.
  */
@@ -67,7 +67,7 @@ export function Movimentar({ open, onClose, preset }: { open: boolean; onClose: 
     if (preset?.devices?.[0]?.clientId) setModality('devolucao');
   }, [open, preset]);
 
-  // trocou o cliente: a unidade volta para a Matriz dele (assim que a lista dele chegar)
+  // trocou o cliente: a unidade volta para a padrão dele (assim que a lista dele chegar)
   useEffect(() => { setUnit(''); setNovaUnidade(''); }, [toClientId]);
   useEffect(() => {
     const matriz = unidades.data?.find((u) => u.isMain);

@@ -51,6 +51,8 @@ export type Api = {
     createUnit(id: string, d: { name: string; address?: string | null; egressIp?: string | null; note?: string | null }): Promise<T.ClientUnit>;
     updateUnit(id: string, unitId: string, d: { name: string; address?: string | null; egressIp?: string | null; note?: string | null }): Promise<T.ClientUnit>;
     removeUnit(id: string, unitId: string): Promise<{ ok: boolean }>;
+    /** Torna a unidade a padrão do cliente (2.6.3): a estrela sai da antiga, e os aparelhos ficam onde estão */
+    tornarPadrao(id: string, unitId: string): Promise<T.ClientUnit>;
     /** Os contatos do cliente (2.0): os ativos primeiro, com quantos chamados cada WhatsApp tem */
     contatos(id: string): Promise<ContatoDoCliente[]>;
     /** Os cargos que o contato pode ter (2.0.2): os ativos do catálogo Cargos dos contatos, em ordem alfabética */

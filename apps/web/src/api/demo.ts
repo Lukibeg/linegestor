@@ -2726,10 +2726,23 @@ export const demoApi: Api = {
         : mudou.length ? `Alterou o contato ${atual.nome} de ${c.tradeName}: ${mudou.join(', ')}` : `Salvou o contato ${atual.nome} de ${c.tradeName} sem mudanças`, idc);
       return contatoParaTela(atual);
     },
+    // 2.6.3: como o servidor — a estrela passa; o aparelho sem unidade marcada fica na antiga
+    async tornarPadrao(idc, unitId) {
+      await wait(); requirePerm('records.write');
+      const c = S.clients.find((x) => x.id === idc); if (!c) throw notFound('Cliente');
+      const lista = unidadesDe(idc);
+      const nova = lista.find((x) => x.id === unitId); if (!nova) throw notFound('Unidade');
+      const antiga = lista.find((x) => x.isMain);
+      if (!antiga || antiga.id === nova.id) return shapeUnit(nova);
+      for (const dv of S.devices) if (dv.clientId === idc && !(dv.unit ?? '').trim()) dv.unit = antiga.name;
+      antiga.isMain = false; nova.isMain = true;
+      audit('update', 'client', `Tornou "${nova.name}" a unidade padrão de ${c.tradeName} (antes era "${antiga.name}")`, idc);
+      return shapeUnit(nova);
+    },
     async removeUnit(idc, unitId) {
       await wait(); requirePerm('records.write');
       const u = S.units.find((x) => x.id === unitId && x.clientId === idc && !x.deletedAt); if (!u) throw notFound('Unidade');
-      if (u.isMain) throw bad('A Matriz é a unidade padrão do cliente e não pode ser removida. Se quiser, renomeie.');
+      if (u.isMain) throw bad(`"${u.name}" é a unidade padrão do cliente e não pode ser removida. Antes, torne outra unidade a padrão.`);
       const n = shapeUnit(u).deviceCount; if (n) throw bad(`A unidade "${u.name}" ainda tem ${n} aparelho(s). Mova-os para outra unidade antes de remover.`);
       u.deletedAt = now(); audit('delete', 'client', `Removeu a unidade "${u.name}"`, idc);
       return { ok: true };
