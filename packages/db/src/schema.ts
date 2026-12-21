@@ -1825,6 +1825,12 @@ export const ticketFields = pgTable(
      */
     portal: boolean('portal').notNull().default(false),
     /**
+     * Como o campo aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar"):
+     * `feito` (só o nome, ✓ e a data — o padrão), `ve` (também o valor e os arquivos) ou `preenche` (vê e manda resposta, que espera
+     * a equipe aprovar). A migração copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`.
+     */
+    portalMode: text('portal_mode').notNull().default('feito'),
+    /**
      * De onde vêm os itens do Checklist do card (2.4.8): os ids dos campos deste painel cujo conteúdo vira item (cada linha da
      * Lista de ramais da Curadoria). Vazio nos outros tipos e no checklist só com itens incluídos à mão.
      */
@@ -2080,10 +2086,44 @@ export const ticketAttachments = pgTable(
     sizeBytes: integer('size_bytes').notNull().default(0),
     dataBase64: text('data_base64').notNull(),
     uploadedById: text('uploaded_by_id').references(() => users.id),
+    /**
+     * O arquivo que o cliente mandou pelo portal (2.6.3): é da resposta, e fica sem `field_id` (fora da ficha e da conta) até a
+     * equipe aprovar; aprovada, ganha o `field_id` do campo. Descartada, o arquivo vai para a lixeira (`deleted_at`).
+     */
+    portalAnswerId: text('portal_answer_id').references((): AnyPgColumn => ticketPortalAnswers.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     deletedAt: deletedAt(),
   },
   (t) => [index('ticket_attachments_ticket_idx').on(t.ticketId)],
+);
+
+/**
+ * Uma RESPOSTA DO PORTAL (2.6.3, o Luan: "quando ele fizer alguma alteração, vai aparecer para mim lá no card da implantação o que
+ * ele fez, e eu vou ter a opção de aprovar ou então de editar antes de aprovar e de fato ela ser incluída no campo personalizado"):
+ * o que o cliente mandou para um campo do card da implantação, que não entra no campo até a equipe decidir. Uma por campo esperando
+ * (mandar de novo troca o valor). Aprovada, o valor que valeu fica em `final_value`; descartada, o campo fica como estava.
+ */
+export const ticketPortalAnswers = pgTable(
+  'ticket_portal_answers',
+  {
+    id: id(),
+    ticketId: text('ticket_id').notNull().references(() => tickets.id, { onDelete: 'cascade' }),
+    fieldId: text('field_id').notNull().references(() => ticketFields.id, { onDelete: 'cascade' }),
+    /** O valor que o cliente mandou (nulo: pediu para limpar; o documento, só arquivos) */
+    value: jsonb('value'),
+    /** esperando | aprovada | descartada */
+    status: text('status').notNull().default('esperando'),
+    /** A pessoa do cliente que mandou por último (nulo se o acesso saiu) e o nome dela, como aparece no card */
+    portalUserId: text('portal_user_id').references(() => portalUsers.id, { onDelete: 'set null' }),
+    authorName: text('author_name').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    /** Quem da equipe decidiu, quando, e o valor que valeu (o editado, ou o que veio) */
+    decidedById: text('decided_by_id').references(() => users.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    finalValue: jsonb('final_value'),
+  },
+  (t) => [index('ticket_portal_answers_ticket_idx').on(t.ticketId, t.status)],
 );
 
 /**

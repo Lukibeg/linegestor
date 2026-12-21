@@ -330,6 +330,13 @@
       "when": 1797856217518,
       "tag": "0046_propostas_feitas_fora",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797880659001,
+      "tag": "0047_respostas_do_portal",
+      "breakpoints": true
     }
   ]
 }
