@@ -3,19 +3,21 @@
  * Kanban do status da proposta… ou ela fica lá em stand-by… como se fosse arquivos, propostas geradas, ou eu vou ter a
  * opção de já relacionar ela com um card da aba de comercial". Três colunas: Rascunhos, Geradas e No Comercial. A coluna
  * sai do que a proposta tem; arrastar para No Comercial abre a janela de ligar, e de lá para Geradas desliga (o PDF fica
- * no card). No celular, o menu de cada cartão faz o mesmo.
+ * no card). No celular, o menu de cada cartão faz o mesmo. Desde o 2.6.1, a feita fora (anexada) aparece com o selo, e o
+ * Anexar feita fora fica ao lado da Nova proposta.
  */
 import { useMemo, useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, MoreHorizontal, Plus, Search } from 'lucide-react';
+import { FileText, FileUp, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { COLUNAS_DAS_PROPOSTAS, NOME_DA_COLUNA_DA_PROPOSTA, paraBusca, type ColunaDaProposta, type PropostaNaLista } from '@gestor/shared';
 import { api, IS_DEMO } from '../../../api/index.js';
 import { Pagina } from '../../../components/layout/AppShell.js';
 import { Carregando, Confirmar, Popover, Vazio, useToast } from '../../../components/ui/index.js';
 import { soltarNaColuna } from './logica.js';
 import { JanelaDeLigar } from './Ligar.js';
-import { CHAVE_DAS_PROPOSTAS, ChipDaNegociacaoDaProposta, ChipsDosProdutos, SemOComercialNasPropostas, erroDasPropostas, quandoDaProposta, usePermissoesDasPropostas } from './comum.js';
+import { JanelaDeAnexar } from './FeitaFora.js';
+import { CHAVE_DAS_PROPOSTAS, ChipDaNegociacaoDaProposta, ChipsDosProdutos, SeloFeitaFora, SemOComercialNasPropostas, erroDasPropostas, quandoDaProposta, usePermissoesDasPropostas } from './comum.js';
 
 const COR_DA_COLUNA: Record<ColunaDaProposta, string> = { rascunho: 'bg-muted', gerada: 'bg-accent', comercial: 'bg-ok' };
 
@@ -30,9 +32,10 @@ export function PropostasQuadro() {
   const [desligando, setDesligando] = useState<PropostaNaLista | null>(null);
   const [arrastando, setArrastando] = useState<PropostaNaLista | null>(null);
   const [sobre, setSobre] = useState<ColunaDaProposta | null>(null);
+  const [anexando, setAnexando] = useState(false);
   const desligar = useMutation({
     mutationFn: (p: PropostaNaLista) => api.propostas.desligar(p.id),
-    onSuccess: (p) => { void qc.invalidateQueries({ queryKey: [...CHAVE_DAS_PROPOSTAS] }); toast.push('ok', `A ${p.numero} saiu da negociação. O PDF continua no card.`); setDesligando(null); },
+    onSuccess: (p) => { void qc.invalidateQueries({ queryKey: [...CHAVE_DAS_PROPOSTAS] }); toast.push('ok', `A ${p.numero} saiu da negociação (e da parte Propostas do card).`); setDesligando(null); },
     onError: (e) => toast.push('erro', erroDasPropostas(e)),
   });
 
@@ -57,7 +60,12 @@ export function PropostasQuadro() {
     setArrastando(null);
     if (p && pode.trabalhar) pedir(p, para);
   };
-  const nova = pode.trabalhar ? <Link to="/comercial/propostas/nova" className="btn-primary" id="propostas-nova"><Plus size={16} /> Nova proposta</Link> : undefined;
+  const nova = pode.trabalhar ? (
+    <>
+      <button type="button" className="btn-secondary" onClick={() => setAnexando(true)} id="propostas-anexar" title="Para a proposta que não saiu do Gestão (feita no Word, por exemplo)"><FileUp size={16} /> Anexar feita fora</button>
+      <Link to="/comercial/propostas/nova" className="btn-primary" id="propostas-nova"><Plus size={16} /> Nova proposta</Link>
+    </>
+  ) : undefined;
 
   return (
     <Pagina titulo="Propostas" sub="A proposta e o contrato da Ingline (e da VoiceNet) saem da ficha, em PDF, e vão para o card da negociação." acoes={nova}>
@@ -103,9 +111,10 @@ export function PropostasQuadro() {
         </div>
       )}
       {ligando && <JanelaDeLigar proposta={ligando} onFechar={() => setLigando(null)} />}
+      {anexando && <JanelaDeAnexar negociacao={null} onFechar={() => setAnexando(false)} onAnexada={(p) => nav(`/comercial/propostas/${p.id}`)} />}
       <Confirmar open={!!desligando} onClose={() => setDesligando(null)} onConfirm={() => desligando && desligar.mutate(desligando)} loading={desligar.isPending}
         titulo={`Desligar a ${desligando?.numero ?? ''} da negociação?`} botao="Desligar"
-        texto={<>Ela volta para Geradas. Os PDFs que já foram para o card da {desligando?.negociacao?.codigo ?? 'negociação'} continuam lá.</>} />
+        texto={<>Ela volta para Geradas e sai da parte Propostas do card da {desligando?.negociacao?.codigo ?? 'negociação'}. As anotações do histórico continuam.</>} />
     </Pagina>
   );
 }
@@ -119,23 +128,26 @@ function CartaoDaProposta({ p, podeMexer, arrastando, onAbrir, onComecar, onTerm
       className={`card p-3 flex flex-col gap-2 hover:border-line-strong cursor-pointer ${arrastando ? 'opacity-50' : ''}`} onClick={onAbrir} data-proposta={p.numero}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link to={`/comercial/propostas/${p.id}`} className="font-mono text-[13px] font-semibold text-ink hover:text-accent" onClick={(e) => e.stopPropagation()}>{p.numero}</Link>
+          <span className="flex items-center gap-1.5 flex-wrap">
+            <Link to={`/comercial/propostas/${p.id}`} className="font-mono text-[13px] font-semibold text-ink hover:text-accent" onClick={(e) => e.stopPropagation()}>{p.numero}</Link>
+            {p.origem === 'fora' && <SeloFeitaFora />}
+          </span>
           <div className="font-semibold text-ink leading-snug truncate">{p.cliente || <span className="text-muted font-normal">sem cliente</span>}</div>
         </div>
         {podeMexer && (
           <span onClick={(e) => e.stopPropagation()}>
             <Popover classe="btn-ghost btn-xs px-1.5" largura="w-[230px]" titulo={`O que fazer com a ${p.numero}`} botao={() => <MoreHorizontal size={16} aria-label={`Ações da ${p.numero}`} />}>
-              <div className="p-1 flex flex-col">
-                <button type="button" className="btn-ghost btn-sm justify-start" onClick={onAbrir}>Abrir a ficha</button>
+              {(fechar) => (<div className="p-1 flex flex-col">
+                <button type="button" className="btn-ghost btn-sm justify-start" onClick={onAbrir}>{p.origem === 'fora' ? 'Abrir' : 'Abrir a ficha'}</button>
                 {p.negociacao
-                  ? <button type="button" className="btn-ghost btn-sm justify-start" onClick={onDesligar}>Desligar da {p.negociacao.codigo}</button>
-                  : <button type="button" className="btn-ghost btn-sm justify-start" onClick={onLigar}>Ligar a uma negociação</button>}
-              </div>
+                  ? <button type="button" className="btn-ghost btn-sm justify-start" onClick={() => { fechar(); onDesligar(); }}>Desligar da {p.negociacao.codigo}</button>
+                  : <button type="button" className="btn-ghost btn-sm justify-start" onClick={() => { fechar(); onLigar(); }}>Ligar a uma negociação</button>}
+              </div>)}
             </Popover>
           </span>
         )}
       </div>
-      <div className="flex flex-wrap gap-1"><ChipsDosProdutos produtos={p.produtos} /></div>
+      {p.origem === 'gestao' && <div className="flex flex-wrap gap-1"><ChipsDosProdutos produtos={p.produtos} /></div>}
       <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
         <span className="tabular-nums font-semibold text-ink">{p.totalMensal ? <>{p.totalMensal}<span className="text-muted font-normal">/mês</span></> : <span className="text-muted font-normal">sem valor</span>}</span>
         <span className="text-muted">{p.versao ? `v${p.versao}` : 'rascunho'} · {quandoDaProposta(p.alteradaEm)}</span>

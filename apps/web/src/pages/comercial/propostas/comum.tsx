@@ -55,3 +55,8 @@ export function ChipsDosProdutos({ produtos }: { produtos: string[] }) {
   if (!produtos.length) return <span className="text-[12px] text-muted">sem produto</span>;
   return <>{produtos.map((p) => <span key={p} className={`chip ${COR_DO_PRODUTO[p] ?? 'bg-surface-2 text-ink-2'}`}>{p}</span>)}</>;
 }
+
+/** O selo da proposta feita fora do Gestão e anexada (2.6.1). */
+export function SeloFeitaFora({ className = '' }: { className?: string }) {
+  return <span className={`chip bg-roxo-soft text-roxo-ink py-0 text-[11px] ${className}`} title="Feita fora do Gestão e anexada (PDF ou Word): sem ficha e sem Gerar">feita fora</span>;
+}

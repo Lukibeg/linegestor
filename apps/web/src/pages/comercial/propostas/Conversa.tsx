@@ -7,15 +7,16 @@
  * proposta até o Aplicar, que faz do resultado uma versão nova (e leva o PDF ao card, se estiver ligada). Um pedido de cada
  * vez; o pedido seguinte parte do último resultado ainda não aplicado.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Check, Download, Eye, FileText, Send, X } from 'lucide-react';
+import { Bot, Check, Send, X } from 'lucide-react';
 import type { ArquivoDaProposta, PedidoDaConversa, Proposta } from '@gestor/shared';
 import { api, IS_DEMO } from '../../../api/index.js';
 import type { ConversaDaProposta } from '../../../api/types.js';
 import { Carregando, Confirmar, Spinner, useToast } from '../../../components/ui/index.js';
 import { estadoDaConversa, rotuloDoPedido, type TomDoPedido } from './logica.js';
-import { CHAVE_DAS_PROPOSTAS, enderecoParaBaixar, erroDasPropostas, quandoDaProposta, tamanhoDoArquivo } from './comum.js';
+import { CHAVE_DAS_PROPOSTAS, erroDasPropostas, quandoDaProposta } from './comum.js';
+import { LinhaDoArquivo } from './Arquivos.js';
 
 const TOM: Record<TomDoPedido, string> = {
   ok: 'bg-ok-soft text-ok', signal: 'bg-signal-soft text-signal', bad: 'bg-bad-soft text-bad', neutro: 'bg-surface-2 text-muted',
@@ -201,18 +202,6 @@ function Pedido({ p, ver, podeMexer, ultimoPronto, aplicar, aplicando, descartar
           </div>
         )}
       </div>
-    </li>
-  );
-}
-
-function LinhaDoArquivo({ a, ver }: { a: ArquivoDaProposta; ver: (a: ArquivoDaProposta) => void }): ReactNode {
-  return (
-    <li className="flex items-center gap-2 text-[12.5px] min-w-0">
-      <FileText size={14} className={`shrink-0 ${a.tipo === 'pdf' ? 'text-bad' : 'text-accent'}`} aria-hidden />
-      <span className="min-w-0 flex-1 truncate" title={a.nome}>{a.nome}</span>
-      <span className="text-muted tabular-nums shrink-0">{tamanhoDoArquivo(a.bytes)}</span>
-      {a.tipo === 'pdf' && <button type="button" className="btn-ghost btn-xs px-1.5" onClick={() => ver(a)} title={`Ver ${a.nome}`} aria-label={`Ver ${a.nome}`}><Eye size={14} /></button>}
-      <a className="btn-ghost btn-xs px-1.5" href={enderecoParaBaixar(a)} download={a.nome} title={`Baixar ${a.nome}`} aria-label={`Baixar ${a.nome}`}><Download size={14} /></a>
     </li>
   );
 }

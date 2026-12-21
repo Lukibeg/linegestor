@@ -516,7 +516,7 @@ export type ColunaDaProposta = (typeof COLUNAS_DAS_PROPOSTAS)[number];
 export const NOME_DA_COLUNA_DA_PROPOSTA: Record<ColunaDaProposta, { titulo: string; dica: string }> = {
   rascunho: { titulo: 'Rascunhos', dica: 'Sendo preenchidas, ainda sem PDF.' },
   gerada: { titulo: 'Geradas', dica: 'O PDF saiu e a proposta fica guardada aqui, em espera.' },
-  comercial: { titulo: 'No Comercial', dica: 'Ligadas a uma negociação: o PDF está no card dela.' },
+  comercial: { titulo: 'No Comercial', dica: 'Ligadas a uma negociação: estão na parte Propostas do card.' },
 };
 /** A coluna sai do que a proposta tem: sem versão é rascunho; ligada a uma negociação, No Comercial. */
 export const colunaDaProposta = (p: { versoes: number; negociacaoId: string | null }): ColunaDaProposta =>

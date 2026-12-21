@@ -47,6 +47,7 @@ import { Operadora } from './ficha/Operadora.js';
 import { Tempo } from './ficha/Tempo.js';
 import { NaAgenda } from './ficha/Agenda.js';
 import { SimulacoesDaNegociacao } from './ficha/Simulacoes.js';
+import { PropostasDaNegociacao } from './ficha/Propostas.js';
 import { Negociacao } from './ficha/Negociacao.js';
 import { GruposDaLateral, ImplantacoesDaNegociacao, PartesDoChamado } from './ficha/Implantacao.js';
 import { CondicoesDaNegociacao } from './ficha/Condicoes.js';
@@ -185,6 +186,8 @@ function Ficha({ referencia, emJanela = false }: { referencia: string; emJanela?
             <ImplantacoesDaNegociacao />
             {/* as simulações ligadas (o Simulador do Comercial, 2.0.2): a margem e o sinal */}
             <SimulacoesDaNegociacao />
+            {/* as propostas da negociação (2.6.1): as do Gestão e as feitas fora, a Nova proposta na janela, o Ligar e o Anexar */}
+            <PropostasDaNegociacao />
             <Classificacao />
             {/* os grupos de campos da lateral (2.4) */}
             <GruposDaLateral />
