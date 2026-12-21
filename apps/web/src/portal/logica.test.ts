@@ -145,7 +145,7 @@ describe('o Início', () => {
 
 describe('o formulário da implantação', () => {
   const campo = (id: string, tipo: CampoNoPortal['tipo'], valor: CampoNoPortal['valor'], o: Partial<CampoNoPortal> = {}): CampoNoPortal =>
-    ({ id, nome: `Campo ${id}`, tipo, dica: null, opcoes: [], valor, grupo: 'Curadoria', produto: null, ...o });
+    ({ id, nome: `Campo ${id}`, tipo, dica: null, opcoes: [], valor, grupo: 'Curadoria', produto: null, modo: 'preenche', em: null, arquivos: [], resposta: null, recebeArquivo: false, ...o });
   const PBX = { id: 'p1', nome: 'LinePBX', cor: '#2457d6' };
   const CHAT = { id: 'p2', nome: 'LineChat', cor: '#1f8f62' };
   const campos = [

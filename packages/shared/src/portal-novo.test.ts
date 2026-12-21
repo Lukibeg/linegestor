@@ -13,7 +13,7 @@ import {
   PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, caminhoDoAssuntoNoPortal, chamadosDoFiltro, periodoDoRelatorioDoPortal,
   relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca, tituloDoFiltro,
   caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
-  arrumarQuemNoTutorial, tutoriaisNoUso, quandoDosCampos, campoPodeReceber, PortalCamposSchema,
+  arrumarQuemNoTutorial, tutoriaisNoUso, quandoDosCampos, campoPodeReceber, campoRecebeArquivoDoCliente, PortalCamposSchema, pendentesDoCliente, enderecoDoArquivoNoPortal,
 } from './portal.js';
 
 describe('a situação que o cliente vê', () => {
@@ -619,6 +619,11 @@ describe('os campos no portal (2.6.3): o cliente vê, preenche e a data de cada 
     expect(camposDoPortal(campos, []).map((c) => c.id)).toEqual(['ve', 'preenche', 'antigo', 'caixinhas']);
     expect(campoPodeReceber({ tipo: 'texto', modoNoPortal: 've' })).toBe(false);
     expect(campoPodeReceber({ tipo: 'documento', modoNoPortal: 'preenche' })).toBe(true);
+    // o arquivo: no campo que ele preenche e que recebe anexos (o documento sempre)
+    expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 'preenche', anexos: true })).toBe(true);
+    expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 'preenche', anexos: false })).toBe(false);
+    expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 've', anexos: true })).toBe(false);
+    expect(campoRecebeArquivoDoCliente({ tipo: 'documento', modoNoPortal: 'preenche' })).toBe(true);
   });
   it('o portal manda as respostas e os arquivos (até 10 de uma vez)', () => {
     const a = { campoId: 'ramais', fileName: 'ramais.csv', conteudo: 'data:text/csv;base64,MjAx' };
@@ -635,5 +640,17 @@ describe('o histórico da resposta do portal (2.6.3)', () => {
     expect(textoDoEvento('portal', { acao: 'aprovou', campo: 'Ramais', editada: true })).toBe('aprovou a resposta do portal em Ramais (editada antes de aprovar)');
     expect(textoDoEvento('portal', { acao: 'descartou', campo: 'Ramais' })).toBe('descartou a resposta do portal em Ramais');
     expect(AprovarRespostaSchema.parse({})).toEqual({});
+  });
+});
+
+describe('o que falta o cliente responder (2.6.3)', () => {
+  it('só o que ele preenche, vazio e sem resposta esperando', () => {
+    const r = (situacao: 'esperando' | 'descartada') => ({ situacao, valor: 'x', arquivos: [], por: 'Maria', em: '' });
+    expect(pendentesDoCliente([
+      { modo: 'preenche', valor: null, resposta: null }, { modo: 'preenche', valor: 'ok', resposta: null },
+      { modo: 'preenche', valor: null, resposta: r('esperando') }, { modo: 'preenche', valor: null, resposta: r('descartada') },
+      { modo: 've', valor: null, resposta: null },
+    ])).toBe(2);
+    expect(enderecoDoArquivoNoPortal('IMP-3', 'a1')).toBe('portal/implantacao/IMP-3/arquivos/a1');
   });
 });

@@ -26,7 +26,7 @@ import {
   ticketAttachments, ticketEvents, ticketPortalAnswers, ticketPortalComments, tickets, type Db,
 } from '@gestor/db';
 import {
-  campoAparece, campoPodeReceber, lerCamposDoPedido, LIMITES_PORTAL, MAX_ANEXOS_DO_CAMPO, mesmoValorDoCampo, modoDoCampo, nomeCompletoDoCampo, quandoDosCampos,
+  campoAparece, campoPodeReceber, campoRecebeArquivoDoCliente, enderecoDoArquivoNoPortal, lerCamposDoPedido, pendentesDoCliente, LIMITES_PORTAL, MAX_ANEXOS_DO_CAMPO, mesmoValorDoCampo, modoDoCampo, nomeCompletoDoCampo, quandoDosCampos,
   type ArquivoNoPortal, type MarcasDosCampos, type PortalCampos, type RespostaNoPortal,
   caminhoDoAssuntoNoPortal, camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesDaImplantacao, itensDasPartesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL,
   type ListasDosCampos, type PassagemPelaEtapa,
@@ -349,7 +349,7 @@ function campoNoPortal(
     // as opções ativas, e a desativada que já estava escolhida
     opcoes: c.opcoes.filter((o) => o.ativa || escolhidas.has(o.id)).map((o) => ({ id: o.id, nome: o.nome })),
     valor, grupo: c.parte, produto: p && c.produtoId ? { id: c.produtoId, nome: p.nome, cor: p.cor } : null,
-    modo: modoDoCampo(c) === 'preenche' ? 'preenche' : 've', ...extra,
+    modo: modoDoCampo(c) === 'preenche' ? 'preenche' : 've', recebeArquivo: campoRecebeArquivoDoCliente(c), ...extra,
   };
 }
 
@@ -380,7 +380,8 @@ type ExtrasDoCard = {
   anexos: Array<{ id: string; campoId: string; nome: string; tipo: string; tamanho: number; em: string }>;
   respostas: Map<string, RespostaNoPortal>;
 };
-async function extrasDosCards(db: Db, ids: string[]): Promise<Map<string, ExtrasDoCard>> {
+async function extrasDosCards(db: Db, linhas: ReadonlyArray<Pick<LinhaChamado, 'id' | 'code'>>): Promise<Map<string, ExtrasDoCard>> {
+  const ids = linhas.map((t) => t.id);
   const m = new Map<string, ExtrasDoCard>();
   if (!ids.length) return m;
   const [comentarios, passagens, comAnexo, eventos, anexos, respostas] = await Promise.all([
@@ -396,12 +397,12 @@ async function extrasDosCards(db: Db, ids: string[]): Promise<Map<string, Extras
     respostasDe(db, ids),
   ]);
   const arquivos = await arquivosDasRespostas(db, [...respostas.values()].flat().map((r) => r.id));
-  for (const id of ids) {
+  for (const { id, code } of linhas) {
     m.set(id, {
       comentarios: comentarios.get(id) ?? [], passagens: passagens.get(id) ?? [], comAnexo: comAnexo.get(id) ?? [],
       eventos: eventos.filter((e) => e.ticketId === id).map((e) => ({ data: (e.data ?? {}) as Record<string, unknown>, em: e.em.toISOString() })),
       anexos: anexos.filter((a) => a.ticketId === id).map((a) => ({ id: a.id, campoId: a.campoId!, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, em: a.em.toISOString() })),
-      respostas: respostasNoPortal(respostas.get(id) ?? [], arquivos),
+      respostas: respostasNoPortal(code, respostas.get(id) ?? [], arquivos),
     });
   }
   return m;
@@ -420,7 +421,7 @@ function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, x: ExtrasDoCard): Imp
   // o que o cliente vê e o que ele preenche: o valor, a data, os arquivos e a resposta dele (o "Só se está feito" nunca vem)
   const campos = camposDoPortal(todos, t.productIds).map((c) => campoNoPortal(c, valores[c.id] ?? null, ctx, {
     em: maisRecenteDe(quandoMudou.get(c.id), ultimoAnexo.get(c.id)),
-    arquivos: x.anexos.filter((a) => a.campoId === c.id).map(({ id, nome, tipo, tamanho, em }) => ({ id, nome, tipo, tamanho, em })),
+    arquivos: x.anexos.filter((a) => a.campoId === c.id).map(({ id, nome, tipo, tamanho, em }) => ({ id, nome, tipo, tamanho, em, url: enderecoDoArquivoNoPortal(t.code, id) })),
     resposta: x.respostas.get(c.id) ?? null,
   }));
   // o que a equipe fez em cada fase: os nomes, se está feito e quando (o valor vai só nos campos acima)
@@ -440,7 +441,7 @@ const maisRecenteDe = (...datas: Array<string | undefined>) => datas.filter((d):
 
 async function cardsDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes: PortalAjustes): Promise<ImplantacaoNoPortal[]> {
   const linhas = await linhasDoCliente(db, s, ctx, ajustes, 'implantacao');
-  const extras = await extrasDosCards(db, linhas.map((t) => t.id));
+  const extras = await extrasDosCards(db, linhas);
   // as que estão andando primeiro; depois as concluídas
   return linhas.map((t) => cardDaImplantacao(t, ctx, extras.get(t.id)!)).sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
 }
@@ -504,7 +505,11 @@ export async function preencher(
   }
   const lidos = lerCamposDoPedido(doPainel, painel.nome, pedido, atuais);
   if (!lidos.ok) throw new BadRequest(lidos.erro);
-  const guardar = arquivos.map((a) => ({ c: recebe(a.campoId), ...arquivoParaGuardar(a) }));
+  const guardar = arquivos.map((a) => {
+    const c = recebe(a.campoId);
+    if (!campoRecebeArquivoDoCliente(c)) throw new BadRequest(`O campo ${c.nome} não recebe arquivo: escreva a resposta, ou mande o arquivo pela conversa.`);
+    return { c, ...arquivoParaGuardar(a) };
+  });
   const agora = new Date();
   const nomes: string[] = [];
   await db.transaction(async (tx) => {
@@ -557,7 +562,7 @@ export async function preencher(
   }
   const depois = await carregarContexto(db);
   const [linha] = await db.select().from(tickets).where(eq(tickets.id, t.id)).limit(1);
-  const card = cardDaImplantacao(linha!, depois, (await extrasDosCards(db, [t.id])).get(t.id)!);
+  const card = cardDaImplantacao(linha!, depois, (await extrasDosCards(db, [t])).get(t.id)!);
   return {
     card,
     feito: nomes.length ? { id: t.id, codigo: t.code, titulo: t.title, resumo: `${quemE(s)} mandou pelo portal para conferir em ${t.code}: ${nomes.join(', ')}`, depois: { campos: nomes } } : null,
@@ -660,7 +665,7 @@ export async function resumo(app: App, s: SessaoPortal): Promise<ResumoDoPortal>
   const card = cards[0];
   return {
     chamados: chamados ? { abertos: abertos.length, aguardandoVoce: abertos.filter((x) => x.situacao === 'aguardando_voce').length, ultimo: abertos[0] ?? null } : null,
-    implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: card.campos.length - card.preenchidos, encerrada: card.encerrada } : null,
+    implantacao: card ? { codigo: card.codigo, titulo: card.titulo, etapa: card.etapa, fases: card.fases, pendentes: pendentesDoCliente(card.campos), encerrada: card.encerrada } : null,
     empresa: numeros ? { produtos: s.ativos.produtos.length, numeros: numeros.length } : null,
     equipamentos: aparelhos > 0 ? { total: aparelhos } : null,
   };

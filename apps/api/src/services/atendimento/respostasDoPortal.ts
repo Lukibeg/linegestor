@@ -8,7 +8,7 @@
  */
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { ticketAttachments, ticketPortalAnswers, type Db } from '@gestor/db';
-import type { AnexoChamado, ArquivoNoPortal, RespostaNaFicha, RespostaNoPortal, ValorDoCampo } from '@gestor/shared';
+import { enderecoDoArquivoNoPortal, type AnexoChamado, type ArquivoNoPortal, type RespostaNaFicha, type RespostaNoPortal, type ValorDoCampo } from '@gestor/shared';
 import { IMAGENS_NA_TELA } from './leitura.js';
 
 /** O que fica na coluna `value`: o valor mandado (`valor: null` limpa o campo); nulo quando só veio arquivo. */
@@ -41,7 +41,7 @@ export async function arquivosDasRespostas(db: Db, respostas: readonly string[])
   return m;
 }
 
-const paraOPortal = (a: LinhaArquivo): ArquivoNoPortal => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, em: a.em.toISOString() });
+const paraOPortal = (codigo: string) => (a: LinhaArquivo): ArquivoNoPortal => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, em: a.em.toISOString(), url: enderecoDoArquivoNoPortal(codigo, a.id) });
 const paraAFicha = (a: LinhaArquivo): AnexoChamado => ({
   id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, imagem: IMAGENS_NA_TELA.includes(a.tipo), url: `atendimento/anexos/${a.id}`,
 });
@@ -50,14 +50,14 @@ const paraAFicha = (a: LinhaArquivo): AnexoChamado => ({
  * A resposta de cada campo que o portal mostra: a que espera a equipe, ou a descartada (até ele mandar outra); a aprovada já é o
  * valor do campo, e não aparece.
  */
-export function respostasNoPortal(linhas: readonly LinhaResposta[], arquivos: ReadonlyMap<string, LinhaArquivo[]>): Map<string, RespostaNoPortal> {
+export function respostasNoPortal(codigo: string, linhas: readonly LinhaResposta[], arquivos: ReadonlyMap<string, LinhaArquivo[]>): Map<string, RespostaNoPortal> {
   const ultima = new Map<string, LinhaResposta>();
   for (const l of linhas) ultima.set(l.fieldId, l);
   const m = new Map<string, RespostaNoPortal>();
   for (const [campoId, l] of ultima) {
     if (l.status !== 'esperando' && l.status !== 'descartada') continue;
     m.set(campoId, {
-      situacao: l.status, valor: valorGuardado(l.value)?.valor ?? null, arquivos: (arquivos.get(l.id) ?? []).map(paraOPortal),
+      situacao: l.status, valor: valorGuardado(l.value)?.valor ?? null, arquivos: (arquivos.get(l.id) ?? []).map(paraOPortal(codigo)),
       por: l.authorName.replace(/\s+\([^)]*\)$/, ''), em: l.updatedAt.toISOString(),
     });
   }

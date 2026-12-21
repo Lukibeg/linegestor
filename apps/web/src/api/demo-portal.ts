@@ -493,10 +493,10 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       return { id: r.id };
     },
     async implantacao() { await ctx.wait(80); return chamados().implantacoes(ctx.sessao()); },
-    async preencher(codigo, campos) {
+    async preencher(codigo, campos, arquivos = []) {
       await ctx.wait(160);
-      const dados = ler(PortalCamposSchema, { campos });
-      const { card, feito } = chamados().preencher(ctx.sessao(), codigo, dados.campos);
+      const dados = ler(PortalCamposSchema, { campos, arquivos });
+      const { card, feito } = chamados().preencher(ctx.sessao(), codigo, dados.campos, dados.arquivos);
       if (feito) auditarDoPortal('update', 'ticket', feito.resumo, feito.id, { before: feito.antes, after: feito.depois });
       return card;
     },

@@ -342,7 +342,8 @@ export type Api = {
     comentar(codigo: string, texto: string): Promise<{ id: string }>;
     implantacao(): Promise<{ items: T.ImplantacaoNoPortal[] }>;
     /** o formulário da implantação (pelo id do campo); devolve o card atualizado */
-    preencher(codigo: string, campos: Record<string, unknown>): Promise<T.ImplantacaoNoPortal>;
+    /** 2.6.3: o que o cliente manda (as respostas e os arquivos de cada campo) espera a equipe conferir */
+    preencher(codigo: string, campos: Record<string, unknown>, arquivos?: Array<{ campoId: string; fileName: string; conteudo: string }>): Promise<T.ImplantacaoNoPortal>;
     empresa(): Promise<T.EmpresaNoPortal>;
     /** os Equipamentos (2.6): os aparelhos da Ingline com a empresa, por modelo, e os recibos de entrega */
     equipamentos(): Promise<T.EquipamentosNoPortal>;
@@ -408,6 +409,9 @@ export type Api = {
     anotar(id: string, d: { texto: string; anexos: Array<{ fileName: string; conteudo: string }> }): Promise<T.FichaChamado>;
     /** anexar num campo do card ou numa caixinha (2.3): até 5 arquivos de 10 MB por vez */
     anexarNoCampo(id: string, campoId: string, d: { opcaoId?: string | null; anexos: Array<{ fileName: string; conteudo: string }> }): Promise<T.FichaChamado>;
+    /** a resposta do cliente pelo portal (2.6.3): aprovar (sem `valor`, o que veio; com ele, o editado) ou descartar */
+    aprovarResposta(id: string, respostaId: string, valor?: unknown): Promise<T.FichaChamado>;
+    descartarResposta(id: string, respostaId: string): Promise<T.FichaChamado>;
     /** tirar o anexo de um campo (o seu, ou qualquer um se cuida dos chamados) — e, desde o 2.4.11, a imagem do relato e da descrição */
     tirarAnexoDoCampo(id: string, anexoId: string): Promise<T.FichaChamado>;
     /** pôr imagens no relato ou na descrição (2.4.11): só imagens (a tela reduz o print antes), até 20 em cada texto */

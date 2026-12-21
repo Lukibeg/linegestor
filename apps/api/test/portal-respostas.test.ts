@@ -174,6 +174,12 @@ describe('os arquivos do cliente', () => {
     const r = await mandar({ arquivos: [{ campoId: campo.ip, fileName: 'x.csv', conteudo: CSV }] });
     expect(r.statusCode).toBe(400);
     expect(r.json().error).toMatch(/não é preenchido pelo portal/);
+    // o campo que não recebe anexo (a lista) não recebe arquivo do cliente
+    const semAnexo = await mandar({ arquivos: [{ campoId: campo.operadora, fileName: 'x.csv', conteudo: CSV }] });
+    expect(semAnexo.statusCode).toBe(400);
+    expect(semAnexo.json().error).toMatch(/não recebe arquivo/);
+    expect((await doPortal(campo.operadora)).recebeArquivo).toBe(false);
+    expect((await doPortal(campo.ramais)).recebeArquivo).toBe(true);
     const grande = `data:text/csv;base64,${Buffer.alloc(21 * 1024 * 1024, 65).toString('base64')}`;
     expect((await mandar({ arquivos: [{ campoId: campo.planilha, fileName: 'grande.csv', conteudo: grande }] })).statusCode).toBe(400);
   });

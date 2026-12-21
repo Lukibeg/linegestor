@@ -13,7 +13,7 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
-import { modoDoCampo, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
+import { modoDoCampo, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
 import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
@@ -540,6 +540,10 @@ export function camposDoPortal<T extends Pick<CampoPersonalizado, 'ativo' | 'pro
 export function campoPodeReceber(c: Pick<CampoPersonalizado, 'tipo' | 'noPortal' | 'modoNoPortal'>): boolean {
   return modoDoCampo(c) === 'preenche';
 }
+/** O cliente manda arquivo neste campo (2.6.3): o que ele preenche e que recebe anexos (o documento sempre). */
+export function campoRecebeArquivoDoCliente(c: Pick<CampoPersonalizado, 'tipo' | 'noPortal' | 'modoNoPortal' | 'anexos'>): boolean {
+  return campoPodeReceber(c) && (c.tipo === 'documento' || !!c.anexos);
+}
 /** Até quantos arquivos o cliente manda de uma vez (2.6.3). */
 export const MAX_ARQUIVOS_DE_UMA_VEZ_NO_PORTAL = 10;
 /**
@@ -553,7 +557,16 @@ export const PortalCamposSchema = z.object({
 });
 export type PortalCampos = z.output<typeof PortalCamposSchema>;
 /** Um arquivo de um campo, no portal (2.6.3): o nome, o tipo e o tamanho; baixa pelo endereço do card. */
-export type ArquivoNoPortal = { id: string; nome: string; tipo: string; tamanho: number; em: string };
+export type ArquivoNoPortal = { id: string; nome: string; tipo: string; tamanho: number; em: string; url: string };
+/** O endereço do arquivo da implantação no portal (2.6.3), como os anexos do card (sem o `/api/` da frente). */
+export const enderecoDoArquivoNoPortal = (codigo: string, id: string) => `portal/implantacao/${encodeURIComponent(codigo)}/arquivos/${id}`;
+/**
+ * O que falta o cliente responder (2.6.3): os campos que ele preenche, vazios no card e sem resposta dele esperando a equipe (o
+ * "Faltam 2 respostas suas" do Início).
+ */
+export function pendentesDoCliente(campos: ReadonlyArray<Pick<CampoNoPortal, 'modo' | 'valor' | 'resposta'>>): number {
+  return campos.filter((c) => c.modo === 'preenche' && !valorPreenchido(c.valor) && c.resposta?.situacao !== 'esperando').length;
+}
 /** A resposta que o cliente mandou e ainda espera a equipe (ou a última, descartada). */
 export type RespostaNoPortal = { situacao: 'esperando' | 'descartada'; valor: ValorDoCampo | null; arquivos: ArquivoNoPortal[]; por: string; em: string };
 
@@ -567,6 +580,8 @@ export type CampoNoPortal = {
   grupo: string | null; produto: ProdutoNoPortal | null;
   /** 2.6.3: vê ou preenche; a última mudança do valor; os arquivos do campo; a resposta dele que espera a equipe (ou a descartada) */
   modo: Exclude<ModoNoPortal, 'feito'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
+  /** o cliente manda arquivo neste campo (2.6.3): o que ele preenche e recebe anexos (o documento sempre) */
+  recebeArquivo: boolean;
 };
 /** O card da implantação como o cliente vê. */
 export type ImplantacaoNoPortal = {
