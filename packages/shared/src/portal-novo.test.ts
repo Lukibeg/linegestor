@@ -645,7 +645,7 @@ describe('o histórico da resposta do portal (2.6.3)', () => {
 
 describe('o que falta o cliente responder (2.6.3)', () => {
   it('só o que ele preenche, vazio e sem resposta esperando', () => {
-    const r = (situacao: 'esperando' | 'descartada') => ({ situacao, valor: 'x', arquivos: [], por: 'Maria', em: '' });
+    const r = (situacao: 'esperando' | 'descartada') => ({ situacao, valor: 'x', mandouValor: true, arquivos: [], por: 'Maria', em: '' });
     expect(pendentesDoCliente([
       { modo: 'preenche', valor: null, resposta: null }, { modo: 'preenche', valor: 'ok', resposta: null },
       { modo: 'preenche', valor: null, resposta: r('esperando') }, { modo: 'preenche', valor: null, resposta: r('descartada') },

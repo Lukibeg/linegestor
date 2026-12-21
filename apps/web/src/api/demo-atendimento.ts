@@ -3415,7 +3415,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       portal: portalDaFicha(t, ator),
       // as respostas do cliente pelo portal que esperam a equipe (2.6.3)
       respostasDoPortal: A.respostas.filter((r) => r.chamadoId === t.id && r.situacao === 'esperando').sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)).map((r) => ({
-        id: r.id, campoId: r.campoId, valor: r.valor?.valor ?? null, por: r.autor, em: r.atualizadoEm,
+        id: r.id, campoId: r.campoId, valor: r.valor?.valor ?? null, mandouValor: !!r.valor, por: r.autor, em: r.atualizadoEm,
         arquivos: arquivosDaResposta(r.id).map((a) => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, imagem: IMAGENS_NA_TELA.includes(a.tipo), url: a.url })),
       })),
       observando: ator.tipo === 'pessoa' && t.observadores.includes(ator.id),
@@ -3686,7 +3686,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const m = new Map<string, RespostaNoPortal>();
     for (const [campoId, r] of ultima) {
       if (r.situacao === 'aprovada') continue;
-      m.set(campoId, { situacao: r.situacao, valor: r.valor?.valor ?? null, arquivos: arquivosDaResposta(r.id).map(arquivoParaOPortal), por: r.autor.replace(/\s+\([^)]*\)$/, ''), em: r.atualizadoEm });
+      m.set(campoId, { situacao: r.situacao, valor: r.valor?.valor ?? null, mandouValor: !!r.valor, arquivos: arquivosDaResposta(r.id).map(arquivoParaOPortal), por: r.autor.replace(/\s+\([^)]*\)$/, ''), em: r.atualizadoEm });
     }
     return m;
   }

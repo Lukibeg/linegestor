@@ -587,7 +587,7 @@ describe('a implantação no portal na prévia', () => {
     let f = await api.chamado(cod.imp);
     expect(f.anexosDosCampos.some((a) => a.nome === 'ramais.csv')).toBe(false);
     const resp = f.respostasDoPortal!.find((x) => x.campoId === campo.ramais)!;
-    expect(resp).toMatchObject({ valor: null, arquivos: [{ nome: 'ramais.csv' }] });
+    expect(resp).toMatchObject({ valor: null, mandouValor: false, arquivos: [{ nome: 'ramais.csv' }] });
     f = await api.aprovarResposta(cod.imp, resp.id);
     expect(f.anexosDosCampos.find((a) => a.nome === 'ramais.csv')).toMatchObject({ campoId: campo.ramais, opcaoId: null });
     // a resposta só com arquivo não mexe no valor do campo

@@ -2485,7 +2485,11 @@ export type AnexoDoCampo = AnexoChamado & { campoId: string; opcaoId: string | n
  * fez, e eu vou ter a opção de aprovar ou então de editar antes de aprovar"): o valor que ele mandou (nulo: pediu para limpar), os
  * arquivos, quem (a pessoa e a empresa) e quando.
  */
-export type RespostaNaFicha = { id: string; campoId: string; valor: ValorDoCampo | null; arquivos: AnexoChamado[]; por: string; em: string };
+export type RespostaNaFicha = {
+  id: string; campoId: string; valor: ValorDoCampo | null; arquivos: AnexoChamado[]; por: string; em: string;
+  /** mandou um valor (o `valor` nulo, então, pede para limpar o campo); falso: só mandou arquivo */
+  mandouValor: boolean;
+};
 /** Aprovar a resposta (2.6.3): sem `valor`, o que veio; com ele, o editado (`null` limpa o campo). */
 export const AprovarRespostaSchema = z.object({ valor: z.unknown().optional() });
 export type AprovarRespostaEntrada = z.input<typeof AprovarRespostaSchema>;

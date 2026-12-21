@@ -76,7 +76,7 @@ describe('a resposta do cliente espera a equipe', () => {
     const f = await ficha(c.s);
     expect(f.campos[campo.ramais]).toBeUndefined();
     expect(f.respostasDoPortal).toHaveLength(1);
-    expect(f.respostasDoPortal![0]).toMatchObject({ campoId: campo.ramais, valor: '201 Recepção', por: 'Maria Souza (Clínica Aurora)', arquivos: [] });
+    expect(f.respostasDoPortal![0]).toMatchObject({ campoId: campo.ramais, valor: '201 Recepção', mandouValor: true, por: 'Maria Souza (Clínica Aurora)', arquivos: [] });
     expect(await doPortal(campo.ramais)).toMatchObject({ modo: 'preenche', valor: null, resposta: { situacao: 'esperando', valor: '201 Recepção', por: 'Maria Souza' } });
     const cartao = (await c.s.get(`/atendimento/chamados?painel=${imp.id}&situacao=todos`)).json().items.find((x: any) => x.codigo === cod);
     expect(cartao.respostasParaConferir).toBe(1);

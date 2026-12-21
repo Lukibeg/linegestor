@@ -57,7 +57,7 @@ export function respostasNoPortal(codigo: string, linhas: readonly LinhaResposta
   for (const [campoId, l] of ultima) {
     if (l.status !== 'esperando' && l.status !== 'descartada') continue;
     m.set(campoId, {
-      situacao: l.status, valor: valorGuardado(l.value)?.valor ?? null, arquivos: (arquivos.get(l.id) ?? []).map(paraOPortal(codigo)),
+      situacao: l.status, valor: valorGuardado(l.value)?.valor ?? null, mandouValor: !!valorGuardado(l.value), arquivos: (arquivos.get(l.id) ?? []).map(paraOPortal(codigo)),
       por: l.authorName.replace(/\s+\([^)]*\)$/, ''), em: l.updatedAt.toISOString(),
     });
   }
@@ -70,7 +70,7 @@ export async function respostasDaFicha(db: Db, ticketId: string): Promise<Respos
     .where(and(eq(ticketPortalAnswers.ticketId, ticketId), eq(ticketPortalAnswers.status, 'esperando'))).orderBy(asc(ticketPortalAnswers.createdAt));
   const arquivos = await arquivosDasRespostas(db, linhas.map((l) => l.id));
   return linhas.map((l) => ({
-    id: l.id, campoId: l.fieldId, valor: valorGuardado(l.value)?.valor ?? null, arquivos: (arquivos.get(l.id) ?? []).map(paraAFicha),
+    id: l.id, campoId: l.fieldId, valor: valorGuardado(l.value)?.valor ?? null, mandouValor: !!valorGuardado(l.value), arquivos: (arquivos.get(l.id) ?? []).map(paraAFicha),
     por: l.authorName, em: l.updatedAt.toISOString(),
   }));
 }

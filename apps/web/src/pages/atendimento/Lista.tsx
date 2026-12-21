@@ -26,7 +26,7 @@ import { ThN, TdN, contarDe } from '../../lib/contagem.js';
 import { Th, type Dir, type Ordenacao } from '../../lib/ordenacao.js';
 import { useLembrarFiltros } from '../../lib/voltar.js';
 import {
-  Avatar, CabecalhoAtendimento, ChipEspera, ChipPrioridade, ChipResultado, ChipSemAtualizacao, CodigoChamado, LinkDoChamado, MensalidadeNaTela, SeloPrazo, dataHoraCurta, haQuanto, painelDe, telefoneLegivel,
+  Avatar, CabecalhoAtendimento, ChipEspera, ChipPrioridade, ChipResultado, ChipRespostaDoCliente, ChipSemAtualizacao, CodigoChamado, LinkDoChamado, MensalidadeNaTela, SeloPrazo, dataHoraCurta, haQuanto, painelDe, telefoneLegivel,
   useAbrirChamado, useLerAFichaAntes, useOpcoes,
 } from './comum.js';
 import { cliqueAbreAFicha } from './quadro/cartao.js';
@@ -401,7 +401,7 @@ function Tabela({ itens, total, opcoes, ordem, mostrarPainel, vendas = false, pa
                   <td className="whitespace-nowrap tnum text-[13px] text-ink-2" title={`Última atividade: ${dataHoraCurta(c.ultimaAtividadeEm)}`}>
                     {haQuanto(c.ultimaAtividadeEm)}
                     {/* a marca de atualizar (2.4.11), no painel que a liga */}
-                    <div><ChipSemAtualizacao c={c} ajustes={painel?.ajustes} curta /></div>
+                    <div className="flex flex-wrap gap-1"><ChipRespostaDoCliente c={c} /><ChipSemAtualizacao c={c} ajustes={painel?.ajustes} curta /></div>
                   </td>
                 </tr>
               );

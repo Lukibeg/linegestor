@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate, type LinkProps, type Location } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Flag, GitBranch, Hourglass, Layers, MessageSquare, Plus, RotateCcw, Siren, ThumbsDown, TriangleAlert, Trophy, X } from 'lucide-react';
+import { Check, Flag, GitBranch, Hourglass, Layers, MessageSquare, MessageSquareReply, Plus, RotateCcw, Siren, ThumbsDown, TriangleAlert, Trophy, X } from 'lucide-react';
 import {
   CORES_ETIQUETA, NOME_COR_ETIQUETA, NOME_ESPERA, NOME_PRIORIDADE, NOME_SITUACAO_CHAMADO, corDaEtiqueta, ehPainelDaImplantacao, etiquetasDoPainel, mensalidadeNaTela, paraBusca, partesNoCartao, reais, reaisInteiros, telefoneLegivel, textoDoPrazo,
   horasSemAtualizacao, textoSemAtualizacao, type AjustesDoPainel,
@@ -353,6 +353,19 @@ export function ChipSemAtualizacao({ c, ajustes, curta = false }: {
   );
 }
 
+/** As respostas do cliente pelo portal que esperam a equipe (2.6.3): o selo do cartão e da lista. */
+export function ChipRespostaDoCliente({ c }: { c: Pick<CartaoChamado, 'respostasParaConferir'> }) {
+  const n = c.respostasParaConferir ?? 0;
+  if (!n) return null;
+  return (
+    <span className="inline-flex" data-respostas-do-cliente={n}>
+      <Chip tone="signal" title={`${n === 1 ? 'Uma resposta do cliente' : `${n} respostas do cliente`} pelo portal ${n === 1 ? 'espera' : 'esperam'} a equipe conferir`}>
+        <MessageSquareReply size={12} aria-hidden /> {n === 1 ? 'Resposta do cliente' : `${n} respostas do cliente`}
+      </Chip>
+    </span>
+  );
+}
+
 /** Como a negociação acabou: Ganho ou Perdido (com o motivo ao passar o mouse) e, se vier, o dia. */
 export function ChipResultado({ r, motivo, em }: { r: ResultadoDaVenda | null; motivo?: string | null; em?: string | null }) {
   if (!r) return null;
@@ -533,6 +546,7 @@ export function CartaoDoChamado({ c, cor, mostrarEtapa, nomeDaEtapa, arrastavel 
       {c.assunto && <div className="text-[12px] text-muted truncate" title={c.assunto.caminho}>{c.assunto.caminho}</div>}
       <ProgressoNoCartao c={c} />
       <div className="flex items-center gap-1.5 flex-wrap">
+        <ChipRespostaDoCliente c={c} />
         <ChipSemAtualizacao c={c} ajustes={ajustes} curta />
         <ChipEspera e={c.espera} />
         {mostrarEtapa && nomeDaEtapa && <Chip tone="neutral">{nomeDaEtapa}</Chip>}

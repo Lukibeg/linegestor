@@ -654,6 +654,8 @@ export { API_BASE };
  * Monta o endereço de uma imagem (logo do cliente, foto do modelo): o servidor devolve um
  * caminho relativo à API ("clients/<id>/logo?v=…"); a demonstração devolve a imagem embutida ("data:…").
  */
+/** O endereço de um arquivo que o servidor dá pelo caminho (o arquivo da implantação no portal, 2.6.3); a prévia já dá o data: URL. */
+export const enderecoDoArquivo = (url: string): string => logoSrc(url) ?? '';
 export function logoSrc(logoUrl: string | null | undefined): string | null {
   if (!logoUrl) return null;
   if (/^(data:|blob:|https?:)/.test(logoUrl)) return logoUrl;

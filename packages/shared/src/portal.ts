@@ -568,7 +568,11 @@ export function pendentesDoCliente(campos: ReadonlyArray<Pick<CampoNoPortal, 'mo
   return campos.filter((c) => c.modo === 'preenche' && !valorPreenchido(c.valor) && c.resposta?.situacao !== 'esperando').length;
 }
 /** A resposta que o cliente mandou e ainda espera a equipe (ou a última, descartada). */
-export type RespostaNoPortal = { situacao: 'esperando' | 'descartada'; valor: ValorDoCampo | null; arquivos: ArquivoNoPortal[]; por: string; em: string };
+export type RespostaNoPortal = {
+  situacao: 'esperando' | 'descartada'; valor: ValorDoCampo | null; arquivos: ArquivoNoPortal[]; por: string; em: string;
+  /** mandou um valor (o `valor` nulo pede para limpar); falso: só mandou arquivo */
+  mandouValor: boolean;
+};
 
 /** Um campo do formulário, como o portal desenha. */
 export type CampoNoPortal = {
