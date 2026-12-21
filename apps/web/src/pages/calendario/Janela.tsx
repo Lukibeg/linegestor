@@ -16,9 +16,9 @@
  * agendas"): Não repete, Todo dia, Todo dia útil, Toda semana ou Todo mês, até uma data ou sem data para acabar. No evento que
  * se repete, editar pergunta antes "Só este" ou "Este e os próximos", e excluir dá as duas opções.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Ban, Bell, Building2, CalendarDays, Check, Copy, Link2, MapPin, Pencil, Repeat, StickyNote, Ticket, Trash2, Undo2, Users, X,
 } from 'lucide-react';
@@ -27,7 +27,7 @@ import {
   SITUACOES_DO_EVENTO, somarDias, textoDoHorario, textoDoPeriodo, textoDosLembretes, tipoDoEvento, tituloSugerido,
   ESCOPOS_DA_SERIE, FREQUENCIAS_DA_REPETICAO, NOME_DA_FREQUENCIA, NOME_DO_ESCOPO, textoDaRepeticao, DIAS_DA_SEMANA_DA_REPETICAO, diaDaSemana, diaValido,
   type EscopoDaSerie, type Repeticao,
-  type CalendarioOpcoes, type CorPainel, type EventoDoCalendario, type EventoGravarEntrada, type QuemRecebeOLembrete, type SituacaoDoEvento,
+  type CalendarioOpcoes, type CorPainel, type SugestaoDeChamado, type EventoDoCalendario, type EventoGravarEntrada, type QuemRecebeOLembrete, type SituacaoDoEvento,
 } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import { ApiError } from '../../api/types.js';
@@ -722,39 +722,102 @@ function Lembretes({ r, mudar, vaoVer }: { r: Rascunho; mudar: (m: Partial<Rascu
   );
 }
 
-/** O chamado ligado: o código (SUP-12) que a pessoa vê; o cliente dele entra junto, se ainda não há cliente. */
+/**
+ * O chamado ligado: o código (SUP-12) que a pessoa vê; o cliente dele entra junto, se ainda não há cliente. Desde o 2.6.3 (o Luan:
+ * "eu vou botando int, ele já indica todos os chamados que tem lá, do mais recente para o mais antigo… às vezes eu não vou decorar
+ * qual é o código… de 10 em 10… e já fala também o nome"), a caixa sugere enquanto a pessoa escreve: pelo começo do código ou
+ * pelo nome, do mais novo para o mais antigo, 10 por vez. O código inteiro com Enter (ou o Ligar) continua valendo.
+ */
 function Chamado({ r, mudar }: { r: Rascunho; mudar: (m: Partial<Rascunho>) => void }) {
-  const [codigo, setCodigo] = useState('');
+  const [texto, setTexto] = useState('');
+  const [termo, setTermo] = useState('');
+  const [aberto, setAberto] = useState(false);
+  const [destaque, setDestaque] = useState(-1);
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState('');
+  // espera a pessoa parar de escrever um instante antes de perguntar
+  useEffect(() => { const t = setTimeout(() => setTermo(texto.trim()), 200); return () => clearTimeout(t); }, [texto]);
+  const q = useInfiniteQuery({
+    queryKey: ['sugestoes-de-chamado', termo], enabled: aberto && !r.chamado, staleTime: 30_000,
+    initialPageParam: 1, queryFn: ({ pageParam }) => api.atendimento.sugestoesDeChamado(termo, pageParam),
+    getNextPageParam: (ultima, todas) => (ultima.temMais ? todas.length + 1 : undefined),
+  });
+  const itens = q.data?.pages.flatMap((p) => p.itens) ?? [];
+  // a lista aparece inteira: a janela do evento rola até ela (o campo fica perto do fim)
+  const lista = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (aberto) lista.current?.scrollIntoView({ block: 'nearest' }); }, [aberto, itens.length]);
+  const ligarA = (s: SugestaoDeChamado) => {
+    mudar({ chamado: { id: s.id, codigo: s.codigo, titulo: s.titulo }, ...(!r.clienteId && s.cliente ? { clienteId: s.cliente.id } : {}) });
+    setTexto(''); setAberto(false); setDestaque(-1); setErro('');
+  };
   const ligar = async () => {
-    const lido = lerCodigo(codigo.trim());
-    if (!lido) { setErro('Escreva o código do chamado, como SUP-12.'); return; }
+    const lido = lerCodigo(texto.trim());
+    if (!lido) { setErro('Escreva o código do chamado (como SUP-12) ou escolha um da lista.'); setAberto(true); return; }
     setBuscando(true); setErro('');
     try {
       const f = await api.atendimento.chamado(`${lido.sigla}-${lido.numero}`);
       mudar({ chamado: { id: f.id, codigo: f.codigo, titulo: f.titulo }, ...(!r.clienteId && f.cliente ? { clienteId: f.cliente.id } : {}) });
-      setCodigo('');
+      setTexto(''); setAberto(false);
     } catch (e) {
       setErro(e instanceof ApiError && e.status === 404 ? `Não achei o ${lido.sigla}-${lido.numero} (ou ele é de um painel que você não vê).` : erroDoEvento(e));
     } finally {
       setBuscando(false);
     }
   };
+  const teclas = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAberto(true); setDestaque((d) => Math.min(itens.length - 1, d + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setDestaque((d) => Math.max(0, d - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (aberto && itens[destaque]) ligarA(itens[destaque]!); else void ligar(); }
+    // o Esc fecha a lista, e não a janela do evento
+    else if (e.key === 'Escape' && aberto) { e.preventDefault(); setAberto(false); }
+  };
   return (
     <div className="min-w-0">
       <span className="label">Chamado ligado</span>
       {r.chamado ? (
         <div className="flex items-center gap-2 min-h-[38px]" id="evento-chamado">
-          <span className="chip bg-surface-2 text-ink-2 font-mono"><Link2 size={12} aria-hidden />{r.chamado.codigo}</span>
+          <span className="chip bg-surface-2 text-ink-2 font-mono shrink-0 whitespace-nowrap"><Link2 size={12} aria-hidden />{r.chamado.codigo}</span>
           {r.chamado.titulo && <span className="text-[13px] text-muted truncate min-w-0">{r.chamado.titulo}</span>}
           <button type="button" className="btn-ghost btn-sm px-1.5 text-muted ml-auto" onClick={() => mudar({ chamado: null })} aria-label={`Desligar o ${r.chamado.codigo}`} title="Desligar o chamado"><X size={14} /></button>
         </div>
       ) : (
-        <div className="flex gap-1.5">
-          <input className="input py-1.5 font-mono uppercase placeholder:normal-case placeholder:font-sans" value={codigo} placeholder="SUP-12 (opcional)" aria-label="Código do chamado"
-            onChange={(e) => { setCodigo(e.target.value); setErro(''); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void ligar(); } }} id="evento-chamado-codigo" />
-          <button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => void ligar()} disabled={buscando || !codigo.trim()}>{buscando ? <Spinner /> : 'Ligar'}</button>
+        <div className="relative">
+          <div className="flex gap-1.5">
+            <input className="input py-1.5" value={texto} placeholder="Código ou nome do chamado (opcional)" id="evento-chamado-codigo" autoComplete="off"
+              role="combobox" aria-label="Chamado ligado: o código ou o nome" aria-expanded={aberto} aria-controls="evento-chamado-sugestoes" aria-autocomplete="list"
+              aria-activedescendant={aberto && itens[destaque] ? `evento-sugestao-${itens[destaque]!.id}` : undefined}
+              onChange={(e) => { setTexto(e.target.value); setErro(''); setAberto(true); setDestaque(-1); }}
+              onFocus={() => setAberto(true)} onBlur={() => setTimeout(() => setAberto(false), 150)} onKeyDown={teclas} />
+            <button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => void ligar()} disabled={buscando || !lerCodigo(texto.trim())} title="Ligar pelo código escrito">
+              {buscando ? <Spinner /> : 'Ligar'}
+            </button>
+          </div>
+          {aberto && (
+            <div id="evento-chamado-sugestoes" role="listbox" aria-label="Chamados para ligar" data-sugestoes="" ref={lista}
+              className="absolute left-0 right-0 z-30 mt-1 max-h-[320px] overflow-auto rounded-lg border border-line bg-surface shadow-lg py-1">
+              {q.isLoading ? (
+                <p className="flex items-center gap-2 px-3 py-2 text-[13px] text-muted"><Spinner /> Procurando…</p>
+              ) : q.isError ? (
+                <p className="px-3 py-2 text-[13px] text-bad">{erroDoEvento(q.error)}</p>
+              ) : !itens.length ? (
+                <p className="px-3 py-2 text-[13px] text-muted">{termo ? `Nenhum chamado com "${termo}".` : 'Nenhum chamado para ligar.'}</p>
+              ) : itens.map((s, i) => (
+                <button key={s.id} type="button" role="option" id={`evento-sugestao-${s.id}`} aria-selected={i === destaque} data-sugestao={s.codigo}
+                  onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setDestaque(i)} onClick={() => ligarA(s)}
+                  className={`w-full text-left px-3 py-1.5 flex items-baseline gap-2 ${i === destaque ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
+                  <span className="font-mono text-[12.5px] font-semibold text-ink shrink-0">{s.codigo}</span>
+                  <span className="min-w-0 truncate text-[13px] text-ink-2">{s.titulo}{s.cliente && !s.titulo.includes(s.cliente.nome) ? <span className="text-muted"> · {s.cliente.nome}</span> : null}</span>
+                  {s.situacao !== 'aberto' && <span className="ml-auto shrink-0 text-[11px] text-muted">{s.situacao === 'fechado' ? 'fechado' : 'resolvido'}</span>}
+                </button>
+              ))}
+              {q.hasNextPage && (
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void q.fetchNextPage()} data-mais-sugestoes=""
+                  className="w-full mt-1 px-3 py-1.5 text-left text-[12.5px] font-semibold text-accent hover:bg-surface-2 border-t border-line">
+                  {q.isFetchingNextPage ? <Spinner /> : 'Mostrar mais 10'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
       {erro && <p className="text-bad text-[12.5px] mt-1">{erro}</p>}

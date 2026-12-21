@@ -3302,6 +3302,42 @@ export function filtrarCartoes<T extends CartaoParaLista>(lista: T[], f: Partial
   });
 }
 
+// =====================================================================
+//  AS SUGESTÕES DO CHAMADO LIGADO (2.6.3, o Luan: "eu vou botando int, ele já indica todos os chamados que tem lá, do mais
+//  recente para o mais antigo… às vezes eu não vou decorar qual é o código do chamado… de 10 em 10… e já fala também o nome")
+// =====================================================================
+
+/** Quantas sugestões de cada vez. */
+export const SUGESTOES_POR_VEZ = 10;
+export type SugestaoDeChamado = Pick<CartaoChamado, 'id' | 'codigo' | 'titulo' | 'cliente' | 'situacao' | 'criadoEm'>;
+export const SugestoesDeChamadoSchema = z.object({ q: z.string().trim().max(200).default(''), pagina: z.coerce.number().int().min(1).max(500).default(1) });
+/**
+ * Os chamados para ligar, do mais novo para o mais antigo, 10 por vez. O que foi escrito pode ser o começo do código ("int", "imp-7",
+ * "imp 7": os daquele painel, e com o número, os que começam por ele) ou o nome (o título, o cliente e o resto do que a busca da
+ * lista acha). Começo de código é o que bate com o começo da sigla de algum painel (`siglas`); o resto é nome.
+ */
+export function sugestoesDeChamado<T extends CartaoParaLista>(lista: readonly T[], q: string, siglas: readonly string[], pagina = 1): { itens: SugestaoDeChamado[]; temMais: boolean } {
+  const termo = paraBusca(q).trim();
+  const comoCodigo = /^([a-z]{1,5})(?:[\s-]+(\d{0,7})|(\d{1,7}))?$/.exec(termo);
+  const letras = comoCodigo?.[1] ?? '';
+  const numero = comoCodigo?.[2] || comoCodigo?.[3] || '';
+  const porCodigo = !!comoCodigo && siglas.some((s) => paraBusca(s).startsWith(letras));
+  const termos = termo.split(/\s+/).filter(Boolean);
+  const achados = lista.filter((c) => {
+    if (!termo) return true;
+    if (porCodigo) {
+      const [sigla, num] = paraBusca(c.codigo).split('-');
+      return !!sigla && (numero ? sigla === letras && (num ?? '').startsWith(numero) : sigla.startsWith(letras));
+    }
+    return termos.every((t) => c.busca.includes(t));
+  }).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.numero - a.numero);
+  const inicio = (pagina - 1) * SUGESTOES_POR_VEZ;
+  return {
+    itens: achados.slice(inicio, inicio + SUGESTOES_POR_VEZ).map((c) => ({ id: c.id, codigo: c.codigo, titulo: c.titulo, cliente: c.cliente, situacao: c.situacao, criadoEm: c.criadoEm })),
+    temMais: achados.length > inicio + SUGESTOES_POR_VEZ,
+  };
+}
+
 const prazoVencido = (c: CartaoChamado) => c.prazos.resposta.situacao === 'vencido' || c.prazos.solucao.situacao === 'vencido';
 const prazoPerto = (c: CartaoChamado) => !prazoVencido(c) && (c.prazos.resposta.situacao === 'perto' || c.prazos.solucao.situacao === 'perto');
 

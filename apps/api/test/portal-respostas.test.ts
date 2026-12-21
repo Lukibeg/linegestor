@@ -257,3 +257,22 @@ describe('o que o cliente vê', () => {
     expect((await aprovar(resp.id)).statusCode).toBe(200);
   });
 });
+
+describe('as sugestões do Chamado ligado (2.6.3)', () => {
+  it('pelo começo do código ou pelo nome, do mais novo, 10 por vez; só dos painéis que a pessoa vê', async () => {
+    const r = await c.s.get(`/atendimento/sugestoes-de-chamado?q=${encodeURIComponent('imp')}`);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json().itens.map((x: any) => x.codigo)).toEqual([codNorte, cod]);
+    expect(r.json().itens[0]).toMatchObject({ titulo: 'Distribuidora Norte — LinePBX', cliente: { nome: 'Distribuidora Norte' } });
+    expect(r.json().temMais).toBe(false);
+    const porNome = (await c.s.get(`/atendimento/sugestoes-de-chamado?q=${encodeURIComponent('aurora')}`)).json();
+    expect(porNome.itens.map((x: any) => x.codigo)).toEqual([cod]);
+    // quem não vê os chamados não recebe sugestão
+    const papeis = (await c.s.get('/admin/roles')).json() as Array<{ id: string; name: string }>;
+    const papel = papeis.find((p) => p.name === 'Só cadastro') ?? (await c.s.post('/admin/roles', { name: 'Só cadastro', permissions: ['records.read'] })).json() as { id: string };
+    await c.s.post('/admin/users', { name: 'Só Cadastro', email: 'cadastro@gestor.local', password: 'SenhaDeTeste!123', roleId: papel.id });
+    const so = new (c.s.constructor as any)(app);
+    await so.login('cadastro@gestor.local', 'SenhaDeTeste!123');
+    expect((await so.get('/atendimento/sugestoes-de-chamado?q=imp')).statusCode).toBe(403);
+  });
+});

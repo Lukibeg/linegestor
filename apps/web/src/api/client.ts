@@ -335,6 +335,7 @@ export const realApi: Api = {
     opcoes: () => http('GET', '/atendimento/opcoes'),
     quadro: (q) => http('GET', `/atendimento/quadro${qs(q)}`),
     lista: (q) => http('GET', `/atendimento/chamados${qs(q)}`),
+    sugestoesDeChamado: (q, pagina = 1) => http('GET', `/atendimento/sugestoes-de-chamado${qs({ q, pagina })}`),
     exportarUrl: (q) => `${BASE}/atendimento/chamados/exportar${qs(q)}`,
     meuDia: () => http('GET', '/atendimento/meu-dia'),
     resumoDosPaineis: () => http('GET', '/atendimento/paineis/resumo'),

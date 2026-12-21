@@ -272,3 +272,28 @@ describe('os prazos dos chamados no calendário (2.4.12, o Luan: "quero que tenh
     expect(await api.prazos(de, ate, [adm.id])).toEqual([]);
   });
 });
+
+describe('as sugestões do Chamado ligado na prévia (2.6.3), como o servidor', () => {
+  it('pelo começo do código ou pelo nome, do mais novo para o mais antigo, 10 por vez', async () => {
+    await entrar('admin');
+    const at = demoApi.atendimento;
+    const r = await at.sugestoesDeChamado('sup');
+    expect(r.itens.length).toBeGreaterThan(0);
+    expect(r.itens.length).toBeLessThanOrEqual(10);
+    expect(r.itens.every((x) => x.codigo.startsWith('SUP-'))).toBe(true);
+    const datas = r.itens.map((x) => x.criadoEm);
+    expect(datas).toEqual([...datas].sort().reverse());
+    if (r.temMais) {
+      const p2 = await at.sugestoesDeChamado('sup', 2);
+      expect(p2.itens.every((x) => !r.itens.some((y) => y.id === x.id))).toBe(true);
+    }
+    // pelo nome: o cliente
+    const aurora = await at.sugestoesDeChamado('aurora');
+    expect(aurora.itens.length).toBeGreaterThan(0);
+    expect(aurora.itens.some((x) => x.cliente?.nome === 'Clínica Aurora')).toBe(true);
+    // o código com o número
+    const um = r.itens[0]!;
+    const n = um.codigo.split('-')[1]!;
+    expect((await at.sugestoesDeChamado(`sup ${n}`)).itens.map((x) => x.codigo)).toContain(um.codigo);
+  });
+});

@@ -356,6 +356,8 @@ export type Api = {
     opcoes(): Promise<T.OpcoesAtendimento>;
     quadro(q: Record<string, unknown>): Promise<T.QuadroAtendimento>;
     lista(q: Record<string, unknown>): Promise<T.Page<T.CartaoChamado>>;
+    /** as sugestões do Chamado ligado (2.6.3): pelo começo do código ou pelo nome, do mais novo, 10 por vez */
+    sugestoesDeChamado(q: string, pagina?: number): Promise<{ itens: T.SugestaoDeChamado[]; temMais: boolean }>;
     /** o CSV da lista com os filtros (null na prévia: baixa montado na própria tela) */
     exportarUrl(q: Record<string, unknown>): string | null;
     meuDia(): Promise<T.MeuDia>;

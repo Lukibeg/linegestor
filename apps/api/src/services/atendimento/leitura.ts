@@ -19,7 +19,7 @@ import {
 } from '@gestor/db';
 import {
   campoLigado, compararNoQuadro, compararUrgencia, csvDosChamados, dentroDoHorario, diaLocal, didFormatado, emOrdemDeArvore, faltaParaEtapa,
-  filhosQueTravam, filtrarCartoes, grafoDeLigacoes, horaLocal, linkDaConversa, macFormatado, mensalidadeQueConta, NOME_LIGACAO, ordenarCartoes, prioridadeSugeridaDoPainel,
+  filhosQueTravam, filtrarCartoes, grafoDeLigacoes, horaLocal, linkDaConversa, macFormatado, mensalidadeQueConta, NOME_LIGACAO, ordenarCartoes, sugestoesDeChamado, prioridadeSugeridaDoPainel,
   referenciasNoTexto, resumoDosPaineis, situacaoDaEtapa, trajetoria,
   type Alcance, type AnotacaoChamado, type Assunto, type AvisosNaTela, type CadastroDoCliente, type CartaoChamado,
   type CartaoParaLista, type CasoOperadora, type DadosObrigatorios, type FichaChamado, type FiltrosAtendimento, type Gravidade, type ItemChecklist, type ListasDosCampos,
@@ -217,6 +217,16 @@ export async function lista(app: FastifyInstance, ator: Ator, f: FiltrosAtendime
   const { lista: todos } = await filtrados(app, ator, f);
   const inicio = (f.page - 1) * f.pageSize;
   return { items: todos.slice(inicio, inicio + f.pageSize).map(semBusca), total: todos.length, page: f.page, pageSize: f.pageSize };
+}
+
+/**
+ * As sugestões do Chamado ligado (2.6.3): os chamados dos painéis que a pessoa vê (fora da lixeira, os fechados também), pelo
+ * começo do código ou pelo nome, do mais novo para o mais antigo, 10 por vez.
+ */
+export async function sugestoesDeChamadoPara(app: FastifyInstance, ator: Ator, d: { q: string; pagina: number }) {
+  const ctx = await carregarContexto(app.db);
+  const cartoes = await carregarCartoes(app.db, ator, ctx);
+  return sugestoesDeChamado(cartoes, d.q, ctx.paineis.filter((p) => podeVerPainel(p, ator)).map((p) => p.sigla), d.pagina);
 }
 
 /** O CSV da lista com os mesmos filtros e a mesma ordem (abre no Excel do Brasil: BOM e ponto e vírgula). */

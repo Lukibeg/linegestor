@@ -14,7 +14,7 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
-  PortalComentarioSchema, AprovarRespostaSchema,
+  PortalComentarioSchema, AprovarRespostaSchema, SugestoesDeChamadoSchema,
   AnexosDoCampoSchema, AnotacaoSchema, ArrumacaoDosRelatoriosSchema, AvisarClienteSchema, ChamadoAlterarSchema, ChamadoCriarSchema, ChecklistSchema, ListaDoCampoSchema, EsperarSchema, FiltroDoRelatorioDeVendasSchema,
   FiltroDaVisaoSchema, FiltroDosRelatoriosSchema, LigarChamadoSchema,
   AoMoverSchema, ListarChamadosSchema, MoverSchema, ObservarSchema, OpcaoIncluirSchema, OperadoraAndamentoSchema, OperadoraCasoSchema, PaiSchema, PosicaoNoQuadroSchema, PRIORIDADES, ProblemaSchema, ReabrirSchema,
@@ -75,6 +75,10 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/chamados', { ...ler, schema: { tags, summary: 'A lista: filtros, busca sem acento, ordem e página', querystring: ListarChamadosSchema } },
     async (req) => leitura.lista(app, ator(req), req.query));
+
+  // 2.6.3: as sugestões do Chamado ligado (o calendário): pelo começo do código ou pelo nome, do mais novo, 10 por vez
+  app.get('/sugestoes-de-chamado', { ...ler, schema: { tags, summary: 'Os chamados para ligar: pelo começo do código ("int", "imp-7") ou pelo nome, do mais novo para o mais antigo, 10 por vez', querystring: SugestoesDeChamadoSchema } },
+    async (req) => leitura.sugestoesDeChamadoPara(app, ator(req), req.query));
 
   app.get('/chamados/exportar', { ...ler, schema: { tags, summary: 'A lista com os mesmos filtros, em CSV (abre no Excel)', querystring: ListarChamadosSchema } },
     async (req, reply) => {
