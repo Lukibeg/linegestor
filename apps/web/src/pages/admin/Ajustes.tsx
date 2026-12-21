@@ -510,6 +510,11 @@ export function CartaoIa({ inicial }: { inicial: AjustesIa }) {
           etiquetas. Nada entra sozinho: a pessoa marca o que quer e aplica.
         </p>
         <p>
+          E, nas <b>Propostas</b> do Comercial (2.6.1), a <b>Conversa com a IA</b> de cada proposta (ela muda o que for
+          pedido, gera e confere as páginas; só vira versão com o Aplicar), o <b>Preencher com IA</b> da ficha e as
+          <b> Outras observações</b> do e-mail. Os pedidos das propostas são os mais caros: a IA lê o gerador e as páginas.
+        </p>
+        <p>
           Escolha o provedor: <b>Anthropic</b> (Claude), <b>OpenAI</b> (ChatGPT), <b>Google</b> (Gemini) ou outro
           serviço <b>compatível</b> com a OpenAI (OpenRouter, DeepSeek, Groq, Mistral, Maritaca…). Dá para trocar quando
           quiser — a busca nos artigos é sempre a do Gestor.
@@ -603,6 +608,7 @@ export function CartaoIa({ inicial }: { inicial: AjustesIa }) {
       <p className="text-[12.5px] text-muted mt-1" id="ia-uso">
         Em {mes}: <b className="text-ink-2 tnum">{nf(u.perguntas)}</b> {u.perguntas === 1 ? 'pergunta' : 'perguntas'} e{' '}
         <b className="text-ink-2 tnum">{nf(u.rascunhos)}</b> {u.rascunhos === 1 ? 'rascunho ou chamado preenchido' : 'rascunhos e chamados preenchidos'}
+        {!!u.propostas && <>, e <b className="text-ink-2 tnum">{nf(u.propostas)}</b> {u.propostas === 1 ? 'pedido nas propostas' : 'pedidos nas propostas'}</>}
         {u.entrada + u.saida > 0 && <> — <span className="tnum">{nf(u.entrada)}</span> tokens lidos e <span className="tnum">{nf(u.saida)}</span> escritos</>}
         {u.custo != null
           ? <>; uns <b className="text-ink-2 tnum">{dolar(u.custo)}</b> pelo preço informado.</>

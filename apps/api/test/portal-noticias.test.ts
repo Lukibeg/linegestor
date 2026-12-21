@@ -86,7 +86,7 @@ describe('a equipe escreve a notícia', () => {
 });
 
 describe('o feed do cliente', () => {
-  it('as mais recentes primeiro, três no Início; cada cliente vê as gerais e as dos produtos dele', async () => {
+  it('as mais recentes primeiro, três no Início; todo cliente vê todas, de todos os produtos (2.6.1)', async () => {
     const criar = async (o: Record<string, unknown>) => {
       const r = await c.operador.post('/portal-admin/tutoriais', noticia(o));
       expect(r.statusCode, r.body).toBe(201);
@@ -98,26 +98,28 @@ describe('o feed do cliente', () => {
     n.chat = await criar({ titulo: 'LineChat: respostas prontas no celular', texto: 'Agora as respostas prontas aparecem no aplicativo.', produtoId: c.ids.linechat });
     n.rascunho = await criar({ titulo: 'Rascunho de uma matéria', publicar: false });
 
+    // 2.6.1: todo cliente vê todas as notícias publicadas, de todos os produtos (é divulgação)
     const daMaria = (await c.maria.get('/portal/noticias')).json().items.map((x: any) => x.numero);
-    expect(daMaria).toEqual([n.pbx, n.geral, n.primeira]);
+    expect(daMaria).toEqual([n.chat, n.pbx, n.geral, n.primeira]);
     const daJoana = (await c.joana.get('/portal/noticias')).json().items.map((x: any) => x.numero);
-    expect(daJoana).toEqual([n.chat, n.geral, n.primeira]);
-    expect((await c.joana.get(`/portal/noticias/${n.pbx}`)).statusCode).toBe(404);
+    expect(daJoana).toEqual([n.chat, n.pbx, n.geral, n.primeira]);
+    expect((await c.joana.get(`/portal/noticias/${n.pbx}`)).statusCode).toBe(200);
+    expect((await c.joana.get(`/portal/noticias/${n.rascunho}`)).statusCode).toBe(404);
     // a equipe, com o login do Gestor, vê todas as publicadas
     expect((await c.equipe.get('/portal/noticias')).json().items.map((x: any) => x.numero)).toEqual([n.chat, n.pbx, n.geral, n.primeira]);
 
     const inicio = (await c.maria.get('/portal/inicio')).json();
-    expect(inicio.noticias.map((x: any) => x.numero)).toEqual([n.pbx, n.geral, n.primeira]);
-    expect(inicio.noticias[0]).toMatchObject({ produto: { id: c.ids.linepbx, nome: 'LinePBX' }, capa: null });
+    expect(inicio.noticias.map((x: any) => x.numero)).toEqual([n.chat, n.pbx, n.geral]);
+    expect(inicio.noticias[1]).toMatchObject({ produto: { id: c.ids.linepbx, nome: 'LinePBX' }, capa: null });
     // o Início não tem mais o "Em destaque"
     expect(inicio).not.toHaveProperty('destaques');
   });
 
   it('a notícia não é tutorial: fora da lista, da busca, dos novos e do "Isso resolveu?"; o tutorial não abre como notícia', async () => {
     const inicio = (await c.maria.get('/portal/inicio')).json();
-    const doFeed = [n.primeira, n.geral, n.pbx];
+    const doFeed = [n.primeira, n.geral, n.pbx, n.chat];
     expect(inicio.recentes.map((x: any) => x.numero).some((x: number) => doFeed.includes(x))).toBe(false);
-    expect(inicio.total).toBe(2);
+    expect(inicio.total).toBe(3);
     const lista = (await c.maria.get('/portal/tutoriais')).json().items.map((x: any) => x.numero);
     expect(lista.some((x: number) => doFeed.includes(x))).toBe(false);
     const busca = (await c.maria.get(`/portal/tutoriais?q=${encodeURIComponent('URA rápida')}`)).json().items.map((x: any) => x.numero);
@@ -139,7 +141,7 @@ describe('o feed do cliente', () => {
 
   it('na lixeira, sai do feed na hora (e a lixeira diz que é notícia)', async () => {
     expect((await c.operador.req('DELETE', `/portal-admin/tutoriais/${n.geral}`)).statusCode).toBe(200);
-    expect((await c.maria.get('/portal/noticias')).json().items.map((x: any) => x.numero)).toEqual([n.pbx, n.primeira]);
+    expect((await c.maria.get('/portal/noticias')).json().items.map((x: any) => x.numero)).toEqual([n.chat, n.pbx, n.primeira]);
     const lixeira = (await c.s.get('/admin/trash')).json() as Array<{ type: string; label: string }>;
     expect(lixeira.find((x) => x.type === 'portalArticle')?.label).toBe(`Notícia ${n.geral} · Novo horário do suporte no fim de ano`);
   });

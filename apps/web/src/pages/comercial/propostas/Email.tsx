@@ -1,11 +1,14 @@
 /**
  * O e-mail de envio da proposta (a seção "E-mail de envio" da ficha de proposta): os tópicos marcados, o modelo da Ingline
  * montado aqui mesmo (`montarEmailDaProposta`, sem IA), a prévia que dá para retocar e os botões de copiar já formatado e o
- * assunto. Os trechos em amarelo ainda precisam ser preenchidos. As "Outras observações" passam pela NIA no servidor (a
- * chave da OpenAI fica no cofre e nunca chega ao navegador).
+ * assunto. Os trechos em amarelo ainda precisam ser preenchidos. As "Outras observações" passam pela IA da base no
+ * servidor (2.6.1: a chave fica no cofre e nunca chega ao navegador); sem a IA, fica o modelo, com o aviso.
  */
 import { useRef, useState } from 'react';
 import { Copy, Mail, RefreshCw } from 'lucide-react';
+import { api } from '../../../api/index.js';
+import { Spinner } from '../../../components/ui/index.js';
+import { erroDasPropostas } from './comum.js';
 import { assinaturaDoEmail, limparHtmlDoEmail, montarEmailDaProposta, SAUDACOES_DO_EMAIL, type FichaDaProposta, type PropostaMontada } from '@gestor/shared';
 
 type Topico = keyof FichaDaProposta['email']['topicos'];
@@ -52,10 +55,30 @@ export function SecaoDoEmail({ ficha, montada, mudar, desativado }: {
   const mudou = !!gerado && gerado.assinatura !== assinaturaDoEmail(ficha);
   const topico = (k: Topico, v: boolean) => mudar({ topicos: { ...E.topicos, [k]: v } });
 
-  function gerar() {
+  const [comIa, setComIa] = useState(false);
+  const vez = useRef(0);
+  async function gerar() {
     const e = montarEmailDaProposta(ficha, montada);
-    setGerado({ html: limparHtmlDoEmail(e.html), assunto: e.assunto, assinatura: assinaturaDoEmail(ficha) });
-    setAviso(E.obs.trim() ? { tom: 'warn', texto: 'Saiu o modelo da Ingline. As "Outras observações" passam pela NIA no servidor (chega na próxima atualização): por enquanto, ajuste o texto na prévia.' } : null);
+    const assinatura = assinaturaDoEmail(ficha);
+    const html = limparHtmlDoEmail(e.html);
+    setGerado({ html, assunto: e.assunto, assinatura });
+    setAviso(null);
+    const obs = E.obs.trim();
+    if (!obs) return;
+    // as "Outras observações": a IA reescreve o modelo (sem mudar valores nem números)
+    const minha = ++vez.current;
+    setComIa(true);
+    try {
+      const r = await api.propostas.emailIa({ html, obs });
+      if (minha !== vez.current) return;
+      setGerado({ html: limparHtmlDoEmail(r.html), assunto: e.assunto, assinatura });
+      setAviso({ tom: 'ok', texto: 'A IA ajustou o e-mail com as outras observações. Confira antes de copiar.' });
+    } catch (err) {
+      if (minha !== vez.current) return;
+      setAviso({ tom: 'warn', texto: `Saiu o modelo da Ingline, sem as outras observações: ${erroDasPropostas(err)} Ajuste o texto na prévia.` });
+    } finally {
+      if (minha === vez.current) setComIa(false);
+    }
   }
   async function copiar() {
     const el = previa.current;
@@ -119,15 +142,15 @@ export function SecaoDoEmail({ ficha, montada, mudar, desativado }: {
           <label className="label" htmlFor="em-obs">Outras observações</label>
           <textarea className="input min-h-[76px]" id="em-obs" rows={3} value={E.obs} onChange={(e) => mudar({ obs: e.target.value })}
             placeholder="O que não está nos tópicos. Ex.: dizer que a visita técnica fica para segunda-feira; tirar a parte de mobilidade." />
-          <p className="text-[12.5px] text-muted mt-1">A NIA reescreve o e-mail com estas instruções, sem mudar valores nem números.</p>
+          <p className="text-[12.5px] text-muted mt-1">A IA reescreve o e-mail com estas instruções, sem mudar valores nem números.</p>
         </div>
         {soVoiceNet && <p className="text-[12.5px] text-muted">Só os documentos da VoiceNet: implantação, SLA, multa e clientes da Ingline ficam fora do e-mail.</p>}
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={gerado ? 'btn-secondary' : 'btn-primary'} onClick={gerar} id="em-gerar">
-          {gerado ? <><RefreshCw size={15} aria-hidden /> Montar de novo</> : <><Mail size={15} aria-hidden /> Montar o e-mail</>}
+        <button type="button" className={gerado ? 'btn-secondary' : 'btn-primary'} onClick={() => void gerar()} id="em-gerar" disabled={comIa}>
+          {comIa ? <><Spinner /> A IA está ajustando</> : gerado ? <><RefreshCw size={15} aria-hidden /> Montar de novo</> : <><Mail size={15} aria-hidden /> Montar o e-mail</>}
         </button>
-        {gerado && <>
+        {gerado && !comIa && <>
           <button type="button" className="btn-primary" onClick={() => void copiar()} id="em-copiar"><Copy size={15} aria-hidden /> Copiar e-mail formatado</button>
           <button type="button" className="btn-secondary" onClick={() => void copiarAssunto()} id="em-copiar-assunto">Copiar assunto</button>
         </>}

@@ -3,8 +3,8 @@
  * da renderResumo da ficha de proposta) e o que acontece ao soltar um cartão noutra coluna do quadro.
  */
 import {
-  brlDaProposta, contratoDaFicha, nomeDoArquivoDaProposta, paginasDaPropostaIngline, totalMensalDaFicha,
-  type ColunaDaProposta, type FichaDaProposta, type PropostaMontada,
+  CAMPOS_DA_FICHA, aplicarCamposNaFicha, brlDaProposta, contratoDaFicha, nomeDoArquivoDaProposta, paginasDaPropostaIngline, totalMensalDaFicha,
+  type ColunaDaProposta, type FichaDaProposta, type PedidoDaConversa, type PropostaMontada,
 } from '@gestor/shared';
 
 export type LinhaDoResumo = { rotulo: string; valor: string; riscado?: string; total?: true };
@@ -83,4 +83,49 @@ export function textoDaEtapaDoGerar(segundos: number): string {
   if (segundos < 2.5) return 'Montando o contrato…';
   if (segundos < 6) return 'Conferindo o texto do contrato…';
   return 'Quase lá…';
+}
+
+// ---------- a conversa com a IA (2.6.1, decisão 0074) ----------
+
+/** O pedido em que a IA trabalha agora (um por vez) e o resultado pronto que o Aplicar usa (o último). */
+export function estadoDaConversa(pedidos: PedidoDaConversa[]): { trabalhando: PedidoDaConversa | null; pronto: PedidoDaConversa | null } {
+  const trabalhando = pedidos.find((p) => p.situacao === 'trabalhando') ?? null;
+  const pronto = [...pedidos].reverse().find((p) => p.situacao === 'pronto') ?? null;
+  return { trabalhando, pronto };
+}
+
+export type TomDoPedido = 'ok' | 'signal' | 'bad' | 'neutro';
+/** A situação do pedido, em palavras, para o selo do lado dele. */
+export function rotuloDoPedido(p: PedidoDaConversa): { texto: string; tom: TomDoPedido } {
+  switch (p.situacao) {
+    case 'trabalhando': return { texto: 'A IA está trabalhando', tom: 'signal' };
+    case 'pronto': return { texto: 'Pronto para aplicar', tom: 'ok' };
+    case 'respondido': return { texto: 'Respondido', tom: 'neutro' };
+    case 'erro': return { texto: 'Não deu certo', tom: 'bad' };
+    case 'aplicado': return { texto: p.versao ? `Virou a v${p.versao}` : 'Aplicado', tom: 'neutro' };
+    case 'descartado': return { texto: 'Descartado', tom: 'neutro' };
+    case 'substituido': return { texto: 'Veio um pedido depois', tom: 'neutro' };
+  }
+}
+
+/** Os nomes dos campos como estão na tela (o aviso do Preencher com IA diz quais mudaram). */
+const NOME_DO_CAMPO: Record<string, string> = {
+  'geral.cliente': 'Nome curto do cliente', 'geral.razao': 'Razão social', 'geral.cnpj': 'CNPJ', 'geral.endereco': 'Endereço',
+  'geral.email_com': 'E-mail de comunicações', 'geral.email_fin': 'E-mail financeiro', 'geral.data': 'Data de emissão',
+  'prod.pbx': 'LinePBX', 'prod.chat': 'LineChat', 'prod.vn': 'SIP Trunk',
+  'pbx.ramais': 'Licenças de ramal', 'pbx.agentes': 'Licenças de agente', 'pbx.servidores': 'Servidores em nuvem', 'pbx.comodato': 'Comodato',
+  'pbx.eq_tel': 'Telefones IP', 'pbx.eq_head': 'Headsets', 'pbx.eq_gw': 'Gateways', 'pbx.cheio': 'Mensalidade do LinePBX (cheia)', 'pbx.valor': 'Mensalidade do LinePBX',
+  'chat.licencas': 'Licenças de atendente', 'chat.canais': 'Canais de atendimento', 'chat.cheio': 'Mensalidade do LineChat (cheia)', 'chat.valor': 'Mensalidade do LineChat',
+  'ativ.cheio': 'Ativação (cheia)', 'ativ.final': 'Ativação com desconto', 'ativ.parcelas': 'Parcelas da ativação', 'ativ.isento': 'Ativação isenta',
+  'vn.canais': 'Canais simultâneos', 'vn.ddr': 'DDRs', 'vn.cheio': 'Mensalidade do SIP Trunk (cheia)', 'vn.valor': 'Mensalidade do SIP Trunk',
+  'vn.docs': 'Documentos da VoiceNet', 'vn.numero': 'Nº da proposta VoiceNet', 'vn.operadora': 'Operadora doadora',
+  'vn.ativ_cheio': 'Ativação da VoiceNet (cheia)', 'vn.ativ_final': 'Ativação da VoiceNet com desconto', 'vn.parcelas': 'Parcelas da VoiceNet', 'vn.isento': 'Ativação da VoiceNet isenta',
+};
+const ORDEM = new Map(CAMPOS_DA_FICHA.map((c, i) => [c.campo, i]));
+
+/** O Preencher com IA na ficha aberta: entra só o que veio (o número nunca muda), na ordem da tela. */
+export function mesclarPreenchimento(ficha: FichaDaProposta, campos: Record<string, string | boolean>): { ficha: FichaDaProposta; campos: string[]; nomes: string[] } {
+  const r = aplicarCamposNaFicha(ficha, campos);
+  const ordem = [...r.preenchidos].sort((a, b) => (ORDEM.get(a) ?? 99) - (ORDEM.get(b) ?? 99));
+  return { ficha: r.ficha, campos: ordem, nomes: ordem.map((c) => NOME_DO_CAMPO[c] ?? c) };
 }

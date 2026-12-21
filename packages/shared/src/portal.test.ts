@@ -3,7 +3,7 @@ import { arquivosDoTexto, blocosDoTexto, textoPuro } from './base.js';
 import {
   AcessoCriarSchema, AJUSTES_PORTAL_PADRAO, caminhoDoTutorial, clienteNaBase, faltaParaPublicarTutorial, linkWhatsApp, LoginDoPortalSchema,
   loginSugerido, mensagemDoAcesso, motivoForaDaBase, numeroDoCaminho, PortalAjustesSchema, PortalEntrarSchema, problemaDoArquivo,
-  SenhaDoPortalSchema, senhaSugerida, situacaoDoAcesso, slugDoTitulo, tutorialValePara,
+  SenhaDoPortalSchema, senhaSugerida, situacaoDoAcesso, slugDoTitulo,
 } from './portal.js';
 
 describe('o link do tutorial', () => {
@@ -72,14 +72,6 @@ describe('quem entra e o que vê', () => {
       expect(s).toMatch(/^([bcdfgjklmnprstvz][aeiou]){3}\d{2}$/);
       expect(SenhaDoPortalSchema.safeParse(s).success).toBe(true);
     }
-  });
-  it('o tutorial vale para quem tem o produto (e o módulo); Geral vale para todos', () => {
-    const ativos = { produtos: ['linepbx'], modulos: ['fop2'] };
-    expect(tutorialValePara({ produtoId: null, moduloId: null }, ativos)).toBe(true);
-    expect(tutorialValePara({ produtoId: 'linepbx', moduloId: null }, ativos)).toBe(true);
-    expect(tutorialValePara({ produtoId: 'linepbx', moduloId: 'fop2' }, ativos)).toBe(true);
-    expect(tutorialValePara({ produtoId: 'linepbx', moduloId: 'omniboard' }, ativos)).toBe(false);
-    expect(tutorialValePara({ produtoId: 'linechat', moduloId: null }, ativos)).toBe(false);
   });
 });
 

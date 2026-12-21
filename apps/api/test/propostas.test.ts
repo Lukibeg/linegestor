@@ -2,9 +2,10 @@
  * Patch 2.6 — as Propostas do Comercial (decisão 0072): a ficha de proposta dentro do Gestão, com o gerador do projeto
  * "Luan - Propostas" no contêiner próprio. Aqui o gerador é trocado por um de mentira (o de verdade é conferido pelo
  * `servicos/propostas/testar_exemplos.py`, com os 7 exemplos): o que se testa é o Gestão em volta dele — o número que é o
- * nome, o JSON que vai, as versões, os arquivos, a ligação com a negociação (o PDF no campo do card) e quem pode o quê.
+ * nome, o JSON que vai, as versões, os arquivos, a ligação com a negociação (a parte Propostas do card, 2.6.1), a proposta feita
+ * fora e anexada, e quem pode o quê.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -129,6 +130,21 @@ describe('gerar: o JSON da ficha vai ao gerador, sem mudar o que foi escrito', (
     expect(r.json().error).toBe('Campo obrigatório vazio: cnpj');
   });
 
+  it('a pasta das propostas sem permissão no servidor: a mensagem diz o que é, e nenhuma versão é criada (o caso de 14/12)', async () => {
+    // o volume "propostas" nasceu do root, e o sistema (o usuário node) não gravava: a tela dizia só "Erro interno"
+    const arquivo = join(pasta, 'nao-e-pasta');
+    await writeFile(arquivo, 'x');
+    usarFerramentasDasPropostas({ pasta: () => join(arquivo, 'dentro'), gerar: async (d) => respostaDoGerador(d) });
+    try {
+      const r = await camila.post(`/comercial/propostas/${id}/gerar`, {});
+      expect(r.statusCode).toBe(500);
+      expect(r.json().error).toBe('A proposta saiu do gerador, mas o servidor não deixou guardar os arquivos na pasta das propostas. Quem cuida do servidor resolve com o comando do servicos/propostas/LEIA-ME.md (a permissão da pasta /propostas). Depois, é só gerar de novo.');
+      expect((await camila.get(`/comercial/propostas/${id}`)).json().versoes).toEqual([]);
+    } finally {
+      usarFerramentasDasPropostas({ pasta: () => pasta, gerar: async (d) => { pedidos.push(d); return respostaDoGerador(d); } });
+    }
+  });
+
   it('gera a v1 e a v2: o JSON é o da ficha, os arquivos ficam guardados e baixam', async () => {
     pedidos.length = 0;
     const v1 = await camila.post(`/comercial/propostas/${id}/gerar`, {});
@@ -166,11 +182,14 @@ describe('gerar: o JSON da ficha vai ao gerador, sem mudar o que foi escrito', (
   });
 });
 
-describe('ligar a uma negociação: o PDF vai para o campo de arquivo do card', () => {
+describe('ligar a uma negociação: a proposta entra na parte Propostas do card (2.6.1, decisão 0075)', () => {
   let id = '';
   let negociacao = { id: '', codigo: '' };
   let campo = '';
+  const doCard = async (quem = camila) => (await quem.get(`/comercial/propostas/da-negociacao/${negociacao.id}`)).json();
+  const notas = async () => ((await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json().anotacoesLista as any[]).filter((a) => /^Proposta /.test(a.texto));
   beforeAll(async () => {
+    // o campo personalizado que o Luan tinha criado para a proposta: não recebe mais nada
     const c = await s.post(`/atendimento/paineis/${com.id}/campos`, { nome: 'Proposta', tipo: 'documento', parte: 'Detalhes da proposta' });
     expect(c.statusCode, c.body).toBe(201);
     campo = c.json().id;
@@ -181,46 +200,121 @@ describe('ligar a uma negociação: o PDF vai para o campo de arquivo do card', 
     await camila.post(`/comercial/propostas/${id}/gerar`, {});
   });
 
-  it('a lista das negociações: as dos painéis de Vendas que a pessoa vê, com os campos de arquivo, e a busca', async () => {
+  it('a lista das negociações: as dos painéis de Vendas que a pessoa vê, e a busca', async () => {
     const r = (await camila.get('/comercial/propostas/negociacoes?busca=escritorio')).json();
-    expect(r).toEqual([expect.objectContaining({ id: negociacao.id, codigo: negociacao.codigo, empresa: 'Escritório Exemplo', painel: 'Comercial', campos: [{ id: campo, nome: 'Proposta' }] })]);
+    expect(r).toEqual([{ id: negociacao.id, codigo: negociacao.codigo, titulo: 'PABX em nuvem — 25 ramais', empresa: 'Escritório Exemplo', painel: 'Comercial', etapa: 'Lead', resultado: null }]);
     expect((await camila.get('/comercial/propostas/negociacoes?busca=nada-disso')).json()).toEqual([]);
     expect((await marina.get('/comercial/propostas/negociacoes')).statusCode).toBe(403);
   });
 
-  it('liga: o PDF da última versão entra no campo do card, e a proposta vai para No Comercial', async () => {
+  it('liga: a proposta aparece no card com os arquivos da última versão; o histórico só anota (sem o PDF e sem o campo)', async () => {
+    expect(await doCard()).toEqual([]);
+    // quem ainda manda o campo (a tela do 2.6) não muda nada: o campo é ignorado
     const r = await camila.post(`/comercial/propostas/${id}/ligar`, { negociacaoId: negociacao.id, campoId: campo });
     expect(r.statusCode, r.body).toBe(200);
-    expect(r.json()).toMatchObject({ coluna: 'comercial', campoId: campo, negociacao: { codigo: negociacao.codigo, etapa: 'Lead', resultado: null } });
-    const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
-    expect(card.anexosDosCampos.map((a: any) => `${a.campoId === campo ? 'Proposta' : '?'}: ${a.nome}`)).toEqual(['Proposta: PropostaContrato_Ingline_EXE.020.pdf']);
-    // a v2 vai para o mesmo campo; a anterior fica
+    expect(r.json()).toMatchObject({ coluna: 'comercial', origem: 'gestao', negociacao: { codigo: negociacao.codigo, etapa: 'Lead', resultado: null } });
+    expect(r.json()).not.toHaveProperty('campoId');
+    const lista = await doCard(lia);
+    expect(lista).toEqual([expect.objectContaining({ id, numero: 'EXE.020', origem: 'gestao', versao: 1, totalMensal: 'R$ 750,00' })]);
+    expect(lista[0].arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.020.pdf', 'PropostaContrato_Ingline_EXE.020.docx']);
+    expect((await lia.get(`/${lista[0].arquivos[0].url}`)).body).toContain('proposta EXE.020');
+    // a v2: o card mostra a v2; o histórico anota cada versão, só com o texto
     await camila.post(`/comercial/propostas/${id}/gerar`, {});
-    const depois = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
-    expect(depois.anexosDosCampos.filter((a: any) => a.campoId === campo)).toHaveLength(2);
+    expect((await doCard())[0]).toMatchObject({ versao: 2 });
+    const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
+    expect(card.anexosDosCampos.filter((a: any) => a.campoId === campo)).toEqual([]);
+    expect((await notas()).map((a) => `${a.texto} | ${a.anexos.length}`)).toEqual(expect.arrayContaining([
+      'Proposta EXE.020 (v1), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card. | 0',
+      'Proposta EXE.020 (v2), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card. | 0',
+    ]));
     expect(await auditoria()).toEqual(expect.arrayContaining([expect.stringContaining(`Ligou a proposta EXE.020 à ${negociacao.codigo}`)]));
   });
 
-  it('sem campo, o PDF vai numa anotação do card', async () => {
-    const outra = (await criar(ficha('EXE.021'))).json().id;
-    await camila.post(`/comercial/propostas/${outra}/gerar`, {});
-    const r = await camila.post(`/comercial/propostas/${outra}/ligar`, { negociacaoId: negociacao.id, campoId: null });
-    expect(r.statusCode, r.body).toBe(200);
-    const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
-    const nota = (card.anotacoesLista as any[]).find((a) => /EXE\.021/.test(a.texto));
-    expect(nota.texto).toBe('Proposta EXE.021 (v1), gerada nas Propostas do Comercial.');
-    expect(nota.anexos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.021.pdf']);
+  it('a Nova proposta do card nasce ligada a ele (o rascunho já aparece no card)', async () => {
+    const r = await camila.post('/comercial/propostas', { ficha: ficha('EXE.022'), negociacaoId: negociacao.id });
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ numero: 'EXE.022', coluna: 'comercial', versao: 0, negociacao: { codigo: negociacao.codigo } });
+    expect((await doCard()).map((p: any) => `${p.numero} v${p.versao}`)).toEqual(expect.arrayContaining(['EXE.022 v0', 'EXE.020 v2']));
+    const sup = await s.post('/atendimento/chamados', { painelId: 'painel-suporte', titulo: 'Ramal mudo' });
+    const fora = await camila.post('/comercial/propostas', { ficha: ficha('EXE.023'), negociacaoId: sup.json().id });
+    expect(fora.statusCode).toBe(400);
+    expect(fora.json().error).toMatch(/não existe ou é de um painel de Vendas que você não vê/);
+    // nada foi criado pela metade
+    expect((await camila.get('/comercial/propostas')).json().some((p: any) => p.numero === 'EXE.023')).toBe(false);
   });
 
-  it('um campo que não é de arquivo do painel, ou uma negociação que a pessoa não vê, é recusado; desligar deixa o PDF no card', async () => {
-    const cnpj = ((await s.get('/atendimento/opcoes')).json().campos as any[]).find((c) => c.painelId === com.id && c.nome === 'CNPJ');
-    expect((await camila.post(`/comercial/propostas/${id}/ligar`, { negociacaoId: negociacao.id, campoId: cnpj.id })).statusCode).toBe(400);
-    const sup = await s.post('/atendimento/chamados', { painelId: 'painel-suporte', titulo: 'Ramal mudo' });
-    expect((await camila.post(`/comercial/propostas/${id}/ligar`, { negociacaoId: sup.json().id, campoId: null })).json().error).toMatch(/não existe ou é de um painel de Vendas que você não vê/);
+  it('a parte Propostas do card: quem não tem o Comercial não vê; um card de outro painel é 404', async () => {
+    expect((await marina.get(`/comercial/propostas/da-negociacao/${negociacao.id}`)).statusCode).toBe(403);
+    const sup = await s.post('/atendimento/chamados', { painelId: 'painel-suporte', titulo: 'Outro ramal mudo' });
+    expect((await camila.get(`/comercial/propostas/da-negociacao/${sup.json().id}`)).statusCode).toBe(404);
+  });
+
+  it('uma negociação que a pessoa não vê é recusada; desligar tira a proposta do card', async () => {
+    const sup = await s.post('/atendimento/chamados', { painelId: 'painel-suporte', titulo: 'Ramal mudo de novo' });
+    expect((await camila.post(`/comercial/propostas/${id}/ligar`, { negociacaoId: sup.json().id })).json().error).toMatch(/não existe ou é de um painel de Vendas que você não vê/);
     const d = await camila.post(`/comercial/propostas/${id}/desligar`, {});
     expect(d.json()).toMatchObject({ coluna: 'gerada', negociacao: null });
+    expect((await doCard()).map((p: any) => p.numero)).toEqual(['EXE.022']);
+  });
+});
+
+describe('a proposta feita fora, anexada (2.6.1, decisão 0075)', () => {
+  let negociacao = { id: '', codigo: '' };
+  let id = '';
+  const PDF = Buffer.from('%PDF-1.7 a proposta da ATAKAI feita no Word');
+  const DOCX = Buffer.from('PK\x03\x04 o contrato da ATAKAI');
+  const arq = (nome: string, b: Buffer, tipo = 'application/pdf') => ({ nome, conteudo: `data:${tipo};base64,${b.toString('base64')}` });
+  beforeAll(async () => {
+    negociacao = (await camila.post('/atendimento/chamados', { painelId: com.id, titulo: 'LineChat 5 licenças', empresa: 'ATAKAI' })).json();
+  });
+
+  it('anexa no card: vira uma proposta (origem fora) com a v1, aparece no card e no quadro, e o histórico anota', async () => {
+    const r = await camila.post('/comercial/propostas/anexar', {
+      numero: 'ATK.001', totalMensal: 'R$ 1.490,00', negociacaoId: negociacao.id,
+      arquivos: [arq('PropostaContrato_LineChat-ATK.pdf', PDF), arq('Contrato ATK.docx', DOCX, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')],
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    id = r.json().id;
+    // sem cliente escrito, fica a empresa do card
+    expect(r.json()).toMatchObject({ numero: 'ATK.001', origem: 'fora', cliente: 'ATAKAI', coluna: 'comercial', versao: 1, totalMensal: 'R$ 1.490,00', produtos: [], negociacao: { codigo: negociacao.codigo } });
+    const v = r.json().versoes[0];
+    expect(v).toMatchObject({ n: 1, por: 'Camila Souza', gerador: 'anexada (feita fora)', resumo: { total_mensal: 'R$ 1.490,00' } });
+    expect(v.arquivos.map((a: any) => `${a.tipo} ${a.nome} ${a.bytes}`)).toEqual([`pdf PropostaContrato_LineChat-ATK.pdf ${PDF.length}`, `docx Contrato ATK.docx ${DOCX.length}`]);
+    const baixado = await lia.get(`/${v.arquivos[0].url}`);
+    expect(Buffer.from(baixado.rawPayload).equals(PDF)).toBe(true);
+    expect((await camila.get(`/comercial/propostas/da-negociacao/${negociacao.id}`)).json()).toEqual([expect.objectContaining({ id, origem: 'fora', versao: 1 })]);
+    expect((await lia.get('/comercial/propostas')).json()).toEqual(expect.arrayContaining([expect.objectContaining({ id, origem: 'fora', coluna: 'comercial' })]));
     const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
-    expect(card.anexosDosCampos.filter((a: any) => a.campoId === campo)).toHaveLength(2);
+    expect((card.anotacoesLista as any[]).map((a) => a.texto)).toContain('Proposta ATK.001 (v1), feita fora do Gestão e anexada. Os arquivos estão na parte Propostas deste card.');
+    expect(await auditoria()).toEqual(expect.arrayContaining([`Anexou a proposta ATK.001 (feita fora; 2 arquivos), na ${negociacao.codigo}`]));
+  });
+
+  it('a versão nova é outro Anexar; a feita fora não tem ficha, Gerar nem IA', async () => {
+    const r = await camila.post(`/comercial/propostas/${id}/anexar`, { totalMensal: 'R$ 1.290,00', arquivos: [arq('PropostaContrato_LineChat-ATK v2.pdf', PDF)] });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({ versao: 2, totalMensal: 'R$ 1.290,00' });
+    expect(r.json().versoes.map((v: any) => v.n)).toEqual([2, 1]);
+    expect((await camila.post(`/comercial/propostas/${id}/gerar`, {})).json().error).toMatch(/feita fora/);
+    expect((await camila.put(`/comercial/propostas/${id}`, { ficha: ficha('ATK.001') })).json().error).toMatch(/feita fora/);
+    expect((await camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'Troque o prazo.' })).json().error).toMatch(/feita fora/);
+    // e uma gerada no Gestão não recebe arquivo de fora
+    const gestao = (await criar(ficha('EXE.040'))).json().id;
+    expect((await camila.post(`/comercial/propostas/${gestao}/anexar`, { arquivos: [arq('x.pdf', PDF)] })).json().error).toMatch(/gerada no Gestão/);
+  });
+
+  it('confere: o número livre, só PDF ou Word, até 20 MB; quem só lê não anexa', async () => {
+    const dup = await camila.post('/comercial/propostas/anexar', { numero: 'atk.001', arquivos: [arq('a.pdf', PDF)] });
+    expect(dup.statusCode).toBe(409);
+    const html = await camila.post('/comercial/propostas/anexar', { numero: 'ATK.002', arquivos: [arq('proposta.pdf', Buffer.from('<html>não é pdf</html>'))] });
+    expect(html.statusCode).toBe(400);
+    expect(html.json().error).toBe('"proposta.pdf" não é PDF nem Word (.docx). Anexe a proposta em PDF ou em Word.');
+    const grande = Buffer.concat([Buffer.from('%PDF-1.7 '), Buffer.alloc(20 * 1024 * 1024)]);
+    const r = await camila.post('/comercial/propostas/anexar', { numero: 'ATK.002', arquivos: [arq('grande.pdf', grande)] });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('"grande.pdf" passa de 20 MB.');
+    expect((await lia.post('/comercial/propostas/anexar', { numero: 'ATK.003', arquivos: [arq('a.pdf', PDF)] })).statusCode).toBe(403);
+    // nada ficou pela metade
+    expect((await camila.get('/comercial/propostas')).json().filter((p: any) => /^ATK/.test(p.numero)).map((p: any) => p.numero)).toEqual(['ATK.001']);
   });
 });
 

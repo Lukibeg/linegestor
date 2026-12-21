@@ -23,8 +23,8 @@ E a equipe também entra no portal, com o **mesmo e-mail e a mesma senha do Gest
 | **Resumo** | Uma frase. Aparece na lista e no começo do tutorial |
 | **Passo a passo** | O texto, com os prints, os vídeos e os arquivos. **Obrigatório para publicar** (ou o resumo, ou o vídeo principal) |
 | **Vídeo principal** | Opcional. Fica no **topo** do tutorial, logo acima do passo a passo: é a primeira coisa que o cliente vê. Só com ele já dá para publicar |
-| **Quem vê** | Geral (todos os clientes), um produto, ou um módulo do produto (FOP2, Omniboard…) |
-| **Tópico** (2.6) | A parte do produto onde o tutorial aparece no portal (Equipamento, Campanhas…). A lista é a do produto escolhido; o que não existe se inclui ali mesmo, escrevendo o nome. Sem tópico, o tutorial vai para **Outros**, no fim do produto. O tópico só organiza: quem vê continua sendo o produto e o módulo |
+| **Onde aparece no portal** (2.6.1) | O produto do tutorial, ou Geral. Todo cliente com acesso ao portal vê todos os tutoriais e notícias publicados, tenha ele o produto ou não: é uma forma de divulgar. O produto e o tópico só dizem onde o tutorial aparece |
+| **Tópico** (2.6) | A parte do produto onde o tutorial aparece no portal (Equipamento, Campanhas…). A lista é a do produto escolhido; o que não existe se inclui ali mesmo, escrevendo o nome. Sem tópico, o tutorial vai para **Outros**, no fim do produto |
 | **Em destaque** | Aparece no alto da página Tutoriais e na do produto |
 
 O texto é simples, como o da base de conhecimento:
@@ -217,8 +217,8 @@ que sobe de novo.
 - **O cliente esqueceu a senha.** Na lista de acessos, o olho mostra a senha guardada (fica na
   auditoria); ou **Trocar a senha** e mande a nova pelo WhatsApp.
 - **O cliente esqueceu o login.** Está na lista de acessos, embaixo do nome dele.
-- **O cliente não acha um tutorial.** Confira em **Quem vê** se o tutorial é do produto (ou do módulo)
-  que ele tem, e se está **publicado**.
+- **O cliente não acha um tutorial.** Confira se ele está **publicado** (o rascunho o cliente não vê) e em que produto e tópico
+  ele está, em **Onde aparece no portal**.
 - **Dá para a mesma pessoa ver dois clientes?** Não: um login é de um cliente só.
 - **Dá para ver o portal como o cliente?** O **Celular** e o **Computador** do tutorial mostram
   exatamente o que ele vê. Para ver o portal inteiro, entre em `/portal` com o seu e-mail e a sua

@@ -11,8 +11,9 @@
  *  - **a equipe entra com o login do Gestor** (decisão 0044, Patch 1.9): o mesmo e-mail, a mesma
  *    senha e o código de 6 dígitos de quem usa; nada a criar. Vê todos os tutoriais publicados; a
  *    visita dela não conta; desativado no Gestor (ou com a senha trocada lá), a sessão cai
- *  - **o que cada cliente vê**: os tutoriais publicados "Geral" e os dos produtos (e módulos) que ele
- *    tem ativos; arquivo só de tutorial que ele pode ver
+ *  - **o que cada cliente vê** (2.6.1, o pedido do Luan de 14/12: "é como uma forma de divulgar"): todos os tutoriais e
+ *    notícias publicados, de todos os produtos e módulos, tenha ele o produto ou não; o produto e o tópico só organizam.
+ *    Arquivo só de tutorial publicado
  *  - **os arquivos**: imagem e arquivo no banco (entram no backup diário); vídeo em disco
  *    (`PORTAL_DIR/videos`), pelo tamanho; imagem só raster (nunca SVG); arquivo baixa sempre
  *  - nada se apaga de verdade: o tutorial vai para a lixeira; o acesso é bloqueado, não apagado
@@ -30,7 +31,7 @@ import {
 import {
   AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, arquivosDoTexto, buscarArtigos, caminhoDoArtigo, capaDoTexto, clienteNaBase, ehPainelDaImplantacao,
   faltaParaPublicarTutorial, motivoForaDaBase, NOME_DA_EQUIPE_NO_PORTAL, NOTICIAS_NO_INICIO, PortalAjustesSchema, problemaDoArquivo, situacaoDoAcesso, termoDaBusca,
-  textoPuro, tutorialValePara,
+  textoPuro,
   type AcessoCorrigir, type AcessoCriar, type PortalAjustes, type TipoArquivoPortal, type TipoDeArtigoDoPortal, type TutorialGravar, type TutoriaisListarQuery,
 } from '@gestor/shared';
 import { AppError, BadRequest, Conflict, Forbidden, NotFound, Unauthorized } from '../plugins/errors.js';
@@ -527,7 +528,8 @@ export type SessaoPortal = {
   equipe: boolean;
   /** o login: o da pessoa do cliente, ou o e-mail de quem é da equipe */
   usuario: { id: string; nome: string; login: string };
-  cliente: { id: string; nome: string; temLogo: boolean };
+  /** `logoVersao`: quando a logo do cliente mudou (o endereço da logo leva o cliente e a versão; 2.6.1), ou nulo sem logo */
+  cliente: { id: string; nome: string; logoVersao: number | null };
   ativos: { produtos: string[]; modulos: string[] };
 };
 /** Por que a sessão não vale (para a tela dizer). */
@@ -586,17 +588,17 @@ export async function lerSessao(db: Db, sid: string): Promise<{ sessao: SessaoPo
     if (!row.eid || !row.eAtivo) return { sessao: null, motivo: 'bloqueado' };
     sessao = {
       sid: row.sid, equipe: true, usuario: { id: row.eid, nome: row.eNome!, login: row.eEmail! },
-      cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL, temLogo: false }, ativos: await catalogoInteiro(db),
+      cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL, logoVersao: null }, ativos: await catalogoInteiro(db),
     };
   } else {
     if (!row.uid || !row.cid) return { sessao: null, motivo: null };
     if (!row.ativo) return { sessao: null, motivo: 'bloqueado' };
     const [ativos, [logo]] = await Promise.all([
       ativosDoCliente(db, row.cid),
-      db.select({ id: clientLogos.clientId }).from(clientLogos).where(eq(clientLogos.clientId, row.cid)).limit(1),
+      db.select({ em: clientLogos.updatedAt }).from(clientLogos).where(eq(clientLogos.clientId, row.cid)).limit(1),
     ]);
     if (!clienteNaBase({ arquivado: !!row.arquivado, naLixeira: !!row.deletedAt, produtosAtivos: ativos.produtos.length })) return { sessao: null, motivo: 'fora_da_base' };
-    sessao = { sid: row.sid, equipe: false, usuario: { id: row.uid, nome: row.nome!, login: row.login! }, cliente: { id: row.cid, nome: row.cliente!, temLogo: !!logo }, ativos };
+    sessao = { sid: row.sid, equipe: false, usuario: { id: row.uid, nome: row.nome!, login: row.login! }, cliente: { id: row.cid, nome: row.cliente!, logoVersao: logo ? logo.em.getTime() : null }, ativos };
   }
   // a sessão "desliza": cada uso renova os 30 dias (no máximo uma vez por dia, para não escrever à toa)
   if (row.expiresAt.getTime() - Date.now() < (DIAS_DA_SESSAO - 1) * 86_400_000) {
@@ -651,9 +653,9 @@ export async function trocarSenha(db: Db, vault: SecretsVault, s: SessaoPortal, 
 // O lado do cliente: o que ele vê
 // ---------------------------------------------------------------------
 
-async function tutoriaisVisiveis(db: Db, s: SessaoPortal, tipo: TipoDeArtigoDoPortal = 'tutorial') {
-  const rows = await db.select().from(portalArticles).where(and(isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), eq(portalArticles.kind, tipo)));
-  return rows.filter((t) => tutorialValePara({ produtoId: t.productId, moduloId: t.moduleId }, s.ativos));
+/** Os publicados: todo cliente vê todos (2.6.1), de todos os produtos. A sessão fica na assinatura: o resto do lado do cliente a usa. */
+async function tutoriaisVisiveis(db: Db, _s: SessaoPortal, tipo: TipoDeArtigoDoPortal = 'tutorial') {
+  return db.select().from(portalArticles).where(and(isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), eq(portalArticles.kind, tipo)));
 }
 
 /** Do publicado por último para o mais antigo. */
@@ -672,7 +674,8 @@ function cartaoDaNoticia(t: LinhaTutorial, cat: Catalogo, base: 'portal' | 'port
 /** A página inicial: os produtos dele (com quantos tutoriais), as notícias (no lugar dos destaques, 08/12), os novos e o suporte. */
 export async function inicio(db: Db, s: SessaoPortal) {
   const [rows, noticias, cat, ajustes] = await Promise.all([tutoriaisVisiveis(db, s), tutoriaisVisiveis(db, s, 'noticia'), nomesDoCatalogo(db), lerAjustes(db)]);
-  const produtos = (await opcoes(db)).produtos.filter((p) => s.ativos.produtos.includes(p.id));
+  // os produtos que têm tutorial (os que ele não tem também: é divulgação, 2.6.1) e os dele, mesmo sem tutorial, na ordem do cadastro
+  const produtos = (await opcoes(db)).produtos.filter((p) => s.ativos.produtos.includes(p.id) || rows.some((t) => t.productId === p.id));
   const recentes = [...rows].sort(doMaisRecente).slice(0, 6);
   return {
     portal: ajustes,
@@ -739,11 +742,11 @@ async function contarVisita(db: Db, s: SessaoPortal, articleId: string) {
     .onConflictDoUpdate({ target: [portalViews.articleId, portalViews.portalUserId], set: { times: sql`${portalViews.times} + 1`, lastAt: agora, clientId: s.cliente.id } });
 }
 
-/** O tutorial (ou a notícia) publicado, se este cliente pode ver. A notícia não abre como tutorial, nem o contrário. */
-async function tutorialVisivelOu404(db: Db, s: SessaoPortal, numero: number, tipo: TipoDeArtigoDoPortal = 'tutorial') {
+/** O tutorial (ou a notícia) publicado: todo cliente vê (2.6.1). A notícia não abre como tutorial, nem o contrário. */
+async function tutorialVisivelOu404(db: Db, _s: SessaoPortal, numero: number, tipo: TipoDeArtigoDoPortal = 'tutorial') {
   const [t] = await db.select().from(portalArticles)
     .where(and(eq(portalArticles.number, numero), isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), eq(portalArticles.kind, tipo))).limit(1);
-  if (!t || !tutorialValePara({ produtoId: t.productId, moduloId: t.moduleId }, s.ativos)) throw tipo === 'noticia' ? new AppError(404, 'Notícia não encontrada') : new NotFound('Tutorial');
+  if (!t) throw tipo === 'noticia' ? new AppError(404, 'Notícia não encontrada') : new NotFound('Tutorial');
   return t;
 }
 
@@ -777,12 +780,12 @@ export async function avaliar(db: Db, s: SessaoPortal, numero: number, resolveu:
     .onConflictDoUpdate({ target: [portalFeedback.articleId, portalFeedback.portalUserId], set: { helped: resolveu, clientId: s.cliente.id, updatedAt: new Date() } });
 }
 
-/** Um arquivo, se for de um tutorial que este cliente pode ver. */
-export async function arquivoParaCliente(db: Db, s: SessaoPortal, id: string): Promise<ArquivoParaMandar> {
+/** Um arquivo, se for de um tutorial (ou notícia) publicado: todo cliente vê todos (2.6.1). */
+export async function arquivoParaCliente(db: Db, _s: SessaoPortal, id: string): Promise<ArquivoParaMandar> {
   const [row] = await db.select({ f: portalFiles, t: portalArticles }).from(portalFiles)
     .innerJoin(portalArticles, eq(portalArticles.id, portalFiles.articleId))
     .where(and(eq(portalFiles.id, id), isNull(portalFiles.deletedAt), isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'))).limit(1);
-  if (!row || !tutorialValePara({ produtoId: row.t.productId, moduloId: row.t.moduleId }, s.ativos)) throw new NotFound('Arquivo');
+  if (!row) throw new NotFound('Arquivo');
   return paraMandar(row.f);
 }
 

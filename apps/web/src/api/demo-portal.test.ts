@@ -929,8 +929,8 @@ describe('o "Isso resolveu?", as buscas e o Uso na prévia', () => {
     await portal.avaliar('3-como-puxar-uma-ligacao', false);
     expect((await portal.tutorial('3')).minhaAvaliacao).toBe(false);
     expect(await doTutorial(3)).toMatchObject({ sim: antes.sim, nao: antes.nao + 1, titulo: 'Como puxar uma ligação que está tocando em outro ramal', produto: 'LinePBX' });
-    // o tutorial que ela não vê (o do LineChat) não existe para ela
-    expect(await status(portal.avaliar('7', true))).toBe(404);
+    // o tutorial que não existe não recebe resposta (2.6.1: o do LineChat ela vê, e pode responder)
+    expect(await status(portal.avaliar('99999', true))).toBe(404);
     expect(await status(portal.avaliar('nao-e-numero', true))).toBe(404);
     // a equipe só está olhando: a resposta dela não entra na conta
     await noPortal('operador@gestor.local');
@@ -1043,6 +1043,17 @@ describe('o relatório dos Meus chamados na prévia (08/12)', () => {
     await noPortal(MARIA);
     expect(await status(portal.relatorioDosChamados(90))).toBe(403);
     await ligarTudo();
+  }, DEMORA);
+});
+
+describe('todo cliente vê tudo na prévia (2.6.1: "é como uma forma de divulgar")', () => {
+  it('a Maria só tem o LinePBX e vê os tutoriais do LineChat; o LineChat entra nos produtos do Início', async () => {
+    await noPortal(MARIA);
+    const inicio = await portal.inicio();
+    expect(inicio.produtos.map((p) => p.nome)).toEqual(expect.arrayContaining(['LinePBX', 'LineChat']));
+    const doChat = (await portal.tutoriais({})).items.filter((t) => t.produto?.nome === 'LineChat');
+    expect(doChat.length).toBeGreaterThan(0);
+    expect((await portal.tutorial(String(doChat[0]!.numero))).titulo).toBe(doChat[0]!.titulo);
   }, DEMORA);
 });
 

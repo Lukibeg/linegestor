@@ -85,8 +85,8 @@ describe('o "Isso resolveu?" e as buscas', () => {
     const linhas = await app.db.select().from(portalFeedback);
     expect(linhas).toHaveLength(2);
     expect(linhas.find((l) => l.helped)!.clientId).toBe(c.aurora);
-    // o tutorial que o cliente não vê não recebe resposta
-    expect((await c.maria.post(`/portal/tutoriais/${c.numeros.linechat}/avaliacao`, { resolveu: true })).statusCode).toBe(404);
+    // o tutorial que não existe não recebe resposta (2.6.1: o de outro produto o cliente vê, e pode responder)
+    expect((await c.maria.post('/portal/tutoriais/99999/avaliacao', { resolveu: true })).statusCode).toBe(404);
     // a equipe olha o portal, mas a resposta dela não entra na conta
     expect((await c.equipe.post(`/portal/tutoriais/${c.numeros.linepbx}/avaliacao`, { resolveu: false })).statusCode).toBe(200);
     expect(await app.db.select().from(portalFeedback)).toHaveLength(2);

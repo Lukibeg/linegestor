@@ -77,7 +77,12 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     const portal = await svc.lerAjustes(app.db);
     return {
       nome: sessao.usuario.nome, login: sessao.usuario.login, equipe: sessao.equipe,
-      cliente: { nome: sessao.cliente.nome, logo: sessao.cliente.temLogo ? 'portal/logo' : null },
+      // o endereço leva o cliente e a versão da logo (2.6.1): o navegador guarda a imagem por uma hora, e com o endereço
+      // igual para todos, quem trocava de login no mesmo navegador via a logo do cliente de antes
+      cliente: {
+        nome: sessao.cliente.nome,
+        logo: sessao.cliente.logoVersao !== null ? `portal/logo?c=${encodeURIComponent(sessao.cliente.id)}&v=${sessao.cliente.logoVersao}` : null,
+      },
       portal, mostra: mostraDoPortal(portal, sessao.equipe),
     };
   };

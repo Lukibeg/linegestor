@@ -3,8 +3,8 @@
  * acontece ao soltar um cartão noutra coluna do quadro.
  */
 import { describe, expect, it } from 'vitest';
-import { FichaDaPropostaSchema, montarProposta, type FichaDaProposta } from '@gestor/shared';
-import { linhasDoResumo, soltarNaColuna, textoDaEtapaDoGerar } from './logica.js';
+import { FichaDaPropostaSchema, fichaNova, montarProposta, type FichaDaProposta, type PedidoDaConversa } from '@gestor/shared';
+import { estadoDaConversa, linhasDoResumo, mesclarPreenchimento, rotuloDoPedido, soltarNaColuna, textoDaEtapaDoGerar } from './logica.js';
 
 function ficha(mudar: (f: FichaDaProposta) => void): FichaDaProposta {
   const f = FichaDaPropostaSchema.parse({});
@@ -102,5 +102,32 @@ describe('o Gerar, enquanto o servidor trabalha', () => {
     expect(textoDaEtapaDoGerar(1.2)).toBe('Montando o contrato…');
     expect(textoDaEtapaDoGerar(3)).toBe('Conferindo o texto do contrato…');
     expect(textoDaEtapaDoGerar(9)).toBe('Quase lá…');
+  });
+});
+
+describe('a conversa com a IA (2.6.1)', () => {
+  const p = (n: number, situacao: PedidoDaConversa['situacao']): PedidoDaConversa => ({
+    id: `p${n}`, n, texto: `pedido ${n}`, situacao, resposta: null, passos: [], arquivos: [], ajustes: [], mudouFicha: false,
+    resumo: null, erro: null, versao: null, por: 'Luan', em: '2026-12-18T12:00:00.000Z', fim: null,
+  });
+  it('acha o pedido que trabalha e o resultado pronto (o último), e diz em palavras a situação', () => {
+    expect(estadoDaConversa([])).toEqual({ trabalhando: null, pronto: null });
+    const lista = [p(1, 'substituido'), p(2, 'pronto'), p(3, 'trabalhando')];
+    expect(estadoDaConversa(lista)).toEqual({ trabalhando: lista[2], pronto: lista[1] });
+    expect(rotuloDoPedido(p(1, 'pronto'))).toEqual({ texto: 'Pronto para aplicar', tom: 'ok' });
+    expect(rotuloDoPedido({ ...p(1, 'aplicado'), versao: 4 })).toEqual({ texto: 'Virou a v4', tom: 'neutro' });
+    expect(rotuloDoPedido(p(1, 'erro')).tom).toBe('bad');
+    expect(rotuloDoPedido(p(1, 'trabalhando')).tom).toBe('signal');
+  });
+  it('o Preencher com IA põe na ficha só o que veio (o número não muda) e diz quais campos', () => {
+    const f = fichaNova('2026-12-18');
+    f.geral.numero = 'PES.009'; f.geral.cliente = 'Padaria';
+    const r = mesclarPreenchimento(f, { 'geral.numero': 'X', 'geral.razao': 'PADARIA ESTRELA LTDA', 'pbx.ramais': '40', 'prod.pbx': true });
+    expect(r.ficha.geral.numero).toBe('PES.009');
+    expect(r.ficha.geral.cliente).toBe('Padaria');
+    expect(r.ficha.geral.razao).toBe('PADARIA ESTRELA LTDA');
+    expect(r.ficha.prod.pbx).toBe(true);
+    expect(r.ficha.pbx.ramais).toBe('40');
+    expect(r.nomes).toEqual(['Razão social', 'LinePBX', 'Licenças de ramal']);
   });
 });

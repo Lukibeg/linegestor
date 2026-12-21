@@ -390,7 +390,7 @@ export function Copiar({ texto, titulo = 'Copiar' }: { texto: string; titulo?: s
  * `alinhar`: o painel encosta pela direita do botão (o padrão) ou começa na esquerda dele (botão no
  * começo de uma tabela, para o painel não cobrir o menu).
  */
-export function Popover({ botao, children, largura = 'w-[320px]', classe = 'btn-secondary btn-sm', titulo, alinhar = 'direita' }: { botao: (aberto: boolean) => ReactNode; children: ReactNode; largura?: string; classe?: string; titulo?: string; alinhar?: 'direita' | 'esquerda' }) {
+export function Popover({ botao, children, largura = 'w-[320px]', classe = 'btn-secondary btn-sm', titulo, alinhar = 'direita' }: { botao: (aberto: boolean) => ReactNode; /** como função, recebe o fechar (o menu que abre uma janela fecha antes) */ children: ReactNode | ((fechar: () => void) => ReactNode); largura?: string; classe?: string; titulo?: string; alinhar?: 'direita' | 'esquerda' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const painel = useRef<HTMLDivElement>(null);
@@ -441,7 +441,7 @@ export function Popover({ botao, children, largura = 'w-[320px]', classe = 'btn-
           className="fixed z-40 card p-3 overflow-y-auto shadow-lg whitespace-normal text-left font-normal"
           style={{ left: pos?.left ?? -9999, top: pos?.top, bottom: pos?.bottom, maxHeight: pos?.maxHeight ?? 320, maxWidth: 'calc(100vw - 16px)', visibility: pos ? 'visible' : 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,.18)' }}
         >
-          <div className={`${largura} max-w-full`}>{children}</div>
+          <div className={`${largura} max-w-full`}>{typeof children === 'function' ? children(() => setOpen(false)) : children}</div>
         </div>
       )}
     </div>

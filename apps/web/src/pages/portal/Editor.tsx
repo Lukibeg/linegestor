@@ -7,9 +7,9 @@
  * arquivo sobe na hora em que entra no texto, com a barra de progresso; no texto fica só a marca
  * dele (`[video:…]`), no lugar onde estava o cursor.
  *
- * Cada tutorial é de um produto (ou de um módulo dele) — só os clientes que têm esse produto ativo
- * veem — ou "Geral", para todos. Rascunho o cliente não vê. Publicado, o link sai daqui mesmo:
- * Copiar ou WhatsApp, com a mensagem pronta.
+ * Cada tutorial é de um produto (e de um tópico dele) ou "Geral". Desde o 2.6.1 (14/12, "é como uma forma de divulgar"),
+ * todo cliente com acesso ao portal vê todos os publicados, tenha o produto ou não: o produto e o tópico só dizem onde ele
+ * aparece. Rascunho o cliente não vê. Publicado, o link sai daqui mesmo: Copiar ou WhatsApp, com a mensagem pronta.
  *
  * O **vídeo principal** (1.9, pedido de 09/10) fica fora do texto: no portal ele aparece no topo,
  * logo acima do passo a passo — e só com ele já dá para publicar.
@@ -309,7 +309,7 @@ function Formulario() {
             )}
           </div>
           <aside className="flex flex-col gap-4">
-            <QuemVe f={f} opcoes={opcoes.data} mudar={mudar} noticia={noticia} />
+            <OndeAparece f={f} opcoes={opcoes.data} mudar={mudar} noticia={noticia} />
             {!noticia && (
               <section className="card p-4" id="tutorial-destaque">
                 <label className="flex items-start gap-3 cursor-pointer">
@@ -355,7 +355,7 @@ function Formulario() {
         <Modal open onClose={() => setPronto(false)} titulo={<span className="flex items-center gap-2"><CheckCircle2 size={18} className="text-ok" /> Publicado no portal</span>} largura="max-w-md"
           rodape={<button className="btn-secondary" onClick={() => setPronto(false)}>Fechar</button>}>
           <div className="flex flex-col gap-3">
-            <p className="text-[14px]">“{t?.titulo ?? f.titulo}” já aparece{noticia ? ' no Início do portal' : ''} para {f.produtoId ? <>os clientes com <b>{nomeDoAlvo(f, opcoes.data)}</b></> : <b>todos os clientes</b>}. Mande o link:</p>
+            <p className="text-[14px]">“{t?.titulo ?? f.titulo}” já aparece{noticia ? ' no Início do portal' : ''} para <b>todos os clientes</b>{f.produtoId ? <>, em <b>{nomeDoProduto(f, opcoes.data)}</b></> : null}. Mande o link:</p>
             <div className="flex flex-wrap gap-2"><MandarTutorial t={{ titulo: t?.titulo ?? f.titulo, caminho, tipo }} /></div>
             <p className="text-[12.5px] text-muted">Quem não estiver logado entra com o login e a senha e cai direto {noticia ? 'na notícia' : 'no tutorial'}.</p>
           </div>
@@ -368,36 +368,28 @@ function Formulario() {
   );
 }
 
-const nomeDoAlvo = (f: Pick<Form, 'produtoId' | 'moduloId'>, opcoes?: OpcoesPortal) => {
-  const p = opcoes?.produtos.find((x) => x.id === f.produtoId);
-  const m = p?.modulos.find((x) => x.id === f.moduloId);
-  return p ? (m ? `${p.nome} e o módulo ${m.nome}` : p.nome) : 'o produto';
-};
+const nomeDoProduto = (f: Pick<Form, 'produtoId'>, opcoes?: OpcoesPortal) => opcoes?.produtos.find((x) => x.id === f.produtoId)?.nome ?? 'o produto';
 
-/** De quem é o tutorial (ou a notícia): Geral (todos), um produto ou um módulo dele. */
-function QuemVe({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: OpcoesPortal; mudar: (o: Partial<Form>) => void; noticia?: boolean }) {
+/**
+ * Onde o tutorial (ou a notícia) aparece no portal: o produto (ou Geral) e, no tutorial, o tópico. Desde o 2.6.1, todo cliente
+ * vê tudo (é divulgação): o produto não esconde mais de quem não tem, e o módulo saiu (o tópico faz esse papel; o módulo que já
+ * estava gravado num tutorial antigo continua lá, sem esconder nada).
+ */
+function OndeAparece({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: OpcoesPortal; mudar: (o: Partial<Form>) => void; noticia?: boolean }) {
   const produto = opcoes?.produtos.find((p) => p.id === f.produtoId);
   return (
     <section className="card p-4 flex flex-col gap-3">
-      <h2 className="font-display font-semibold text-[15px]">Quem vê</h2>
+      <h2 className="font-display font-semibold text-[15px]">Onde aparece no portal</h2>
       <Campo label="Produto">
         <select className="input" id="tutorial-produto" value={f.produtoId} onChange={(e) => mudar({ produtoId: e.target.value, moduloId: '', topicoId: '' })}>
-          <option value="">Geral — todos os clientes</option>
+          <option value="">Geral</option>
           {opcoes?.produtos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
       </Campo>
-      {produto && produto.modulos.length > 0 && (
-        <Campo label="Módulo" dica={noticia ? 'opcional: a notícia de uma parte do produto' : 'opcional: o tutorial de uma parte do produto'}>
-          <select className="input" id="tutorial-modulo" value={f.moduloId} onChange={(e) => mudar({ moduloId: e.target.value })}>
-            <option value="">{produto.nome} inteiro</option>
-            {produto.modulos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-          </select>
-        </Campo>
-      )}
-      <p className="text-[12.5px] text-muted">
-        {!produto ? 'Todo cliente com acesso ao portal vê.' : f.moduloId ? `Só os clientes com ${nomeDoAlvo(f, opcoes)} ligados veem.` : `Só os clientes com ${produto.nome} ativo veem.`}
-      </p>
       {!noticia && <CampoTopico f={f} mudar={mudar} produtoNome={produto?.nome ?? 'Geral'} />}
+      <p className="text-[12.5px] text-muted" id="tutorial-quem-ve">
+        Todo cliente com acesso ao portal vê{produto ? `, tenha ele o ${produto.nome} ou não` : ''}.
+      </p>
     </section>
   );
 }

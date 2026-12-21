@@ -23,11 +23,12 @@ describe('o menu do portal', () => {
     expect(ids({ ...NADA, chamados: true })).toEqual(['inicio', 'tutoriais', 'chamados']);
     expect(ids({ ...NADA, empresa: true })).toEqual(['inicio', 'tutoriais', 'empresa']);
   });
-  it('a Implantação só entra enquanto a empresa tem uma andando (não é uma aba vazia para sempre)', () => {
+  it('a Implantação entra quando a empresa tem uma (andando ou, desde o 2.6.1, concluída); sem nenhuma, não é uma aba vazia', () => {
     expect(ids(TUDO)).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
     expect(ids(TUDO, resumo())).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
     expect(ids(TUDO, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
-    expect(ids(TUDO, resumo({ implantacao: { ...andando, encerrada: true } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
+    // 2.6.1 (o Luan, 14/12): concluída, continua no menu — o cliente revê as fases e a conversa
+    expect(ids(TUDO, resumo({ implantacao: { ...andando, encerrada: true } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
     // desligada nos ajustes, não aparece nem com o card
     expect(ids({ ...TUDO, implantacao: false }, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
   });

@@ -97,6 +97,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [sales_simulations](#sales_simulations) — Uma SIMULAÇÃO do Comercial: o nome, os cenários e a negociação ligada.
 - [proposals](#proposals) — Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai trazida para o Gestão.
 - [proposal_versions](#proposal_versions) — Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o script imprimiu, a versão do gerador (o sha256 dos arquivos dele) e os arquivos — no volume do servidor (`PROPOSTAS_DIR`, uma pasta por versão).
+- [proposal_ai_turns](#proposal_ai_turns) — A CONVERSA COM A IA de uma proposta (2.6.1, decisão 0074): cada pedido do Luan ("qualquer coisa, inclusive a estrutura") e o que a IA fez.
 
 
 ---
@@ -1627,11 +1628,13 @@ Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai
 | `id` | texto | Identificador único da linha | chave primária |
 | `number` | texto | O número, como foi escrito (vai na capa e no nome do arquivo) | obrigatório |
 | `number_key` | texto | O número sem diferença de maiúscula e de espaços: o mesmo número é a mesma proposta (entre as fora da lixeira) | obrigatório |
+| `origin` | texto | De onde veio (2.6.1, decisão 0075): `gestao` (a ficha e o Gerar) ou `fora` (feita fora e anexada: só os arquivos de cada versão) | obrigatório · padrão: 'gestao' |
 | `client_id` | texto | O cliente do cadastro (o da negociação ligada; ou o escolhido ao preencher) | liga com **clients** |
 | `ticket_id` | texto | A negociação ligada (um card de um painel de Vendas) | liga com **tickets** |
-| `ticket_field_id` | texto | O campo de arquivo do card que recebe o PDF (nulo com a negociação ligada: vai numa anotação) | liga com **ticketFields** |
+| `ticket_field_id` | texto | O campo de arquivo do card que recebia o PDF (2.6). Sem uso desde o 2.6.1: as propostas ficam na parte Propostas do card | liga com **ticketFields** |
 | `form` | JSON | A ficha inteira (o formato de `FichaDaProposta`, `@gestor/shared`): o rascunho que a pessoa preenche | obrigatório |
 | `email` | JSON | O e-mail de envio gerado: o HTML, o assunto, a assinatura da ficha quando foi gerado e se a IA entrou | — |
+| `ai_files` | JSON | O gerador ajustado pela IA (2.6.1): os arquivos do pacote que a conversa mudou ou criou nesta proposta — o nome dentro do gerador, o sha256, os bytes e o caminho no volume. Entram por cima do pacote em toda geração dela, inclusive o Gerar da ficha | obrigatório · padrão: [] |
 | `created_by_id` | texto | — | liga com **users** |
 | `updated_by_id` | texto | — | liga com **users** |
 | `created_at` | data e hora | Quando a linha foi criada | — |
@@ -1653,4 +1656,31 @@ Uma VERSÃO GERADA de uma proposta: o JSON que foi ao gerador, o resumo que o sc
 | `files` | JSON | Os arquivos: o id, o nome, o tipo (pdf, docx), a empresa (Ingline, VoiceNet), os bytes e o caminho no volume | obrigatório · padrão: [] |
 | `created_by_id` | texto | — | liga com **users** |
 | `created_at` | data e hora | Quando a linha foi criada | — |
+
+## proposal_ai_turns
+
+A CONVERSA COM A IA de uma proposta (2.6.1, decisão 0074): cada pedido do Luan ("qualquer coisa, inclusive a estrutura") e o que a IA fez. A IA trabalha numa pasta do contêiner das propostas; o resultado (os arquivos gerados e o gerador ajustado) fica guardado aqui até ele aplicar (vira uma versão) ou descartar. O pedido seguinte continua do último resultado ainda não aplicado.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `proposal_id` | texto | — | obrigatório · liga com **proposals** |
+| `n` | número inteiro | 1, 2, 3… na proposta | obrigatório |
+| `request` | texto | O que a pessoa pediu | obrigatório |
+| `status` | texto | trabalhando, pronto, respondido, erro, aplicado, descartado, substituido (`SITUACOES_DO_PEDIDO`) | obrigatório · padrão: 'trabalhando' |
+| `answer` | texto | O que a IA respondeu | — |
+| `steps` | JSON | Os passos, em frases curtas, enquanto ela trabalha | obrigatório · padrão: [] |
+| `files` | JSON | Os arquivos gerados (como os da versão), quando ela mudou alguma coisa | obrigatório · padrão: [] |
+| `ai_files` | JSON | O gerador ajustado depois deste pedido (como `proposals.ai_files`) | obrigatório · padrão: [] |
+| `form` | JSON | A ficha depois deste pedido (a de partida, se ela não mexeu) | obrigatório |
+| `form_changed` | sim/não | — | obrigatório · padrão: false |
+| `base_form_hash` | texto | A ficha da proposta quando o pedido começou (aplicar com a ficha mudada depois: ver a decisão) | obrigatório |
+| `summary` | JSON | O resumo que o gerador imprimiu na última geração | — |
+| `data` | JSON | Os dados que o gerador recebeu na última geração | — |
+| `usage` | JSON | O que gastou: os tokens lidos e escritos, os passos e o modelo | — |
+| `error` | texto | — | — |
+| `version_id` | texto | A versão em que virou, quando aplicado | liga com **proposalVersions** |
+| `created_by_id` | texto | — | liga com **users** |
+| `created_at` | data e hora | Quando a linha foi criada | — |
+| `finished_at` | data e hora | — | — |
 

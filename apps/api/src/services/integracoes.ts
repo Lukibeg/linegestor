@@ -113,7 +113,8 @@ export const LINECHAT_PADRAO: AjustesLineChat = {
 export type AjustesPainelChamados = { itens: ItemPainel[] };
 
 /** O que a IA da base já gastou no mês (zera quando o mês vira): o número de usos e os tokens. */
-export type UsoIa = { mes: string; perguntas: number; rascunhos: number; entrada: number; saida: number };
+/** `propostas` (2.6.1): os pedidos da conversa, as observações do e-mail e o Preencher com IA das Propostas */
+export type UsoIa = { mes: string; perguntas: number; rascunhos: number; propostas: number; entrada: number; saida: number };
 
 /**
  * A IA da Base de conhecimento (1.8): o provedor e o modelo que quem administra escolheu. A chave
@@ -142,7 +143,7 @@ export type AjustesIa = {
 export const IA_PADRAO: AjustesIa = {
   ativo: false, provedor: 'anthropic', modelo: '', modeloNome: null, endereco: null, precoEntrada: null, precoSaida: null, chaveDe: null, chaveEndereco: null,
   ultimoTesteEm: null, ultimoTesteOk: null, ultimoTesteMsg: null,
-  uso: { mes: '', perguntas: 0, rascunhos: 0, entrada: 0, saida: 0 },
+  uso: { mes: '', perguntas: 0, rascunhos: 0, propostas: 0, entrada: 0, saida: 0 },
 };
 
 type Assunto = 'backup' | 'avisos' | 'linechat' | 'chamados-painel' | 'chamados-relatorios' | 'chamados-relatorios-arrumacao'

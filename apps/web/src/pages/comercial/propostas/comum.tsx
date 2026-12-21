@@ -3,13 +3,18 @@
  * chip da negociação ligada, os produtos e quem pode o quê.
  */
 import { Link2 } from 'lucide-react';
-import type { NegociacaoDaProposta } from '@gestor/shared';
+import type { ArquivoDaProposta, NegociacaoDaProposta } from '@gestor/shared';
+import { logoSrc } from '../../../api/index.js';
 import { ApiError } from '../../../api/types.js';
 import { mensagemErro, Vazio } from '../../../components/ui/index.js';
 import { useAuth } from '../../../lib/auth.js';
 import { LinkDoChamado } from '../../atendimento/comum.js';
 
 export const CHAVE_DAS_PROPOSTAS = ['propostas'] as const;
+
+/** O endereço para baixar um arquivo de uma versão ou da conversa (o PDF abre na tela; com ?baixar=1, baixa). */
+export const enderecoParaBaixar = (a: ArquivoDaProposta) => { const s = logoSrc(a.url)!; return s.startsWith('data:') ? s : `${s}?baixar=1`; };
+export const tamanhoDoArquivo = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1000))} KB`);
 
 export function erroDasPropostas(e: unknown): string {
   if (e instanceof ApiError && e.status === 403) return 'Para mexer nas propostas, peça à administração o papel Comercial.';
@@ -49,4 +54,9 @@ const COR_DO_PRODUTO: Record<string, string> = {
 export function ChipsDosProdutos({ produtos }: { produtos: string[] }) {
   if (!produtos.length) return <span className="text-[12px] text-muted">sem produto</span>;
   return <>{produtos.map((p) => <span key={p} className={`chip ${COR_DO_PRODUTO[p] ?? 'bg-surface-2 text-ink-2'}`}>{p}</span>)}</>;
+}
+
+/** O selo da proposta feita fora do Gestão e anexada (2.6.1). */
+export function SeloFeitaFora({ className = '' }: { className?: string }) {
+  return <span className={`chip bg-roxo-soft text-roxo-ink py-0 text-[11px] ${className}`} title="Feita fora do Gestão e anexada (PDF ou Word): sem ficha e sem Gerar">feita fora</span>;
 }

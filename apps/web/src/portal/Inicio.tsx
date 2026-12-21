@@ -34,12 +34,12 @@ export function Inicio({ eu }: { eu: EuPortal }) {
         <Petala tamanho={170} giro={14} opacidade={0.5} className="sm:hidden" style={{ right: -46, top: -48 }} />
         <Petala tamanho={330} giro={12} opacidade={0.6} className="hidden sm:block" style={{ right: 18, top: -34 }} />
         <h1 className="p-titulo">Olá, {primeiroNome(eu.nome)}</h1>
-        <p className="p-faixa-texto mt-2 max-w-[52ch] text-[15.5px] leading-[24px]">{eu.portal.boasVindas || 'Passo a passo, vídeos e manuais dos seus produtos.'}</p>
-        {/* a equipe (o login do Gestor) vê tudo; o cliente, só o dos produtos que tem */}
+        <p className="p-faixa-texto mt-2 max-w-[52ch] text-[15.5px] leading-[24px]">{eu.portal.boasVindas || 'Passo a passo, vídeos e manuais dos produtos da Ingline.'}</p>
+        {/* a equipe (o login do Gestor) entra para olhar: os tutoriais são os mesmos do cliente (2.6.1: todo cliente vê tudo) */}
         {eu.equipe && (
           <p className="mt-3 max-w-[60ch] text-[13.5px] leading-[20px] p-faixa-texto flex items-start gap-2">
             <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden />
-            <span>Você entrou com o login da equipe e vê <b className="text-white">todos</b> os tutoriais publicados. Cada cliente vê só os dos produtos que tem, e mais os chamados, a implantação e o cadastro da empresa dele.</span>
+            <span>Você entrou com o login da equipe e vê <b className="text-white">todos</b> os tutoriais publicados, como cada cliente vê. O cliente vê também os chamados, a implantação e o cadastro da empresa dele.</span>
           </p>
         )}
         <div className="mt-6 max-w-[580px]"><CaixaDeBusca /></div>
@@ -47,7 +47,7 @@ export function Inicio({ eu }: { eu: EuPortal }) {
 
       {!eu.equipe && (resumo.data ? <Acontecendo eu={eu} r={resumo.data} /> : resumo.isError ? null : (eu.mostra.chamados || eu.mostra.empresa) && <div className="mt-5 p-superficie min-h-[150px] grid place-items-center"><Carregando /></div>)}
 
-      {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : <><FeedDeNoticias itens={q.data!.noticias} /><Tutoriais d={q.data!} equipe={eu.equipe} /></>}
+      {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : <><FeedDeNoticias itens={q.data!.noticias} /><Tutoriais d={q.data!} /></>}
 
       <CartaoSuporte mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso de ajuda com…`} abrir={{ eu }} />
     </>
@@ -141,18 +141,18 @@ function ParteDaEmpresa({ e, aparelhos, nome }: { e: NonNullable<ResumoDoPortal[
 }
 
 /** Os tutoriais do Início: os produtos e os novos. */
-function Tutoriais({ d, equipe }: { d: InicioPortal; equipe: boolean }) {
+function Tutoriais({ d }: { d: InicioPortal }) {
   const produtos = d.produtos.filter((p) => p.tutoriais > 0);
   const novos = d.recentes.slice(0, 4);
   if (!d.total) {
-    return <div className="mt-8"><Vazio icone={<BookOpen size={20} />} titulo="Os tutoriais aparecem aqui" texto="Assim que a equipe publicar o passo a passo dos seus produtos, ele aparece nesta página." /></div>;
+    return <div className="mt-8"><Vazio icone={<BookOpen size={20} />} titulo="Os tutoriais aparecem aqui" texto="Assim que a equipe publicar o passo a passo dos produtos, ele aparece nesta página." /></div>;
   }
   const verTodos = <Link to="/portal/tutoriais" className="link font-semibold text-[14px] min-h-[44px] inline-flex items-center">Ver todos os {d.total} tutoriais</Link>;
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8">
         {/* o "Ver todos" fica embaixo da lista: no alto, ele desalinharia o título com o "Novos por aqui" ao lado */}
-        <Secao titulo={equipe ? 'Os produtos' : 'Seus produtos'} id="portal-produtos">
+        <Secao titulo="Os produtos" id="portal-produtos">
           <ul className="p-superficie p-lista">
             {produtos.map((p) => <LinhaDeProduto key={p.id} id={p.id} nome={p.nome} cor={p.cor} n={p.tutoriais} />)}
             {d.geral > 0 && <LinhaDeProduto id="geral" nome="Geral" cor={null} n={d.geral} dica="O suporte e as dúvidas de todos os produtos" />}
