@@ -78,7 +78,7 @@ import { planoDoHistorico, type ChamadoDoHistorico } from './demo-atendimento-hi
 import { PROPOSTA_PDF_DEMO } from './proposta-demo-midia.js';
 import { CATALOGO_DA_NIA_DEMO, respostaDaNiaDemo } from './demo-nia.js';
 import {
-  caminhoDoAssuntoNoPortal, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
+  caminhoDoAssuntoNoPortal, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesDaImplantacao, itensDasPartesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
   PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
   type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PeriodoDoRelatorioDoPortal, type PortalAbrirChamado,
   type PortalAjustes, type PortalNaFicha, type RelatorioDosChamadosNoPortal, type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal,
@@ -3667,11 +3667,18 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const painel = painelPorId(t.painelId)!;
     const etapa = etapaDe(t.etapaId);
     const encerrada = etapa?.tipo === 'fechado';
-    const campos = camposDoPortal(camposDoPainel(painel.id, true), t.produtos).map((c) => campoParaOPortal(c, t.campos[c.id] ?? null));
+    const todos = camposDoPainel(painel.id, true);
+    const campos = camposDoPortal(todos, t.produtos).map((c) => campoParaOPortal(c, t.campos[c.id] ?? null));
+    // as fases com as datas (o histórico: onde nasceu e cada mudança de etapa) e o que a equipe fez em cada uma (2.6.2)
+    const passagens = A.eventos.filter((e) => e.chamadoId === t.id && (e.tipo === 'criado' || e.tipo === 'etapa'))
+      .map((e) => ({ etapaId: (e.tipo === 'criado' ? e.dados.etapaId : e.dados.para?.id) as string | undefined, em: e.em }))
+      .filter((x): x is { etapaId: string; em: string } => !!x.etapaId);
+    const nomes = new Map(S.products.map((x) => [x.id, x.name]));
+    const partes = itensDasPartesNoPortal(todos, t.produtos, t.campos, painel.ajustes.partes ?? [], camposComAnexo(t.id), t.listas ?? {}, nomes);
     return {
       codigo: t.codigo, titulo: t.titulo, produtos: produtosParaOCliente(t),
       abertaEm: t.criadoEm, atualizadaEm: t.ultimaAtividadeEm,
-      encerrada, etapa: etapa?.nome ?? '—', fases: fasesNoPortal(painel.etapas, t.etapaId),
+      encerrada, etapa: etapa?.nome ?? '—', fases: fasesDaImplantacao(painel.etapas, t.etapaId, passagens, partes),
       campos, preenchidos: campos.filter((c) => valorPreenchido(c.valor)).length, podePreencher: !encerrada,
       comentarios: mensagensDoPortal(t.id).map(mensagemParaOCliente), podeComentar: !encerrada,
     };

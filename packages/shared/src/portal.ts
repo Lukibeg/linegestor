@@ -13,11 +13,11 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
-import { TIPOS_DE_CAMPO_NO_PORTAL, type CampoPersonalizado, type ComentarioDoPortal, type EtapaPainel, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
+import { TIPOS_DE_CAMPO_NO_PORTAL, type CampoPersonalizado, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
 import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
-import { campoAparece } from './implantacao.js';
+import { campoAparece, contaDoCampo, etapaEhDaParte, itensDoChecklist, modulosDoChecklist, partesDoChamado, type CamposComAnexo } from './implantacao.js';
 import { printsDoTexto } from './base.js';
 import { mesCurto, somarMeses } from './relatorios.js';
 import { PaginacaoSchema } from './schemas.js';
@@ -414,6 +414,82 @@ export function fasesNoPortal(etapas: ReadonlyArray<Pick<EtapaPainel, 'id' | 'no
 }
 
 /**
+ * A fase aberta no portal (2.6.2, decisão 0076): o pedido do Luan (21/12), "não estou conseguindo voltar as fases anteriores…
+ * eu quero ver tudo que teve curadoria, configuração, teste"; ele escolheu "Datas e itens": quando a fase começou e terminou,
+ * e a lista do que foi feito nela, sem os valores (nada de senha ou IP vai para o portal).
+ */
+export type ItemDaFase = { nome: string; produto: string | null; feitos: number; total: number };
+export type FaseDaImplantacao = FaseNoPortal & { inicio: string | null; fim: string | null; itens: ItemDaFase[] };
+/** Uma passagem do card por uma etapa: o histórico (nasceu nela, ou mudou para ela), em ordem. */
+export type PassagemPelaEtapa = { etapaId: string; em: string };
+
+/**
+ * As fases com as datas e os itens. A fase começou na primeira vez que o card entrou nela e terminou na última vez que saiu
+ * (o card que voltou da Configuração para a Curadoria termina a Curadoria quando volta para a Configuração); a de agora não
+ * terminou; a pulada fica sem data. Os itens são os da parte da ficha com o nome da fase (`etapaEhDaParte`: "Em testes" é a
+ * parte Testes).
+ */
+export function fasesDaImplantacao(
+  etapas: ReadonlyArray<Pick<EtapaPainel, 'id' | 'nome' | 'tipo'>>, etapaId: string | null | undefined,
+  passagens: readonly PassagemPelaEtapa[], partes: ReadonlyArray<{ parte: string; itens: ItemDaFase[] }>,
+): FaseDaImplantacao[] {
+  const ordem = [...passagens].sort((a, b) => a.em.localeCompare(b.em));
+  const fases = fasesNoPortal(etapas, etapaId);
+  // as fases do fasesNoPortal saem das etapas, na ordem: o nome e a posição levam à etapa
+  const usadas = etapas.filter((e) => fases.some((f) => f.nome === e.nome));
+  // cada parte vai para a primeira fase dela ("Em testes" é a parte Testes); a parte sem fase, para a fase depois da fase da
+  // parte de antes (os Testes num painel com a etapa Validação): nada do que a equipe fez fica de fora
+  const daFase = usadas.map(() => [] as ItemDaFase[]);
+  let anterior = -1;
+  for (const p of partes) {
+    let i = usadas.findIndex((e) => faseEhDaParte(e.nome, p.parte));
+    if (i < 0) i = Math.min(anterior + 1, usadas.length - 1);
+    if (i < 0) continue;
+    daFase[i]!.push(...p.itens);
+    anterior = i;
+  }
+  return fases.map((f, i) => {
+    const e = usadas[i]!;
+    const aqui = ordem.map((p, k) => (p.etapaId === e.id ? k : -1)).filter((k) => k >= 0);
+    const inicio = aqui.length ? ordem[aqui[0]!]!.em : null;
+    const fim = !aqui.length || f.momento === 'atual' ? null : ordem[aqui[aqui.length - 1]! + 1]?.em ?? null;
+    return { ...f, inicio, fim, itens: daFase[i]! };
+  });
+}
+/** A fase "Em testes" é a parte Testes (o "Em" da frente não conta); o resto, como no quadro (`etapaEhDaParte`). */
+const faseEhDaParte = (etapa: string, parte: string) => etapaEhDaParte(etapa, parte) || etapaEhDaParte(etapa.replace(/^\s*em\s+/i, ''), parte);
+
+/**
+ * Os itens de cada parte da ficha da implantação, como o cliente vê: o nome do campo, feito ou não (o valor nunca vai); as
+ * caixinhas e os módulos, uma opção por item ("URA configurada"); o checklist, pela conta (os textos dele ficam na ficha).
+ * Só os campos que aparecem no card (ativos, do produto que ele tem), na ordem da ficha.
+ */
+export function itensDasPartesNoPortal(
+  campos: readonly CampoPersonalizado[], produtosDoChamado: readonly string[], valores: ValoresDosCamposPortal | null | undefined,
+  grupos: readonly GrupoDeCampos[] = [], anexos: CamposComAnexo = [], listas: ListasDosCampos | null = {}, nomesDosProdutos: ReadonlyMap<string, string> = new Map(),
+): Array<{ parte: string; itens: ItemDaFase[] }> {
+  return partesDoChamado(campos, produtosDoChamado, valores, grupos, anexos, listas).map((p) => ({
+    parte: p.nome,
+    itens: p.blocos.flatMap((b) => b.campos.flatMap((c): ItemDaFase[] => {
+      const produto = c.produtoId ? nomesDosProdutos.get(c.produtoId) ?? null : null;
+      const v = valores?.[c.id];
+      const marcadas = new Set(Array.isArray(v) ? v : []);
+      if (c.tipo === 'caixinhas') {
+        return c.opcoes.filter((o) => o.ativa || marcadas.has(o.id)).map((o) => ({ nome: o.nome, produto, feitos: marcadas.has(o.id) ? 1 : 0, total: 1 }));
+      }
+      if (c.tipo === 'modulos') {
+        if (!c.escolhidosEm) return [];
+        const { opcoes, foraDaEscolha } = modulosDoChecklist(c, valores);
+        return opcoes.filter((o) => !foraDaEscolha.has(o.id)).map((o) => ({ nome: o.nome, produto, feitos: marcadas.has(o.id) ? 1 : 0, total: 1 }));
+      }
+      const conta = contaDoCampo(c, v, valores, anexos, c.tipo === 'checklist' ? itensDoChecklist(c, campos, valores, listas?.[c.id]) : null);
+      return conta.total > 0 ? [{ nome: c.nome, produto, ...conta }] : [];
+    })),
+  })).filter((p) => p.itens.length);
+}
+type ValoresDosCamposPortal = Parameters<typeof partesDoChamado>[2];
+
+/**
  * Os campos do formulário da implantação no portal: os marcados "O cliente preenche no portal", que aparecem neste card
  * (ativos e do produto que ele tem) e de um tipo que o portal sabe mostrar.
  */
@@ -437,7 +513,8 @@ export type CampoNoPortal = {
 /** O card da implantação como o cliente vê. */
 export type ImplantacaoNoPortal = {
   codigo: string; titulo: string; produtos: ProdutoNoPortal[]; abertaEm: string; atualizadaEm: string;
-  encerrada: boolean; etapa: string; fases: FaseNoPortal[];
+  /** as fases, com as datas e os itens de cada uma (2.6.2) */
+  encerrada: boolean; etapa: string; fases: FaseDaImplantacao[];
   campos: CampoNoPortal[]; preenchidos: number;
   /** enquanto o card não encerra */
   podePreencher: boolean;

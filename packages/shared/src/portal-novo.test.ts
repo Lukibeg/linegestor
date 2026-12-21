@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { CampoGravarSchema, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVISOS_PADRAO, NOME_ORIGEM, TIPOS_AVISO, TIPOS_DE_CAMPO_NO_PORTAL, textoDoEvento, variaveisDoAviso, variaveisDesconhecidas, type CampoPersonalizado } from './atendimento.js';
 import {
   AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
-  EmailAjustesSchema, faltaNoEmail, fasesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
+  EmailAjustesSchema, faltaNoEmail, fasesDaImplantacao, fasesNoPortal, itensDasPartesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
   PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, caminhoDoAssuntoNoPortal, chamadosDoFiltro, periodoDoRelatorioDoPortal,
   relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca, tituloDoFiltro,
   caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
@@ -470,5 +470,90 @@ describe('o Uso: quem respondeu e quem viu cada tutorial (08/12)', () => {
       ]);
     expect(r.respostas.map((x) => x.nome)).toEqual(['Joana', 'Maria', 'Carlos']);
     expect(r.visitas.map((x) => x.nome)).toEqual(['Carlos', 'Maria']);
+  });
+});
+
+describe('as fases da implantação, abertas no portal (2.6.2)', () => {
+  const etapas = [
+    { id: 'e0', nome: 'Stand By', tipo: 'andamento' as const }, { id: 'e1', nome: 'Curadoria', tipo: 'entrada' as const },
+    { id: 'e2', nome: 'Configuração', tipo: 'andamento' as const }, { id: 'e3', nome: 'Em testes', tipo: 'andamento' as const },
+    { id: 'e4', nome: 'Aguardando Virada', tipo: 'andamento' as const }, { id: 'e5', nome: 'Implantado - Concluído', tipo: 'fechado' as const },
+  ];
+  const d = (dia: string) => `2026-11-${dia}T13:00:00.000Z`;
+  // nasceu na Curadoria, voltou da Configuração para a Curadoria, pulou o Aguardando Virada e concluiu
+  const passagens = [
+    { etapaId: 'e1', em: d('03') }, { etapaId: 'e2', em: d('10') }, { etapaId: 'e1', em: d('12') }, { etapaId: 'e2', em: d('13') },
+    { etapaId: 'e3', em: d('20') }, { etapaId: 'e5', em: d('25') },
+  ];
+  const partes = [
+    { parte: 'Curadoria', itens: [{ nome: 'Lista de ramais', produto: 'LinePBX', feitos: 1, total: 1 }] },
+    { parte: 'Testes', itens: [{ nome: 'Ligação de teste', produto: null, feitos: 0, total: 1 }] },
+  ];
+  it('cada fase com quando começou (a primeira vez que entrou) e quando terminou (a última vez que saiu)', () => {
+    const f = fasesDaImplantacao(etapas, 'e5', passagens, partes);
+    expect(f.map((x) => [x.nome, x.momento, x.inicio, x.fim])).toEqual([
+      ['Curadoria', 'feita', d('03'), d('13')],
+      ['Configuração', 'feita', d('10'), d('20')],
+      ['Em testes', 'feita', d('20'), d('25')],
+      // a fase pulada: sem datas
+      ['Aguardando Virada', 'feita', null, null],
+      // a de agora: começou, não terminou
+      ['Implantado - Concluído', 'atual', d('25'), null],
+    ]);
+  });
+  it('os itens de cada fase: os da parte da ficha com o nome da fase ("Em testes" é a parte Testes); sem parte, nenhum', () => {
+    const f = fasesDaImplantacao(etapas, 'e3', passagens.slice(0, 5), partes);
+    expect(f.find((x) => x.nome === 'Curadoria')!.itens).toEqual([{ nome: 'Lista de ramais', produto: 'LinePBX', feitos: 1, total: 1 }]);
+    expect(f.find((x) => x.nome === 'Em testes')!).toMatchObject({ momento: 'atual', inicio: d('20'), fim: null, itens: [{ nome: 'Ligação de teste', produto: null, feitos: 0, total: 1 }] });
+    expect(f.find((x) => x.nome === 'Configuração')!.itens).toEqual([]);
+    // as mesmas fases do fasesNoPortal
+    expect(f.map(({ nome, momento }) => ({ nome, momento }))).toEqual(fasesNoPortal(etapas, 'e3'));
+  });
+  it('a parte com duas fases (os dois "Implantado - …") fica na primeira; a parte sem fase, logo depois da fase da parte de antes', () => {
+    const imp = [
+      { id: 'c', nome: 'Curadoria', tipo: 'entrada' as const }, { id: 'v', nome: 'Validação', tipo: 'andamento' as const },
+      { id: 'a', nome: 'Implantado - Em acompanhamento', tipo: 'andamento' as const }, { id: 'z', nome: 'Implantado - Concluído', tipo: 'fechado' as const },
+    ];
+    const item = (nome: string) => ({ nome, produto: null, feitos: 1, total: 1 });
+    const f = fasesDaImplantacao(imp, 'z', [], [
+      { parte: 'Curadoria', itens: [item('a')] }, { parte: 'Testes', itens: [item('b')] }, { parte: 'Implantação', itens: [item('c')] },
+    ]);
+    expect(f.map((x) => [x.nome, x.itens.map((i) => i.nome)])).toEqual([
+      ['Curadoria', ['a']], ['Validação', ['b']], ['Implantado - Em acompanhamento', ['c']], ['Implantado - Concluído', []],
+    ]);
+  });
+
+  const campo = (id: string, o: Partial<CampoPersonalizado> = {}): CampoPersonalizado => ({
+    id, painelId: 'imp', nome: id, tipo: 'texto', dica: null, opcoes: [], ativo: true, ordem: 0, incluirNaHora: false, parte: 'Curadoria', produtoId: null, ...o,
+  });
+  const op = (id: string, nome: string, ativa = true) => ({ id, nome, ativa });
+  it('os itens: o nome do campo (o valor nunca: nada de senha ou IP), as caixinhas e os módulos um a um, o checklist pela conta', () => {
+    const campos = [
+      campo('senha', { nome: 'Senha do PABX', parte: 'Configuração', produtoId: 'pbx' }),
+      campo('tarefas', { nome: 'Tarefas', parte: 'Configuração', produtoId: 'pbx', tipo: 'caixinhas', opcoes: [op('ura', 'URA configurada'), op('fila', 'Fila da recepção'), op('velha', 'Desativada', false)] }),
+      campo('chat', { nome: 'Canais do LineChat', parte: 'Configuração', produtoId: 'chat' }),
+      campo('lista', { nome: 'Ramais criados', parte: 'Configuração', tipo: 'checklist' }),
+      campo('voz', { nome: 'Do produto que o card não tem', parte: 'Configuração', produtoId: 'voz' }),
+      campo('desligado', { nome: 'Desligado', parte: 'Configuração', ativo: false }),
+      campo('geral', { nome: 'Responsável do cliente', parte: 'Curadoria' }),
+    ];
+    const valores = { senha: 'S3nh@!', tarefas: ['ura'], geral: 'Maria' };
+    const listas = { lista: [
+      { id: 'i1', texto: 'Ramal 2010 recepção', feito: true, porId: null, em: null, doAssunto: false },
+      { id: 'i2', texto: 'Ramal 2011', feito: false, porId: null, em: null, doAssunto: false },
+    ] };
+    const r = itensDasPartesNoPortal(campos, ['pbx', 'chat'], valores, [], [], listas, new Map([['pbx', 'LinePBX'], ['chat', 'LineChat']]));
+    expect(r).toEqual([
+      { parte: 'Configuração', itens: [
+        { nome: 'Ramais criados', produto: null, feitos: 1, total: 2 },
+        { nome: 'Senha do PABX', produto: 'LinePBX', feitos: 1, total: 1 },
+        { nome: 'URA configurada', produto: 'LinePBX', feitos: 1, total: 1 },
+        { nome: 'Fila da recepção', produto: 'LinePBX', feitos: 0, total: 1 },
+        { nome: 'Canais do LineChat', produto: 'LineChat', feitos: 0, total: 1 },
+      ] },
+      { parte: 'Curadoria', itens: [{ nome: 'Responsável do cliente', produto: null, feitos: 1, total: 1 }] },
+    ]);
+    // o valor não vai: nem a senha, nem os textos do checklist
+    expect(JSON.stringify(r)).not.toMatch(/S3nh@|Maria|Ramal 2010/);
   });
 });
