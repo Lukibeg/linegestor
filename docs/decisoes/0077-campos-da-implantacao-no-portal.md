@@ -31,7 +31,8 @@ a opção dele baixar, como a opção também dele pré-visualizar."*
    `alterar` da ficha, em nome de quem aprovou, com as regras do campo — recusado, a resposta continua esperando), **Editar e
    aprovar** e **Descartar** (os arquivos dela vão para a lixeira). O cartão ganha o selo **Resposta do cliente**; o aviso vai
    para o sininho ("mandou pelo portal para conferir"); o histórico guarda mandou, aprovou (editada) e descartou; a auditoria
-   também.
+   também. **A equipe decide o que viu**: o Aprovar e o Descartar levam a hora da resposta como estava na tela; se o cliente
+   mandou de novo depois, a decisão é recusada ("O cliente mudou esta resposta depois que você abriu o card…") e o card relê.
 5. **Os arquivos**: o do cliente fica na resposta (`ticket_attachments.portal_answer_id`, sem `field_id`: fora da ficha e da
    conta) e vira anexo do campo na aprovação. Só no campo que ele preenche e que recebe anexos (o documento sempre), até 20 MB
    (o limite do portal), um por vez na tela. O portal abre o arquivo pela rota do card (`/portal/implantacao/:codigo/arquivos/:id`):

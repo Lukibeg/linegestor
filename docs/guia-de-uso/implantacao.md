@@ -54,7 +54,9 @@ Voltar a negociação e mover de novo não abre outro card.
   feito**, **O cliente vê** ou **O cliente preenche**. O que o cliente manda aparece no card embaixo do campo, num quadro
   amarelo, e só vale depois que alguém aprova: **Aprovar** (o que veio), **Editar e aprovar** (muda antes) ou **Descartar** (o
   campo fica como está). O arquivo dele vira anexo do campo na aprovação. O cartão ganha o selo **Resposta do cliente** enquanto
-  houver resposta esperando, e o aviso chega no sininho de quem cuida do card. Tudo fica no histórico.
+  houver resposta esperando, e o aviso chega no sininho de quem cuida do card. Tudo fica no histórico. Se o cliente mandar de
+  novo enquanto o card está aberto, o Aprovar avisa que a resposta mudou e mostra a nova: ninguém aprova o que não viu. O campo
+  sem grupo (nos Detalhes ou nos textos) também mostra o quadro.
 - **A Configuração.** A equipe técnica marca as caixinhas do que já fez. A **Ativação dos módulos** é o checklist dos
   módulos marcados na Curadoria (só eles aparecem): marque cada um conforme ativar. Cada caixinha marcada mostra quem
   marcou e quando. (Ela saiu no 2.4 e voltou no 2.4.1, com o que os cards já tinham marcado.)
