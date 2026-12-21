@@ -7,6 +7,7 @@
  * com as regras do campo); Editar e aprovar abre o valor para mudar antes; Descartar deixa o campo como está.
  */
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Check, MessageSquareReply, Pencil, X } from 'lucide-react';
 import { textoDoValor, type CampoPersonalizado, type OpcaoDoCampo, type RespostaNaFicha, type ValorDoCampo } from '@gestor/shared';
 import { api } from '../../../api/index.js';
@@ -27,7 +28,14 @@ function Quadro({ c, r, pode, chamadoId }: { c: CampoPersonalizado; r: RespostaN
   const [editando, setEditando] = useState(false);
   const [valor, setValor] = useState<ValorDoCampo | null>(r.valor);
   const [descartar, setDescartar] = useState(false);
-  const aprovar = (v?: ValorDoCampo | null) => acao.rodar(() => api.atendimento.aprovarResposta(chamadoId, r.id, v), 'Resposta aprovada: está no campo');
+  const qc = useQueryClient();
+  // a equipe decide o que viu: se o cliente mandou de novo, o servidor recusa e o card relê (a resposta nova aparece aqui)
+  const decidir = async (fazer: () => Promise<unknown>, ok: string) => {
+    const x = await acao.rodar(fazer, ok);
+    if (!x.ok) void qc.invalidateQueries({ queryKey: ['atendimento', 'chamado'] });
+    return x;
+  };
+  const aprovar = (v?: ValorDoCampo | null) => decidir(() => api.atendimento.aprovarResposta(chamadoId, r.id, v, r.em), 'Resposta aprovada: está no campo');
   const texto = textoDoValor(c, r.valor);
   const anexos = r.arquivos.map((a) => ({ ...a, por: { id: '', nome: r.por }, em: r.em, podeTirar: false }));
   return (
@@ -66,7 +74,7 @@ function Quadro({ c, r, pode, chamadoId }: { c: CampoPersonalizado; r: RespostaN
       )}
       {acao.erro && <p role="alert" className="text-bad text-[12.5px] mt-1.5">{acao.erro}</p>}
       <Confirmar open={descartar} onClose={() => setDescartar(false)} loading={acao.ocupado} titulo="Descartar a resposta" botao="Descartar"
-        onConfirm={async () => { const x = await acao.rodar(() => api.atendimento.descartarResposta(chamadoId, r.id), 'Resposta descartada'); if (x.ok) setDescartar(false); }}
+        onConfirm={async () => { await decidir(() => api.atendimento.descartarResposta(chamadoId, r.id, r.em), 'Resposta descartada'); setDescartar(false); }}
         texto={<>O campo <b>{c.nome}</b> fica como está{r.arquivos.length ? ', e os arquivos dela vão para a lixeira' : ''}. No portal, {r.por.replace(/\s+\([^)]*\)$/, '')} vê que a equipe não usou esta resposta.</>} />
     </div>
   );

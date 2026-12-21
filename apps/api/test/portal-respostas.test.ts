@@ -142,6 +142,25 @@ describe('a resposta do cliente espera a equipe', () => {
     expect(await doPortal(campo.operadora)).toMatchObject({ resposta: { situacao: 'esperando' } });
     await descartar((await respostaDe(campo.operadora))!.id);
   });
+
+  it('a equipe decide o que viu: se o cliente mudou a resposta depois, aprovar e descartar recusam e nada muda', async () => {
+    const decidir = (acao: 'aprovar' | 'descartar', id: string, em: string) => c.s.post(`/atendimento/chamados/${cod}/respostas-do-portal/${id}/${acao}`, { em });
+    await mandar({ campos: { [campo.ramais]: 'Ramal 300' } });
+    const vista = (await respostaDe(campo.ramais))!;
+    await mandar({ campos: { [campo.ramais]: 'Ramal 301' } });
+    for (const acao of ['aprovar', 'descartar'] as const) {
+      const r = await decidir(acao, vista.id, vista.em);
+      expect(r.statusCode, r.body).toBe(400);
+      expect(r.json().error).toBe('O cliente mudou esta resposta depois que você abriu o card. Confira a nova antes de decidir.');
+    }
+    const agora = (await respostaDe(campo.ramais))!;
+    expect(agora).toMatchObject({ id: vista.id, valor: 'Ramal 301' });
+    expect((await ficha(c.s)).campos[campo.ramais]).toBe('201 Recepção\n202 Financeiro');
+    // a que está na tela vale
+    const ok = await decidir('descartar', agora.id, agora.em);
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json().respostasDoPortal).toEqual([]);
+  });
 });
 
 describe('os arquivos do cliente', () => {

@@ -39,8 +39,7 @@ import {
   type ValoresDosCampos, type MarcasDosCampos, ehCaixinhas, idDaChave, marcasDepois, nomeCompletoDoCampo, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO,
   type CampoPersonalizado, condicoesGuardadas, mesmasCondicoes, semCondicoes, textoDasCondicoes, NOME_CONDICOES,
   listaDepois, itensDoChecklist, type AcaoNaLista, type ListasDosCampos, type PedidoDoFaturamento,
-  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, MAX_BYTES_ANEXO_DO_TEXTO, type TextoComImagem,
-} from '@gestor/shared';
+  prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, MAX_BYTES_ANEXO_DO_TEXTO, type TextoComImagem, RESPOSTA_MUDOU } from '@gestor/shared';
 import type { Tx } from './ajustes.js';
 import { BadRequest, Conflict, Forbidden, NotFound } from '../../plugins/errors.js';
 import { lerConteudo } from '../projects.js';
@@ -1967,11 +1966,11 @@ export async function restaurar(app: FastifyInstance, ator: Ator, ref: string): 
  * regras do campo e o histórico, em nome de quem aprovou), e os arquivos dela viram anexos do campo. Valor recusado: a resposta
  * continua esperando.
  */
-export async function aprovarResposta(app: FastifyInstance, ator: Ator, ref: string, id: string, d: { valor?: unknown }): Promise<Feito> {
+export async function aprovarResposta(app: FastifyInstance, ator: Ator, ref: string, id: string, d: { valor?: unknown; em?: string }): Promise<Feito> {
   exigirTrabalhar(ator);
   const e = await carregar(app, ator, ref);
   const { t, agora } = e;
-  const { r, c, nome } = await respostaParaDecidir(app.db, e, id);
+  const { r, c, nome } = await respostaParaDecidir(app.db, e, id, d.em);
   const editada = d.valor !== undefined;
   const guardado = valorGuardado(r.value);
   const valor = editada ? (d.valor as ValoresDosCampos[string] | null) : guardado?.valor ?? null;
@@ -1993,11 +1992,11 @@ export async function aprovarResposta(app: FastifyInstance, ator: Ator, ref: str
 }
 
 /** Descarta a resposta do cliente: o campo fica como estava, e os arquivos dela vão para a lixeira. */
-export async function descartarResposta(app: FastifyInstance, ator: Ator, ref: string, id: string): Promise<Feito> {
+export async function descartarResposta(app: FastifyInstance, ator: Ator, ref: string, id: string, d: { em?: string } = {}): Promise<Feito> {
   exigirTrabalhar(ator);
   const e = await carregar(app, ator, ref);
   const { t, agora } = e;
-  const { r, nome } = await respostaParaDecidir(app.db, e, id);
+  const { r, nome } = await respostaParaDecidir(app.db, e, id, d.em);
   await app.db.transaction(async (tx) => {
     await tx.update(ticketAttachments).set({ deletedAt: agora }).where(and(eq(ticketAttachments.portalAnswerId, r.id), isNull(ticketAttachments.deletedAt)));
     await tx.update(ticketPortalAnswers).set({ status: 'descartada', decidedById: pessoaDoAtor(ator), decidedAt: agora, updatedAt: agora }).where(eq(ticketPortalAnswers.id, r.id));
@@ -2007,11 +2006,12 @@ export async function descartarResposta(app: FastifyInstance, ator: Ator, ref: s
   return { ...nada(t), resumo: `Descartou a resposta do portal em ${nome} (${t.code})`, antes: { mandado: valorGuardado(r.value)?.valor ?? null, por: r.authorName } };
 }
 
-/** A resposta deste card que ainda espera, com o campo dela. */
-async function respostaParaDecidir(db: Db, e: Estado, id: string) {
+/** A resposta deste card que ainda espera, com o campo dela; com o `em`, só a mesma que a equipe viu (o cliente não mandou de novo). */
+async function respostaParaDecidir(db: Db, e: Estado, id: string, em?: string) {
   const [r] = await db.select().from(ticketPortalAnswers).where(and(eq(ticketPortalAnswers.id, id), eq(ticketPortalAnswers.ticketId, e.t.id))).limit(1);
   if (!r) throw new NotFound('Resposta');
   if (r.status !== 'esperando') throw new BadRequest('Esta resposta já foi decidida.');
+  if (em && r.updatedAt.toISOString() !== em) throw new BadRequest(RESPOSTA_MUDOU);
   const c = camposDoPainel(e.ctx, e.painel.id).find((x) => x.id === r.fieldId);
   if (!c) throw new NotFound('Campo');
   return { r, c, nome: nomeCompletoDoCampo(c, e.ctx.produtos) };

@@ -412,8 +412,9 @@ export type Api = {
     /** anexar num campo do card ou numa caixinha (2.3): até 5 arquivos de 10 MB por vez */
     anexarNoCampo(id: string, campoId: string, d: { opcaoId?: string | null; anexos: Array<{ fileName: string; conteudo: string }> }): Promise<T.FichaChamado>;
     /** a resposta do cliente pelo portal (2.6.3): aprovar (sem `valor`, o que veio; com ele, o editado) ou descartar */
-    aprovarResposta(id: string, respostaId: string, valor?: unknown): Promise<T.FichaChamado>;
-    descartarResposta(id: string, respostaId: string): Promise<T.FichaChamado>;
+    /** `em`: a hora da resposta como a equipe viu (2.6.3); se o cliente mandou de novo depois, recusa. */
+    aprovarResposta(id: string, respostaId: string, valor?: unknown, em?: string): Promise<T.FichaChamado>;
+    descartarResposta(id: string, respostaId: string, em?: string): Promise<T.FichaChamado>;
     /** tirar o anexo de um campo (o seu, ou qualquer um se cuida dos chamados) — e, desde o 2.4.11, a imagem do relato e da descrição */
     tirarAnexoDoCampo(id: string, anexoId: string): Promise<T.FichaChamado>;
     /** pôr imagens no relato ou na descrição (2.4.11): só imagens (a tela reduz o print antes), até 20 em cada texto */

@@ -69,8 +69,7 @@ import {
   type EtapaPainel, type EventoAviso, type EventoChamado, type EventoWebhook, type FichaChamado, type FiltrosAtendimento, type Gravidade,
   type IntegracoesTela, type ItemChecklist, type MeuDia, type Nivel, type NoParaGrafo, type OpcoesAtendimento, type Origem, type Painel,
   type PessoaCurta, type Prioridade, type ProvedorIa, type QuadroAtendimento, type ReferenciaMostrada, type RegraAgendado, type ResumoDoPainel, type SituacaoDoChamado,
-  type SugestaoIa, type TipoAviso, type TipoChamado, type TipoEspera, type TipoEtapa, type TipoEvento, type TipoLigacaoChamado, type WebhookTela,
-} from '@gestor/shared';
+  type SugestaoIa, type TipoAviso, type TipoChamado, type TipoEspera, type TipoEtapa, type TipoEvento, type TipoLigacaoChamado, type WebhookTela, RESPOSTA_MUDOU } from '@gestor/shared';
 import type { Api } from './index.js';
 import { ApiError, type Page, type TrashItem } from './types.js';
 import { RECIBO_FOTO_DEMO } from './recibo-demo-midia.js';
@@ -3828,20 +3827,21 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   }
 
   /** A resposta deste card que ainda espera, com o campo dela (2.6.3). */
-  function respostaParaDecidir(e: ReturnType<typeof carregar>, id: string) {
+  function respostaParaDecidir(e: ReturnType<typeof carregar>, id: string, em?: string) {
     const r = A.respostas.find((x) => x.id === id && x.chamadoId === e.t.id);
     if (!r) throw naoAchado('Resposta');
     if (r.situacao !== 'esperando') throw bad('Esta resposta já foi decidida.');
+    if (em && r.atualizadoEm !== em) throw bad(RESPOSTA_MUDOU);
     const c = camposDoPainel(e.t.painelId).find((x) => x.id === r.campoId);
     if (!c) throw naoAchado('Campo');
     return { r, c, nome: nomeCompletoDoCampo(c, S.products.map((p) => ({ id: p.id, nome: p.name }))) };
   }
   /** Aprova a resposta (2.6.3), como o servidor: o valor (o que veio, ou o editado) pelo `alterar`; os arquivos viram anexos do campo. */
-  function aprovarResposta(ator: Ator, ref: string, id: string, d: { valor?: unknown }, agora: Date = agoraReal()): Feito {
+  function aprovarResposta(ator: Ator, ref: string, id: string, d: { valor?: unknown; em?: string }, agora: Date = agoraReal()): Feito {
     exigirTrabalhar(ator);
     const e = carregar(ator, ref, agora);
     const { t } = e;
-    const { r, c, nome } = respostaParaDecidir(e, id);
+    const { r, c, nome } = respostaParaDecidir(e, id, d.em);
     const editada = d.valor !== undefined;
     const valor = (editada ? d.valor : r.valor?.valor ?? null) as ValorDoCampo | null;
     if (c.tipo !== 'documento' && (editada || r.valor)) alterar(ator, t.id, { campos: { [c.id]: valor } } as ChamadoAlterar, agora);
@@ -3853,11 +3853,11 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     return { ...nada(t), resumo: `Aprovou a resposta do portal em ${nome} (${t.codigo})${editada ? ', editada' : ''}`, antes: { mandado: r.valor?.valor ?? null, por: r.autor }, depois: { valor: c.tipo === 'documento' ? null : valor } };
   }
   /** Descarta a resposta (2.6.3): o campo fica como estava; os arquivos dela vão para a lixeira. */
-  function descartarResposta(ator: Ator, ref: string, id: string, agora: Date = agoraReal()): Feito {
+  function descartarResposta(ator: Ator, ref: string, id: string, d: { em?: string } = {}, agora: Date = agoraReal()): Feito {
     exigirTrabalhar(ator);
     const e = carregar(ator, ref, agora);
     const { t } = e;
-    const { r, nome } = respostaParaDecidir(e, id);
+    const { r, nome } = respostaParaDecidir(e, id, d.em);
     for (const a of arquivosDaResposta(r.id)) a.deletedAt = iso(agora);
     Object.assign(r, { situacao: 'descartada', decididoPor: pessoaDoAtor(ator), decididoEm: iso(agora), atualizadoEm: iso(agora) });
     registrarEvento(t.id, 'portal', ator, { acao: 'descartou', campo: nome }, e.quando());
@@ -5554,8 +5554,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     async trocarPainel(id, d) { await ctx.wait(150); const dados = ler(TrocarPainelSchema, d); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(trocarPainel(eu(), id, dados)); },
     async anotar(id, d) { await ctx.wait(200); const dados = ler(AnotacaoSchema, d); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(anotar(eu(), id, dados)); },
     async anexarNoCampo(id, campoId, d) { await ctx.wait(250); const dados = ler(AnexosDoCampoSchema, d); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(anexarNoCampo(eu(), id, campoId, dados)); },
-    async aprovarResposta(id, respostaId, valor) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(aprovarResposta(eu(), id, respostaId, { valor })); },
-    async descartarResposta(id, respostaId) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(descartarResposta(eu(), id, respostaId)); },
+    async aprovarResposta(id, respostaId, valor, em) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(aprovarResposta(eu(), id, respostaId, { valor, em })); },
+    async descartarResposta(id, respostaId, em) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(descartarResposta(eu(), id, respostaId, { em })); },
     async tirarAnexoDoCampo(id, anexoId) { await ctx.wait(150); ctx.requirePerm('tickets.work'); preparar(); return fichaDepois(tirarAnexoDoCampo(eu(), id, anexoId), 'delete'); },
     // 2.4.11: as imagens do relato e da descrição
     async imagensNoTexto(id, campo, d) {

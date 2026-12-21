@@ -14,7 +14,7 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
-  PortalComentarioSchema, AprovarRespostaSchema, SugestoesDeChamadoSchema,
+  PortalComentarioSchema, AprovarRespostaSchema, DescartarRespostaSchema, SugestoesDeChamadoSchema,
   AnexosDoCampoSchema, AnotacaoSchema, ArrumacaoDosRelatoriosSchema, AvisarClienteSchema, ChamadoAlterarSchema, ChamadoCriarSchema, ChecklistSchema, ListaDoCampoSchema, EsperarSchema, FiltroDoRelatorioDeVendasSchema,
   FiltroDaVisaoSchema, FiltroDosRelatoriosSchema, LigarChamadoSchema,
   AoMoverSchema, ListarChamadosSchema, MoverSchema, ObservarSchema, OpcaoIncluirSchema, OperadoraAndamentoSchema, OperadoraCasoSchema, PaiSchema, PosicaoNoQuadroSchema, PRIORIDADES, ProblemaSchema, ReabrirSchema,
@@ -248,8 +248,8 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     ...trabalhar, schema: { tags, summary: 'Aprovar a resposta do cliente: o valor (o que veio, ou o `valor` editado) entra no campo e os arquivos viram anexos dele', params: Id.extend({ rid: z.string().min(1) }), body: AprovarRespostaSchema },
   }, async (req) => fichaDepois(req, await svc.aprovarResposta(app, ator(req), req.params.id, req.params.rid, req.body)));
   app.post('/chamados/:id/respostas-do-portal/:rid/descartar', {
-    ...trabalhar, schema: { tags, summary: 'Descartar a resposta do cliente: o campo fica como estava e os arquivos dela vão para a lixeira', params: Id.extend({ rid: z.string().min(1) }) },
-  }, async (req) => fichaDepois(req, await svc.descartarResposta(app, ator(req), req.params.id, req.params.rid)));
+    ...trabalhar, schema: { tags, summary: 'Descartar a resposta do cliente: o campo fica como estava e os arquivos dela vão para a lixeira', params: Id.extend({ rid: z.string().min(1) }), body: DescartarRespostaSchema.default({}) },
+  }, async (req) => fichaDepois(req, await svc.descartarResposta(app, ator(req), req.params.id, req.params.rid, req.body)));
 
   app.delete('/chamados/:id/portal/comentarios/:cid', {
     ...trabalhar,

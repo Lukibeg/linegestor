@@ -576,6 +576,25 @@ describe('a implantação no portal na prévia', () => {
     expect((await minha())[0]!.campos.find((x) => x.id === campo.ura)).toMatchObject({ valor: '1 Agendamento · 2 Financeiro', resposta: { situacao: 'descartada', valor: 'outra URA' } });
   }, DEMORA);
 
+  it('a equipe decide o que viu (2.6.3): se o cliente mudou a resposta depois, aprovar e descartar recusam e nada muda', async () => {
+    await noPortal(CARLOS);
+    await portal.preencher(cod.imp, { [campo.ura]: 'URA de antes' });
+    await equipe('admin');
+    const vista = (await api.chamado(cod.imp)).respostasDoPortal!.find((x) => x.campoId === campo.ura)!;
+    await noPortal(CARLOS);
+    await portal.preencher(cod.imp, { [campo.ura]: 'URA de agora' });
+    await equipe('admin');
+    const mudou = 'O cliente mudou esta resposta depois que você abriu o card. Confira a nova antes de decidir.';
+    expect((await erroDe(api.aprovarResposta(cod.imp, vista.id, undefined, vista.em))).message).toBe(mudou);
+    expect((await erroDe(api.descartarResposta(cod.imp, vista.id, vista.em))).message).toBe(mudou);
+    const f = await api.chamado(cod.imp);
+    expect(f.campos[campo.ura]).toBe('1 Agendamento · 2 Financeiro');
+    const agora = f.respostasDoPortal!.find((x) => x.campoId === campo.ura)!;
+    expect(agora).toMatchObject({ id: vista.id, valor: 'URA de agora' });
+    // a que está na tela vale
+    expect((await api.descartarResposta(cod.imp, agora.id, agora.em)).respostasDoPortal).toEqual([]);
+  }, DEMORA);
+
   it('o arquivo do cliente só vira anexo do campo quando a equipe aprova', async () => {
     await noPortal(CARLOS);
     const CSV = `data:text/csv;base64,${btoa('201;Recepção')}`;

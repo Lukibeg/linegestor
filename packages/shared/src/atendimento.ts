@@ -2491,8 +2491,15 @@ export type RespostaNaFicha = {
   mandouValor: boolean;
 };
 /** Aprovar a resposta (2.6.3): sem `valor`, o que veio; com ele, o editado (`null` limpa o campo). */
-export const AprovarRespostaSchema = z.object({ valor: z.unknown().optional() });
+/**
+ * Aprovar e descartar levam o `em` da resposta como a equipe viu (a hora dela na ficha): se o cliente mandou de novo depois, a decisão
+ * é recusada — a equipe decide o que viu, nunca o que não viu. Sem o `em` (uma integração), decide a que estiver esperando.
+ */
+export const AprovarRespostaSchema = z.object({ valor: z.unknown().optional(), em: z.string().max(40).optional() });
 export type AprovarRespostaEntrada = z.input<typeof AprovarRespostaSchema>;
+export const DescartarRespostaSchema = z.object({ em: z.string().max(40).optional() });
+export type DescartarRespostaEntrada = z.input<typeof DescartarRespostaSchema>;
+export const RESPOSTA_MUDOU = 'O cliente mudou esta resposta depois que você abriu o card. Confira a nova antes de decidir.';
 /** Até quantos anexos cabem em cada campo (ou em cada caixinha). */
 export const MAX_ANEXOS_DO_CAMPO = 20;
 /**
