@@ -129,11 +129,18 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   assuntos dos painéis: o cliente vê do jeito que está nos Ajustes.
 - **Abrir chamado**: por enquanto, o botão abre o **WhatsApp do suporte** com a mensagem pronta (quem é, a empresa e o
   assunto). O formulário do portal existe e se liga nos Ajustes.
-- **Implantação**: as fases do card de implantação da empresa e o formulário com o que a curadoria precisa (os campos marcados
-  com "O cliente preenche no portal" em Painéis › Ajustes › Campos); o que ele escreve cai no campo do card. Tem uma conversa
-  com a equipe. Desde o 2.6.2, **cada fase abre**: clicando nela, o cliente vê quando começou e terminou e a lista do que foi
-  feito (os campos e as caixinhas da parte da ficha com o nome da fase, com ✓ no que está pronto). Ele vê só o nome do item,
-  nunca o valor: senha, IP, anotação e o texto do checklist ficam na ficha. A implantação concluída também abre as fases.
+- **Implantação**: as fases do card de implantação da empresa e uma conversa com a equipe. **Cada fase abre** (2.6.2): clicando
+  nela, o cliente vê quando começou e terminou e a lista do que foi feito (os campos e as caixinhas da parte da ficha com o nome
+  da fase), com ✓ e, desde o 2.6.3, **a data e a hora** em que cada item ficou feito. A implantação concluída também abre as fases.
+  Desde o 2.6.3, cada campo escolhe em Painéis › Ajustes › Campos ("No portal do cliente") como aparece aqui:
+  - **Só se está feito** (o padrão): o nome, ✓ e a data — o valor nunca sai do Gestor;
+  - **O cliente vê**: também o que está preenchido e os arquivos do campo;
+  - **O cliente preenche**: ele vê e manda a resposta ali mesmo, dentro da fase (e o arquivo, se o campo recebe anexos). A resposta
+    **não entra no campo na hora**: espera a equipe no card (o quadro amarelo embaixo do campo: Aprovar, Editar e aprovar,
+    Descartar). Enquanto espera, ele vê "Esperando a equipe conferir"; descartada, ele vê que a equipe não usou.
+  O cliente vê exatamente o que está escrito: não use "vê" nem "preenche" em campo com senha ou IP de servidor. Todo arquivo tem
+  o **Ver** (a imagem e o PDF abrem na tela) e o **Baixar**. Os campos de ver ou preencher que não estão em nenhuma fase ficam em
+  "Outras informações", depois das fases.
 - **Equipamentos** (2.6): a página dos aparelhos da Ingline com a empresa, no menu do alto entre a Implantação e a Empresa —
   só para quem tem algum. Um cartão por modelo (a foto do Inventário, quantos, se estão em comodato, em locação ou foram
   comprados, em que unidades); o cartão abre a lista, por unidade, com o MAC ou o número de série, desde quando o aparelho
