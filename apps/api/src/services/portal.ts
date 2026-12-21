@@ -528,7 +528,8 @@ export type SessaoPortal = {
   equipe: boolean;
   /** o login: o da pessoa do cliente, ou o e-mail de quem é da equipe */
   usuario: { id: string; nome: string; login: string };
-  cliente: { id: string; nome: string; temLogo: boolean };
+  /** `logoVersao`: quando a logo do cliente mudou (o endereço da logo leva o cliente e a versão; 2.6.1), ou nulo sem logo */
+  cliente: { id: string; nome: string; logoVersao: number | null };
   ativos: { produtos: string[]; modulos: string[] };
 };
 /** Por que a sessão não vale (para a tela dizer). */
@@ -587,17 +588,17 @@ export async function lerSessao(db: Db, sid: string): Promise<{ sessao: SessaoPo
     if (!row.eid || !row.eAtivo) return { sessao: null, motivo: 'bloqueado' };
     sessao = {
       sid: row.sid, equipe: true, usuario: { id: row.eid, nome: row.eNome!, login: row.eEmail! },
-      cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL, temLogo: false }, ativos: await catalogoInteiro(db),
+      cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL, logoVersao: null }, ativos: await catalogoInteiro(db),
     };
   } else {
     if (!row.uid || !row.cid) return { sessao: null, motivo: null };
     if (!row.ativo) return { sessao: null, motivo: 'bloqueado' };
     const [ativos, [logo]] = await Promise.all([
       ativosDoCliente(db, row.cid),
-      db.select({ id: clientLogos.clientId }).from(clientLogos).where(eq(clientLogos.clientId, row.cid)).limit(1),
+      db.select({ em: clientLogos.updatedAt }).from(clientLogos).where(eq(clientLogos.clientId, row.cid)).limit(1),
     ]);
     if (!clienteNaBase({ arquivado: !!row.arquivado, naLixeira: !!row.deletedAt, produtosAtivos: ativos.produtos.length })) return { sessao: null, motivo: 'fora_da_base' };
-    sessao = { sid: row.sid, equipe: false, usuario: { id: row.uid, nome: row.nome!, login: row.login! }, cliente: { id: row.cid, nome: row.cliente!, temLogo: !!logo }, ativos };
+    sessao = { sid: row.sid, equipe: false, usuario: { id: row.uid, nome: row.nome!, login: row.login! }, cliente: { id: row.cid, nome: row.cliente!, logoVersao: logo ? logo.em.getTime() : null }, ativos };
   }
   // a sessão "desliza": cada uso renova os 30 dias (no máximo uma vez por dia, para não escrever à toa)
   if (row.expiresAt.getTime() - Date.now() < (DIAS_DA_SESSAO - 1) * 86_400_000) {
