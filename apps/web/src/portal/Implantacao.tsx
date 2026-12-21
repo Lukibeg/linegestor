@@ -7,19 +7,21 @@
  * preencher para ele, e vai ter uma parte de comentários também, e isso já deve refletir no campo de curadoria do processo de
  * implantação" — o que ele salva aqui é o próprio campo do card; a equipe vê na ficha, com o nome dele no histórico.
  *
- * As fases são uma sequência de verdade: por isso os números.
+ * As fases são uma sequência de verdade: por isso os números. Desde o 2.6.2 (decisão 0076), cada fase abre: o Luan, 21/12, "não
+ * estou conseguindo voltar as fases anteriores… eu quero ver tudo que teve curadoria, configuração, teste" — as datas e o que
+ * foi feito nela (os itens da parte da ficha), sem os valores.
  */
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Check, CheckCircle2, Rocket } from 'lucide-react';
+import { Check, CheckCircle2, Circle, Rocket } from 'lucide-react';
 import type { CampoNoPortal, ImplantacaoNoPortal } from '@gestor/shared';
 import { api } from '../api/index.js';
 import type { EuPortal } from '../api/types.js';
 import { Spinner, useToast } from '../components/ui/index.js';
 import { data as dataCurta } from '../lib/format.js';
 import { useTituloDaAba } from './comum.js';
-import { blocosDoFormulario, oQueMudou, preenchidosNoFormulario, quando, valoresIniciais, type ValorNaTela, type ValoresDoFormulario } from './logica.js';
+import { blocosDoFormulario, datasDaFase, faseAberta, gruposDosItensDaFase, oQueMudou, preenchidosNoFormulario, quando, valoresIniciais, type ValorNaTela, type ValoresDoFormulario } from './logica.js';
 import { Carregando, Conversa, Erro, erroDoPortal, Vazio } from './pecas.js';
 
 const CHAVE = ['portal', 'implantacao'] as const;
@@ -56,20 +58,7 @@ function Card({ c, varios }: { c: ImplantacaoNoPortal; varios: boolean }) {
         {c.produtos.length > 0 && <>{c.produtos.map((p) => p.nome).join(' e ')}. </>}Começou em {dataCurta(c.abertaEm)}{varios ? `. Código ${c.codigo}` : ''}.
       </p>
 
-      <section className="mt-4 p-superficie p-4 sm:p-6" aria-label="As fases da implantação" id={`fases-${c.codigo}`}>
-        <ol className="p-fases">
-          {c.fases.map((f, i) => (
-            <li key={`${f.nome}-${i}`} className="p-fase" data-momento={f.momento} aria-current={f.momento === 'atual' ? 'step' : undefined}>
-              <span className="p-fase-bola" aria-hidden>{f.momento === 'feita' ? <Check size={16} strokeWidth={3} /> : i + 1}</span>
-              <span className="p-fase-nome min-w-0">
-                <span className="sr-only">{f.momento === 'feita' ? 'Fase concluída: ' : f.momento === 'atual' ? 'Fase de agora: ' : 'Fase que ainda vem: '}</span>
-                <span className="block break-words">{f.nome}</span>
-                {f.momento === 'atual' && !c.encerrada && <span className="block text-[12.5px] font-semibold text-accent">Estamos aqui</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Fases c={c} />
 
       <Formulario c={c} onSalvo={depois} />
 
@@ -83,6 +72,60 @@ function Card({ c, varios }: { c: ImplantacaoNoPortal; varios: boolean }) {
         </div>
       </section>
     </article>
+  );
+}
+
+// ---------- as fases: cada uma abre com as datas e o que foi feito (2.6.2) ----------
+
+function Fases({ c }: { c: ImplantacaoNoPortal }) {
+  const [aberta, setAberta] = useState(() => faseAberta(c.fases));
+  const f = c.fases[Math.min(aberta, c.fases.length - 1)];
+  const grupos = f ? gruposDosItensDaFase(f.itens) : [];
+  const corDe = (nome: string | null) => c.produtos.find((p) => p.nome === nome)?.cor ?? 'var(--accent)';
+  return (
+    <section className="mt-4 p-superficie p-4 sm:p-6" aria-label="As fases da implantação" id={`fases-${c.codigo}`}>
+      <p className="p-miudo mb-3">Clique numa fase para ver as datas e o que foi feito nela.</p>
+      <ol className="p-fases">
+        {c.fases.map((x, i) => (
+          <li key={`${x.nome}-${i}`} className="p-fase" data-momento={x.momento} data-aberta={i === aberta ? '' : undefined} aria-current={x.momento === 'atual' ? 'step' : undefined}>
+            <button type="button" className="p-fase-botao" onClick={() => setAberta(i)} aria-pressed={i === aberta} aria-controls={`fase-aberta-${c.codigo}`} data-fase={x.nome}>
+              <span className="p-fase-bola" aria-hidden>{x.momento === 'feita' ? <Check size={16} strokeWidth={3} /> : i + 1}</span>
+              <span className="p-fase-nome min-w-0">
+                <span className="sr-only">{x.momento === 'feita' ? 'Fase concluída: ' : x.momento === 'atual' ? 'Fase de agora: ' : 'Fase que ainda vem: '}</span>
+                <span className="block break-words p-fase-titulo">{x.nome}</span>
+                {x.momento === 'atual' && !c.encerrada && <span className="block text-[12.5px] font-semibold text-accent">Estamos aqui</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {f && (
+        <div className="p-fase-detalhe" id={`fase-aberta-${c.codigo}`} aria-live="polite" data-fase-aberta={f.nome}>
+          <h3 className="p-h3">{f.nome}</h3>
+          <p className="p-miudo mt-0.5">{datasDaFase(f, c.encerrada)}</p>
+          {grupos.length ? (
+            <div className="mt-3 flex flex-col gap-3">
+              {grupos.map((g) => (
+                <div key={g.produto ?? 'geral'}>
+                  {g.produto && <p className="text-[13px] font-semibold text-ink-2 flex items-center gap-2 mb-1"><span aria-hidden className="w-2 h-2 rounded-full" style={{ background: corDe(g.produto) }} />{g.produto}</p>}
+                  <ul className="p-itens-da-fase">
+                    {g.itens.map((i, k) => (
+                      <li key={`${i.nome}-${k}`} data-feito={i.feito ? '' : undefined}>
+                        {i.feito ? <CheckCircle2 size={16} className="text-ok shrink-0" aria-label="Feito" /> : <Circle size={16} className="text-muted shrink-0" aria-label={f.momento === 'adiante' ? 'Vai ser feito' : 'Não feito'} />}
+                        <span className="min-w-0 break-words">{i.nome}</span>
+                        {i.conta && <span className="p-miudo tnum shrink-0">{i.conta}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="p-texto mt-2">{f.momento === 'adiante' ? 'Os itens desta fase aparecem aqui quando ela começar.' : 'Nesta fase, a equipe não registrou itens no sistema.'}</p>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

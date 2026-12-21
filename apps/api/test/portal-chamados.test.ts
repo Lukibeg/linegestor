@@ -347,6 +347,43 @@ describe('a implantação no portal', () => {
     expect((await ficha(c.s, cod.imp)).portal!.comentarios).toHaveLength(2);
   });
 
+  it('cada fase abre com as datas e o que a equipe fez nela, sem os valores (2.6.2: nada de senha ou IP no portal)', async () => {
+    const etapa = (nome: string) => imp.etapas.find((e) => e.nome === nome)!.id;
+    const novo = async (d: Record<string, unknown>) => {
+      const r = await c.s.post(`/atendimento/paineis/${imp.id}/campos`, { parte: 'Configuração', ...d });
+      expect(r.statusCode, r.body).toBe(201);
+      return r.json();
+    };
+    const tarefas = await novo({ nome: 'Tarefas da configuração', tipo: 'caixinhas', produtoId: c.ids.linepbx, opcoes: [{ nome: 'URA configurada' }, { nome: 'Fila da recepção' }] });
+    const senha = await novo({ nome: 'Senha do PABX', tipo: 'texto', produtoId: c.ids.linepbx });
+    const ura = tarefas.opcoes.find((o: any) => o.nome === 'URA configurada').id;
+    const r = await c.s.patch(`/atendimento/chamados/${cod.imp}`, { campos: { [tarefas.id]: [ura], [senha.id]: 'S3nh@-do-PABX', [campo.interno]: 'cliente pediu 2 filas' } });
+    expect(r.statusCode, r.body).toBe(200);
+    const mover = await c.s.post(`/atendimento/chamados/${cod.imp}/mover`, { etapaId: etapa('Configuração') });
+    expect(mover.statusCode, mover.body).toBe(200);
+    const [card] = await minha();
+    const fase = (nome: string) => card.fases.find((f: any) => f.nome === nome);
+    // a Curadoria: do nascimento do card até ir para a Configuração; a Configuração começou, não terminou; os Testes ainda vêm
+    expect(fase('Curadoria')).toMatchObject({ momento: 'feita', inicio: expect.any(String), fim: expect.any(String) });
+    expect(fase('Configuração')).toMatchObject({ momento: 'atual', inicio: fase('Curadoria').fim, fim: null });
+    // os Testes ainda vêm: sem data, com o que vai ser feito (os do modelo da implantação), nada feito
+    expect(fase('Testes')).toMatchObject({ momento: 'adiante', inicio: null, fim: null });
+    expect(fase('Testes').itens.map((i: any) => [i.nome, i.feitos])).toEqual([
+      ['Registro do ramal no ambiente do cliente', 0], ['Login nos acessos do LinePBX Web', 0], ['Ligações ativas e receptivas', 0], ['IP do ambiente estável', 0],
+    ]);
+    // os itens: o nome do campo e as opções das caixinhas, feito ou não; os do LineChat (o card não tem) ficam de fora
+    const itens = (nome: string) => fase(nome).itens.map((i: any) => [i.nome, i.produto, i.feitos, i.total]);
+    expect(itens('Curadoria')).toEqual(expect.arrayContaining([
+      ['Observação da curadoria', null, 1, 1], ['Ramais e nomes', 'LinePBX', 1, 1], ['Estrutura da URA', 'LinePBX', 0, 1],
+    ]));
+    expect(itens('Curadoria').map((i: any) => i[0])).not.toContain('Usuários do atendimento');
+    expect(itens('Configuração').slice(-3)).toEqual([
+      ['URA configurada', 'LinePBX', 1, 1], ['Fila da recepção', 'LinePBX', 0, 1], ['Senha do PABX', 'LinePBX', 1, 1],
+    ]);
+    // o valor nunca vai para o portal
+    expect(JSON.stringify(card.fases)).not.toMatch(/S3nh@|2 filas|201 Recepção/);
+  });
+
   it('a etapa anda; encerrada, o formulário fecha', async () => {
     const etapa = (nome: string) => imp.etapas.find((e) => e.nome === nome)!.id;
     await app.db.update(tickets).set({ stageId: etapa('Configuração') }).where(eq(tickets.code, cod.imp));
@@ -357,7 +394,7 @@ describe('a implantação no portal', () => {
     await app.db.update(tickets).set({ stageId: etapa('Implantado'), closedAt: new Date() }).where(eq(tickets.code, cod.imp));
     const [card] = await minha();
     expect(card).toMatchObject({ encerrada: true, podePreencher: false, podeComentar: false, etapa: 'Implantado' });
-    expect(card.fases.at(-1)).toEqual({ nome: 'Implantado', momento: 'atual' });
+    expect(card.fases.at(-1)).toMatchObject({ nome: 'Implantado', momento: 'atual' });
     const r = await c.maria.put(`/portal/implantacao/${cod.imp}/campos`, { campos: { [campo.ramais]: 'depois de pronto' } });
     expect(r.statusCode).toBe(400);
     expect(r.json().error).toMatch(/já foi concluída/);

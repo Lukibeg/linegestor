@@ -5,8 +5,9 @@
 import {
   chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, valorPreenchido,
   type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ProdutoNoPortal, type ResumoDoPortal,
-  NOME_SEM_TOPICO, type TopicoNoCartao, type AparelhoNoPortal,
+  NOME_SEM_TOPICO, type TopicoNoCartao, type AparelhoNoPortal, type FaseDaImplantacao, type ItemDaFase,
 } from '@gestor/shared';
+import { data as dataCurta } from '../lib/format.js';
 
 // ---------- o Abrir chamado (08/12) ----------
 
@@ -292,4 +293,36 @@ export function diaDaNoticia(iso: string, agora: Date = new Date()): string {
 export function fraseDoErro(e: unknown, outra: (e: unknown) => string): string {
   const status = typeof e === 'object' && e !== null ? (e as { status?: unknown }).status : undefined;
   return status === 429 ? 'Muitos pedidos em pouco tempo. Espere alguns minutos e tente de novo, ou chame o suporte.' : outra(e);
+}
+
+// ---------- a fase da implantação aberta (2.6.2, decisão 0076) ----------
+
+/** As datas da fase em palavras: de quando a quando, em andamento, concluída, ainda vem; a pulada fica sem data. */
+export function datasDaFase(f: FaseDaImplantacao, encerrada: boolean): string {
+  if (f.momento === 'adiante') return 'Ainda vem';
+  if (!f.inicio) return 'Sem data registrada';
+  if (f.momento === 'atual') return encerrada ? `Concluída em ${dataCurta(f.inicio)}` : `Começou em ${dataCurta(f.inicio)} e está em andamento`;
+  if (!f.fim || dataCurta(f.fim) === dataCurta(f.inicio)) return `Em ${dataCurta(f.inicio)}`;
+  return `De ${dataCurta(f.inicio)} a ${dataCurta(f.fim)}`;
+}
+
+/**
+ * A fase que abre sozinha: a de agora; sem itens nela (o "Implantado - Concluído" da implantação que acabou), a última de antes
+ * que tem; sem nenhuma (a etapa saiu do painel), a primeira.
+ */
+export function faseAberta(fases: readonly FaseDaImplantacao[]): number {
+  const agora = fases.findIndex((f) => f.momento === 'atual');
+  if (agora < 0) return 0;
+  if (fases[agora]!.itens.length) return agora;
+  for (let i = agora - 1; i >= 0; i--) if (fases[i]!.itens.length) return i;
+  return agora;
+}
+
+/** Os itens da fase para a tela: separados pelo produto quando há mais de um; o feito e, no que tem mais de um, a conta. */
+export function gruposDosItensDaFase(itens: readonly ItemDaFase[]): Array<{ produto: string | null; itens: Array<{ nome: string; feito: boolean; conta: string | null }> }> {
+  const produtos = [...new Set(itens.map((i) => i.produto))];
+  const separar = produtos.filter((p) => p !== null).length > 1 || (produtos.length > 1 && produtos.includes(null));
+  const linha = (i: ItemDaFase) => ({ nome: i.nome, feito: i.feitos >= i.total, conta: i.total > 1 ? `${i.feitos} de ${i.total}` : null });
+  if (!separar) return itens.length ? [{ produto: null, itens: itens.map(linha) }] : [];
+  return produtos.map((p) => ({ produto: p, itens: itens.filter((i) => i.produto === p).map(linha) }));
 }

@@ -570,7 +570,14 @@ describe('a implantação no portal na prévia', () => {
     const op = await api.opcoes();
     await api.mover(cod.imp, { etapaId: etapa(op, 'IMP', 'Configuração').id, responsavelId: eu.id });
     await noPortal(CARLOS);
-    expect((await minha())[0]!.fases.map((x) => x.momento)).toEqual(['feita', 'atual', 'adiante', 'adiante', 'adiante']);
+    const andando = (await minha())[0]!;
+    expect(andando.fases.map((x) => x.momento)).toEqual(['feita', 'atual', 'adiante', 'adiante', 'adiante']);
+    // cada fase abre com as datas (2.6.2): a Curadoria terminou quando a Configuração começou; o que vem não tem data
+    const [cur, conf, testes] = andando.fases;
+    expect(cur).toMatchObject({ inicio: expect.any(String), fim: expect.any(String) });
+    expect(conf).toMatchObject({ inicio: cur!.fim, fim: null });
+    expect(testes).toMatchObject({ inicio: null, fim: null });
+    expect(testes!.itens.length).toBeGreaterThan(0);
     // parado no Stand By: é onde ele está, e o caminho inteiro ainda vem
     await api.mover(cod.imp, { etapaId: etapa(op, 'IMP', 'Stand By').id });
     expect((await minha())[0]!.fases.map((x) => [x.nome, x.momento]).slice(0, 2)).toEqual([['Stand By', 'atual'], ['Curadoria', 'adiante']]);
@@ -578,6 +585,10 @@ describe('a implantação no portal na prévia', () => {
     const otica = await clientePeloNome('Ótica Visão Clara');
     const acessos = await admin.acessosDoCliente(otica.id);
     expect(acessos.naBase).toBe(true);
+    // o login de exemplo da Ótica (2.6.2), com a senha da prévia, já entra
+    await portal.sair();
+    await portal.entrar('fernanda@oticavisaoclara.com.br', 'demo');
+    expect((await minha())[0]).toMatchObject({ encerrada: true });
     // (a senha é sorteada, como a que a tela do suporte sugere)
     const senha = senhaSugerida();
     await admin.darAcesso(otica.id, { nome: 'Fernanda Dias', login: 'fernanda.otica', senha });
@@ -585,8 +596,16 @@ describe('a implantação no portal na prévia', () => {
     await portal.entrar('fernanda.otica', senha);
     const [card] = await minha();
     expect(card).toMatchObject({ encerrada: true, podePreencher: false, podeComentar: false, etapa: 'Implantado - Concluído' });
-    expect(card!.fases.at(-1)).toEqual({ nome: 'Implantado - Concluído', momento: 'atual' });
+    expect(card!.fases.at(-1)).toMatchObject({ nome: 'Implantado - Concluído', momento: 'atual', fim: null });
     expect(card!.fases.slice(0, -1).every((x) => x.momento === 'feita')).toBe(true);
+    // a concluída abre as fases de antes (2.6.2): as datas e o que foi feito em cada uma, sem os valores
+    const curadoria = card!.fases.find((x) => x.nome === 'Curadoria')!;
+    expect(curadoria).toMatchObject({ inicio: expect.any(String), fim: expect.any(String) });
+    expect(curadoria.itens.map((i) => i.nome)).toContain('Lista de ramais');
+    const configuracao = card!.fases.find((x) => x.nome === 'Configuração')!;
+    expect(configuracao.itens.length).toBeGreaterThan(0);
+    expect(configuracao.itens.every((i) => i.feitos === i.total)).toBe(true);
+    expect(Object.keys(curadoria.itens[0]!).sort()).toEqual(['feitos', 'nome', 'produto', 'total']);
     const algum = card!.campos[0]!;
     const r = await erroDe(portal.preencher(card!.codigo, { [algum.id]: 'depois de pronto' }));
     expect(r.status).toBe(400);

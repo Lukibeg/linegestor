@@ -23,10 +23,11 @@ import type { FastifyInstance } from 'fastify';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   clientContacts, clients, deviceModels, devices, dids, newId, portalUsers, productModules, products, subscriptionModules, subscriptions,
-  ticketAttachments, ticketPortalComments, tickets, type Db,
+  ticketAttachments, ticketEvents, ticketPortalComments, tickets, type Db,
 } from '@gestor/db';
 import {
-  caminhoDoAssuntoNoPortal, camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL,
+  caminhoDoAssuntoNoPortal, camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesDaImplantacao, itensDasPartesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL,
+  type ListasDosCampos, type PassagemPelaEtapa,
   mostraDoPortal, periodoDoRelatorioDoPortal, relatorioDosChamadosNoPortal, situacaoNoPortal, valorPreenchido,
   type PeriodoDoRelatorioDoPortal, type RelatorioDosChamadosNoPortal,
   type CampoNoPortal, type CampoPersonalizado, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type EmpresaNoPortal, type Espera, type ImplantacaoNoPortal, type Painel,
@@ -36,7 +37,7 @@ import { BadRequest, Forbidden, NotFound } from '../plugins/errors.js';
 import { avisarEquipe, avisarObservadores, trecho } from './atendimento/avisos.js';
 import { alterar, criarChamado, esperar, type Feito } from './atendimento/chamados.js';
 import {
-  camposDoPainel, carregarContexto, chamadoVisivel, esperaAberta, exigirTrabalhar, pessoaDoAtor, podeCuidar, registrarEvento, tocar,
+  camposComAnexoDe, camposDoPainel, carregarContexto, chamadoVisivel, esperaAberta, exigirTrabalhar, pessoaDoAtor, podeCuidar, registrarEvento, tocar,
   type Ator, type Contexto, type LinhaChamado,
 } from './atendimento/contexto.js';
 import { foraDeLinkCancelado } from './dids.js';
@@ -341,16 +342,37 @@ function campoNoPortal(c: CampoPersonalizado, valor: ValoresDosCampos[string] | 
   };
 }
 
-function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, comentarios: LinhaComentario[]): ImplantacaoNoPortal {
+/**
+ * As passagens de cada card pelas etapas (2.6.2): o histórico — onde nasceu e cada mudança de etapa —, para as datas de cada
+ * fase no portal.
+ */
+async function passagensDe(db: Db, ids: string[]): Promise<Map<string, PassagemPelaEtapa[]>> {
+  const m = new Map<string, PassagemPelaEtapa[]>();
+  if (!ids.length) return m;
+  const linhas = await db.select({ ticketId: ticketEvents.ticketId, kind: ticketEvents.kind, data: ticketEvents.data, em: ticketEvents.createdAt }).from(ticketEvents)
+    .where(and(inArray(ticketEvents.ticketId, ids), inArray(ticketEvents.kind, ['criado', 'etapa']))).orderBy(asc(ticketEvents.createdAt));
+  for (const l of linhas) {
+    const d = (l.data ?? {}) as { etapaId?: string; para?: { id?: string } | null };
+    const etapaId = l.kind === 'criado' ? d.etapaId : d.para?.id;
+    if (etapaId) m.set(l.ticketId, [...(m.get(l.ticketId) ?? []), { etapaId, em: l.em.toISOString() }]);
+  }
+  return m;
+}
+
+function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, comentarios: LinhaComentario[], passagens: PassagemPelaEtapa[], comAnexo: string[]): ImplantacaoNoPortal {
   const painel = ctx.paineis.find((p) => p.id === t.panelId)!;
   const etapa = ctx.etapas.get(t.stageId)?.etapa ?? null;
   const encerrada = etapa?.tipo === 'fechado';
   const valores = (t.customFields as ValoresDosCampos | null) ?? {};
-  const campos = camposDoPortal(camposDoPainel(ctx, painel.id, true), t.productIds).map((c) => campoNoPortal(c, valores[c.id] ?? null, ctx));
+  const todos = camposDoPainel(ctx, painel.id, true);
+  const campos = camposDoPortal(todos, t.productIds).map((c) => campoNoPortal(c, valores[c.id] ?? null, ctx));
+  // o que a equipe fez em cada fase: os nomes e se está feito (o valor nunca vai para o portal)
+  const nomes = new Map([...ctx.produtos].map(([id, p]) => [id, p.nome]));
+  const partes = itensDasPartesNoPortal(todos, t.productIds, valores, painel.ajustes.partes, comAnexo, t.fieldLists as ListasDosCampos | null, nomes);
   return {
     codigo: t.code, titulo: t.title, produtos: produtosDaLinha(t, ctx),
     abertaEm: t.createdAt.toISOString(), atualizadaEm: (t.lastActivityAt ?? t.updatedAt).toISOString(),
-    encerrada, etapa: etapa?.nome ?? '—', fases: fasesNoPortal(painel.etapas, t.stageId),
+    encerrada, etapa: etapa?.nome ?? '—', fases: fasesDaImplantacao(painel.etapas, t.stageId, passagens, partes),
     campos, preenchidos: campos.filter((c) => valorPreenchido(c.valor)).length, podePreencher: !encerrada,
     comentarios: comentarios.map(comentarioParaOCliente), podeComentar: !encerrada,
   };
@@ -358,9 +380,11 @@ function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, comentarios: LinhaCom
 
 async function cardsDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes: PortalAjustes): Promise<ImplantacaoNoPortal[]> {
   const linhas = await linhasDoCliente(db, s, ctx, ajustes, 'implantacao');
-  const porChamado = await comentariosDe(db, linhas.map((t) => t.id));
+  const ids = linhas.map((t) => t.id);
+  const [porChamado, passagens, comAnexo] = await Promise.all([comentariosDe(db, ids), passagensDe(db, ids), ids.length ? camposComAnexoDe(db, ids) : new Map<string, string[]>()]);
   // as que estão andando primeiro; depois as concluídas
-  return linhas.map((t) => cardDaImplantacao(t, ctx, porChamado.get(t.id) ?? [])).sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
+  return linhas.map((t) => cardDaImplantacao(t, ctx, porChamado.get(t.id) ?? [], passagens.get(t.id) ?? [], comAnexo.get(t.id) ?? []))
+    .sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
 }
 
 /** A implantação do cliente: os cards dele no painel da implantação, com as fases, o formulário e a conversa. */
@@ -420,7 +444,8 @@ export async function preencher(app: App, s: SessaoPortal, codigo: string, campo
   }
   const depois = await carregarContexto(db);
   const [linha] = await db.select().from(tickets).where(eq(tickets.id, t.id)).limit(1);
-  const card = cardDaImplantacao(linha!, depois, (await comentariosDe(db, [t.id])).get(t.id) ?? []);
+  const [comentarios, passagens, comAnexo] = await Promise.all([comentariosDe(db, [t.id]), passagensDe(db, [t.id]), camposComAnexoDe(db, [t.id])]);
+  const card = cardDaImplantacao(linha!, depois, comentarios.get(t.id) ?? [], passagens.get(t.id) ?? [], comAnexo.get(t.id) ?? []);
   return { card, feito: feito?.resumo ? { ...feito, resumo: `${quemE(s)} preencheu pelo portal em ${t.code}: ${feito.mudou?.join(', ') ?? ''}` } : null };
 }
 

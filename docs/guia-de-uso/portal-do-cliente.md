@@ -131,7 +131,9 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   assunto). O formulário do portal existe e se liga nos Ajustes.
 - **Implantação**: as fases do card de implantação da empresa e o formulário com o que a curadoria precisa (os campos marcados
   com "O cliente preenche no portal" em Painéis › Ajustes › Campos); o que ele escreve cai no campo do card. Tem uma conversa
-  com a equipe.
+  com a equipe. Desde o 2.6.2, **cada fase abre**: clicando nela, o cliente vê quando começou e terminou e a lista do que foi
+  feito (os campos e as caixinhas da parte da ficha com o nome da fase, com ✓ no que está pronto). Ele vê só o nome do item,
+  nunca o valor: senha, IP, anotação e o texto do checklist ficam na ficha. A implantação concluída também abre as fases.
 - **Equipamentos** (2.6): a página dos aparelhos da Ingline com a empresa, no menu do alto entre a Implantação e a Empresa —
   só para quem tem algum. Um cartão por modelo (a foto do Inventário, quantos, se estão em comodato, em locação ou foram
   comprados, em que unidades); o cartão abre a lista, por unidade, com o MAC ou o número de série, desde quando o aparelho
