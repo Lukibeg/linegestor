@@ -498,7 +498,7 @@ export type { TutorialGravar, PortalAjustes, SituacaoAcesso, TipoArquivoPortal }
 export type {
   MostraDoPortal, SecaoDoPortal, SituacaoNoPortal, ChamadoDoPortal, ChamadoDoPortalInteiro, ComentarioDoPortal, PortalNaFicha, FaseNoPortal, CampoNoPortal, ImplantacaoNoPortal,
   PedidoDaConversa, ResultadoDoPreenchimento, SituacaoDoPedido,
-  FichaDaProposta, PropostaNaLista, Proposta, VersaoDaProposta, ArquivoDaProposta, NegociacaoParaLigar, NegociacaoDaProposta, LigarProposta, ColunaDaProposta, ResumoDoGerador,
+  FichaDaProposta, PropostaNaLista, Proposta, VersaoDaProposta, ArquivoDaProposta, NegociacaoParaLigar, NegociacaoDaProposta, LigarProposta, ColunaDaProposta, ResumoDoGerador, PropostaDoCard, AnexarProposta, NovaVersaoAnexada, OrigemDaProposta,
   EmpresaNoPortal, EquipamentosNoPortal, ModeloNoPortal, AparelhoNoPortal, ReciboNoPortal, ModalidadeNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
   UsoDoPortal, TutorialNoUso, BuscaNoUso, QuemNoTutorial, RespostaNoUso, VisitaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,

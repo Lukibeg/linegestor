@@ -545,9 +545,16 @@ export type Api = {
   /** as Propostas do Comercial (2.6, decisão 0072): o quadro, a ficha, o Gerar e a ligação com a negociação */
   propostas: {
     listar(): Promise<T.PropostaNaLista[]>;
-    /** as negociações que dá para ligar (os painéis de Vendas que a pessoa vê), com os campos de arquivo do card */
+    /** as negociações que dá para ligar (os painéis de Vendas que a pessoa vê) */
     negociacoes(busca?: string): Promise<T.NegociacaoParaLigar[]>;
-    criar(ficha: T.FichaDaProposta): Promise<T.Proposta>;
+    /** criar; pela Nova proposta do card (2.6.1), já ligada à negociação */
+    criar(ficha: T.FichaDaProposta, negociacaoId?: string | null): Promise<T.Proposta>;
+    /** a parte Propostas do card (2.6.1): as ligadas a ele, com os arquivos da última versão */
+    daNegociacao(negociacaoId: string): Promise<T.PropostaDoCard[]>;
+    /** anexar a proposta feita fora (2.6.1): vira uma proposta com a v1 */
+    anexar(d: T.AnexarProposta): Promise<T.Proposta>;
+    /** a versão nova de uma feita fora */
+    anexarVersao(id: string, d: T.NovaVersaoAnexada): Promise<T.Proposta>;
     ler(id: string): Promise<T.Proposta>;
     gravar(id: string, ficha: T.FichaDaProposta): Promise<T.Proposta>;
     /** gera a versão nova (o gerar_proposta.py, no servidor; na prévia, os arquivos de exemplo) */

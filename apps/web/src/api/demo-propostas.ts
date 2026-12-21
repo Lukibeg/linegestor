@@ -1,7 +1,7 @@
 /**
  * As Propostas do Comercial na PRÉVIA (Patch 2.6, decisão 0072) — o espelho de `apps/api/src/services/propostas.ts`: o quadro
- * (Rascunhos, Geradas, No Comercial), o número que é o nome, a ficha que é o rascunho, as versões e a ligação com a negociação
- * (o PDF no campo de arquivo do card, pelas regras de sempre da prévia dos chamados).
+ * (Rascunhos, Geradas, No Comercial), o número que é o nome, a ficha que é o rascunho, as versões, a ligação com a negociação
+ * (a parte Propostas do card, 2.6.1, e a anotação no histórico) e a proposta feita fora, anexada.
  *
  * O que é diferente aqui: o gerador é Python e roda no servidor, então o "Gerar" da prévia devolve sempre os arquivos de
  * exemplo da Padaria Estrela (`propostas-demo-midia.ts`, feitos pelo gerador de verdade), com o resumo contado pelas contas da
@@ -9,7 +9,8 @@
  * abrem (não pesam na prévia inteira).
  */
 import {
-  FichaDaPropostaSchema, LigarPropostaSchema, PropostaGravarSchema, brlDaProposta, chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, montarProposta,
+  AnexarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, NovaVersaoAnexadaSchema, PropostaGravarSchema, brlDaProposta,
+  chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, montarProposta, tipoDoArquivoAnexado, type OrigemDaProposta, type PropostaDoCard,
   aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, type PedidoDaConversa, type ResultadoDoPreenchimento,
   nomeDoArquivoDaProposta, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha,
   type ArquivoDaProposta, type EmailDaProposta, type FichaDaProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type Proposta, type PropostaNaLista,
@@ -34,7 +35,7 @@ type VersaoRow = { id: string; n: number; dados: DadosDaProposta; resumo: Resumo
 /** um pedido da conversa com a IA (2.6.1): na prévia, a IA não roda; o resultado é o exemplo */
 type PedidoRow = Omit<PedidoDaConversa, 'arquivos' | 'por' | 'versao'> & { arquivos: ArquivoRow[]; criadoPorId: string | null; versaoId: string | null };
 type PropostaRow = {
-  id: string; numero: string; chave: string; clienteId: string | null; negociacaoId: string | null; campoId: string | null; ficha: FichaDaProposta;
+  id: string; numero: string; chave: string; clienteId: string | null; negociacaoId: string | null; origem: OrigemDaProposta; ficha: FichaDaProposta;
   email: (EmailDaProposta & { assinatura: string; ia: boolean }) | null; versoes: VersaoRow[]; pedidos: PedidoRow[];
   criadoPorId: string | null; alteradoPorId: string | null; criadoEm: string; alteradoEm: string; deletedAt: string | null;
 };
@@ -49,6 +50,7 @@ const erro = (status: number, mensagem: string) => new ApiError(status, mensagem
 const bad = (m: string) => erro(400, m);
 const copia = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const GERADOR_DA_PREVIA = 'prévia (o PDF é o de exemplo)';
+const GERADOR_DA_ANEXADA = 'anexada (feita fora)';
 /** as conversas da prévia em andamento (os testes esperam) */
 const conversas = new Set<Promise<void>>();
 export async function esperarConversasDemo() { while (conversas.size) await Promise.allSettled([...conversas]); }
@@ -86,7 +88,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     const soma = totalMensalDaFicha(montarProposta(r.ficha, diaEmBrasilia(agora())).resumo);
     return {
       id: r.id, numero: r.numero, cliente: r.ficha.geral.cliente.trim() || r.ficha.geral.razao.trim(), produtos: produtosDaFicha(r.ficha.prod),
-      coluna: colunaDaProposta({ versoes: r.versoes.length, negociacaoId: r.negociacaoId }),
+      coluna: colunaDaProposta({ versoes: r.versoes.length, negociacaoId: r.negociacaoId }), origem: r.origem,
       totalMensal: ultima?.resumo.total_mensal ?? (soma.total > 0 ? brlDaProposta(soma.total) : null),
       versao: ultima?.n ?? 0, alteradaEm: r.alteradoEm, criadaPor: nomeDe(r.criadoPorId), negociacao: negociacaoVisivel(r.negociacaoId, a),
     };
@@ -97,8 +99,33 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       layoutAntigo: !!v.resumo.contrato_layout && v.resumo.contrato_layout !== 'tema da proposta',
       arquivos: v.arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })),
     }));
-    return { ...naLista(r, a), ficha: copia(r.ficha), versoes, email: r.email ? copia(r.email) : null, campoId: r.campoId };
+    return { ...naLista(r, a), ficha: copia(r.ficha), versoes, email: r.email ? copia(r.email) : null };
   }
+  /** a feita fora não tem ficha, Gerar nem IA */
+  function exigirDoGestao(r: PropostaRow) {
+    if (r.origem === 'fora') throw bad(`A proposta ${r.numero} foi feita fora do Gestão e anexada: ela não tem ficha, Gerar nem IA. Para mudar, anexe uma versão nova.`);
+  }
+  function negociacaoParaLigar(id: string, a: AtorDemo) {
+    const n = x().negociacoesParaAsPropostas(a).find((t) => t.id === id);
+    if (!n) throw bad('Essa negociação não existe ou é de um painel de Vendas que você não vê.');
+    return n;
+  }
+  /** os arquivos anexados: só PDF ou Word (.docx), até 20 MB (o mesmo que o servidor confere) */
+  function conferirAnexos(arquivos: Array<{ nome: string; conteudo: string }>): ArquivoRow[] {
+    return arquivos.map((f) => {
+      const nome = f.nome.replace(/[\\/]+/g, '-').trim().slice(0, 200);
+      const base64 = f.conteudo.startsWith('data:') ? f.conteudo.slice(f.conteudo.indexOf(',') + 1) : f.conteudo;
+      const binario = atob(base64.slice(0, 16));
+      const inicio = Uint8Array.from(binario, (c) => c.charCodeAt(0));
+      const bytes = Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+      if (bytes > MAX_BYTES_DO_ANEXO_DA_PROPOSTA) throw bad(`"${nome}" passa de 20 MB.`);
+      const tipo = tipoDoArquivoAnexado(nome, inicio);
+      if (!tipo) throw bad(`"${nome}" não é PDF nem Word (.docx). Anexe a proposta em PDF ou em Word.`);
+      const mime = tipo === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      return { id: ctx.id(), nome, tipo, empresa: 'Ingline' as const, bytes, conteudo: f.conteudo.startsWith('data:') ? f.conteudo : `data:${mime};base64,${base64}` };
+    });
+  }
+  const umOuMais = (n: number) => (n === 1 ? '1 arquivo' : `${n} arquivos`);
   // a conversa com a IA (2.6.1)
   const ajustesDe = (r: PropostaRow) => (r.pedidos.some((p) => p.situacao === 'aplicado' || p.situacao === 'pronto') ? ['gerar_proposta.py'] : []);
   function conversaDe(r: PropostaRow) {
@@ -135,7 +162,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   }
   function criarLinha(ficha: FichaDaProposta, quem: string | null, quando: string): PropostaRow {
     const r: PropostaRow = {
-      id: ctx.id(), numero: ficha.geral.numero.trim(), chave: conferirNumero(ficha.geral.numero, null), clienteId: null, negociacaoId: null, campoId: null,
+      id: ctx.id(), numero: ficha.geral.numero.trim(), chave: conferirNumero(ficha.geral.numero, null), clienteId: null, negociacaoId: null, origem: 'gestao',
       ficha, email: null, versoes: [], pedidos: [], criadoPorId: quem, alteradoPorId: quem, criadoEm: quando, alteradoEm: quando, deletedAt: null,
     };
     X.propostas.push(r);
@@ -167,12 +194,12 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       ] : []),
     ];
   }
-  function levarAoCard(r: PropostaRow, v: VersaoRow, a: AtorDemo): string {
-    const anexos = v.arquivos.filter((f) => f.tipo === 'pdf').map((f) => ({ fileName: f.nome, conteudo: f.conteudo }));
-    if (!r.negociacaoId || !anexos.length) return 'Nenhum PDF para levar ao card.';
-    if (r.campoId) return x().anexarNaNegociacao(a, r.negociacaoId, r.campoId, anexos);
-    x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}), gerada nas Propostas do Comercial.`, anexos);
-    return `Anotou a proposta ${r.numero} (v${v.n}) na negociação`;
+  /** a versão no card (2.6.1): os arquivos ficam na parte Propostas; o histórico ganha só a anotação (sem o PDF) */
+  function levarAoCard(r: PropostaRow, v: VersaoRow, a: AtorDemo): null {
+    if (!r.negociacaoId) return null;
+    const como = r.origem === 'fora' ? 'feita fora do Gestão e anexada' : 'gerada nas Propostas do Comercial';
+    x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}), ${como}. Os arquivos estão na parte Propostas deste card.`);
+    return null;
   }
   function gerarLinha(r: PropostaRow, a: AtorDemo, quando: string): VersaoRow {
     const m = montarProposta(r.ficha, diaEmBrasilia(agora()));
@@ -209,8 +236,21 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     const n = x().negociacoesParaAsPropostas(atorCamila).find((t) => t.titulo === 'PABX em nuvem — 40 ramais' && t.empresa === 'Padaria Estrela');
     if (n) {
       pes.negociacaoId = n.id; pes.clienteId = n.clienteId;
-      pes.campoId = n.campos.find((c) => /propost/i.test(c.nome))?.id ?? null;
       levarAoCard(pes, pes.versoes[0]!, atorCamila);
+    }
+    // a Clínica Vida: a proposta feita fora (no Word), anexada no card (2.6.1)
+    const vida = x().negociacoesParaAsPropostas(atorCamila).find((t) => t.titulo === 'LineChat — 5 atendentes' && t.empresa === 'Clínica Vida');
+    if (vida) {
+      const f = FichaDaPropostaSchema.parse({});
+      Object.assign(f.geral, { numero: 'CLV.001', cliente: 'Clínica Vida', data: diaEmBrasilia(agora()) });
+      const clv = criarLinha(f, camila, dias(2));
+      Object.assign(clv, { origem: 'fora', negociacaoId: vida.id, clienteId: vida.clienteId });
+      const v: VersaoRow = {
+        id: ctx.id(), n: 1, dados: {} as DadosDaProposta, resumo: { total_mensal: 'R$ 490,00' }, gerador: GERADOR_DA_ANEXADA, criadoPorId: camila, criadoEm: dias(2),
+        arquivos: [{ id: ctx.id(), nome: 'Proposta LineChat - Clinica Vida.pdf', tipo: 'pdf', empresa: 'Ingline', bytes: X.midia!.BYTES_DOS_ARQUIVOS_DEMO.ingline, conteudo: X.midia!.PROPOSTA_INGLINE_DEMO }],
+      };
+      clv.versoes.push(v);
+      levarAoCard(clv, v, atorCamila);
     }
     // a Clínica Aurora: o LineChat, gerada e em espera
     const aurora = base('CLA.003', { cliente: 'Clínica Aurora', razao: 'CLÍNICA AURORA SERVIÇOS MÉDICOS LTDA', cnpj: '12.ABC.345/01DE-35', endereco: 'Av. Tancredo Neves, 1632, Caminho das Árvores, Salvador - BA, CEP 41820-020', email_com: 'contato@clinicaaurora.com.br', email_fin: 'financeiro@clinicaaurora.com.br' });
@@ -239,19 +279,74 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
         .filter((t) => !q || chave(`${t.codigo} ${t.titulo} ${t.empresa ?? ''}`).includes(q))
         .sort((p, q2) => Number(!!p.resultado) - Number(!!q2.resultado) || q2.atualizadoEm.localeCompare(p.atualizadoEm))
         .slice(0, 40)
-        .map((t): NegociacaoParaLigar => ({ id: t.id, codigo: t.codigo, titulo: t.titulo, empresa: t.empresa, etapa: t.etapa, resultado: t.resultado, painel: t.painel, campos: t.campos }));
+        .map((t): NegociacaoParaLigar => ({ id: t.id, codigo: t.codigo, titulo: t.titulo, empresa: t.empresa, etapa: t.etapa, resultado: t.resultado, painel: t.painel }));
     },
-    async criar(ficha) {
+    async criar(ficha, negociacaoId = null) {
       await ctx.wait(150); const f = lerFicha({ ficha }); exigirTrabalhar(); await preparar();
       const quando = agora().toISOString();
+      conferirNumero(f.geral.numero, null);
+      // a Nova proposta do card (2.6.1) já nasce ligada a ele
+      const n = negociacaoId ? negociacaoParaLigar(negociacaoId, eu()) : null;
       const r = criarLinha(f, eu().id, quando);
-      ctx.audit('create', 'proposal', `Criou a proposta ${r.numero}`, r.id);
+      if (n) Object.assign(r, { negociacaoId: n.id, clienteId: n.clienteId });
+      ctx.audit('create', 'proposal', `Criou a proposta ${r.numero}${n ? `, ligada à ${n.codigo}` : ''}`, r.id);
       return paraTela(r, eu());
+    },
+    async daNegociacao(negociacaoId) {
+      await ctx.wait(90); exigirVer(); await preparar();
+      const a = eu();
+      if (!negociacaoVisivel(negociacaoId, a)) throw erro(404, 'Negociação não encontrado');
+      return X.propostas.filter((p) => !p.deletedAt && p.negociacaoId === negociacaoId).sort((p, q) => q.alteradoEm.localeCompare(p.alteradoEm))
+        .map((p): PropostaDoCard => {
+          const ultima = p.versoes[p.versoes.length - 1];
+          return { ...naLista(p, a), arquivos: ultima ? ultima.arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })) : [] };
+        });
+    },
+    async anexar(d) {
+      await ctx.wait(700);
+      const dados = AnexarPropostaSchema.safeParse(d);
+      if (!dados.success) throw bad(dados.error.issues[0]?.message ?? 'Dados inválidos');
+      exigirTrabalhar(); await preparar();
+      const a = eu();
+      const chave = conferirNumero(dados.data.numero, null);
+      const n = dados.data.negociacaoId ? negociacaoParaLigar(dados.data.negociacaoId, a) : null;
+      const arquivos = conferirAnexos(dados.data.arquivos);
+      const quando = agora().toISOString();
+      const f = FichaDaPropostaSchema.parse({});
+      Object.assign(f.geral, { numero: dados.data.numero, cliente: dados.data.cliente || n?.empresa || '', data: diaEmBrasilia(agora()) });
+      const r = criarLinha(f, a.id, quando);
+      Object.assign(r, { chave, origem: 'fora', negociacaoId: n?.id ?? null, clienteId: n?.clienteId ?? null });
+      const v: VersaoRow = { id: ctx.id(), n: 1, dados: {} as DadosDaProposta, resumo: dados.data.totalMensal ? { total_mensal: dados.data.totalMensal } : {}, gerador: GERADOR_DA_ANEXADA, arquivos, criadoPorId: a.id, criadoEm: quando };
+      r.versoes.push(v);
+      if (n) levarAoCard(r, v, a);
+      ctx.audit('attach', 'proposal', `Anexou a proposta ${r.numero} (feita fora; ${umOuMais(arquivos.length)})${n ? `, na ${n.codigo}` : ''}`, r.id);
+      return paraTela(r, a);
+    },
+    async anexarVersao(id, d) {
+      await ctx.wait(600);
+      const dados = NovaVersaoAnexadaSchema.safeParse(d);
+      if (!dados.success) throw bad(dados.error.issues[0]?.message ?? 'Dados inválidos');
+      exigirTrabalhar(); await preparar();
+      const r = linhaOu404(id);
+      if (r.origem !== 'fora') throw bad(`A proposta ${r.numero} foi gerada no Gestão: a versão nova sai do Gerar. Para uma proposta feita fora, use o Anexar com outro número.`);
+      const a = eu();
+      const arquivos = conferirAnexos(dados.data.arquivos);
+      const quando = agora().toISOString();
+      const v: VersaoRow = {
+        id: ctx.id(), n: (r.versoes[r.versoes.length - 1]?.n ?? 0) + 1, dados: {} as DadosDaProposta, resumo: dados.data.totalMensal ? { total_mensal: dados.data.totalMensal } : {},
+        gerador: GERADOR_DA_ANEXADA, arquivos, criadoPorId: a.id, criadoEm: quando,
+      };
+      r.versoes.push(v);
+      Object.assign(r, { alteradoEm: quando, alteradoPorId: a.id });
+      if (r.negociacaoId) levarAoCard(r, v, a);
+      ctx.audit('attach', 'proposal', `Anexou a v${v.n} da proposta ${r.numero} (feita fora; ${umOuMais(arquivos.length)})`, id);
+      return paraTela(r, a);
     },
     async ler(id) { await ctx.wait(100); exigirVer(); await preparar(); return paraTela(linhaOu404(id), eu()); },
     async gravar(id, ficha) {
       await ctx.wait(120); const f = lerFicha({ ficha }); exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
+      exigirDoGestao(r);
       const antes = r.numero;
       r.chave = conferirNumero(f.geral.numero, id);
       Object.assign(r, { numero: f.geral.numero.trim(), ficha: f, alteradoEm: agora().toISOString(), alteradoPorId: eu().id });
@@ -262,6 +357,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       // o gerador de verdade leva de 1 a 4 segundos
       await ctx.wait(1800); exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
+      exigirDoGestao(r);
       const a = eu();
       const v = gerarLinha(r, a, agora().toISOString());
       let noCard: string | null = null;
@@ -276,17 +372,11 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
       const a = eu();
-      const n = x().negociacoesParaAsPropostas(a).find((t) => t.id === dados.data.negociacaoId);
-      if (!n) throw bad('Essa negociação não existe ou é de um painel de Vendas que você não vê.');
-      if (dados.data.campoId && !n.campos.some((c) => c.id === dados.data.campoId)) throw bad('Esse campo não é um campo de arquivo do card desta negociação.');
-      const antes = { negociacaoId: r.negociacaoId, campoId: r.campoId, clienteId: r.clienteId };
-      Object.assign(r, { negociacaoId: n.id, campoId: dados.data.campoId, clienteId: n.clienteId ?? r.clienteId, alteradoEm: agora().toISOString(), alteradoPorId: a.id });
-      let noCard: string | null = null;
+      const n = negociacaoParaLigar(dados.data.negociacaoId, a);
+      Object.assign(r, { negociacaoId: n.id, clienteId: n.clienteId ?? r.clienteId, alteradoEm: agora().toISOString(), alteradoPorId: a.id });
       const ultima = r.versoes[r.versoes.length - 1];
-      if (ultima) {
-        try { noCard = levarAoCard(r, ultima, a); } catch (e) { Object.assign(r, antes); throw bad(`O PDF não entrou na ${n.codigo}: ${(e as Error).message}`); }
-      }
-      ctx.audit('link', 'proposal', `Ligou a proposta ${r.numero} à ${n.codigo}${noCard ? `; ${noCard}` : ''}`, id);
+      if (ultima) levarAoCard(r, ultima, a);
+      ctx.audit('link', 'proposal', `Ligou a proposta ${r.numero} à ${n.codigo}`, id);
       return paraTela(r, a);
     },
     async desligar(id) {
@@ -294,8 +384,8 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       const r = linhaOu404(id);
       const n = negociacaoVisivel(r.negociacaoId, eu());
       if (r.negociacaoId) {
-        Object.assign(r, { negociacaoId: null, campoId: null, alteradoEm: agora().toISOString(), alteradoPorId: eu().id });
-        ctx.audit('unlink', 'proposal', `Desligou a proposta ${r.numero} da ${n?.codigo ?? 'negociação'} (o PDF continua no card)`, id);
+        Object.assign(r, { negociacaoId: null, alteradoEm: agora().toISOString(), alteradoPorId: eu().id });
+        ctx.audit('unlink', 'proposal', `Desligou a proposta ${r.numero} da ${n?.codigo ?? 'negociação'}`, id);
       }
       return paraTela(r, eu());
     },
@@ -310,6 +400,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     async pedirIa(id, texto) {
       await ctx.wait(150); exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
+      exigirDoGestao(r);
       const t = texto.trim();
       if (t.length < 3) throw bad('Escreva o que a IA deve fazer.');
       if (r.pedidos.some((p) => p.situacao === 'trabalhando')) throw erro(409, 'A IA ainda está trabalhando no pedido anterior desta proposta. Espere ela terminar.');

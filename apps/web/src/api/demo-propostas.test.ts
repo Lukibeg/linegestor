@@ -1,7 +1,7 @@
 /**
  * As Propostas do Comercial na prévia (Patch 2.6): o mesmo que o servidor (apps/api/test/propostas.test.ts) — o quadro, o
- * número que é o nome, o Gerar com o que falta bloqueando, as versões, a ligação com a negociação (o PDF no campo Proposta do
- * card) e quem pode o quê. O gerador da prévia devolve os arquivos de exemplo, com o resumo contado pela ficha.
+ * número que é o nome, o Gerar com o que falta bloqueando, as versões, a ligação com a negociação (a parte Propostas do card,
+ * 2.6.1), a feita fora anexada e quem pode o quê. O gerador da prévia devolve os arquivos de exemplo, com o resumo contado pela ficha.
  */
 import { describe, expect, it } from 'vitest';
 import { FichaDaPropostaSchema, type FichaDaProposta } from '@gestor/shared';
@@ -31,10 +31,10 @@ function ficha(numero: string, mudar: (f: FichaDaProposta) => void = () => {}): 
 }
 
 describe('as Propostas na prévia', () => {
-  it('os exemplos: uma em cada coluna; a da Padaria Estrela ligada, com o PDF no campo Proposta do card', async () => {
+  it('os exemplos: uma em cada coluna e uma feita fora; a da Padaria Estrela ligada, na parte Propostas do card', async () => {
     await entrar('camila');
     const lista = await api.listar();
-    expect(lista.map((p) => `${p.numero}:${p.coluna}`).sort()).toEqual(['CLA.003:gerada', 'OVC.001:rascunho', 'PES.002:comercial']);
+    expect(lista.map((p) => `${p.numero}:${p.coluna}:${p.origem}`).sort()).toEqual(['CLA.003:gerada:gestao', 'CLV.001:comercial:fora', 'OVC.001:rascunho:gestao', 'PES.002:comercial:gestao']);
     const pes = lista.find((p) => p.numero === 'PES.002')!;
     expect(pes).toMatchObject({ cliente: 'Padaria Estrela', produtos: ['LinePBX', 'SIP Trunk'], totalMensal: 'R$ 1.250,00', versao: 1, negociacao: { titulo: 'PABX em nuvem — 40 ramais', empresa: 'Padaria Estrela' } });
     const p = await api.ler(pes.id);
@@ -43,10 +43,19 @@ describe('as Propostas na prévia', () => {
     ]);
     expect(p.versoes[0]!.arquivos[0]!.url).toMatch(/^data:application\/pdf;base64,JVBER/);
     expect(p.versoes[0]!.resumo).toMatchObject({ modelo_contrato: 'contrato_linepbx.docx', paginas_proposta: 8, total_mensal: 'R$ 1.250,00', ativacao: 'R$ 1.710,00', voicenet: { total_mensal: 'R$ 270,00', ativacao: 'ISENTO' } });
+    const doCard = await api.daNegociacao(p.negociacao!.id);
+    expect(doCard.map((x) => `${x.numero} v${x.versao}`)).toEqual(['PES.002 v1']);
+    expect(doCard[0]!.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_PES.002.pdf', 'PropostaContrato_Ingline_PES.002.docx', 'PropostaContrato_VoiceNet_BA-PES.002.pdf']);
+    // o histórico do card anota a versão, sem o PDF (os arquivos estão na parte Propostas)
     const card = await demoApi.atendimento.chamado(p.negociacao!.codigo);
-    const campo = (await demoApi.atendimento.opcoes()).campos.find((c) => c.painelId === card.painelId && c.nome === 'Proposta')!;
-    expect(card.anexosDosCampos.filter((a) => a.campoId === campo.id).map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_PES.002.pdf', 'PropostaContrato_VoiceNet_BA-PES.002.pdf']);
-    expect(p.campoId).toBe(campo.id);
+    const nota = card.anotacoesLista.find((a) => /^Proposta PES\.002/.test(a.texto))!;
+    expect([nota.texto, nota.anexos.length]).toEqual(['Proposta PES.002 (v1), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card.', 0]);
+    expect(card.anexosDosCampos).toEqual([]);
+    // a feita fora do exemplo: a Clínica Vida, com o PDF anexado
+    const clv = await api.ler(lista.find((x) => x.numero === 'CLV.001')!.id);
+    expect(clv).toMatchObject({ origem: 'fora', cliente: 'Clínica Vida', totalMensal: 'R$ 490,00', negociacao: { titulo: 'LineChat — 5 atendentes' } });
+    expect(clv.versoes[0]).toMatchObject({ n: 1, gerador: 'anexada (feita fora)' });
+    expect(clv.versoes[0]!.arquivos.map((a) => `${a.tipo} ${a.nome}`)).toEqual(['pdf Proposta LineChat - Clinica Vida.pdf']);
   }, DEMORA);
 
   it('quem não tem o Comercial não vê; quem só lê não muda', async () => {
@@ -77,18 +86,46 @@ describe('as Propostas na prévia', () => {
     expect(v1.versoes[0]).toMatchObject({ n: 1, por: 'Camila Duarte', layoutAntigo: false, resumo: { modelo_contrato: 'contrato_linepbx.docx', paginas_proposta: 7, ativacao: 'R$ 2.500,00' } });
     expect(v1.versoes[0]!.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.010.pdf', 'PropostaContrato_Ingline_EXE.010.docx']);
     const negs = await api.negociacoes('estrela');
-    expect(negs).toEqual([expect.objectContaining({ titulo: 'PABX em nuvem — 40 ramais', empresa: 'Padaria Estrela', painel: 'Comercial', campos: [expect.objectContaining({ nome: 'Proposta' })] })]);
+    expect(negs).toEqual([expect.objectContaining({ titulo: 'PABX em nuvem — 40 ramais', empresa: 'Padaria Estrela', painel: 'Comercial' })]);
+    expect(negs[0]).not.toHaveProperty('campos');
     const n = negs[0]!;
-    const ligada = await api.ligar(p.id, { negociacaoId: n.id, campoId: n.campos[0]!.id });
+    const ligada = await api.ligar(p.id, { negociacaoId: n.id });
     expect(ligada).toMatchObject({ coluna: 'comercial', negociacao: { codigo: n.codigo } });
-    const antes = (await demoApi.atendimento.chamado(n.codigo)).anexosDosCampos.filter((a) => a.campoId === n.campos[0]!.id).length;
     expect((await api.gerar(p.id)).versoes.map((v) => v.n)).toEqual([2, 1]);
-    const depois = (await demoApi.atendimento.chamado(n.codigo)).anexosDosCampos.filter((a) => a.campoId === n.campos[0]!.id);
-    expect(depois).toHaveLength(antes + 1);
-    expect(depois.at(-1)!.nome).toBe('PropostaContrato_Ingline_EXE.010.pdf');
+    expect((await api.daNegociacao(n.id)).find((x) => x.id === p.id)).toMatchObject({ versao: 2 });
+    const notas = (await demoApi.atendimento.chamado(n.codigo)).anotacoesLista.filter((a) => /^Proposta EXE\.010/.test(a.texto)).map((a) => a.texto);
+    expect(notas).toEqual(expect.arrayContaining(['Proposta EXE.010 (v1), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card.', 'Proposta EXE.010 (v2), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card.']));
     expect(await api.desligar(p.id)).toMatchObject({ coluna: 'gerada', negociacao: null });
-    expect((await demoApi.atendimento.chamado(n.codigo)).anexosDosCampos.filter((a) => a.campoId === n.campos[0]!.id)).toHaveLength(antes + 1);
-    expect((await erroDe(api.ligar(p.id, { negociacaoId: n.id, campoId: 'outro' }))).message).toBe('Esse campo não é um campo de arquivo do card desta negociação.');
+    expect((await api.daNegociacao(n.id)).some((x) => x.id === p.id)).toBe(false);
+    // a Nova proposta do card: nasce ligada
+    const doCard = await api.criar(ficha('EXE.011'), n.id);
+    expect(doCard).toMatchObject({ coluna: 'comercial', versao: 0, negociacao: { codigo: n.codigo } });
+    expect((await api.daNegociacao(n.id)).map((x) => x.numero)).toContain('EXE.011');
+    expect((await erroDe(api.criar(ficha('EXE.012'), 'nao-existe'))).message).toBe('Essa negociação não existe ou é de um painel de Vendas que você não vê.');
+    expect((await api.listar()).some((x) => x.numero === 'EXE.012')).toBe(false);
+  }, DEMORA);
+
+  it('a feita fora: anexar no card, a versão nova, e o que ela não tem (ficha, Gerar, IA)', async () => {
+    await entrar('camila');
+    const n = (await api.negociacoes('mar azul'))[0]!;
+    const pdf = `data:application/pdf;base64,${btoa('%PDF-1.7 a proposta do hotel')}`;
+    const p = await api.anexar({ numero: 'HMA.001', cliente: '', totalMensal: 'R$ 1.100,00', negociacaoId: n.id, arquivos: [{ nome: 'Proposta Hotel.pdf', conteudo: pdf }] });
+    expect(p).toMatchObject({ origem: 'fora', cliente: 'Hotel Mar Azul', coluna: 'comercial', versao: 1, totalMensal: 'R$ 1.100,00', negociacao: { codigo: n.codigo } });
+    expect(p.versoes[0]!.arquivos[0]).toMatchObject({ nome: 'Proposta Hotel.pdf', tipo: 'pdf', url: pdf });
+    expect((await api.daNegociacao(n.id)).map((x) => `${x.numero} ${x.origem}`)).toEqual(['HMA.001 fora']);
+    expect((await demoApi.atendimento.chamado(n.codigo)).anotacoesLista.map((a) => a.texto)).toContain('Proposta HMA.001 (v1), feita fora do Gestão e anexada. Os arquivos estão na parte Propostas deste card.');
+    const v2 = await api.anexarVersao(p.id, { totalMensal: '', arquivos: [{ nome: 'Proposta Hotel v2.pdf', conteudo: pdf }] });
+    expect(v2.versoes.map((v) => v.n)).toEqual([2, 1]);
+    expect((await erroDe(api.gerar(p.id))).message).toMatch(/feita fora/);
+    expect((await erroDe(api.gravar(p.id, ficha('HMA.001')))).message).toMatch(/feita fora/);
+    expect((await erroDe(api.pedirIa(p.id, 'Troque o prazo.'))).message).toMatch(/feita fora/);
+    expect((await erroDe(api.anexar({ numero: 'hma.001', cliente: '', totalMensal: '', negociacaoId: null, arquivos: [{ nome: 'a.pdf', conteudo: pdf }] }))).status).toBe(409);
+    const html = await erroDe(api.anexar({ numero: 'HMA.002', cliente: '', totalMensal: '', negociacaoId: null, arquivos: [{ nome: 'proposta.pdf', conteudo: `data:application/pdf;base64,${btoa('<html>')}` }] }));
+    expect(html.message).toBe('"proposta.pdf" não é PDF nem Word (.docx). Anexe a proposta em PDF ou em Word.');
+    const gestao = await api.criar(ficha('EXE.060'));
+    expect((await erroDe(api.anexarVersao(gestao.id, { totalMensal: '', arquivos: [{ nome: 'a.pdf', conteudo: pdf }] }))).message).toMatch(/gerada no Gestão/);
+    await entrar('leitor');
+    expect((await erroDe(api.anexar({ numero: 'HMA.003', cliente: '', totalMensal: '', negociacaoId: null, arquivos: [{ nome: 'a.pdf', conteudo: pdf }] }))).status).toBe(403);
   }, DEMORA);
 
   it('a lixeira: tirar e restaurar (com o número livre)', async () => {
