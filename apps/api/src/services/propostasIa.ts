@@ -32,7 +32,7 @@ import {
 import { BadRequest, Conflict, NotFound } from '../plugins/errors.js';
 import { iaDasPropostas, situacaoIa, type FerramentaDoAgente, type IaDasPropostas, type MensagemDoAgente } from './baseIa.js';
 import {
-  exigirTrabalhar, exigirVer, ferramentasDeAgora, fichaDaLinha, gerar as gerarPelaFicha, ler, lerAjustes, levarAoCard, linhaOu404, nomesDasPessoas,
+  exigirDoGestao, exigirTrabalhar, exigirVer, ferramentasDeAgora, fichaDaLinha, gerar as gerarPelaFicha, ler, lerAjustes, levarAoCard, linhaOu404, nomesDasPessoas,
   type AjusteDoGerador, type ArquivoDoAjuste, type ArquivoGerado, type ArquivoGuardado,
 } from './propostas.js';
 import type { Ator } from './atendimento/contexto.js';
@@ -112,6 +112,7 @@ export async function pedir(app: App, ator: Ator, id: string, texto: string) {
   exigirTrabalhar(ator);
   const db = app.db;
   const l = await linhaOu404(db, id);
+  exigirDoGestao(l);
   const ia = await iaDasPropostas(db, app.vault);
   const [ocupado] = await db.select({ id: proposalAiTurns.id }).from(proposalAiTurns).where(and(eq(proposalAiTurns.proposalId, id), eq(proposalAiTurns.status, 'trabalhando')));
   if (ocupado && rodando.has(ocupado.id)) throw new Conflict('A IA ainda está trabalhando no pedido anterior desta proposta. Espere ela terminar.');
@@ -391,7 +392,7 @@ export async function aplicar(app: App, ator: Ator, id: string, turnoId: string)
     await tx.update(proposalAiTurns).set({ status: 'aplicado', versionId: versaoId }).where(eq(proposalAiTurns.id, t.id));
   });
   let noCard: string | null = null;
-  if (l.ticketId) noCard = await levarAoCard(app, ator, l, arquivos, n).catch((e: Error) => `A v${n} não entrou no card: ${e.message}`);
+  if (l.ticketId) noCard = await levarAoCard(app, ator, l, n).catch((e: Error) => `A v${n} não entrou no card: ${e.message}`);
   return { proposta: await ler(db, ator, id), resumo: `Aplicou o pedido ${t.n} da IA na proposta ${l.number} (virou a v${n})`, noCard };
 }
 

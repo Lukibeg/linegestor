@@ -7,9 +7,10 @@
  * - **Quem faz o documento é o `gerar_proposta.py`**, no contêiner `propostas` (`PROPOSTAS_URL`), sem mudança: aqui a ficha
  *   vira o JSON dele (`montarProposta`, as contas da ficha, conferidas antes de mandar), e o que volta vai para o volume
  *   (`PROPOSTAS_DIR`, uma pasta por versão). O banco guarda o JSON, o resumo e a versão do gerador: dá para refazer igual.
- * - **Ligar a uma negociação**: o PDF entra no campo de arquivo do card (ou numa anotação, sem campo), pelas regras de
- *   sempre da ficha (`anexarNoCampo`, `anotar`), e a proposta passa a ser do cliente do card. A v2 de uma proposta ligada vai
- *   para o mesmo campo.
+ * - **Ligar a uma negociação**: a proposta passa a ser do cliente do card e aparece na parte Propostas dele (2.6.1, decisão
+ *   0075: o campo de arquivo do card saiu), com os arquivos da última versão; o histórico do card anota cada versão.
+ * - **A feita fora** (2.6.1): anexada (PDF ou Word), com o número e o total por mês como estão nela; cada Anexar é uma versão.
+ *   Não tem ficha, Gerar nem IA.
  *
  * Ver é de quem tem o Comercial (`sales.read`): "quem é do comercial vê todas as propostas". Criar, gerar, ligar e tirar, de
  * quem também trabalha nas negociações (`tickets.work`), como no Simulador.
@@ -20,13 +21,14 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray, isNull, max, ne } from 'drizzle-orm';
 import { clients, newId, proposalVersions, proposals, ticketStages, tickets, users, type Db } from '@gestor/db';
 import {
-  FichaDaPropostaSchema, chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, ehCaixinhas, montarProposta, produtosDaFicha, totalMensalDaFicha,
-  brlDaProposta, type ArquivoDaProposta, type DadosDaProposta, type EmailDaProposta, type FichaDaProposta, type LigarProposta, type NegociacaoDaProposta,
-  type NegociacaoParaLigar, type Proposta, type PropostaNaLista, type ResumoDoGerador, type VersaoDaProposta,
+  FichaDaPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, fichaNova, montarProposta, produtosDaFicha,
+  tipoDoArquivoAnexado, totalMensalDaFicha, brlDaProposta, type AnexarProposta, type ArquivoDaProposta, type DadosDaProposta, type EmailDaProposta,
+  type FichaDaProposta, type LigarProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type NovaVersaoAnexada, type OrigemDaProposta, type Proposta,
+  type PropostaDoCard, type PropostaNaLista, type ResumoDoGerador, type VersaoDaProposta,
 } from '@gestor/shared';
 import { AppError, BadRequest, Conflict, Forbidden, NotFound } from '../plugins/errors.js';
-import { carregarCampos, carregarPaineis, podeTrabalhar, podeVerPainel, podeVerVendas, type Ator } from './atendimento/contexto.js';
-import { anexarNoCampo, anotar } from './atendimento/chamados.js';
+import { carregarPaineis, podeTrabalhar, podeVerPainel, podeVerVendas, type Ator } from './atendimento/contexto.js';
+import { anotar } from './atendimento/chamados.js';
 
 type App = FastifyInstance;
 type Linha = typeof proposals.$inferSelect;
@@ -150,13 +152,19 @@ function versaoParaTela(l: LinhaVersao, nomes: Map<string, string>): VersaoDaPro
   };
 }
 
+const origemDa = (l: Pick<Linha, 'origin'>): OrigemDaProposta => (l.origin === 'fora' ? 'fora' : 'gestao');
+/** A feita fora (2.6.1) não tem ficha nem Gerar: o que só vale para a gerada no Gestão recusa com isto. */
+export function exigirDoGestao(l: Pick<Linha, 'origin' | 'number'>) {
+  if (origemDa(l) === 'fora') throw new BadRequest(`A proposta ${l.number} foi feita fora do Gestão e anexada: ela não tem ficha, Gerar nem IA. Para mudar, anexe uma versão nova.`);
+}
+
 function naLista(l: Linha, versoes: LinhaVersao[], negociacoes: Map<string, NegociacaoDaProposta>, nomes: Map<string, string>): PropostaNaLista {
   const ficha = fichaDaLinha(l);
   const ultima = versoes[0];
   const somaDaFicha = totalMensalDaFicha(montarProposta(ficha, diaEmBrasilia(new Date())).resumo);
   return {
     id: l.id, numero: l.number, cliente: ficha.geral.cliente.trim() || ficha.geral.razao.trim(), produtos: produtosDaFicha(ficha.prod),
-    coluna: colunaDaProposta({ versoes: versoes.length, negociacaoId: l.ticketId }),
+    coluna: colunaDaProposta({ versoes: versoes.length, negociacaoId: l.ticketId }), origem: origemDa(l),
     totalMensal: (ultima?.summary as ResumoDoGerador | undefined)?.total_mensal ?? (somaDaFicha.total > 0 ? brlDaProposta(somaDaFicha.total) : null),
     versao: ultima?.n ?? 0, alteradaEm: l.updatedAt.toISOString(), criadaPor: l.createdById ? nomes.get(l.createdById) ?? null : null,
     negociacao: l.ticketId ? negociacoes.get(l.ticketId) ?? null : null,
@@ -199,7 +207,7 @@ export async function ler(db: Db, ator: Ator, id: string): Promise<Proposta> {
   const email = l.email as (EmailDaProposta & { assinatura: string; ia: boolean }) | null;
   return {
     ...naLista(l, vs, negociacoes, nomes),
-    ficha: fichaDaLinha(l), versoes: vs.map((v) => versaoParaTela(v, nomes)), email: email ?? null, campoId: l.ticketFieldId ?? null,
+    ficha: fichaDaLinha(l), versoes: vs.map((v) => versaoParaTela(v, nomes)), email: email ?? null,
   };
 }
 
@@ -218,18 +226,31 @@ async function conferirNumero(db: Db, numero: string, menos: string | null) {
   return chave;
 }
 
-export async function criar(db: Db, ator: Ator, d: { ficha: FichaDaProposta }) {
+export async function criar(db: Db, ator: Ator, d: { ficha: FichaDaProposta; negociacaoId?: string | null }) {
   exigirTrabalhar(ator);
   const ficha = FichaDaPropostaSchema.parse(d.ficha);
   const chave = await conferirNumero(db, ficha.geral.numero, null);
+  // a Nova proposta do card (2.6.1) já nasce ligada a ele
+  const n = d.negociacaoId ? await negociacaoParaLigar(db, ator, d.negociacaoId) : null;
   const id = newId();
-  await db.insert(proposals).values({ id, number: ficha.geral.numero.trim(), numberKey: chave, form: ficha, createdById: ator.id, updatedById: ator.id });
-  return { proposta: await ler(db, ator, id), resumo: `Criou a proposta ${ficha.geral.numero.trim()}` };
+  await db.insert(proposals).values({
+    id, number: ficha.geral.numero.trim(), numberKey: chave, form: ficha, ticketId: n?.id ?? null, clientId: n?.clienteId ?? null, createdById: ator.id, updatedById: ator.id,
+  });
+  return { proposta: await ler(db, ator, id), resumo: `Criou a proposta ${ficha.geral.numero.trim()}${n ? `, ligada à ${n.codigo}` : ''}` };
+}
+
+/** A negociação em que a proposta vai entrar: de um painel de Vendas que a pessoa vê (senão, recusa). */
+async function negociacaoParaLigar(db: Db, ator: Ator, negociacaoId: string) {
+  const n = (await negociacoesVisiveis(db, ator, [negociacaoId])).get(negociacaoId);
+  if (!n) throw new BadRequest('Essa negociação não existe ou é de um painel de Vendas que você não vê.');
+  const [t] = await db.select({ clienteId: tickets.clientId }).from(tickets).where(eq(tickets.id, negociacaoId));
+  return { ...n, clienteId: t?.clienteId ?? null };
 }
 
 export async function gravar(db: Db, ator: Ator, id: string, d: { ficha: FichaDaProposta }) {
   exigirTrabalhar(ator);
   const l = await linhaOu404(db, id);
+  exigirDoGestao(l);
   const ficha = FichaDaPropostaSchema.parse(d.ficha);
   const chave = await conferirNumero(db, ficha.geral.numero, id);
   await db.update(proposals).set({ number: ficha.geral.numero.trim(), numberKey: chave, form: ficha, updatedById: ator.id, updatedAt: new Date() }).where(eq(proposals.id, id));
@@ -247,6 +268,7 @@ export async function gerar(app: App, ator: Ator, id: string) {
   exigirTrabalhar(ator);
   const db = app.db;
   const l = await linhaOu404(db, id);
+  exigirDoGestao(l);
   const ficha = fichaDaLinha(l);
   const m = montarProposta(ficha, diaEmBrasilia(new Date()));
   if (m.faltas.length) throw new BadRequest(`Falta preencher: ${m.faltas.join('; ')}.`);
@@ -283,7 +305,7 @@ export async function gerar(app: App, ator: Ator, id: string) {
   await db.update(proposals).set({ updatedAt: new Date(), updatedById: ator.id }).where(eq(proposals.id, id));
   // ligada a uma negociação: a versão nova vai para o mesmo lugar do card
   let noCard: string | null = null;
-  if (l.ticketId) noCard = await levarAoCard(app, ator, l, arquivos, n).catch((e: Error) => `A v${n} não entrou no card: ${e.message}`);
+  if (l.ticketId) noCard = await levarAoCard(app, ator, l, n).catch((e: Error) => `A v${n} não entrou no card: ${e.message}`);
   return {
     proposta: await ler(db, ator, id),
     resumo: `Gerou a v${n} da proposta ${l.number} (${r.resumo.total_mensal ?? '—'} por mês; gerador ${gerador.length > 40 ? gerador.slice(0, 12) : gerador})`,
@@ -291,19 +313,15 @@ export async function gerar(app: App, ator: Ator, id: string) {
   };
 }
 
-/** Os PDFs da versão (o da Ingline e o da VoiceNet) no campo do card, ou numa anotação sem campo. */
-export async function levarAoCard(app: App, ator: Ator, l: Pick<Linha, 'ticketId' | 'ticketFieldId' | 'number'>, arquivos: ArquivoGuardado[], n: number): Promise<string> {
-  const pdfs = arquivos.filter((a) => a.tipo === 'pdf');
-  const anexos = await Promise.all(pdfs.map(async (a) => ({
-    fileName: a.nome, conteudo: `data:application/pdf;base64,${(await readFile(join(ferramentas.pasta(), a.caminho))).toString('base64')}`,
-  })));
-  if (!anexos.length || !l.ticketId) return 'Nenhum PDF para levar ao card.';
-  if (l.ticketFieldId) {
-    const f = await anexarNoCampo(app, ator, l.ticketId, l.ticketFieldId, { opcaoId: null, anexos });
-    return f.resumo ?? `Anexou a proposta ${l.number} (v${n}) no card`;
-  }
-  await anotar(app, ator, l.ticketId, { texto: `Proposta ${l.number} (v${n}), gerada nas Propostas do Comercial.`, anexos });
-  return `Anotou a proposta ${l.number} (v${n}) na negociação`;
+/**
+ * A versão no card (2.6.1, decisão 0075): as propostas ficam na parte Propostas do card, com os arquivos; o histórico ganha só a
+ * anotação de que a versão saiu (sem o PDF: o campo de arquivo e o PDF na anotação, do 2.6, saíram).
+ */
+export async function levarAoCard(app: App, ator: Ator, l: Pick<Linha, 'ticketId' | 'number' | 'origin'>, n: number): Promise<null> {
+  if (!l.ticketId) return null;
+  const como = origemDa(l) === 'fora' ? 'feita fora do Gestão e anexada' : 'gerada nas Propostas do Comercial';
+  await anotar(app, ator, l.ticketId, { texto: `Proposta ${l.number} (v${n}), ${como}. Os arquivos estão na parte Propostas deste card.`, anexos: [] });
+  return null;
 }
 
 // ---------- os arquivos ----------
@@ -322,7 +340,7 @@ export async function arquivo(db: Db, ator: Ator, id: string, versaoId: string, 
 
 // ---------- ligar a uma negociação ----------
 
-/** As negociações que dá para ligar: as dos painéis de Vendas que a pessoa vê (as abertas primeiro), com os campos de arquivo. */
+/** As negociações que dá para ligar: as dos painéis de Vendas que a pessoa vê (as abertas primeiro). */
 export async function negociacoesParaLigar(db: Db, ator: Ator, busca: string): Promise<NegociacaoParaLigar[]> {
   exigirVer(ator);
   const { paineis } = await carregarPaineis(db);
@@ -338,7 +356,6 @@ export async function negociacoesParaLigar(db: Db, ator: Ator, busca: string): P
     .orderBy(desc(tickets.updatedAt));
   const chave = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const q = chave(busca.trim());
-  const campos = await carregarCampos(db);
   return linhas
     .filter((t) => !q || chave(`${t.codigo} ${t.titulo} ${t.cliente ?? ''} ${t.prospect ?? ''}`).includes(q))
     .sort((a, b) => Number(!!a.resultado) - Number(!!b.resultado))
@@ -347,8 +364,6 @@ export async function negociacoesParaLigar(db: Db, ator: Ator, busca: string): P
       id: t.id, codigo: t.codigo, titulo: t.titulo, empresa: t.cliente ?? t.prospect ?? null, etapa: t.etapa ?? null,
       resultado: t.resultado === 'ganho' || t.resultado === 'perdido' ? t.resultado : null,
       painel: vendas.find((p) => p.id === t.painelId)?.nome ?? '',
-      campos: campos.filter((c) => c.painelId === t.painelId && c.ativo && c.anexos && !ehCaixinhas(c.tipo) && (!c.produtoId || (t.produtos ?? []).includes(c.produtoId)))
-        .map((c) => ({ id: c.id, nome: c.nome })),
     }));
 }
 
@@ -356,27 +371,14 @@ export async function ligar(app: App, ator: Ator, id: string, d: LigarProposta) 
   exigirTrabalhar(ator);
   const db = app.db;
   const l = await linhaOu404(db, id);
-  const n = (await negociacoesVisiveis(db, ator, [d.negociacaoId])).get(d.negociacaoId);
-  if (!n) throw new BadRequest('Essa negociação não existe ou é de um painel de Vendas que você não vê.');
-  const [t] = await db.select({ painelId: tickets.panelId, clienteId: tickets.clientId, produtos: tickets.productIds }).from(tickets).where(eq(tickets.id, d.negociacaoId));
-  if (d.campoId) {
-    const c = (await carregarCampos(db, t!.painelId)).find((x) => x.id === d.campoId);
-    if (!c || !c.ativo || !c.anexos || ehCaixinhas(c.tipo)) throw new BadRequest('Esse campo não é um campo de arquivo do card desta negociação.');
-  }
+  const n = await negociacaoParaLigar(db, ator, d.negociacaoId);
   await db.update(proposals).set({
-    ticketId: d.negociacaoId, ticketFieldId: d.campoId, clientId: t!.clienteId ?? l.clientId, updatedAt: new Date(), updatedById: ator.id,
+    ticketId: n.id, ticketFieldId: null, clientId: n.clienteId ?? l.clientId, updatedAt: new Date(), updatedById: ator.id,
   }).where(eq(proposals.id, id));
-  // a última versão vai para o card na hora (o rascunho, sem PDF, só fica ligado)
-  const [ultima] = await db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, id)).orderBy(desc(proposalVersions.n)).limit(1);
+  // com versão, o histórico do card anota a última (o rascunho, sem versão, só fica ligado)
+  const [ultima] = await db.select({ n: proposalVersions.n }).from(proposalVersions).where(eq(proposalVersions.proposalId, id)).orderBy(desc(proposalVersions.n)).limit(1);
   let noCard: string | null = null;
-  if (ultima) {
-    noCard = await levarAoCard(app, ator, { ticketId: d.negociacaoId, ticketFieldId: d.campoId, number: l.number }, (ultima.files ?? []) as ArquivoGuardado[], ultima.n)
-      .catch(async (e: Error) => {
-        // não entrou no card: a proposta não fica ligada pela metade
-        await db.update(proposals).set({ ticketId: l.ticketId, ticketFieldId: l.ticketFieldId, clientId: l.clientId }).where(eq(proposals.id, id));
-        throw new BadRequest(`O PDF não entrou na ${n.codigo}: ${e.message}`);
-      });
-  }
+  if (ultima) noCard = await levarAoCard(app, ator, { ticketId: n.id, number: l.number, origin: l.origin }, ultima.n).catch((e: Error) => `A anotação não entrou no card: ${e.message}`);
   return { proposta: await ler(db, ator, id), resumo: `Ligou a proposta ${l.number} à ${n.codigo}`, noCard };
 }
 
@@ -386,7 +388,120 @@ export async function desligar(db: Db, ator: Ator, id: string) {
   if (!l.ticketId) return { proposta: await ler(db, ator, id), resumo: `A proposta ${l.number} já não estava ligada` };
   const [t] = await db.select({ codigo: tickets.code }).from(tickets).where(eq(tickets.id, l.ticketId));
   await db.update(proposals).set({ ticketId: null, ticketFieldId: null, updatedAt: new Date(), updatedById: ator.id }).where(eq(proposals.id, id));
-  return { proposta: await ler(db, ator, id), resumo: `Desligou a proposta ${l.number} da ${t?.codigo ?? 'negociação'} (o PDF continua no card)` };
+  return { proposta: await ler(db, ator, id), resumo: `Desligou a proposta ${l.number} da ${t?.codigo ?? 'negociação'}` };
+}
+
+// ---------- a parte Propostas do card (2.6.1, decisão 0075) ----------
+
+/** As propostas ligadas ao card (as fora da lixeira), com os arquivos da última versão. Um card que não é de Vendas que a pessoa vê: 404. */
+export async function daNegociacao(db: Db, ator: Ator, negociacaoId: string): Promise<PropostaDoCard[]> {
+  exigirVer(ator);
+  const negociacoes = await negociacoesVisiveis(db, ator, [negociacaoId]);
+  if (!negociacoes.has(negociacaoId)) throw new NotFound('Negociação');
+  const linhas = await db.select().from(proposals).where(and(eq(proposals.ticketId, negociacaoId), isNull(proposals.deletedAt))).orderBy(desc(proposals.updatedAt));
+  const versoes = await versoesDe(db, linhas.map((l) => l.id));
+  const nomes = await nomesDasPessoas(db, [...linhas.map((l) => l.createdById), ...[...versoes.values()].map((v) => v[0]?.createdById ?? null)]);
+  return linhas.map((l) => {
+    const vs = versoes.get(l.id) ?? [];
+    return { ...naLista(l, vs, negociacoes, nomes), arquivos: vs[0] ? versaoParaTela(vs[0], nomes).arquivos : [] };
+  });
+}
+
+// ---------- a proposta feita fora, anexada (2.6.1, decisão 0075) ----------
+
+const GERADOR_DA_ANEXADA = 'anexada (feita fora)';
+type ArquivoQueChegou = { nome: string; tipo: 'pdf' | 'docx'; bytes: Buffer };
+
+/** Os arquivos que chegaram: só PDF ou Word (.docx), até 20 MB cada. Tudo é conferido antes de gravar qualquer coisa. */
+function conferirAnexos(arquivos: Array<{ nome: string; conteudo: string }>): ArquivoQueChegou[] {
+  return arquivos.map((a) => {
+    const nome = a.nome.replace(/[\\/]+/g, '-').trim().slice(0, 200);
+    const base64 = a.conteudo.startsWith('data:') ? a.conteudo.slice(a.conteudo.indexOf(',') + 1) : a.conteudo;
+    const bytes = Buffer.from(base64, 'base64');
+    if (bytes.length > MAX_BYTES_DO_ANEXO_DA_PROPOSTA) throw new BadRequest(`"${nome}" passa de 20 MB.`);
+    const tipo = tipoDoArquivoAnexado(nome, bytes.subarray(0, 8));
+    if (!tipo) throw new BadRequest(`"${nome}" não é PDF nem Word (.docx). Anexe a proposta em PDF ou em Word.`);
+    return { nome, tipo, bytes };
+  });
+}
+
+/** Grava os arquivos de uma versão anexada no volume e devolve como a versão guarda (a pasta é apagada se algo falhar). */
+async function gravarAnexos(app: App, id: string, n: number, arquivos: ArquivoQueChegou[]): Promise<ArquivoGuardado[]> {
+  const pasta = join(ferramentas.pasta(), id, `v${n}`);
+  const guardados: ArquivoGuardado[] = [];
+  const usados = new Set<string>();
+  try {
+    await mkdir(pasta, { recursive: true });
+    for (const a of arquivos) {
+      // dois arquivos com o mesmo nome não se apagam
+      let nome = a.nome;
+      for (let i = 2; usados.has(nome.toLowerCase()); i++) nome = a.nome.replace(/(\.[^.]+)?$/, ` (${i})$1`);
+      usados.add(nome.toLowerCase());
+      await writeFile(join(pasta, nome), a.bytes);
+      guardados.push({ id: newId(), nome, tipo: a.tipo, empresa: 'Ingline', bytes: a.bytes.length, caminho: join(id, `v${n}`, nome) });
+    }
+  } catch (e) {
+    app.log.error({ err: e, pasta }, 'propostas: não deu para guardar os arquivos anexados');
+    await rm(pasta, { recursive: true, force: true }).catch(() => undefined);
+    throw new AppError(500, 'O servidor não deixou guardar os arquivos na pasta das propostas. Quem cuida do servidor resolve com o comando do servicos/propostas/LEIA-ME.md (a permissão da pasta /propostas). Depois, é só anexar de novo.');
+  }
+  return guardados;
+}
+
+const umOuMais = (n: number) => (n === 1 ? '1 arquivo' : `${n} arquivos`);
+
+/** Anexar a proposta feita fora: vira uma proposta (origem `fora`) com a v1; com a negociação, já nasce ligada (e o histórico anota). */
+export async function anexar(app: App, ator: Ator, d: AnexarProposta) {
+  exigirTrabalhar(ator);
+  const db = app.db;
+  const chave = await conferirNumero(db, d.numero, null);
+  const n = d.negociacaoId ? await negociacaoParaLigar(db, ator, d.negociacaoId) : null;
+  const arquivos = conferirAnexos(d.arquivos);
+  const ficha = fichaNova(diaEmBrasilia(new Date()));
+  ficha.geral.numero = d.numero.trim();
+  ficha.geral.cliente = d.cliente.trim() || n?.empresa || '';
+  const id = newId();
+  const guardados = await gravarAnexos(app, id, 1, arquivos);
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(proposals).values({
+        id, origin: 'fora', number: d.numero.trim(), numberKey: chave, form: ficha, ticketId: n?.id ?? null, clientId: n?.clienteId ?? null, createdById: ator.id, updatedById: ator.id,
+      });
+      await tx.insert(proposalVersions).values({
+        id: newId(), proposalId: id, n: 1, data: {}, summary: d.totalMensal ? { total_mensal: d.totalMensal } : {}, generator: GERADOR_DA_ANEXADA, files: guardados, createdById: ator.id,
+      });
+    });
+  } catch (e) {
+    await rm(join(ferramentas.pasta(), id), { recursive: true, force: true }).catch(() => undefined);
+    throw e;
+  }
+  let noCard: string | null = null;
+  if (n) noCard = await levarAoCard(app, ator, { ticketId: n.id, number: d.numero.trim(), origin: 'fora' }, 1).catch((e: Error) => `A anotação não entrou no card: ${e.message}`);
+  return { proposta: await ler(db, ator, id), resumo: `Anexou a proposta ${d.numero.trim()} (feita fora; ${umOuMais(guardados.length)})${n ? `, na ${n.codigo}` : ''}`, noCard };
+}
+
+/** A versão nova de uma feita fora: outro Anexar. A gerada no Gestão não recebe arquivo de fora. */
+export async function anexarVersao(app: App, ator: Ator, id: string, d: NovaVersaoAnexada) {
+  exigirTrabalhar(ator);
+  const db = app.db;
+  const l = await linhaOu404(db, id);
+  if (origemDa(l) !== 'fora') throw new BadRequest(`A proposta ${l.number} foi gerada no Gestão: a versão nova sai do Gerar. Para uma proposta feita fora, use o Anexar com outro número.`);
+  const arquivos = conferirAnexos(d.arquivos);
+  const [{ ultimo } = { ultimo: 0 }] = await db.select({ ultimo: max(proposalVersions.n) }).from(proposalVersions).where(eq(proposalVersions.proposalId, id));
+  const n = Number(ultimo ?? 0) + 1;
+  const guardados = await gravarAnexos(app, id, n, arquivos);
+  try {
+    await db.insert(proposalVersions).values({
+      id: newId(), proposalId: id, n, data: {}, summary: d.totalMensal ? { total_mensal: d.totalMensal } : {}, generator: GERADOR_DA_ANEXADA, files: guardados, createdById: ator.id,
+    });
+  } catch (e) {
+    await rm(join(ferramentas.pasta(), id, `v${n}`), { recursive: true, force: true }).catch(() => undefined);
+    throw e;
+  }
+  await db.update(proposals).set({ updatedAt: new Date(), updatedById: ator.id }).where(eq(proposals.id, id));
+  let noCard: string | null = null;
+  if (l.ticketId) noCard = await levarAoCard(app, ator, l, n).catch((e: Error) => `A anotação não entrou no card: ${e.message}`);
+  return { proposta: await ler(db, ator, id), resumo: `Anexou a v${n} da proposta ${l.number} (feita fora; ${umOuMais(guardados.length)})`, noCard };
 }
 
 // ---------- a lixeira ----------

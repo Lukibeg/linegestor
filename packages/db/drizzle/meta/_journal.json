@@ -323,6 +323,13 @@
       "when": 1797604563133,
       "tag": "0045_conversa_das_propostas",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797856217518,
+      "tag": "0046_propostas_feitas_fora",
+      "breakpoints": true
     }
   ]
 }

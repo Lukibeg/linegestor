@@ -7,7 +7,7 @@
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { EmailComIaSchema, LigarPropostaSchema, PedidoNaConversaSchema, PreencherComIaSchema, PropostaGravarSchema } from '@gestor/shared';
+import { AnexarPropostaSchema, CriarPropostaSchema, EmailComIaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, PedidoNaConversaSchema, PreencherComIaSchema, PropostaGravarSchema } from '@gestor/shared';
 import { atorDaPessoa } from '../services/atendimento/contexto.js';
 import * as svc from '../services/propostas.js';
 import * as ia from '../services/propostasIa.js';
@@ -25,14 +25,33 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/', { ...ver, schema: { tags, summary: 'As propostas (o quadro): a coluna, o número, o cliente, os produtos, o total mensal, a versão e a negociação ligada' } },
     async (req) => svc.listar(app.db, ator(req)));
 
-  app.get('/negociacoes', { ...ver, schema: { tags, summary: 'As negociações que dá para ligar (os painéis de Vendas que a pessoa vê), com os campos de arquivo do card', querystring: z.object({ busca: z.string().max(120).default('') }) } },
+  app.get('/negociacoes', { ...ver, schema: { tags, summary: 'As negociações que dá para ligar (os painéis de Vendas que a pessoa vê)', querystring: z.object({ busca: z.string().max(120).default('') }) } },
     async (req) => svc.negociacoesParaLigar(app.db, ator(req), req.query.busca));
 
-  app.post('/', { ...trabalhar, schema: { tags, summary: 'Criar uma proposta (o número é o nome: o mesmo número é a mesma proposta)', body: PropostaGravarSchema } },
+  app.get('/da-negociacao/:negociacaoId', { ...ver, schema: { tags, summary: 'A parte Propostas do card (2.6.1): as propostas ligadas a ele, com os arquivos da última versão', params: z.object({ negociacaoId: z.string().min(1) }) } },
+    async (req) => svc.daNegociacao(app.db, ator(req), req.params.negociacaoId));
+
+  app.post('/', { ...trabalhar, schema: { tags, summary: 'Criar uma proposta (o número é o nome: o mesmo número é a mesma proposta); pela Nova proposta do card, já ligada a ele', body: CriarPropostaSchema } },
     async (req, reply) => {
       const r = await svc.criar(app.db, ator(req), req.body);
       await auditar(req, 'create', r.proposta.id, r.resumo);
       return reply.status(201).send(r.proposta);
+    });
+
+  // ---------- a feita fora, anexada (2.6.1, decisão 0075): até 4 arquivos de 20 MB (o base64 cresce um terço) ----------
+
+  app.post('/anexar', { ...trabalhar, bodyLimit: 120 * 1024 * 1024, schema: { tags, summary: 'Anexar uma proposta feita fora do Gestão (PDF ou Word): vira uma proposta com a v1; com a negociação, já ligada', body: AnexarPropostaSchema } },
+    async (req, reply) => {
+      const r = await svc.anexar(app, ator(req), req.body);
+      await auditar(req, 'attach', r.proposta.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return reply.status(201).send(r.proposta);
+    });
+
+  app.post('/:id/anexar', { ...trabalhar, bodyLimit: 120 * 1024 * 1024, schema: { tags, summary: 'A versão nova de uma proposta feita fora (outro Anexar)', params: Id, body: NovaVersaoAnexadaSchema } },
+    async (req) => {
+      const r = await svc.anexarVersao(app, ator(req), req.params.id, req.body);
+      await auditar(req, 'attach', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
     });
 
   // ---------- a IA (2.6.1, decisão 0074): as observações do e-mail, o Preencher com IA e a conversa ----------
@@ -111,14 +130,14 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       .header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=3600').send(a.bytes);
   });
 
-  app.post('/:id/ligar', { ...trabalhar, schema: { tags, summary: 'Ligar a uma negociação: o PDF da última versão vai para o campo de arquivo do card (ou numa anotação)', params: Id, body: LigarPropostaSchema } },
+  app.post('/:id/ligar', { ...trabalhar, schema: { tags, summary: 'Ligar a uma negociação: a proposta aparece na parte Propostas do card, e o histórico anota a última versão', params: Id, body: LigarPropostaSchema } },
     async (req) => {
       const r = await svc.ligar(app, ator(req), req.params.id, req.body);
       await auditar(req, 'link', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
       return r.proposta;
     });
 
-  app.post('/:id/desligar', { ...trabalhar, schema: { tags, summary: 'Desligar da negociação (o PDF continua no card)', params: Id } },
+  app.post('/:id/desligar', { ...trabalhar, schema: { tags, summary: 'Desligar da negociação (sai da parte Propostas do card)', params: Id } },
     async (req) => {
       const r = await svc.desligar(app.db, ator(req), req.params.id);
       await auditar(req, 'unlink', req.params.id, r.resumo);

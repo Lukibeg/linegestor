@@ -528,10 +528,48 @@ export const chaveDoNumeroDaProposta = (n: string) => txt(n).toUpperCase().repla
 /** Gravar a ficha (o rascunho): a ficha inteira, como a tela tem. */
 export const PropostaGravarSchema = z.object({ ficha: FichaDaPropostaSchema });
 export type PropostaGravar = z.infer<typeof PropostaGravarSchema>;
+/** Criar: a ficha e, pela Nova proposta do card (2.6.1), a negociação em que ela já nasce ligada. */
+export const CriarPropostaSchema = PropostaGravarSchema.extend({ negociacaoId: z.string().min(1).nullish().transform((v) => v ?? null) });
+export type CriarProposta = z.infer<typeof CriarPropostaSchema>;
 
-/** Ligar a uma negociação: qual, e em que campo de arquivo do card o PDF entra (nulo: numa anotação do card). */
-export const LigarPropostaSchema = z.object({ negociacaoId: z.string().min(1), campoId: z.string().min(1).nullable() });
+/**
+ * Ligar a uma negociação (2.6.1, decisão 0075): só qual. As propostas ficam na parte Propostas do card; o campo de arquivo
+ * do card saiu (o `campoId` de quem ainda manda é ignorado).
+ */
+export const LigarPropostaSchema = z.object({ negociacaoId: z.string().min(1) });
 export type LigarProposta = z.infer<typeof LigarPropostaSchema>;
+
+// ---------- a proposta feita fora, anexada (2.6.1, decisão 0075) ----------
+
+/** De onde veio a proposta: gerada no Gestão, ou feita fora e anexada (sem ficha, sem Gerar). */
+export const ORIGENS_DA_PROPOSTA = ['gestao', 'fora'] as const;
+export type OrigemDaProposta = (typeof ORIGENS_DA_PROPOSTA)[number];
+/** Até quanto cada arquivo anexado pode ter (20 MB), e até quantos de uma vez. */
+export const MAX_BYTES_DO_ANEXO_DA_PROPOSTA = 20 * 1024 * 1024;
+export const MAX_ANEXOS_DA_PROPOSTA = 4;
+/** Um arquivo que chega (o nome e o conteúdo em data URL ou base64); o tamanho e o tipo são conferidos no servidor. */
+const AnexoDaPropostaSchema = z.object({ nome: z.string().trim().min(1).max(200), conteudo: z.string().min(1).max(28_500_000) });
+const ArquivosAnexadosSchema = z.array(AnexoDaPropostaSchema).min(1, 'Escolha o arquivo da proposta').max(MAX_ANEXOS_DA_PROPOSTA, `Até ${MAX_ANEXOS_DA_PROPOSTA} arquivos de uma vez`);
+/** Anexar a proposta feita fora: o número (o nome dela, como as outras), o cliente, o total por mês (como está escrito nela). */
+export const AnexarPropostaSchema = z.object({
+  numero: z.string().trim().min(1, 'Escreva o número da proposta').max(60),
+  cliente: z.string().trim().max(120).default(''),
+  totalMensal: z.string().trim().max(40).default(''),
+  negociacaoId: z.string().min(1).nullish().transform((v) => v ?? null),
+  arquivos: ArquivosAnexadosSchema,
+});
+export type AnexarProposta = z.infer<typeof AnexarPropostaSchema>;
+/** A versão nova de uma feita fora: os arquivos e o total por mês dela. */
+export const NovaVersaoAnexadaSchema = z.object({ totalMensal: z.string().trim().max(40).default(''), arquivos: ArquivosAnexadosSchema });
+export type NovaVersaoAnexada = z.infer<typeof NovaVersaoAnexadaSchema>;
+
+/** O tipo do arquivo anexado, pelo começo dele: o PDF começa com "%PDF"; o Word (.docx) é um zip com o nome .docx. Outro: nulo. */
+export function tipoDoArquivoAnexado(nome: string, inicio: Uint8Array): 'pdf' | 'docx' | null {
+  const b = (i: number) => inicio[i] ?? -1;
+  if (b(0) === 0x25 && b(1) === 0x50 && b(2) === 0x44 && b(3) === 0x46) return 'pdf';
+  if (b(0) === 0x50 && b(1) === 0x4b && b(2) === 0x03 && b(3) === 0x04 && /\.docx$/i.test(nome.trim())) return 'docx';
+  return null;
+}
 
 /** Um arquivo de uma versão (o PDF ou o .docx, da Ingline ou da VoiceNet). */
 export type ArquivoDaProposta = { id: string; nome: string; tipo: 'pdf' | 'docx'; empresa: 'Ingline' | 'VoiceNet'; bytes: number; url: string };
@@ -553,6 +591,8 @@ export type VersaoDaProposta = {
 export type NegociacaoDaProposta = { id: string; codigo: string; titulo: string; empresa: string | null; etapa: string | null; resultado: 'ganho' | 'perdido' | null };
 export type PropostaNaLista = {
   id: string; numero: string; cliente: string; produtos: string[]; coluna: ColunaDaProposta;
+  /** gerada no Gestão, ou feita fora e anexada (2.6.1) */
+  origem: OrigemDaProposta;
   /** o total mensal da última versão (como o script escreveu) ou, sem versão, o que a ficha soma */
   totalMensal: string | null; versao: number; alteradaEm: string; criadaPor: string | null;
   negociacao: NegociacaoDaProposta | null;
@@ -561,16 +601,8 @@ export type Proposta = PropostaNaLista & {
   ficha: FichaDaProposta;
   versoes: VersaoDaProposta[];
   email: (EmailDaProposta & { assinatura: string; ia: boolean }) | null;
-  /** o campo do card que recebe o PDF (na negociação ligada) */
-  campoId: string | null;
 };
-/** Uma negociação que dá para ligar: as abertas dos painéis de Vendas que a pessoa vê, com os campos de arquivo do painel. */
-export type NegociacaoParaLigar = NegociacaoDaProposta & { painel: string; campos: Array<{ id: string; nome: string }> };
-
-/** O campo do card que recebe o PDF por padrão: o de arquivo com "proposta" no nome; com um só campo de arquivo, ele. */
-export function campoDaPropostaNoCard(campos: Array<{ id: string; nome: string }>): string | null {
-  const daProposta = campos.filter((c) => /propost/i.test(c.nome.normalize('NFD').replace(/[̀-ͯ]/g, '')));
-  if (daProposta.length === 1) return daProposta[0]!.id;
-  if (!daProposta.length && campos.length === 1) return campos[0]!.id;
-  return null;
-}
+/** Uma proposta na parte Propostas do card (2.6.1): a da lista e os arquivos da última versão. */
+export type PropostaDoCard = PropostaNaLista & { arquivos: ArquivoDaProposta[] };
+/** Uma negociação que dá para ligar: as abertas dos painéis de Vendas que a pessoa vê. */
+export type NegociacaoParaLigar = NegociacaoDaProposta & { painel: string };

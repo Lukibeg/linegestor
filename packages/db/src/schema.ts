@@ -2483,11 +2483,13 @@ export const proposals = pgTable(
     number: text('number').notNull(),
     /** O número sem diferença de maiúscula e de espaços: o mesmo número é a mesma proposta (entre as fora da lixeira) */
     numberKey: text('number_key').notNull(),
+    /** De onde veio (2.6.1, decisão 0075): `gestao` (a ficha e o Gerar) ou `fora` (feita fora e anexada: só os arquivos de cada versão) */
+    origin: text('origin').notNull().default('gestao'),
     /** O cliente do cadastro (o da negociação ligada; ou o escolhido ao preencher) */
     clientId: text('client_id').references(() => clients.id),
     /** A negociação ligada (um card de um painel de Vendas) */
     ticketId: text('ticket_id').references(() => tickets.id),
-    /** O campo de arquivo do card que recebe o PDF (nulo com a negociação ligada: vai numa anotação) */
+    /** O campo de arquivo do card que recebia o PDF (2.6). Sem uso desde o 2.6.1: as propostas ficam na parte Propostas do card */
     ticketFieldId: text('ticket_field_id').references(() => ticketFields.id),
     /** A ficha inteira (o formato de `FichaDaProposta`, `@gestor/shared`): o rascunho que a pessoa preenche */
     form: jsonb('form').notNull(),

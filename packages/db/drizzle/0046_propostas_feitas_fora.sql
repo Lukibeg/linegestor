@@ -1,0 +1,1 @@
+ALTER TABLE "proposals" ADD COLUMN "origin" text DEFAULT 'gestao' NOT NULL;

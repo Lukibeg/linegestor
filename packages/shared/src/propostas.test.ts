@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  FichaDaPropostaSchema, assinaturaDoEmail, campoDaPropostaNoCard, cnpjNaMascara, cnpjDaPropostaValido, colunaDaProposta, chaveDoNumeroDaProposta, dicaDoValor, fichaNova,
+  AnexarPropostaSchema, CriarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, assinaturaDoEmail, cnpjNaMascara, cnpjDaPropostaValido, colunaDaProposta, chaveDoNumeroDaProposta, dicaDoValor, fichaNova, tipoDoArquivoAnexado,
   lerValorDaProposta, limparHtmlDoEmail, montarEmailDaProposta, montarProposta, nomeDoArquivoDaProposta, paginasDaPropostaIngline, pedidoDasObservacoes,
   produtosDaFicha, totalMensalDaFicha, type FichaDaProposta,
 } from './propostas.js';
@@ -145,12 +145,29 @@ describe('o quadro e a ligação com a negociação', () => {
     expect(chaveDoNumeroDaProposta(' pds.004 ')).toBe(chaveDoNumeroDaProposta('PDS.004'));
     expect(chaveDoNumeroDaProposta('PDS.004')).not.toBe(chaveDoNumeroDaProposta('PDS.005'));
   });
-  it('o campo do card que recebe o PDF: o de arquivo com "proposta" no nome; o único de arquivo; senão, a pessoa escolhe', () => {
-    expect(campoDaPropostaNoCard([{ id: 'a', nome: 'Contrato assinado' }, { id: 'b', nome: 'Proposta' }])).toBe('b');
-    expect(campoDaPropostaNoCard([{ id: 'a', nome: 'Arquivo da PROPOSTA comercial' }])).toBe('a');
-    expect(campoDaPropostaNoCard([{ id: 'a', nome: 'Contrato' }])).toBe('a');
-    expect(campoDaPropostaNoCard([{ id: 'a', nome: 'Contrato' }, { id: 'b', nome: 'Documentos' }])).toBeNull();
-    expect(campoDaPropostaNoCard([{ id: 'a', nome: 'Proposta' }, { id: 'b', nome: 'Proposta assinada' }])).toBeNull();
-    expect(campoDaPropostaNoCard([])).toBeNull();
+});
+
+describe('a proposta feita fora, anexada (2.6.1, decisão 0075)', () => {
+  const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]); // %PDF-1
+  const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]); // PK..
+  it('só PDF ou Word (.docx), pelo começo do arquivo (o nome sozinho não basta)', () => {
+    expect(tipoDoArquivoAnexado('Proposta ATK.pdf', pdf)).toBe('pdf');
+    expect(tipoDoArquivoAnexado('proposta', pdf)).toBe('pdf');
+    expect(tipoDoArquivoAnexado('Contrato.DOCX', zip)).toBe('docx');
+    expect(tipoDoArquivoAnexado('planilha.xlsx', zip)).toBeNull();
+    expect(tipoDoArquivoAnexado('falso.pdf', new Uint8Array([0x3c, 0x68, 0x74, 0x6d]))).toBeNull();
+    expect(tipoDoArquivoAnexado('vazio.pdf', new Uint8Array([]))).toBeNull();
+  });
+  it('o Anexar: o número, o arquivo (até 4), o total por mês e a negociação são opcionais', () => {
+    const arquivo = { nome: 'Proposta.pdf', conteudo: 'data:application/pdf;base64,JVBERi0=' };
+    expect(AnexarPropostaSchema.parse({ numero: ' ATK.001 ', arquivos: [arquivo] })).toEqual({ numero: 'ATK.001', cliente: '', totalMensal: '', negociacaoId: null, arquivos: [arquivo] });
+    expect(AnexarPropostaSchema.safeParse({ numero: '', arquivos: [arquivo] }).success).toBe(false);
+    expect(AnexarPropostaSchema.safeParse({ numero: 'ATK.001', arquivos: [] }).success).toBe(false);
+    expect(AnexarPropostaSchema.safeParse({ numero: 'ATK.001', arquivos: [arquivo, arquivo, arquivo, arquivo, arquivo] }).success).toBe(false);
+    expect(NovaVersaoAnexadaSchema.parse({ arquivos: [arquivo], totalMensal: 'R$ 1.490,00' })).toEqual({ arquivos: [arquivo], totalMensal: 'R$ 1.490,00' });
+    // nascer ligada ao card (a Nova proposta do card) e ligar só com a negociação (o campo do card saiu)
+    expect(CriarPropostaSchema.parse({ ficha: fichaNova('2026-12-21'), negociacaoId: 't1' }).negociacaoId).toBe('t1');
+    expect(CriarPropostaSchema.parse({ ficha: fichaNova('2026-12-21') }).negociacaoId).toBeNull();
+    expect(LigarPropostaSchema.parse({ negociacaoId: 't1', campoId: 'c1' })).toEqual({ negociacaoId: 't1' });
   });
 });
