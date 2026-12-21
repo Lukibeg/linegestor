@@ -250,13 +250,22 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/implantacao', { preHandler: logado, schema: { ...tag, summary: 'A implantação da empresa: as fases, o formulário (os campos que o cliente preenche) e a conversa' } },
     async (req) => pc.implantacoes(app, s(req)));
 
+  // 2.6.3: o que o cliente manda espera a equipe conferir (aprovar, editar e aprovar, descartar); o arquivo vai até 20 MB
   app.put('/implantacao/:codigo/campos', {
-    preHandler: logado, config: limite(60),
-    schema: { ...tag, summary: 'Preencher o formulário da implantação (só os campos marcados "O cliente preenche no portal"); o valor é o do card', params: Codigo, body: PortalCamposSchema },
+    preHandler: logado, config: limite(60), bodyLimit: 30 * 1024 * 1024,
+    schema: { ...tag, summary: 'Mandar respostas e arquivos para os campos que o cliente preenche: ficam esperando a equipe conferir (o campo do card não muda)', params: Codigo, body: PortalCamposSchema },
   }, async (req) => {
-    const { card, feito } = await pc.preencher(app, s(req), req.params.codigo, req.body.campos);
+    const { card, feito } = await pc.preencher(app, s(req), req.params.codigo, req.body.campos, req.body.arquivos);
     if (feito?.resumo) await app.audit(req, { action: 'update', entityType: 'ticket', entityId: feito.id, summary: feito.resumo, before: feito.antes, after: feito.depois });
     return card;
+  });
+
+  app.get('/implantacao/:codigo/arquivos/:id', {
+    preHandler: logado, schema: { ...tag, summary: 'Um arquivo da implantação: o de um campo que o cliente vê ou preenche, ou o que a empresa mandou; a imagem abre, o resto baixa', params: Codigo.extend({ id: z.string().min(1) }) },
+  }, async (req, reply) => {
+    const a = await pc.arquivoDoPortal(app, s(req), req.params.codigo, req.params.id);
+    return reply.header('Content-Type', a.imagem ? a.mimeType : 'application/octet-stream').header('Content-Disposition', contentDisposition(a.imagem ? 'inline' : 'attachment', a.fileName))
+      .header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=86400').send(a.buffer);
   });
 
   app.get('/empresa', { preHandler: logado, schema: { ...tag, summary: 'A Minha empresa: os produtos e módulos ativos, os números, os aparelhos e os contatos do cadastro (só para ler)' } },

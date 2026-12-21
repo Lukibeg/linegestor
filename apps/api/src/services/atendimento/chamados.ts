@@ -21,7 +21,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
   clientContacts, clients, newId, products, ticketAttachments, ticketCarrierCases, ticketContacts, ticketEvents, ticketLinks, ticketNotes, ticketPanels,
-  ticketTimeEntries, tickets, users,
+  ticketPortalAnswers, ticketTimeEntries, tickets, users,
   type Db,
 } from '@gestor/db';
 import {
@@ -36,7 +36,7 @@ import {
   NOME_CONVERSA, NOME_OUTRAS_CONVERSAS, NOME_OUTROS_CONTATOS, outrosContatosLimpos, sessaoDaConversa, textoDoOutroContato,
   type Alcance, type CampoDoSistema, type ChamadoAlterar, type ChamadoCriar, type DadosObrigatorios, type Espera, type EtapaPainel, type Gravidade,
   type ItemChecklist, type Origem, type Painel, type Prioridade, type SituacaoDoChamado, type TipoEspera, type TipoEvento, type TipoLigacaoChamado,
-  type ValoresDosCampos, type MarcasDosCampos, ehCaixinhas, marcasDepois, nomeCompletoDoCampo, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO,
+  type ValoresDosCampos, type MarcasDosCampos, ehCaixinhas, idDaChave, marcasDepois, nomeCompletoDoCampo, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO,
   type CampoPersonalizado, condicoesGuardadas, mesmasCondicoes, semCondicoes, textoDasCondicoes, NOME_CONDICOES,
   listaDepois, itensDoChecklist, type AcaoNaLista, type ListasDosCampos, type PedidoDoFaturamento,
   prazoEscritoNoChamado, prazoEscritoLegivel, TEXTOS_COM_IMAGEM, NOME_TEXTO_COM_IMAGEM, MAX_IMAGENS_DO_TEXTO, MAX_BYTES_ANEXO_DO_TEXTO, type TextoComImagem,
@@ -56,6 +56,7 @@ import { dadosDaLinha, filhosDoChamado, IMAGENS_NA_TELA, minutosGastos } from '.
 import { emitir } from './webhooks.js';
 import { abrirAImplantacao, abrirOFaturamento, aoMover, ligarNoCadastro, negociacaoNoFim, type AoMover, type AuditoriaExtra, type FimNaNegociacao } from './implantacao.js';
 import { mandarWhatsApp } from './whatsapp.js';
+import { valorGuardado } from './respostasDoPortal.js';
 
 export { fichaDoChamado } from './leitura.js';
 
@@ -505,12 +506,14 @@ export async function alterar(app: FastifyInstance, ator: Ator, ref: string, ped
   const mudancas: string[] = [];
   const nomes: string[] = [];
   const mudou = (chave: string, nome: string, valorAntes: unknown) => { mudancas.push(chave); nomes.push(nome); antes[chave] = valorAntes; };
+  // o id do campo do painel vai junto (2.6.3): é por ele que o portal sabe quando o campo mudou pela última vez
+  const doCampo = (chave: string) => (idDaChave(chave) ? { campoId: idDaChave(chave) } : {});
   const campo = (chave: string, nome: string, de: string | null, para: string | null, valorAntes: unknown) => {
-    eventos.push(['campo', { campo: nome, de, para }]);
+    eventos.push(['campo', { campo: nome, de, para, ...doCampo(chave) }]);
     mudou(chave, nome, valorAntes);
   };
   const longo = (chave: string, nome: string, valorAntes: unknown) => {
-    eventos.push(['campo', { campo: nome, longo: true }]);
+    eventos.push(['campo', { campo: nome, longo: true, ...doCampo(chave) }]);
     mudou(chave, nome, valorAntes);
   };
 
@@ -733,7 +736,7 @@ export async function alterar(app: FastifyInstance, ator: Ator, ref: string, ped
         mexeuNasMarcas = true;
         const nomes = (ids: string[]) => ids.map((id) => c.opcoes.find((o) => o.id === id)?.nome ?? '(opção que saiu)');
         // a caixinha única (2.4.11): "marcou Backup conferido como feito"
-        eventos.push(['campo', { campo: nome, ...(c.tipo === 'feito' ? { unica: true } : {}), marcou: nomes(r.marcou), desmarcou: nomes(r.desmarcou) }]);
+        eventos.push(['campo', { campo: nome, campoId: c.id, ...(c.tipo === 'feito' ? { unica: true } : {}), marcou: nomes(r.marcou), desmarcou: nomes(r.desmarcou) }]);
         mudou(chaveDoCampo(c.id), nome, antes);
       } else campo(chaveDoCampo(c.id), nome, textoDoValor(c, antes) || null, textoDoValor(c, valor) || null, antes);
     }
@@ -1953,6 +1956,65 @@ export async function restaurar(app: FastifyInstance, ator: Ator, ref: string): 
   });
   await contarAosObservadores(app, ator, t, `${ator.nome} tirou o ${t.code} da lixeira`, 'Tirou da lixeira');
   return { ...nada(t), resumo: `Restaurou ${t.code} "${t.title}" da lixeira` };
+}
+
+// =====================================================================
+//  AS RESPOSTAS DO PORTAL (2.6.3): a equipe aprova (o que veio, ou editado) ou descarta
+// =====================================================================
+
+/**
+ * Aprova a resposta do cliente: o valor (o que ele mandou, ou o `valor` editado) entra no campo pelo mesmo caminho da ficha (as
+ * regras do campo e o histórico, em nome de quem aprovou), e os arquivos dela viram anexos do campo. Valor recusado: a resposta
+ * continua esperando.
+ */
+export async function aprovarResposta(app: FastifyInstance, ator: Ator, ref: string, id: string, d: { valor?: unknown }): Promise<Feito> {
+  exigirTrabalhar(ator);
+  const e = await carregar(app, ator, ref);
+  const { t, agora } = e;
+  const { r, c, nome } = await respostaParaDecidir(app.db, e, id);
+  const editada = d.valor !== undefined;
+  const guardado = valorGuardado(r.value);
+  const valor = editada ? (d.valor as ValoresDosCampos[string] | null) : guardado?.valor ?? null;
+  // o valor vai pelo alterar (o documento é só arquivo); a resposta que só trouxe arquivo não mexe no valor
+  if (c.tipo !== 'documento' && (editada || guardado)) await alterar(app, ator, ref, { campos: { [c.id]: valor } } as ChamadoAlterar);
+  await app.db.transaction(async (tx) => {
+    await tx.update(ticketAttachments).set({ fieldId: c.id }).where(and(eq(ticketAttachments.portalAnswerId, r.id), isNull(ticketAttachments.deletedAt)));
+    const [depois] = await tx.select().from(tickets).where(eq(tickets.id, t.id)).limit(1);
+    await tx.update(tickets).set({ updatedAt: agora, lastActivityAt: agora, ...(await valorDoDocumento(tx, depois ?? t, c)) }).where(eq(tickets.id, t.id));
+    await tx.update(ticketPortalAnswers).set({
+      status: 'aprovada', decidedById: pessoaDoAtor(ator), decidedAt: agora, finalValue: c.tipo === 'documento' || (!editada && !guardado) ? null : { valor }, updatedAt: agora,
+    }).where(eq(ticketPortalAnswers.id, r.id));
+    await registrarEvento(tx, t.id, 'portal', ator, { acao: 'aprovou', campo: nome, ...(editada ? { editada: true } : {}) }, e.quando());
+  });
+  return {
+    ...nada(t), resumo: `Aprovou a resposta do portal em ${nome} (${t.code})${editada ? ', editada' : ''}`,
+    antes: { mandado: guardado?.valor ?? null, por: r.authorName }, depois: { valor: c.tipo === 'documento' ? null : valor },
+  };
+}
+
+/** Descarta a resposta do cliente: o campo fica como estava, e os arquivos dela vão para a lixeira. */
+export async function descartarResposta(app: FastifyInstance, ator: Ator, ref: string, id: string): Promise<Feito> {
+  exigirTrabalhar(ator);
+  const e = await carregar(app, ator, ref);
+  const { t, agora } = e;
+  const { r, nome } = await respostaParaDecidir(app.db, e, id);
+  await app.db.transaction(async (tx) => {
+    await tx.update(ticketAttachments).set({ deletedAt: agora }).where(and(eq(ticketAttachments.portalAnswerId, r.id), isNull(ticketAttachments.deletedAt)));
+    await tx.update(ticketPortalAnswers).set({ status: 'descartada', decidedById: pessoaDoAtor(ator), decidedAt: agora, updatedAt: agora }).where(eq(ticketPortalAnswers.id, r.id));
+    await registrarEvento(tx, t.id, 'portal', ator, { acao: 'descartou', campo: nome }, e.quando());
+    await tocar(tx, t.id, agora);
+  });
+  return { ...nada(t), resumo: `Descartou a resposta do portal em ${nome} (${t.code})`, antes: { mandado: valorGuardado(r.value)?.valor ?? null, por: r.authorName } };
+}
+
+/** A resposta deste card que ainda espera, com o campo dela. */
+async function respostaParaDecidir(db: Db, e: Estado, id: string) {
+  const [r] = await db.select().from(ticketPortalAnswers).where(and(eq(ticketPortalAnswers.id, id), eq(ticketPortalAnswers.ticketId, e.t.id))).limit(1);
+  if (!r) throw new NotFound('Resposta');
+  if (r.status !== 'esperando') throw new BadRequest('Esta resposta já foi decidida.');
+  const c = camposDoPainel(e.ctx, e.painel.id).find((x) => x.id === r.fieldId);
+  if (!c) throw new NotFound('Campo');
+  return { r, c, nome: nomeCompletoDoCampo(c, e.ctx.produtos) };
 }
 
 // =====================================================================

@@ -42,6 +42,7 @@ import {
   podeVerVendas,
 } from './contexto.js';
 import { whatsAppPronto } from './whatsapp.js';
+import { respostasDaFicha } from './respostasDoPortal.js';
 
 /** Quantos chamados fechados o quadro mostra (o resto fica na lista, com o "ver todos"). */
 export const FECHADOS_NO_QUADRO = 30;
@@ -606,6 +607,8 @@ export async function fichaDoChamado(app: FastifyInstance, ator: Ator, ref: stri
     }),
     // o portal do cliente (2.5): se o cliente acompanha este chamado por lá, e as mensagens trocadas
     portal: await portalDaFicha(db, ctx, t, ator),
+    // as respostas do cliente pelo portal que esperam a equipe (2.6.3)
+    respostasDoPortal: await respostasDaFicha(db, t.id),
     observando: ator.tipo === 'pessoa' && t.watcherIds.includes(ator.id),
     pode: { trabalhar: podeTrabalhar(ator), cuidar: cuida },
   };

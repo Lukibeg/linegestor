@@ -14,7 +14,7 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
-  PortalComentarioSchema,
+  PortalComentarioSchema, AprovarRespostaSchema,
   AnexosDoCampoSchema, AnotacaoSchema, ArrumacaoDosRelatoriosSchema, AvisarClienteSchema, ChamadoAlterarSchema, ChamadoCriarSchema, ChecklistSchema, ListaDoCampoSchema, EsperarSchema, FiltroDoRelatorioDeVendasSchema,
   FiltroDaVisaoSchema, FiltroDosRelatoriosSchema, LigarChamadoSchema,
   AoMoverSchema, ListarChamadosSchema, MoverSchema, ObservarSchema, OpcaoIncluirSchema, OperadoraAndamentoSchema, OperadoraCasoSchema, PaiSchema, PosicaoNoQuadroSchema, PRIORIDADES, ProblemaSchema, ReabrirSchema,
@@ -238,6 +238,14 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     ...trabalhar,
     schema: { tags, summary: 'Responder ao cliente pelo portal (só no chamado que ele acompanha por lá); conta como primeira resposta', params: Id, body: PortalComentarioSchema },
   }, async (req) => fichaDepois(req, await portalChamados.responder(app, ator(req), req.params.id, req.body.texto)));
+
+  // 2.6.3: a resposta do cliente pelo portal espera a equipe — aprovar (o que veio, ou editado) ou descartar
+  app.post('/chamados/:id/respostas-do-portal/:rid/aprovar', {
+    ...trabalhar, schema: { tags, summary: 'Aprovar a resposta do cliente: o valor (o que veio, ou o `valor` editado) entra no campo e os arquivos viram anexos dele', params: Id.extend({ rid: z.string().min(1) }), body: AprovarRespostaSchema },
+  }, async (req) => fichaDepois(req, await svc.aprovarResposta(app, ator(req), req.params.id, req.params.rid, req.body)));
+  app.post('/chamados/:id/respostas-do-portal/:rid/descartar', {
+    ...trabalhar, schema: { tags, summary: 'Descartar a resposta do cliente: o campo fica como estava e os arquivos dela vão para a lixeira', params: Id.extend({ rid: z.string().min(1) }) },
+  }, async (req) => fichaDepois(req, await svc.descartarResposta(app, ator(req), req.params.id, req.params.rid)));
 
   app.delete('/chamados/:id/portal/comentarios/:cid', {
     ...trabalhar,

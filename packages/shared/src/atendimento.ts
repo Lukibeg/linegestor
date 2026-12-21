@@ -2401,7 +2401,7 @@ export type CartaoChamado = {
   /** o prazo escrito no chamado (2.4.11, no painel com o prazo manual): o dia e a hora; nulo, sem prazo escrito */
   prazoEscrito?: string | null;
   /** quantas respostas do cliente pelo portal esperam a equipe conferir (2.6.3): o selo "Resposta do cliente" */
-  respostasDoPortal?: number;
+  respostasParaConferir?: number;
 };
 
 // =====================================================================

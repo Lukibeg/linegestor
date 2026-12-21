@@ -551,6 +551,7 @@ export const PortalCamposSchema = z.object({
   arquivos: z.array(z.object({ campoId: z.string().min(1).max(80), fileName: z.string().trim().min(1).max(200), conteudo: z.string().min(1) }))
     .max(MAX_ARQUIVOS_DE_UMA_VEZ_NO_PORTAL, `Mande até ${MAX_ARQUIVOS_DE_UMA_VEZ_NO_PORTAL} arquivos de uma vez`).default([]),
 });
+export type PortalCampos = z.output<typeof PortalCamposSchema>;
 /** Um arquivo de um campo, no portal (2.6.3): o nome, o tipo e o tamanho; baixa pelo endereço do card. */
 export type ArquivoNoPortal = { id: string; nome: string; tipo: string; tamanho: number; em: string };
 /** A resposta que o cliente mandou e ainda espera a equipe (ou a última, descartada). */

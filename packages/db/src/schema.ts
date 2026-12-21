@@ -2109,7 +2109,7 @@ export const ticketPortalAnswers = pgTable(
     id: id(),
     ticketId: text('ticket_id').notNull().references(() => tickets.id, { onDelete: 'cascade' }),
     fieldId: text('field_id').notNull().references(() => ticketFields.id, { onDelete: 'cascade' }),
-    /** O valor que o cliente mandou (nulo: pediu para limpar; o documento, só arquivos) */
+    /** O que o cliente mandou: `{ valor }` (o `valor` nulo pede para limpar o campo); nulo quando ele só mandou arquivo */
     value: jsonb('value'),
     /** esperando | aprovada | descartada */
     status: text('status').notNull().default('esperando'),
@@ -2118,7 +2118,7 @@ export const ticketPortalAnswers = pgTable(
     authorName: text('author_name').notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
-    /** Quem da equipe decidiu, quando, e o valor que valeu (o editado, ou o que veio) */
+    /** Quem da equipe decidiu, quando, e o valor que valeu (`{ valor }`: o editado, ou o que veio) */
     decidedById: text('decided_by_id').references(() => users.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     finalValue: jsonb('final_value'),

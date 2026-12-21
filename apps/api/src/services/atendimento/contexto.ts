@@ -9,11 +9,11 @@
  */
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
-  carriers, clients, newId, productModules, products, roles, ticketAttachments, ticketEvents, ticketFields, ticketNotes, ticketPanels, ticketStages, ticketSubjects, tickets, users,
+  carriers, clients, newId, productModules, products, roles, ticketAttachments, ticketEvents, ticketFields, ticketNotes, ticketPanels, ticketPortalAnswers, ticketStages, ticketSubjects, tickets, users,
   type Db,
 } from '@gestor/db';
 import {
-  TIPOS_DE_CAMPO_NO_PORTAL,
+  MODOS_NO_PORTAL, modoDoCampo, type ModoNoPortal,
   ajustesDaNiaCompletos, condicoesGuardadas, ajustesDoPainelCompletos, ajustesPrazosCompletos, caminhoDoAssunto, campoLigado, painelContaPrazo, prazoEscritoNoChamado, estadoDosPrazos, prazoDoAssunto, progressoDasPartes, situacaoDaEtapa, textoDeBusca, textoDoEvento, textosDosCampos,
   valoresVisiveis,
   type AjustesDaNia, type AjustesPrazos, type Assunto, type BaseDoPrazo, type CampoPersonalizado, type CartaoChamado, type CartaoParaLista, type CorPainel, type Espera, type EtapaPainel,
@@ -188,6 +188,10 @@ export function assuntoDaLinha(s: typeof ticketSubjects.$inferSelect): Assunto {
   return { id: s.id, painelId: s.panelId, paiId: s.parentId, nome: s.name, descricao: s.description, ativo: s.active, ordem: s.sortOrder, checklist: s.checklist, dePara: s.aliases, prazoSolucao: s.resolutionMinutes ?? null };
 }
 
+const comModo = (c: typeof ticketFields.$inferSelect) => {
+  const modoNoPortal = modoDoCampo({ tipo: c.kind as TipoCampo, modoNoPortal: MODOS_NO_PORTAL.includes(c.portalMode as ModoNoPortal) ? c.portalMode as ModoNoPortal : null, noPortal: c.portal });
+  return { modoNoPortal, noPortal: modoNoPortal === 'preenche' };
+};
 export function campoDaLinha(c: typeof ticketFields.$inferSelect): CampoPersonalizado {
   return {
     id: c.id, painelId: c.panelId, nome: c.name, tipo: c.kind as TipoCampo, dica: c.help,
@@ -204,8 +208,8 @@ export function campoDaLinha(c: typeof ticketFields.$inferSelect): CampoPersonal
     largura: c.width === 'metade' || c.width === 'inteiro' ? c.width : null,
     // de onde vêm os itens do checklist do card (2.4.8): só nele
     ...(c.kind === 'checklist' ? { origens: (c.sourceFieldIds as string[] | null) ?? [] } : {}),
-    // o cliente preenche no portal (2.5): só nos tipos que o portal sabe mostrar
-    noPortal: c.portal && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.kind as TipoCampo),
+    // como aparece no portal (2.6.3): só se está feito, o cliente vê ou preenche; o `noPortal` do 2.5 é o "preenche"
+    ...comModo(c),
   };
 }
 /**
@@ -275,7 +279,19 @@ export type Parentes = {
   codigos: Map<string, string>;
   /** os campos de cada chamado com um arquivo anexado (2.4.4: contam como feitos na parte); sem o mapa, nenhum */
   camposComAnexo?: Map<string, string[]>;
+  /** quantas respostas do cliente pelo portal esperam a equipe em cada chamado (2.6.3: o selo do cartão) */
+  respostasParaConferir?: Map<string, number>;
 };
+
+/** As respostas do portal que esperam a equipe, por chamado (2.6.3). `ids` nulo: todos. */
+export async function respostasParaConferirDe(db: Db, ids: string[] | null): Promise<Map<string, number>> {
+  const m = new Map<string, number>();
+  if (ids && !ids.length) return m;
+  const linhas = await db.select({ ticketId: ticketPortalAnswers.ticketId, n: sql<number>`count(*)::int` }).from(ticketPortalAnswers)
+    .where(and(eq(ticketPortalAnswers.status, 'esperando'), ...(ids ? [inArray(ticketPortalAnswers.ticketId, ids)] : []))).groupBy(ticketPortalAnswers.ticketId);
+  for (const l of linhas) m.set(l.ticketId, Number(l.n));
+  return m;
+}
 
 /**
  * Os campos com anexo de cada chamado (2.4.4, o Luan: "um documento tem q contar como preenchido o campo"): os anexos do
@@ -367,6 +383,8 @@ export function cartaoDaLinha(t: LinhaChamado, ctx: Contexto, par: Parentes): Ca
       par.camposComAnexo?.get(t.id) ?? [], t.fieldLists as ListasDosCampos | null),
     // o prazo escrito à mão (2.4.11): guardado mesmo no painel pelo assunto (volta se o painel passar para o manual)
     prazoEscrito: iso(t.dueAt),
+    // as respostas do cliente pelo portal que esperam a equipe (2.6.3)
+    ...(par.respostasParaConferir?.get(t.id) ? { respostasParaConferir: par.respostasParaConferir.get(t.id) } : {}),
   };
 }
 
@@ -377,13 +395,14 @@ export function cartaoDaLinha(t: LinhaChamado, ctx: Contexto, par: Parentes): Ca
 export async function carregarCartoes(db: Db, ator: Ator, ctx: Contexto, opts: { incluirLixeira?: boolean } = {}): Promise<CartaoParaLista[]> {
   const visiveis = ctx.paineis.filter((p) => podeVerPainel(p, ator)).map((p) => p.id);
   if (!visiveis.length) return [];
-  const [linhas, notas, comAnexo] = await Promise.all([
+  const [linhas, notas, comAnexo, respostas] = await Promise.all([
     db.select().from(tickets).where(opts.incluirLixeira ? sql`true` : isNull(tickets.deletedAt)),
     db.select({ ticketId: ticketNotes.ticketId, n: sql<number>`count(*)::int` }).from(ticketNotes).where(isNull(ticketNotes.deletedAt)).groupBy(ticketNotes.ticketId),
-    camposComAnexoDe(db, null),
+    camposComAnexoDe(db, null), respostasParaConferirDe(db, null),
   ]);
   const par = parentesDe(linhas, ctx, new Map(notas.map((n) => [n.ticketId, Number(n.n)])));
   par.camposComAnexo = comAnexo;
+  par.respostasParaConferir = respostas;
   return linhas
     .filter((t) => visiveis.includes(t.panelId))
     .map((t) => {
@@ -412,10 +431,10 @@ export async function cartoesDe(db: Db, ctx: Contexto, ids: string[]): Promise<M
   if (!ids.length) return new Map();
   const linhas = await db.select().from(tickets).where(inArray(tickets.id, ids));
   // os filhos e os incidentes destes (para as contagens), e os códigos do pai e do problema
-  const [filhosEIncidentes, notas, comAnexo] = await Promise.all([
+  const [filhosEIncidentes, notas, comAnexo, respostas] = await Promise.all([
     db.select().from(tickets).where(and(isNull(tickets.deletedAt), or(inArray(tickets.parentId, ids), inArray(tickets.problemId, ids)))),
     db.select({ ticketId: ticketNotes.ticketId, n: sql<number>`count(*)::int` }).from(ticketNotes).where(and(isNull(ticketNotes.deletedAt), inArray(ticketNotes.ticketId, ids))).groupBy(ticketNotes.ticketId),
-    camposComAnexoDe(db, ids),
+    camposComAnexoDe(db, ids), respostasParaConferirDe(db, ids),
   ]);
   const refs = [...new Set(linhas.flatMap((t) => [t.parentId, t.problemId]).filter((x): x is string => !!x))];
   const outros = refs.length ? await db.select({ id: tickets.id, code: tickets.code }).from(tickets).where(inArray(tickets.id, refs)) : [];
@@ -423,6 +442,7 @@ export async function cartoesDe(db: Db, ctx: Contexto, ids: string[]): Promise<M
   const semRepetir = [...new Map([...linhas, ...filhosEIncidentes].map((t) => [t.id, t])).values()];
   const par = parentesDe(semRepetir, ctx, new Map(notas.map((n) => [n.ticketId, Number(n.n)])));
   par.camposComAnexo = comAnexo;
+  par.respostasParaConferir = respostas;
   for (const o of outros) par.codigos.set(o.id, o.code);
   return new Map(linhas.map((t) => [t.id, cartaoDaLinha(t, ctx, par)]));
 }
