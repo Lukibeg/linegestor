@@ -5,7 +5,9 @@
  *    **obrigatório** — não dá para fechar, adiar nem clicar fora: a pessoa passa por todos os cartões
  *    e marca "Li e entendi". Só então a janela sai.
  *  - **Página Novidades** (`NovidadesPagina`): cada patch numa pasta, para reler quando quiser — os
- *    cartões (os textos, com os prints).
+ *    cartões (os textos, com os prints). Desde o 2.6.2, o **Ver em cartões** de cada pasta abre o patch na mesma janela do
+ *    login, passando as páginas (o Luan, 21/12: "uma opção de poder ver o patch da mesma forma quando é atualizado… que
+ *    aparece pop-up na tela e aí eu posso passar nas páginas"), sem a obrigação de marcar que leu.
  *
  * O vídeo do patch (1.9 a 2.3, decisão 0046) saiu no 2.4 (o Luan, 03/11: "n quero mais que tenha o lance do vídeo, ta
  * atrapalhando, vamo deixar os patch notes somente com o cards mesmo"): a nota que tem vídeo abre nos cartões, como as outras.
@@ -15,7 +17,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, Folder, FolderOpen, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Folder, FolderOpen, GalleryHorizontal, Sparkles } from 'lucide-react';
 import { api, logoSrc } from '../../api/index.js';
 import type { Novidade, NovidadeItem } from '../../api/types.js';
 import { Pagina } from '../../components/layout/AppShell.js';
@@ -120,14 +122,7 @@ export function NovidadesPopup() {
     } catch (e) { toast.push('erro', mensagemErro(e)); } finally { setBusy(false); }
   };
 
-  const titulo = (
-    <span className="flex flex-wrap items-center gap-2">
-      <Sparkles size={16} className="text-accent" />
-      Novidades do sistema
-      <Chip tone="accent">{patch(nota.version)}</Chip>
-      {nota.publishedAt && <span className="text-muted text-[12.5px] font-normal">{data(nota.publishedAt)}</span>}
-    </span>
-  );
+  const titulo = <TituloDaNota nota={nota} />;
 
   const concluirBotao = (
     <>
@@ -177,16 +172,7 @@ export function NovidadesPopup() {
         ) : (
           <>
             <Cartao item={item} />
-            {/* onde estou: bolinhas clicáveis (as que faltam ficam vazias) + "3 de 8" */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-1.5">
-                {itens.map((it, k) => (
-                  <button key={it.id} onClick={() => setI(k)} aria-label={`Ir para ${it.title}`} title={it.title}
-                    className={`h-2 rounded-full transition-all ${k === i ? 'w-5 bg-accent' : vistos.includes(it.id) ? 'w-2 bg-line-strong hover:bg-muted' : 'w-2 bg-transparent border border-line-strong hover:bg-muted'}`} />
-                ))}
-              </div>
-              <span className="text-[12.5px] text-muted tnum shrink-0">{i + 1} de {itens.length}</span>
-            </div>
+            <Bolinhas itens={itens} i={i} ir={setI} vistos={vistos} />
           </>
         )}
         <p className="text-[12px] text-muted">
@@ -201,10 +187,82 @@ export function NovidadesPopup() {
   );
 }
 
+/** O título da janela do patch: o nome, a versão e o dia em que saiu. */
+function TituloDaNota({ nota }: { nota: Pick<Novidade, 'version' | 'publishedAt'> }) {
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Sparkles size={16} className="text-accent" />
+      Novidades do sistema
+      <Chip tone="accent">{patch(nota.version)}</Chip>
+      {nota.publishedAt && <span className="text-muted text-[12.5px] font-normal">{data(nota.publishedAt)}</span>}
+    </span>
+  );
+}
+
+/** Onde estou: bolinhas clicáveis (as que faltam ficam vazias) e o "3 de 8". */
+function Bolinhas({ itens, i, ir, vistos }: { itens: NovidadeItem[]; i: number; ir: (k: number) => void; vistos: string[] }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-1.5">
+        {itens.map((it, k) => (
+          <button key={it.id} onClick={() => ir(k)} aria-label={`Ir para ${it.title}`} title={it.title}
+            className={`h-2 rounded-full transition-all ${k === i ? 'w-5 bg-accent' : vistos.includes(it.id) ? 'w-2 bg-line-strong hover:bg-muted' : 'w-2 bg-transparent border border-line-strong hover:bg-muted'}`} />
+        ))}
+      </div>
+      <span className="text-[12.5px] text-muted tnum shrink-0">{i + 1} de {itens.length}</span>
+    </div>
+  );
+}
+
+/**
+ * Rever um patch em cartões (2.6.2): a mesma janela do login, passando as páginas (os botões, as bolinhas e as setas do
+ * teclado), mas sem obrigação: fecha quando quiser. A que ainda não foi lida ganha o "Marcar como lida" no fim.
+ */
+function NovidadeEmCartoes({ nota, onFechar, marcar, marcando }: { nota: Novidade; onFechar: () => void; marcar: () => void; marcando: boolean }) {
+  const itens = nota.items;
+  const [i, setI] = useState(0);
+  const [vistos, setVistos] = useState<string[]>([]);
+  useEffect(() => { const atual = itens[i]; if (atual) setVistos((v) => (v.includes(atual.id) ? v : [...v, atual.id])); }, [i, itens]);
+  // as setas do teclado passam as páginas
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
+      if (e.key === 'ArrowRight') setI((k) => Math.min(k + 1, itens.length - 1));
+      if (e.key === 'ArrowLeft') setI((k) => Math.max(k - 1, 0));
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [itens.length]);
+  if (!itens.length) return null;
+  const ultimo = i >= itens.length - 1;
+  const item = itens[Math.min(i, itens.length - 1)]!;
+  return (
+    <Modal open onClose={onFechar} largura="max-w-3xl" titulo={<TituloDaNota nota={nota} />}
+      rodape={<>
+        <button className="btn-secondary" disabled={i === 0} onClick={() => setI(i - 1)}><ChevronLeft size={15} /> Anterior</button>
+        {ultimo ? (
+          <>
+            {nota.publishedAt && !nota.lida && <button className="btn-secondary" disabled={marcando} onClick={marcar}>{marcando ? <Spinner /> : 'Marcar como lida'}</button>}
+            <button className="btn-primary" onClick={onFechar} id="novidade-cartoes-fechar">Fechar</button>
+          </>
+        ) : <button className="btn-primary" onClick={() => setI(i + 1)} id="novidade-cartoes-proxima">Próxima <ChevronRight size={15} /></button>}
+      </>}>
+      <div className="flex flex-col gap-4" id="novidade-cartoes">
+        <div className="min-w-0">
+          <div className="font-display font-semibold">{nota.title}</div>
+          {nota.summary && <p className="text-[12.5px] text-muted">{nota.summary}</p>}
+        </div>
+        <Cartao item={item} />
+        <Bolinhas itens={itens} i={i} ir={setI} vistos={vistos} />
+      </div>
+    </Modal>
+  );
+}
+
 // ---------- Página: uma pasta por patch ----------
 
-function Pasta({ nota, aberta, alternar, marcar, marcando, podeEditar }: {
-  nota: Novidade; aberta: boolean; alternar: () => void; marcar: () => void; marcando: boolean; podeEditar: boolean;
+function Pasta({ nota, aberta, alternar, marcar, marcando, podeEditar, verEmCartoes }: {
+  nota: Novidade; aberta: boolean; alternar: () => void; marcar: () => void; marcando: boolean; podeEditar: boolean; verEmCartoes: () => void;
 }) {
   return (
     <div className="card overflow-hidden">
@@ -227,7 +285,12 @@ function Pasta({ nota, aberta, alternar, marcar, marcando, podeEditar }: {
       </button>
 
       {aberta && (
-        <div className="px-4 pb-4 border-t border-line pt-1">
+        <div className="px-4 pb-4 border-t border-line pt-3">
+          {!!nota.items.length && (
+            <button type="button" className="btn-secondary btn-sm" onClick={verEmCartoes} data-ver-em-cartoes={nota.version}>
+              <GalleryHorizontal size={15} aria-hidden /> Ver em cartões, como no login
+            </button>
+          )}
           <ul>{nota.items.map((it) => <Linha key={it.id} item={it} />)}</ul>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
             {podeEditar && nota.publishedAt
@@ -249,6 +312,7 @@ export function NovidadesPagina() {
   const toast = useToast();
   const [marcando, setMarcando] = useState<string | null>(null);
   const [abertas, setAbertas] = useState<string[]>([]);
+  const [emCartoes, setEmCartoes] = useState<string | null>(null);
   const notas = useMemo(() => (q.data?.items ?? []).filter((n) => n.publishedAt || q.data?.podeEditar), [q.data]);
   // a pasta mais recente já vem aberta; as outras, fechadas
   const primeira = notas[0]?.id;
@@ -276,10 +340,14 @@ export function NovidadesPagina() {
           {notas.map((n) => (
             <Pasta key={n.id} nota={n} aberta={abertas.includes(n.id)}
               alternar={() => setAbertas((a) => (a.includes(n.id) ? a.filter((x) => x !== n.id) : [...a, n.id]))}
-              marcar={() => marcar(n)} marcando={marcando === n.id} podeEditar={!!q.data?.podeEditar} />
+              marcar={() => marcar(n)} marcando={marcando === n.id} podeEditar={!!q.data?.podeEditar} verEmCartoes={() => setEmCartoes(n.id)} />
           ))}
         </div>
       )}
+      {(() => {
+        const n = notas.find((x) => x.id === emCartoes);
+        return n ? <NovidadeEmCartoes nota={n} onFechar={() => setEmCartoes(null)} marcar={() => void marcar(n)} marcando={marcando === n.id} /> : null;
+      })()}
     </Pagina>
   );
 }
