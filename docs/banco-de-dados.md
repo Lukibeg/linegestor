@@ -1628,9 +1628,10 @@ Uma PROPOSTA do Comercial (2.6, decisão 0072): a ficha de proposta do claude.ai
 | `id` | texto | Identificador único da linha | chave primária |
 | `number` | texto | O número, como foi escrito (vai na capa e no nome do arquivo) | obrigatório |
 | `number_key` | texto | O número sem diferença de maiúscula e de espaços: o mesmo número é a mesma proposta (entre as fora da lixeira) | obrigatório |
+| `origin` | texto | De onde veio (2.6.1, decisão 0075): `gestao` (a ficha e o Gerar) ou `fora` (feita fora e anexada: só os arquivos de cada versão) | obrigatório · padrão: 'gestao' |
 | `client_id` | texto | O cliente do cadastro (o da negociação ligada; ou o escolhido ao preencher) | liga com **clients** |
 | `ticket_id` | texto | A negociação ligada (um card de um painel de Vendas) | liga com **tickets** |
-| `ticket_field_id` | texto | O campo de arquivo do card que recebe o PDF (nulo com a negociação ligada: vai numa anotação) | liga com **ticketFields** |
+| `ticket_field_id` | texto | O campo de arquivo do card que recebia o PDF (2.6). Sem uso desde o 2.6.1: as propostas ficam na parte Propostas do card | liga com **ticketFields** |
 | `form` | JSON | A ficha inteira (o formato de `FichaDaProposta`, `@gestor/shared`): o rascunho que a pessoa preenche | obrigatório |
 | `email` | JSON | O e-mail de envio gerado: o HTML, o assunto, a assinatura da ficha quando foi gerado e se a IA entrou | — |
 | `ai_files` | JSON | O gerador ajustado pela IA (2.6.1): os arquivos do pacote que a conversa mudou ou criou nesta proposta — o nome dentro do gerador, o sha256, os bytes e o caminho no volume. Entram por cima do pacote em toda geração dela, inclusive o Gerar da ficha | obrigatório · padrão: [] |

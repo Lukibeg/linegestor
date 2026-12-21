@@ -22,7 +22,7 @@ qualquer coisa"*. Por fim: *"eu quero que tudo, inclusive isso entre no 2.6.1"*.
    Valores, quantidades, produtos e o cliente mudam pela ficha (a ferramenta `mudar_ficha`), para a ficha e o PDF não se
    desencontrarem. A regra "nunca ajuste a proposta à mão" saiu das cópias do guia.
 3. **Nada muda até o Aplicar.** O Aplicar faz do resultado uma versão nova (o gerador dela diz "ajustado pela IA (pedido N)") e,
-   com a proposta ligada, leva o PDF ao card. O Descartar deixa tudo como estava. O pedido seguinte continua do último resultado
+   com a proposta ligada, a versão aparece na parte Propostas do card (decisão 0075). O Descartar deixa tudo como estava. O pedido seguinte continua do último resultado
    ainda não aplicado; um resultado novo substitui o anterior.
 4. **As mudanças ficam só nesta proposta**: os arquivos do gerador que a IA mudou são guardados com a proposta (`ai_files`) e vão
    junto em cada Gerar dela, daqui em diante. O pacote das outras propostas não muda.

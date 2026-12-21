@@ -4,7 +4,7 @@
  * alterar qualquer coisa… desde que eu mande. Inclusive a estrutura de como é feita a proposta".
  *
  * Cada pedido vira um resultado: a IA mexe no gerador desta proposta (só nela), gera e confere as páginas. Nada muda na
- * proposta até o Aplicar, que faz do resultado uma versão nova (e leva o PDF ao card, se estiver ligada). Um pedido de cada
+ * proposta até o Aplicar, que faz do resultado uma versão nova (que aparece na parte Propostas do card, se estiver ligada). Um pedido de cada
  * vez; o pedido seguinte parte do último resultado ainda não aplicado.
  */
 import { useEffect, useRef, useState } from 'react';
