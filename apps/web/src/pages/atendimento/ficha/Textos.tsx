@@ -14,7 +14,7 @@
  * do texto), um de cada vez; a imagem aparece em miniatura embaixo do texto, abrindo grande com um clique, e o arquivo com o
  * nome (o PDF abre sem baixar; o resto baixa).
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, Fragment } from 'react';
 import { CircleAlert, Pencil } from 'lucide-react';
 import { campoAparece, campoLigado, chaveDoCampo, idDaChave, MAX_IMAGENS_DO_TEXTO, MAX_LETRAS_DO_CAMPO, nomeDoObrigatorio, type CampoPersonalizado, type ChamadoAlterarEntrada, type TextoComImagem } from '@gestor/shared';
 import { api } from '../../../api/index.js';
@@ -25,6 +25,7 @@ import { BotaoAnexar, ListaDeAnexos, useAnexosDe } from './AnexosDoCampo.js';
 import { DicaDoCriarChamado, useNiaNoCampo } from './NiaNoCampo.js';
 import { BotaoAnexarNoTexto, anexosColados, nomeDoAnexo, problemaDoAnexo } from '../ImagensDoTexto.js';
 import { lerComoDataUrl } from '../../../lib/arquivos.js';
+import { RespostaDoPortal } from './RespostaDoPortal.js';
 
 type CampoTexto = 'relato' | 'descricao' | 'solucao' | 'causa' | 'contorno' | 'validacao';
 type Bloco = { campo: CampoTexto; titulo: string; dica: string; max: number; exemplo: string };
@@ -131,7 +132,7 @@ export function Textos() {
   return (
     <section className="card p-4 flex flex-col divide-y divide-line min-w-0" aria-label="Os textos do chamado">
       {blocos.map((b) => <BlocoDeTexto key={b.campo} b={b} />)}
-      {longos.map((c) => <BlocoDoCampo key={c.id} c={c} />)}
+      {longos.map((c) => <Fragment key={c.id}><BlocoDoCampo c={c} /><RespostaDoPortal c={c} /></Fragment>)}
     </section>
   );
 }

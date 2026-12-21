@@ -15,7 +15,7 @@
  * o alcance, os produtos, as operadoras e os campos do painel) e se chama Detalhes — no painel que não usa nenhum deles, ele
  * some. Quem só lê (sem a barra) continua vendo tudo aqui, no cartão Classificação, como o responsável.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment } from 'react';
 import { Check, Tags, UserRound } from 'lucide-react';
 import {
   ALCANCES, campoAparece, caminhoDoAssunto, campoLigado, ehCaixinhas, chaveDoCampo, DICA_GRAVIDADE, DICA_PRIORIDADE, emOrdemDeArvore, etiquetasDoPainel, etiquetasUnicas, GRAVIDADES,
@@ -30,6 +30,7 @@ import { BolinhaDoQueFalta, ErroPerto, MarcaFalta, Secao, useAberta, useAcao, us
 import { BotaoAnexar, ListaDeAnexos, useAnexosDe } from './AnexosDoCampo.js';
 import { Caixinhas } from './Caixinhas.js';
 import { ChecklistDoCard } from './ChecklistDoCard.js';
+import { RespostaDoPortal } from './RespostaDoPortal.js';
 
 /** Um campo da classificação: o rótulo (com a marca do que falta e a rodinha), o controle e o erro. */
 function Linha({ id, campo, rotulo, ocupado, erro, children, extra }: { id: string; campo: string; rotulo: string; ocupado?: boolean; erro?: string | null; children: ReactNode; extra?: ReactNode }) {
@@ -294,7 +295,8 @@ function CamposDoPainel() {
   const { f, opcoes } = useAberta();
   // os de uma parte (2.3) ficam no meio da ficha (as partes); o de um produto, só no chamado que tem o produto
   const campos = camposDoCartao(f, opcoes);
-  return <>{campos.map((c) => (ehCaixinhas(c.tipo) ? <Caixinhas key={c.id} c={c} /> : c.tipo === 'checklist' ? <ChecklistDoCard key={c.id} c={c} /> : <CampoNaFicha key={c.id} c={c} />))}</>;
+  // 2.6.3: a resposta do cliente pelo portal aparece embaixo do campo, onde quer que ele fique
+  return <>{campos.map((c) => (ehCaixinhas(c.tipo) ? <Caixinhas key={c.id} c={c} /> : c.tipo === 'checklist' ? <ChecklistDoCard key={c.id} c={c} /> : <Fragment key={c.id}><CampoNaFicha c={c} /><RespostaDoPortal c={c} /></Fragment>))}</>;
 }
 
 /** Um campo do painel na ficha (na classificação, ou numa parte da implantação). */
