@@ -3,7 +3,7 @@
  * pessoa dispensou, a lista de chamados, as frases do Início, o formulário da implantação e a conferência do print.
  */
 import {
-  chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, valorPreenchido,
+  chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, pendentesDoCliente, valorPreenchido,
   type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ProdutoNoPortal, type ResumoDoPortal,
   NOME_SEM_TOPICO, type TopicoNoCartao, type AparelhoNoPortal, type FaseDaImplantacao, type ItemDaFase,
 } from '@gestor/shared';
@@ -198,8 +198,12 @@ export function andamentoDasFases(fases: readonly FaseNoPortal[]): { feitas: num
 export type ValorNaTela = string | boolean | string[] | null;
 export type ValoresDoFormulario = Record<string, ValorNaTela>;
 
-function valorNaTela(c: Pick<CampoNoPortal, 'tipo' | 'valor'>): ValorNaTela {
-  const v = c.valor;
+/**
+ * O valor do campo na tela: o do card ou, desde o 2.6.3, a resposta dele que ainda espera a equipe (é o que ele mandou por último;
+ * a descartada não volta: o que vale é o do card).
+ */
+function valorNaTela(c: Pick<CampoNoPortal, 'tipo' | 'valor'> & { resposta?: CampoNoPortal['resposta'] }): ValorNaTela {
+  const v = c.resposta?.situacao === 'esperando' && c.resposta.mandouValor ? c.resposta.valor : c.valor;
   switch (c.tipo) {
     case 'sim_nao': return typeof v === 'boolean' ? v : null;
     case 'lista_varios': return Array.isArray(v) ? [...v] : typeof v === 'string' && v ? [v] : [];
@@ -208,7 +212,9 @@ function valorNaTela(c: Pick<CampoNoPortal, 'tipo' | 'valor'>): ValorNaTela {
     default: return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
   }
 }
-export const valoresIniciais = (campos: readonly CampoNoPortal[]): ValoresDoFormulario => Object.fromEntries(campos.map((c) => [c.id, valorNaTela(c)]));
+/** Os valores do formulário: só os campos que o cliente preenche (2.6.3: os que ele só vê não entram). */
+export const valoresIniciais = (campos: readonly CampoNoPortal[]): ValoresDoFormulario =>
+  Object.fromEntries(campos.filter((c) => (c.modo ?? 'preenche') === 'preenche' && c.tipo !== 'documento').map((c) => [c.id, valorNaTela(c)]));
 
 /** Para comparar: o texto sem o espaço em volta, as opções marcadas sem contar a ordem. */
 const paraComparar = (v: ValorNaTela | undefined): string => (Array.isArray(v) ? JSON.stringify([...v].sort()) : typeof v === 'string' ? `t:${v.trim()}` : JSON.stringify(v ?? null));
@@ -218,7 +224,7 @@ const paraMandar = (v: ValorNaTela | undefined): unknown => (Array.isArray(v) ? 
 /** Só os campos que a pessoa mudou (pelo id do campo), prontos para o servidor. */
 export function oQueMudou(campos: readonly CampoNoPortal[], valores: ValoresDoFormulario): Record<string, unknown> {
   const antes = valoresIniciais(campos);
-  return Object.fromEntries(campos.filter((c) => c.id in valores && paraComparar(valores[c.id]) !== paraComparar(antes[c.id])).map((c) => [c.id, paraMandar(valores[c.id])]));
+  return Object.fromEntries(campos.filter((c) => c.id in antes && c.id in valores && paraComparar(valores[c.id]) !== paraComparar(antes[c.id])).map((c) => [c.id, paraMandar(valores[c.id])]));
 }
 
 /** Quantos campos estão preenchidos na tela, do jeito que o servidor conta (o "não" conta; o texto em branco, não). */
@@ -319,10 +325,40 @@ export function faseAberta(fases: readonly FaseDaImplantacao[]): number {
 }
 
 /** Os itens da fase para a tela: separados pelo produto quando há mais de um; o feito e, no que tem mais de um, a conta. */
-export function gruposDosItensDaFase(itens: readonly ItemDaFase[]): Array<{ produto: string | null; itens: Array<{ nome: string; feito: boolean; conta: string | null }> }> {
+export type ItemNaTela = { nome: string; feito: boolean; conta: string | null; em: string | null; campoId: string | null };
+export function gruposDosItensDaFase(itens: readonly ItemDaFase[]): Array<{ produto: string | null; itens: ItemNaTela[] }> {
   const produtos = [...new Set(itens.map((i) => i.produto))];
   const separar = produtos.filter((p) => p !== null).length > 1 || (produtos.length > 1 && produtos.includes(null));
-  const linha = (i: ItemDaFase) => ({ nome: i.nome, feito: i.feitos >= i.total, conta: i.total > 1 ? `${i.feitos} de ${i.total}` : null });
+  // 2.6.3: a data de quando ficou feito e o campo (o que o cliente vê e o que ele preenche)
+  const linha = (i: ItemDaFase): ItemNaTela => ({ nome: i.nome, feito: i.feitos >= i.total, conta: i.total > 1 ? `${i.feitos} de ${i.total}` : null, em: i.em ?? null, campoId: i.campoId ?? null });
   if (!separar) return itens.length ? [{ produto: null, itens: itens.map(linha) }] : [];
   return produtos.map((p) => ({ produto: p, itens: itens.filter((i) => i.produto === p).map(linha) }));
+}
+
+// ---------- os campos dentro das fases (2.6.3) ----------
+
+/** "Feito em 21/12/2026 às 14:32", no relógio de quem está olhando; sem data, vazio. */
+export function quandoFeito(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return `Feito em ${dataCurta(iso!)} às ${dois(d.getHours())}:${dois(d.getMinutes())}`;
+}
+
+/** Os campos que não estão em nenhuma fase (o grupo da ficha que não virou fase): vão para "Outras informações". */
+export function camposSemFase(fases: readonly FaseDaImplantacao[], campos: readonly CampoNoPortal[]): CampoNoPortal[] {
+  const nasFases = new Set(fases.flatMap((f) => f.itens.map((i) => i.campoId)).filter((x): x is string => !!x));
+  return campos.filter((c) => !nasFases.has(c.id));
+}
+
+/** Quantas respostas dele ainda faltam na fase: o que ele preenche, vazio e sem resposta esperando a equipe. */
+export function faltamNaFase(fase: FaseDaImplantacao, campos: readonly CampoNoPortal[]): number {
+  const ids = new Set(fase.itens.map((i) => i.campoId).filter((x): x is string => !!x));
+  return pendentesDoCliente(campos.filter((c) => ids.has(c.id)));
+}
+
+/** O arquivo abre na tela? A imagem (não o SVG) e o PDF; o resto só baixa. */
+export function podeVerNaTela(a: { tipo: string; nome: string }): 'imagem' | 'pdf' | null {
+  if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(a.tipo)) return 'imagem';
+  if (a.tipo === 'application/pdf' || /\.pdf$/i.test(a.nome)) return 'pdf';
+  return null;
 }

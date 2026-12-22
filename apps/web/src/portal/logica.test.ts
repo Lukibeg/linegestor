@@ -8,6 +8,7 @@ import {
   andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
   lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
   gruposDosTutoriais, destinosDaBarra, assuntoDoAparelho, datasDaFase, faseAberta, gruposDosItensDaFase,
+  quandoFeito, camposSemFase, faltamNaFase, podeVerNaTela,
 } from './logica.js';
 
 const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, equipamentos: true, empresa: true };
@@ -145,7 +146,7 @@ describe('o Início', () => {
 
 describe('o formulário da implantação', () => {
   const campo = (id: string, tipo: CampoNoPortal['tipo'], valor: CampoNoPortal['valor'], o: Partial<CampoNoPortal> = {}): CampoNoPortal =>
-    ({ id, nome: `Campo ${id}`, tipo, dica: null, opcoes: [], valor, grupo: 'Curadoria', produto: null, ...o });
+    ({ id, nome: `Campo ${id}`, tipo, dica: null, opcoes: [], valor, grupo: 'Curadoria', produto: null, modo: 'preenche', em: null, arquivos: [], resposta: null, recebeArquivo: false, ...o });
   const PBX = { id: 'p1', nome: 'LinePBX', cor: '#2457d6' };
   const CHAT = { id: 'p2', nome: 'LineChat', cor: '#1f8f62' };
   const campos = [
@@ -346,11 +347,46 @@ describe('a fase da implantação aberta (2.6.2)', () => {
       { nome: 'Usuários', produto: 'LineChat', feitos: 2, total: 5 },
     ];
     expect(gruposDosItensDaFase(itens)).toEqual([
-      { produto: null, itens: [{ nome: 'Observação', feito: true, conta: null }] },
-      { produto: 'LinePBX', itens: [{ nome: 'URA configurada', feito: true, conta: null }] },
-      { produto: 'LineChat', itens: [{ nome: 'Usuários', feito: false, conta: '2 de 5' }] },
+      { produto: null, itens: [{ nome: 'Observação', feito: true, conta: null, em: null, campoId: null }] },
+      { produto: 'LinePBX', itens: [{ nome: 'URA configurada', feito: true, conta: null, em: null, campoId: null }] },
+      { produto: 'LineChat', itens: [{ nome: 'Usuários', feito: false, conta: '2 de 5', em: null, campoId: null }] },
     ]);
     // um produto só: um grupo, sem o nome
-    expect(gruposDosItensDaFase([itens[1]!])).toEqual([{ produto: null, itens: [{ nome: 'URA configurada', feito: true, conta: null }] }]);
+    expect(gruposDosItensDaFase([itens[1]!])).toEqual([{ produto: null, itens: [{ nome: 'URA configurada', feito: true, conta: null, em: null, campoId: null }] }]);
+  });
+});
+
+describe('os campos dentro das fases (2.6.3)', () => {
+  const campo = (id: string, o: Partial<CampoNoPortal> = {}): CampoNoPortal => ({
+    id, nome: `Campo ${id}`, tipo: 'texto_longo', dica: null, opcoes: [], valor: null, grupo: 'Curadoria', produto: null,
+    modo: 'preenche', em: null, arquivos: [], resposta: null, recebeArquivo: true, ...o,
+  });
+  const resposta = (valor: string | null, situacao: 'esperando' | 'descartada' = 'esperando', mandouValor = true) => ({ situacao, valor, mandouValor, arquivos: [], por: 'Maria', em: '2026-12-21T17:40:00.000Z' });
+  const fase = (campoIds: string[]) => ({ nome: 'Curadoria', momento: 'atual' as const, inicio: null, fim: null, itens: campoIds.map((id) => ({ nome: id, produto: null, feitos: 0, total: 1, em: null, campoId: id })) });
+  it('a data e a hora do item feito, no relógio de quem olha', () => {
+    const d = new Date(2026, 11, 21, 14, 32);
+    expect(quandoFeito(d.toISOString())).toBe('Feito em 21/12/2026 às 14:32');
+    expect(quandoFeito(null)).toBe('');
+  });
+  it('a resposta que espera a equipe é o que aparece para editar (e o que se compara para saber o que mudou)', () => {
+    const campos = [campo('ura', { valor: 'antiga', resposta: resposta('nova') }), campo('ramais', { valor: 'card', resposta: resposta('descartada', 'descartada') }), campo('arquivo', { valor: 'card', resposta: resposta(null, 'esperando', false) })];
+    expect(valoresIniciais(campos)).toEqual({ ura: 'nova', ramais: 'card', arquivo: 'card' });
+    expect(oQueMudou(campos, { ura: 'nova' })).toEqual({});
+    expect(oQueMudou(campos, { ura: 'antiga' })).toEqual({ ura: 'antiga' });
+    // o que ele só vê não entra no formulário
+    expect(valoresIniciais([campo('ip', { modo: 've', valor: '10.0.0.5' })])).toEqual({});
+  });
+  it('os campos sem fase (o grupo que não virou fase) vão para Outras informações; o que falta responder em cada fase', () => {
+    const campos = [campo('a'), campo('b', { valor: 'ok' }), campo('c', { resposta: resposta('x') }), campo('d', { modo: 've' }), campo('solto')];
+    const fases = [fase(['a', 'b', 'c', 'd'])];
+    expect(camposSemFase(fases, campos).map((c) => c.id)).toEqual(['solto']);
+    expect(faltamNaFase(fases[0]!, campos)).toBe(1);
+  });
+  it('a imagem e o PDF abrem na tela; o resto só baixa', () => {
+    expect(podeVerNaTela({ tipo: 'image/png', nome: 'print.png' })).toBe('imagem');
+    expect(podeVerNaTela({ tipo: 'application/pdf', nome: 'contrato.pdf' })).toBe('pdf');
+    expect(podeVerNaTela({ tipo: 'application/octet-stream', nome: 'contrato.PDF' })).toBe('pdf');
+    expect(podeVerNaTela({ tipo: 'image/svg+xml', nome: 'logo.svg' })).toBeNull();
+    expect(podeVerNaTela({ tipo: 'text/csv', nome: 'ramais.csv' })).toBeNull();
   });
 });

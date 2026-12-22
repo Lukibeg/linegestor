@@ -130,7 +130,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/:id/projetos', { preHandler: app.requirePermission('records.read'), schema: { tags: ['Clientes'], summary: 'Projetos de que este cliente participa', params: Id } },
     async (req) => projetos.doCliente(app.db, req.params.id));
 
-  app.get('/:id/units', { preHandler: app.requirePermission('records.read'), schema: { tags: ['Clientes'], summary: 'Unidades do cliente (a Matriz sempre existe)', params: Id } },
+  app.get('/:id/units', { preHandler: app.requirePermission('records.read'), schema: { tags: ['Clientes'], summary: 'Unidades do cliente (sempre tem uma padrão)', params: Id } },
     async (req) => clientsSvc.listUnits(app.db, req.params.id));
 
   app.post('/:id/units', { preHandler: app.requirePermission('records.write'), schema: { tags: ['Clientes'], summary: 'Cadastrar unidade', params: Id, body: UnidadeGravarSchema } },
@@ -148,7 +148,14 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       return r.after;
     });
 
-  app.delete('/:id/units/:unitId', { preHandler: app.requirePermission('records.write'), schema: { tags: ['Clientes'], summary: 'Remover unidade (só sem aparelhos; a Matriz não sai)', params: Id.extend({ unitId: z.string() }) } },
+  app.post('/:id/units/:unitId/padrao', { preHandler: app.requirePermission('records.write'), schema: { tags: ['Clientes'], summary: 'Tornar a unidade a padrão do cliente (os aparelhos ficam onde estão)', params: Id.extend({ unitId: z.string() }) } },
+    async (req) => {
+      const r = await clientsSvc.tornarPadrao(app.db, req.params.id, req.params.unitId);
+      if (r.antiga) await app.audit(req, { action: 'update', entityType: 'client', entityId: req.params.id, summary: `Tornou "${r.unidade.name}" a unidade padrão de ${r.clientName} (antes era "${r.antiga.name}")`, before: { padrao: r.antiga.name }, after: { padrao: r.unidade.name, aparelhosSemUnidadeFicaramEm: r.preenchidos ? r.antiga.name : undefined } });
+      return r.unidade;
+    });
+
+  app.delete('/:id/units/:unitId', { preHandler: app.requirePermission('records.write'), schema: { tags: ['Clientes'], summary: 'Remover unidade (só sem aparelhos; a padrão não sai)', params: Id.extend({ unitId: z.string() }) } },
     async (req) => {
       const row = await clientsSvc.removeUnit(app.db, req.params.id, req.params.unitId);
       await app.audit(req, { action: 'delete', entityType: 'client', entityId: req.params.id, summary: `Removeu a unidade "${row.name}"` });

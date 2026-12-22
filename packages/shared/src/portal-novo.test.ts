@@ -6,14 +6,14 @@
  * quem vão por e-mail e WhatsApp), o Uso (as buscas e o "Isso resolveu?") e o e-mail de envio.
  */
 import { describe, expect, it } from 'vitest';
-import { CampoGravarSchema, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVISOS_PADRAO, NOME_ORIGEM, TIPOS_AVISO, TIPOS_DE_CAMPO_NO_PORTAL, textoDoEvento, variaveisDoAviso, variaveisDesconhecidas, type CampoPersonalizado } from './atendimento.js';
+import { AprovarRespostaSchema, CampoGravarSchema, modoDoCampo, TIPOS_QUE_O_CLIENTE_PREENCHE, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVISOS_PADRAO, NOME_ORIGEM, TIPOS_AVISO, TIPOS_DE_CAMPO_NO_PORTAL, textoDoEvento, variaveisDoAviso, variaveisDesconhecidas, type CampoPersonalizado } from './atendimento.js';
 import {
   AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
   EmailAjustesSchema, faltaNoEmail, fasesDaImplantacao, fasesNoPortal, itensDasPartesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
   PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, caminhoDoAssuntoNoPortal, chamadosDoFiltro, periodoDoRelatorioDoPortal,
   relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca, tituloDoFiltro,
   caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
-  arrumarQuemNoTutorial, tutoriaisNoUso,
+  arrumarQuemNoTutorial, tutoriaisNoUso, quandoDosCampos, campoPodeReceber, campoRecebeArquivoDoCliente, PortalCamposSchema, pendentesDoCliente, enderecoDoArquivoNoPortal,
 } from './portal.js';
 
 describe('a situação que o cliente vê', () => {
@@ -133,15 +133,17 @@ describe('a implantação no portal', () => {
       campo({ id: 'do-chat', produtoId: 'plinechat' }), campo({ id: 'do-pbx', produtoId: 'plinepbx' }),
       campo({ id: 'caixinhas', tipo: 'caixinhas' }), campo({ id: 'sem-marca', noPortal: undefined }),
     ];
-    expect(camposDoPortal(campos, ['plinepbx']).map((c) => c.id)).toEqual(['ramais', 'do-pbx']);
-    expect(camposDoPortal(campos, []).map((c) => c.id)).toEqual(['ramais']);
+    // 2.6.3: a caixinha com a chave antiga ligada (o servidor nunca gravou assim) só vê
+    expect(camposDoPortal(campos, ['plinepbx']).map((c) => c.id)).toEqual(['ramais', 'do-pbx', 'caixinhas']);
+    expect(camposDoPortal(campos, []).map((c) => c.id)).toEqual(['ramais', 'caixinhas']);
     expect(TIPOS_DE_CAMPO_NO_PORTAL).toEqual(['texto', 'texto_longo', 'numero', 'data', 'sim_nao', 'lista', 'lista_varios']);
   });
   it('a caixinha "O cliente preenche no portal" só fica nos tipos que o portal mostra', () => {
     expect(CampoGravarSchema.parse({ nome: 'Ramais', tipo: 'texto_longo', noPortal: true }).noPortal).toBe(true);
     expect(CampoGravarSchema.parse({ nome: 'Ramais', tipo: 'texto_longo' }).noPortal).toBe(false);
     expect(CampoGravarSchema.parse({ nome: 'Testes', tipo: 'caixinhas', noPortal: true }).noPortal).toBe(false);
-    expect(CampoGravarSchema.parse({ nome: 'Planilha', tipo: 'documento', noPortal: true }).noPortal).toBe(false);
+    // 2.6.3: o documento também se preenche (o cliente manda o arquivo)
+    expect(CampoGravarSchema.parse({ nome: 'Planilha', tipo: 'documento', noPortal: true }).noPortal).toBe(true);
     expect(CampoGravarSchema.parse({ nome: 'Operadora', tipo: 'lista', opcoes: [{ nome: 'Vivo' }], noPortal: true }).noPortal).toBe(true);
   });
 });
@@ -545,15 +547,110 @@ describe('as fases da implantação, abertas no portal (2.6.2)', () => {
     const r = itensDasPartesNoPortal(campos, ['pbx', 'chat'], valores, [], [], listas, new Map([['pbx', 'LinePBX'], ['chat', 'LineChat']]));
     expect(r).toEqual([
       { parte: 'Configuração', itens: [
-        { nome: 'Ramais criados', produto: null, feitos: 1, total: 2 },
-        { nome: 'Senha do PABX', produto: 'LinePBX', feitos: 1, total: 1 },
-        { nome: 'URA configurada', produto: 'LinePBX', feitos: 1, total: 1 },
-        { nome: 'Fila da recepção', produto: 'LinePBX', feitos: 0, total: 1 },
-        { nome: 'Canais do LineChat', produto: 'LineChat', feitos: 0, total: 1 },
+        // 2.6.3: a data (sem o histórico, nenhuma) e o campo de cada item (nas caixinhas e no checklist, nenhum)
+        { nome: 'Ramais criados', produto: null, feitos: 1, total: 2, em: null, campoId: null },
+        { nome: 'Senha do PABX', produto: 'LinePBX', feitos: 1, total: 1, em: null, campoId: 'senha' },
+        { nome: 'URA configurada', produto: 'LinePBX', feitos: 1, total: 1, em: null, campoId: null },
+        { nome: 'Fila da recepção', produto: 'LinePBX', feitos: 0, total: 1, em: null, campoId: null },
+        { nome: 'Canais do LineChat', produto: 'LineChat', feitos: 0, total: 1, em: null, campoId: 'chat' },
       ] },
-      { parte: 'Curadoria', itens: [{ nome: 'Responsável do cliente', produto: null, feitos: 1, total: 1 }] },
+      { parte: 'Curadoria', itens: [{ nome: 'Responsável do cliente', produto: null, feitos: 1, total: 1, em: null, campoId: 'geral' }] },
     ]);
     // o valor não vai: nem a senha, nem os textos do checklist
     expect(JSON.stringify(r)).not.toMatch(/S3nh@|Maria|Ramal 2010/);
+  });
+});
+
+describe('os campos no portal (2.6.3): o cliente vê, preenche e a data de cada item', () => {
+  const campo = (id: string, o: Partial<CampoPersonalizado> = {}): CampoPersonalizado => ({
+    id, painelId: 'imp', nome: id, tipo: 'texto', dica: null, opcoes: [], ativo: true, ordem: 0, incluirNaHora: false, parte: 'Curadoria', produtoId: null, ...o,
+  });
+  it('o modo do campo: o "preenche" antigo continua; o que não se preenche só vê; sem nada, só se está feito', () => {
+    expect(modoDoCampo({ tipo: 'texto_longo', noPortal: true })).toBe('preenche');
+    expect(modoDoCampo({ tipo: 'texto_longo', modoNoPortal: 've' })).toBe('ve');
+    expect(modoDoCampo({ tipo: 'caixinhas', modoNoPortal: 'preenche' })).toBe('ve');
+    expect(modoDoCampo({ tipo: 'documento', modoNoPortal: 'preenche' })).toBe('preenche');
+    expect(modoDoCampo({ tipo: 'texto' })).toBe('feito');
+    expect(TIPOS_QUE_O_CLIENTE_PREENCHE).toEqual([...TIPOS_DE_CAMPO_NO_PORTAL, 'documento']);
+  });
+  it('gravar o campo: a escolha nova e a chave antiga', () => {
+    expect(CampoGravarSchema.parse({ nome: 'Planilha', tipo: 'documento', modoNoPortal: 'preenche' })).toMatchObject({ modoNoPortal: 'preenche', noPortal: true });
+    expect(CampoGravarSchema.parse({ nome: 'Testes', tipo: 'caixinhas', opcoes: [{ nome: 'A' }], noPortal: true })).toMatchObject({ modoNoPortal: 've', noPortal: false });
+    expect(CampoGravarSchema.parse({ nome: 'IP', tipo: 'texto', modoNoPortal: 've' })).toMatchObject({ modoNoPortal: 've', noPortal: false });
+    expect(CampoGravarSchema.parse({ nome: 'Ramais', tipo: 'texto_longo', noPortal: true })).toMatchObject({ modoNoPortal: 'preenche', noPortal: true });
+    expect(CampoGravarSchema.parse({ nome: 'Ramais', tipo: 'texto_longo' })).toMatchObject({ modoNoPortal: 'feito', noPortal: false });
+  });
+  it('a última mudança de cada campo: pelo id do evento; o antigo, pelo nome quando só um campo tem esse nome', () => {
+    const campos = [
+      campo('h-pbx', { nome: 'Horário', produtoId: 'pbx' }), campo('h-chat', { nome: 'Horário', produtoId: 'chat' }),
+      campo('obs1', { nome: 'Observação' }), campo('obs2', { nome: 'Observação', parte: 'Testes' }), campo('ramais', { nome: 'Ramais' }),
+    ];
+    const produtos = new Map([['pbx', { nome: 'LinePBX' }], ['chat', { nome: 'LineChat' }]]);
+    const q = quandoDosCampos([
+      { data: { campo: 'Ramais', campoId: 'ramais' }, em: '2026-12-01T10:00:00.000Z' },
+      { data: { campo: 'Ramais', campoId: 'ramais' }, em: '2026-12-03T10:00:00.000Z' },
+      { data: { campo: 'Horário (LinePBX)', de: null, para: '8h' }, em: '2026-12-02T10:00:00.000Z' },
+      { data: { campo: 'Observação', para: 'x' }, em: '2026-12-02T11:00:00.000Z' },
+      { data: { campo: 'Título', para: 'x' }, em: '2026-12-02T12:00:00.000Z' },
+    ], campos, produtos);
+    expect(Object.fromEntries(q)).toEqual({ ramais: '2026-12-03T10:00:00.000Z', 'h-pbx': '2026-12-02T10:00:00.000Z' });
+  });
+  it('cada item com a data e hora em que ficou feito (a marca da caixinha, a mudança do campo, o anexo); o não feito, sem data', () => {
+    const campos = [
+      campo('tarefas', { parte: 'Configuração', tipo: 'caixinhas', opcoes: [{ id: 'ura', nome: 'URA', ativa: true }, { id: 'fila', nome: 'Fila', ativa: true }] }),
+      campo('ramais', { nome: 'Ramais' }), campo('vazio', { nome: 'Vazio' }), campo('doc', { nome: 'Contrato', tipo: 'documento' }),
+    ];
+    const marcas = { tarefas: { ura: { porId: 'u1', porNome: null, em: '2026-12-05T09:00:00.000Z' } } };
+    const r = itensDasPartesNoPortal(campos, [], { tarefas: ['ura'], ramais: '201' }, [], ['doc'], {}, new Map(), {
+      campos: new Map([['ramais', '2026-12-04T08:00:00.000Z']]), marcas, anexos: new Map([['doc', '2026-12-06T07:00:00.000Z']]),
+    });
+    const itens = r.flatMap((p) => p.itens).map((i) => [i.nome, i.feitos, i.em, i.campoId]);
+    expect(itens).toEqual(expect.arrayContaining([
+      ['URA', 1, '2026-12-05T09:00:00.000Z', null], ['Fila', 0, null, null],
+      ['Ramais', 1, '2026-12-04T08:00:00.000Z', 'ramais'], ['Vazio', 0, null, 'vazio'], ['Contrato', 1, '2026-12-06T07:00:00.000Z', 'doc'],
+    ]));
+  });
+  it('os campos do portal: os que ele vê e os que ele preenche (os ativos do card); o "só se está feito" nunca', () => {
+    const campos = [
+      campo('ve', { modoNoPortal: 've' }), campo('preenche', { modoNoPortal: 'preenche' }), campo('antigo', { noPortal: true }),
+      campo('feito'), campo('desligado', { modoNoPortal: 've', ativo: false }), campo('outro', { modoNoPortal: 've', produtoId: 'chat' }),
+      campo('caixinhas', { tipo: 'caixinhas', modoNoPortal: 've' }),
+    ];
+    expect(camposDoPortal(campos, []).map((c) => c.id)).toEqual(['ve', 'preenche', 'antigo', 'caixinhas']);
+    expect(campoPodeReceber({ tipo: 'texto', modoNoPortal: 've' })).toBe(false);
+    expect(campoPodeReceber({ tipo: 'documento', modoNoPortal: 'preenche' })).toBe(true);
+    // o arquivo: no campo que ele preenche e que recebe anexos (o documento sempre)
+    expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 'preenche', anexos: true })).toBe(true);
+    expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 'preenche', anexos: false })).toBe(false);
+    expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 've', anexos: true })).toBe(false);
+    expect(campoRecebeArquivoDoCliente({ tipo: 'documento', modoNoPortal: 'preenche' })).toBe(true);
+  });
+  it('o portal manda as respostas e os arquivos (até 10 de uma vez)', () => {
+    const a = { campoId: 'ramais', fileName: 'ramais.csv', conteudo: 'data:text/csv;base64,MjAx' };
+    expect(PortalCamposSchema.parse({ campos: {} }).arquivos).toEqual([]);
+    expect(PortalCamposSchema.parse({ campos: {}, arquivos: [a] }).arquivos).toHaveLength(1);
+    expect(PortalCamposSchema.safeParse({ campos: {}, arquivos: Array(11).fill(a) }).success).toBe(false);
+  });
+});
+
+describe('o histórico da resposta do portal (2.6.3)', () => {
+  it('mandou, aprovou (editada) e descartou', () => {
+    expect(textoDoEvento('portal', { acao: 'mandou', campos: ['Ramais e nomes (LinePBX)', 'Operadora atual'] })).toBe('mandou pelo portal para conferir: Ramais e nomes (LinePBX), Operadora atual');
+    expect(textoDoEvento('portal', { acao: 'aprovou', campo: 'Ramais e nomes (LinePBX)' })).toBe('aprovou a resposta do portal em Ramais e nomes (LinePBX)');
+    expect(textoDoEvento('portal', { acao: 'aprovou', campo: 'Ramais', editada: true })).toBe('aprovou a resposta do portal em Ramais (editada antes de aprovar)');
+    expect(textoDoEvento('portal', { acao: 'descartou', campo: 'Ramais' })).toBe('descartou a resposta do portal em Ramais');
+    expect(AprovarRespostaSchema.parse({})).toEqual({});
+  });
+});
+
+describe('o que falta o cliente responder (2.6.3)', () => {
+  it('só o que ele preenche, vazio e sem resposta esperando', () => {
+    const r = (situacao: 'esperando' | 'descartada') => ({ situacao, valor: 'x', mandouValor: true, arquivos: [], por: 'Maria', em: '' });
+    expect(pendentesDoCliente([
+      { modo: 'preenche', valor: null, resposta: null }, { modo: 'preenche', valor: 'ok', resposta: null },
+      { modo: 'preenche', valor: null, resposta: r('esperando') }, { modo: 'preenche', valor: null, resposta: r('descartada') },
+      { modo: 've', valor: null, resposta: null },
+    ])).toBe(2);
+    expect(enderecoDoArquivoNoPortal('IMP-3', 'a1')).toBe('portal/implantacao/IMP-3/arquivos/a1');
   });
 });

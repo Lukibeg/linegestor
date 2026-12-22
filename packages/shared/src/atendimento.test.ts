@@ -11,7 +11,7 @@ import {
   valoresVisiveis, type CampoPersonalizado,
   caminhoDoAssunto, prazoDoAssunto, csvDosChamados, emOrdemDeArvore, etapaAoAssumir, etapaDeEntrada, faltaParaEtapa, filhosQueTravam, filtrarCartoes, grafoDeLigacoes,
   lerCodigo, lerListaDeAssuntos, lerMensagemDoLineChat, lerSugestaoDaIa, mensagemDoQueFalta, movimentoDeNivel, ordenarCartoes,
-  pedacosComReferencias, preencherModelo, referenciasNoTexto, resumoDosPaineis, textoDeBusca, textoDoEvento, trajetoria, linkDaConversa, LinkConversaSchema, modeloDoLinkDaConversa,
+  pedacosComReferencias, preencherModelo, referenciasNoTexto, resumoDosPaineis, sugestoesDeChamado, textoDeBusca, textoDoEvento, trajetoria, linkDaConversa, LinkConversaSchema, modeloDoLinkDaConversa,
   type CartaoChamado, type CartaoParaLista, type DadosObrigatorios, type EtapaPainel, type NoParaGrafo,
   chaveDaEtiqueta, corDaEtiqueta, etiquetasUnicas, renomearEtiqueta, EtiquetaEditarPeloNomeSchema,
   AvisosChamadosSchema, EVENTOS_AVISO, ModeloAprovadoSchema, faltaNoModeloAprovado, mensagemAoCliente, mensagemPreenchida, parametrosDoModelo, textoDoModelo,
@@ -838,5 +838,41 @@ describe('o e-mail dos contatos (2.3, o Luan: "todos os contatos da plataforma �
   it('a busca acha pelo e-mail do contato', () => {
     const c = cartao({ contato: { nome: 'Maria', telefone: null, email: 'maria@aurora.com.br' } });
     expect(c.busca).toContain('maria@aurora.com.br');
+  });
+});
+
+describe('as sugestões do Chamado ligado (2.6.3)', () => {
+  // o pedido do Luan: "eu vou botando int, ele já indica todos os chamados que tem lá, do mais recente para o mais antigo… de 10 em 10… 7 e o nome"
+  const dia = (n: number) => `2026-12-${String(n).padStart(2, '0')}T12:00:00.000Z`;
+  const lista = [
+    cartao({ id: 'a', codigo: 'INT-1', numero: 1, titulo: 'Trocar o roteador da sala', criadoEm: dia(1) }),
+    cartao({ id: 'b', codigo: 'INT-2', numero: 2, titulo: 'Internet da recepção caindo', criadoEm: dia(5), situacao: 'fechado' }),
+    cartao({ id: 'c', codigo: 'SUP-7', numero: 7, titulo: 'Internet lenta na Irba', criadoEm: dia(9), cliente: { id: 'irba', nome: 'Clínica Irba' } }),
+    cartao({ id: 'd', codigo: 'IMP-7', numero: 7, titulo: 'Implantação — Clínica Irba', criadoEm: dia(3), cliente: { id: 'irba', nome: 'Clínica Irba' } }),
+    ...Array.from({ length: 12 }, (_, i) => cartao({ id: `i${i}`, codigo: `IMP-${i + 10}`, numero: i + 10, titulo: `Implantação ${i + 10}`, criadoEm: dia(10 + i) })),
+  ];
+  const siglas = ['INT', 'SUP', 'IMP'];
+  const codigos = (r: { itens: Array<{ codigo: string }> }) => r.itens.map((x) => x.codigo);
+  it('o começo do código: os chamados daquele painel, do mais novo para o mais antigo (o fechado também)', () => {
+    expect(codigos(sugestoesDeChamado(lista, 'int', siglas))).toEqual(['INT-2', 'INT-1']);
+    expect(codigos(sugestoesDeChamado(lista, 'INT-', siglas))).toEqual(['INT-2', 'INT-1']);
+    // com o número: os que começam por ele
+    expect(codigos(sugestoesDeChamado(lista, 'imp 7', siglas))).toEqual(['IMP-7']);
+    expect(codigos(sugestoesDeChamado(lista, 'imp-1', siglas)).slice(0, 3)).toEqual(['IMP-19', 'IMP-18', 'IMP-17']);
+  });
+  it('o nome: pelo título, pelo cliente e pelo resto do texto de busca', () => {
+    expect(codigos(sugestoesDeChamado(lista, 'irba', siglas))).toEqual(['SUP-7', 'IMP-7']);
+    expect(codigos(sugestoesDeChamado(lista, 'internet', siglas))).toEqual(['SUP-7', 'INT-2']);
+  });
+  it('de 10 em 10, com o código, o nome e o cliente de cada um', () => {
+    const p1 = sugestoesDeChamado(lista, 'imp', siglas);
+    expect(p1.itens).toHaveLength(10);
+    expect(p1.temMais).toBe(true);
+    expect(p1.itens[0]).toEqual({ id: 'i11', codigo: 'IMP-21', titulo: 'Implantação 21', cliente: { id: 'c1', nome: 'Clínica Aurora' }, situacao: 'aberto', criadoEm: dia(21) });
+    const p2 = sugestoesDeChamado(lista, 'imp', siglas, 2);
+    expect(codigos(p2)).toEqual(['IMP-11', 'IMP-10', 'IMP-7']);
+    expect(p2.temMais).toBe(false);
+    // sem nada escrito: os mais novos
+    expect(codigos(sugestoesDeChamado(lista, '', siglas)).slice(0, 2)).toEqual(['IMP-21', 'IMP-20']);
   });
 });

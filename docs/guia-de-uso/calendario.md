@@ -69,7 +69,8 @@ atrás do botão **Filtros**.
    Brasília). A virada que entra na madrugada termina no dia seguinte.
 4. **Painéis**: é o painel que diz quem vê o evento. Embaixo aparece quantas pessoas vão ver.
 5. **Pessoas**: só aparecem as que veem um dos painéis escolhidos.
-6. **Cliente**, **Chamado ligado** (o código, como SUP-12: o cliente dele vem junto), **Local** e
+6. **Cliente**, **Chamado ligado** (o código, como SUP-12, ou — desde o 2.6.3 — o começo do código ou o nome: a caixa sugere os
+   chamados do mais novo para o mais antigo, 10 por vez, com "Mostrar mais 10"; o cliente dele vem junto), **Local** e
    **Observação**, se quiser.
 7. **Avisar** (opcional): marque **Avisar agora, ao pôr no calendário** para quem precisa saber já. Escolha
    **As pessoas do evento** ou **Todos que veem o evento**; embaixo aparece quantas pessoas vão receber

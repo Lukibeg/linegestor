@@ -20,6 +20,7 @@ import { Caixinhas } from './Caixinhas.js';
 import { ChecklistDoCard } from './ChecklistDoCard.js';
 import { CampoNaFicha } from './Classificacao.js';
 import { BlocoDoCampo } from './Textos.js';
+import { RespostaDoPortal } from './RespostaDoPortal.js';
 
 /** As partes do chamado, na ordem dos grupos do painel (nada quando o painel não tem campos com parte). */
 export function PartesDoChamado() {
@@ -215,8 +216,8 @@ function gruposDoBloco(campos: readonly CampoPersonalizado[]): Array<{ curtos: b
 function CampoDaParte({ c }: { c: CampoPersonalizado }) {
   if (ehCaixinhas(c.tipo)) return <Caixinhas c={c} />;
   if (c.tipo === 'checklist') return <ChecklistDoCard c={c} />;
-  if (c.tipo === 'texto_longo') return <BlocoDoCampo c={c} />;
-  return <CampoNaFicha c={c} />;
+  // 2.6.3: o que o cliente mandou pelo portal, embaixo do campo, esperando a equipe
+  return <>{c.tipo === 'texto_longo' ? <BlocoDoCampo c={c} /> : <CampoNaFicha c={c} />}<RespostaDoPortal c={c} /></>;
 }
 
 /**

@@ -51,6 +51,8 @@ export type Api = {
     createUnit(id: string, d: { name: string; address?: string | null; egressIp?: string | null; note?: string | null }): Promise<T.ClientUnit>;
     updateUnit(id: string, unitId: string, d: { name: string; address?: string | null; egressIp?: string | null; note?: string | null }): Promise<T.ClientUnit>;
     removeUnit(id: string, unitId: string): Promise<{ ok: boolean }>;
+    /** Torna a unidade a padrão do cliente (2.6.3): a estrela sai da antiga, e os aparelhos ficam onde estão */
+    tornarPadrao(id: string, unitId: string): Promise<T.ClientUnit>;
     /** Os contatos do cliente (2.0): os ativos primeiro, com quantos chamados cada WhatsApp tem */
     contatos(id: string): Promise<ContatoDoCliente[]>;
     /** Os cargos que o contato pode ter (2.0.2): os ativos do catálogo Cargos dos contatos, em ordem alfabética */
@@ -340,7 +342,8 @@ export type Api = {
     comentar(codigo: string, texto: string): Promise<{ id: string }>;
     implantacao(): Promise<{ items: T.ImplantacaoNoPortal[] }>;
     /** o formulário da implantação (pelo id do campo); devolve o card atualizado */
-    preencher(codigo: string, campos: Record<string, unknown>): Promise<T.ImplantacaoNoPortal>;
+    /** 2.6.3: o que o cliente manda (as respostas e os arquivos de cada campo) espera a equipe conferir */
+    preencher(codigo: string, campos: Record<string, unknown>, arquivos?: Array<{ campoId: string; fileName: string; conteudo: string }>): Promise<T.ImplantacaoNoPortal>;
     empresa(): Promise<T.EmpresaNoPortal>;
     /** os Equipamentos (2.6): os aparelhos da Ingline com a empresa, por modelo, e os recibos de entrega */
     equipamentos(): Promise<T.EquipamentosNoPortal>;
@@ -353,6 +356,8 @@ export type Api = {
     opcoes(): Promise<T.OpcoesAtendimento>;
     quadro(q: Record<string, unknown>): Promise<T.QuadroAtendimento>;
     lista(q: Record<string, unknown>): Promise<T.Page<T.CartaoChamado>>;
+    /** as sugestões do Chamado ligado (2.6.3): pelo começo do código ou pelo nome, do mais novo, 10 por vez */
+    sugestoesDeChamado(q: string, pagina?: number): Promise<{ itens: T.SugestaoDeChamado[]; temMais: boolean }>;
     /** o CSV da lista com os filtros (null na prévia: baixa montado na própria tela) */
     exportarUrl(q: Record<string, unknown>): string | null;
     meuDia(): Promise<T.MeuDia>;
@@ -406,6 +411,10 @@ export type Api = {
     anotar(id: string, d: { texto: string; anexos: Array<{ fileName: string; conteudo: string }> }): Promise<T.FichaChamado>;
     /** anexar num campo do card ou numa caixinha (2.3): até 5 arquivos de 10 MB por vez */
     anexarNoCampo(id: string, campoId: string, d: { opcaoId?: string | null; anexos: Array<{ fileName: string; conteudo: string }> }): Promise<T.FichaChamado>;
+    /** a resposta do cliente pelo portal (2.6.3): aprovar (sem `valor`, o que veio; com ele, o editado) ou descartar */
+    /** `em`: a hora da resposta como a equipe viu (2.6.3); se o cliente mandou de novo depois, recusa. */
+    aprovarResposta(id: string, respostaId: string, valor?: unknown, em?: string): Promise<T.FichaChamado>;
+    descartarResposta(id: string, respostaId: string, em?: string): Promise<T.FichaChamado>;
     /** tirar o anexo de um campo (o seu, ou qualquer um se cuida dos chamados) — e, desde o 2.4.11, a imagem do relato e da descrição */
     tirarAnexoDoCampo(id: string, anexoId: string): Promise<T.FichaChamado>;
     /** pôr imagens no relato ou na descrição (2.4.11): só imagens (a tela reduz o print antes), até 20 em cada texto */
@@ -648,6 +657,8 @@ export { API_BASE };
  * Monta o endereço de uma imagem (logo do cliente, foto do modelo): o servidor devolve um
  * caminho relativo à API ("clients/<id>/logo?v=…"); a demonstração devolve a imagem embutida ("data:…").
  */
+/** O endereço de um arquivo que o servidor dá pelo caminho (o arquivo da implantação no portal, 2.6.3); a prévia já dá o data: URL. */
+export const enderecoDoArquivo = (url: string): string => logoSrc(url) ?? '';
 export function logoSrc(logoUrl: string | null | undefined): string | null {
   if (!logoUrl) return null;
   if (/^(data:|blob:|https?:)/.test(logoUrl)) return logoUrl;

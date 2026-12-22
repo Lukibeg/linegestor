@@ -112,28 +112,41 @@ describe('os exemplos do portal na prévia', () => {
     expect(card.fases.map((x) => [x.nome, x.momento])).toEqual([
       ['Curadoria', 'atual'], ['Configuração', 'adiante'], ['Testes', 'adiante'], ['Implantado - Em acompanhamento', 'adiante'], ['Implantado - Concluído', 'adiante'],
     ]);
-    expect(card.campos.map((c) => `${c.produto?.nome}: ${c.nome}`)).toEqual([
-      'LineChat: Lista de usuários', 'LineChat: Números', 'LineChat: Estrutura do chatbot', 'LineChat: Horário de atendimento',
-      'LinePBX: Lista de ramais', 'LinePBX: Usuários do callcenter', 'LinePBX: Horário de atendimento', 'LinePBX: Números da rota de entrada', 'LinePBX: Estrutura da URA',
+    // 2.6.3: o IP do cliente ela só vê; os outros ela preenche
+    expect(card.campos.map((c) => `${c.produto?.nome}: ${c.nome} (${c.modo})`)).toEqual([
+      'LineChat: Lista de usuários (preenche)', 'LineChat: Números (preenche)', 'LineChat: Estrutura do chatbot (preenche)', 'LineChat: Horário de atendimento (preenche)',
+      'LinePBX: IP do cliente (ve)', 'LinePBX: Lista de ramais (preenche)', 'LinePBX: Usuários do callcenter (preenche)', 'LinePBX: Horário de atendimento (preenche)',
+      'LinePBX: Números da rota de entrada (preenche)', 'LinePBX: Estrutura da URA (preenche)',
     ]);
-    expect(card.campos.every((c) => c.grupo === 'Curadoria' && c.tipo === 'texto_longo')).toBe(true);
-    // a Maria preencheu dois e a equipe um por ela; faltam seis
+    expect(card.campos.every((c) => c.grupo === 'Curadoria')).toBe(true);
+    // a Maria mandou dois (a equipe aprovou) e a equipe preencheu um por ela; a URA dela espera a equipe
     expect(card.preenchidos).toBe(3);
-    expect(card.campos.filter((c) => c.valor).map((c) => c.nome)).toEqual(['Lista de ramais', 'Usuários do callcenter', 'Horário de atendimento']);
-    expect(card.comentarios.map((m) => [m.de, m.autor])).toEqual([['equipe', 'Lúcio'], ['cliente', 'Maria Souza'], ['equipe', 'Lúcio']]);
-    // na ficha: o que a Maria escreveu é o valor do campo, com o nome dela no histórico
+    expect(card.campos.filter((c) => c.valor).map((c) => c.nome)).toEqual(['IP do cliente', 'Lista de ramais', 'Usuários do callcenter', 'Horário de atendimento']);
+    const ura = card.campos.find((c) => c.nome === 'Estrutura da URA')!;
+    expect(ura).toMatchObject({ valor: null, resposta: { situacao: 'esperando', por: 'Maria Souza' } });
+    expect(ura.resposta!.valor).toMatch(/unidade Pituba/);
+    expect(card.comentarios.map((m) => [m.de, m.autor])).toEqual([['equipe', 'Lúcio'], ['cliente', 'Maria Souza'], ['equipe', 'Lúcio'], ['cliente', 'Maria Souza']]);
+    // cada item com a data em que ficou feito; o que espera ainda não está feito
+    const itens = card.fases.find((x) => x.nome === 'Curadoria')!.itens;
+    expect(itens.find((i) => i.nome === 'Lista de ramais')).toMatchObject({ feitos: 1, em: expect.any(String) });
+    expect(itens.find((i) => i.nome === 'Estrutura da URA')).toMatchObject({ feitos: 0, em: null });
+    // na ficha: o que a Maria mandou e a equipe aprovou é o valor do campo; a URA espera no quadro da resposta
     const fi = await api.chamado(card.codigo);
     expect(fi.portal).toMatchObject({ visivel: true, onde: 'implantacao' });
     const ramais = card.campos.find((c) => c.nome === 'Lista de ramais')!;
     expect(fi.campos[ramais.id]).toBe(ramais.valor);
-    expect(fi.historico.filter((e) => e.tipo === 'campo' && e.porNome === 'Maria Souza (portal)')).toHaveLength(2);
+    expect(fi.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'mandou' && e.porNome === 'Maria Souza (portal)')).toHaveLength(2);
+    expect(fi.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'aprovou')).toHaveLength(2);
+    expect(fi.respostasDoPortal!.map((x) => x.campoId)).toEqual([ura.id]);
+    expect(fi.respostasParaConferir).toBe(1);
 
     // o Início: o que está acontecendo
     const r = await portal.resumo();
     expect(r.chamados!.abertos).toBe(abertos.filter(Boolean).length);
     expect(r.chamados!.aguardandoVoce).toBeGreaterThanOrEqual(1);
     expect(r.chamados!.ultimo).toMatchObject({ codigo: lista[0]!.codigo });
-    expect(r.implantacao).toMatchObject({ codigo: card.codigo, titulo: card.titulo, etapa: 'Curadoria', pendentes: 6, encerrada: false });
+    // faltam os quatro do LineChat e os números (a URA espera a equipe)
+    expect(r.implantacao).toMatchObject({ codigo: card.codigo, titulo: card.titulo, etapa: 'Curadoria', pendentes: 5, encerrada: false });
     expect(r.empresa!.produtos).toBeGreaterThan(0);
   }, DEMORA);
 });
@@ -484,7 +497,7 @@ describe('a implantação no portal na prévia', () => {
     const operadora = card!.campos.find((x) => x.id === campo.operadora)!;
     expect(operadora).toMatchObject({ tipo: 'lista', produto: null });
     expect(operadora.opcoes.map((o) => o.nome)).toEqual(['Vivo', 'Claro']);
-    expect((await portal.resumo()).implantacao).toMatchObject({ codigo: cod.imp, etapa: 'Curadoria', pendentes: card!.campos.length, encerrada: false });
+    expect((await portal.resumo()).implantacao).toMatchObject({ codigo: cod.imp, etapa: 'Curadoria', pendentes: card!.campos.filter((x) => x.modo === 'preenche').length, encerrada: false });
     // o card de um cliente não aparece para o outro
     await noPortal(MARIA);
     expect((await minha()).map((x) => x.codigo)).toEqual([cod.impDaAurora]);
@@ -492,45 +505,114 @@ describe('a implantação no portal na prévia', () => {
     expect(await status(portal.comentar(cod.imp, 'Oi'))).toBe(404);
   }, DEMORA);
 
-  it('o que o cliente preenche é o valor do campo no card (a ficha mostra), com o nome dele no histórico', async () => {
+  it('o que o cliente manda espera a equipe (2.6.3); aprovado, é o valor do campo no card', async () => {
     const eu = await equipe('admin');
     const marina = (await api.opcoes()).pessoas.find((p) => p.nome === 'Marina Costa')!;
     await api.alterar(cod.imp, { responsavelId: eu.id, observadores: [marina.id] });
     await noPortal(CARLOS);
     const r = await portal.preencher(cod.imp, { [campo.ramais]: '201 Recepção\r\n202 Financeiro', [campo.operadora]: vivo });
-    expect(r).toMatchObject({ codigo: cod.imp, preenchidos: 2 });
-    expect(r.campos.find((x) => x.id === campo.ramais)!.valor).toBe('201 Recepção\n202 Financeiro');
-    expect(r.campos.find((x) => x.id === campo.operadora)!.valor).toBe(vivo);
-    const f = await api.chamado(cod.imp);
-    expect(f.campos[campo.ramais]).toBe('201 Recepção\n202 Financeiro');
-    expect(f.campos[campo.operadora]).toBe(vivo);
-    const doFormulario = f.historico.filter((e) => e.tipo === 'campo' && /Lista de ramais|Operadora atual/.test(String(e.dados.campo)));
-    expect(doFormulario).toHaveLength(2);
-    expect(doFormulario.every((e) => e.porNome === 'Carlos Lima (portal)' && e.por === null)).toBe(true);
+    // o campo do card não muda: ele vê o que mandou, esperando
+    expect(r).toMatchObject({ codigo: cod.imp, preenchidos: 0 });
+    expect(r.campos.find((x) => x.id === campo.ramais)).toMatchObject({ valor: null, resposta: { situacao: 'esperando', valor: '201 Recepção\n202 Financeiro', por: 'Carlos Lima' } });
+    expect(r.campos.find((x) => x.id === campo.operadora)!.resposta!.valor).toBe(vivo);
+    await equipe('admin');
+    let f = await api.chamado(cod.imp);
+    expect(f.campos[campo.ramais]).toBeUndefined();
+    expect(f.respostasDoPortal!.map((x) => x.campoId).sort()).toEqual([campo.ramais, campo.operadora].sort());
+    expect(f.respostasDoPortal![0]!.por).toBe('Carlos Lima (Hospital Vale Verde)');
+    expect(f.respostasParaConferir).toBe(2);
+    const mandou = f.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'mandou');
+    expect(mandou).toHaveLength(1);
+    expect(mandou[0]).toMatchObject({ porNome: 'Carlos Lima (portal)', por: null, texto: 'mandou pelo portal para conferir: Lista de ramais (LinePBX), Operadora atual (teste)' });
     expect(f.portal).toMatchObject({ visivel: true, onde: 'implantacao' });
     // o responsável e o observador recebem um aviso só, o do portal (e não também o "mudou no card")
-    expect((await avisosDoPortalDe(cod.imp)).map((a) => a.texto)).toEqual([`Carlos Lima (Hospital Vale Verde) preencheu pelo portal no ${cod.imp}: Lista de ramais (LinePBX) · Operadora atual (teste)`]);
+    expect((await avisosDoPortalDe(cod.imp)).map((a) => a.texto)).toEqual([`Carlos Lima (Hospital Vale Verde) mandou pelo portal para conferir no ${cod.imp}: Lista de ramais (LinePBX) · Operadora atual (teste)`]);
     await equipe('operador');
     const daMarina = (await api.avisos()).itens.filter((a) => a.chamado?.codigo === cod.imp);
     expect(daMarina.map((a) => a.tipo)).toContain('portal');
     expect(daMarina.some((a) => a.tipo === 'observador' && /mudou no/.test(a.texto))).toBe(false);
-    // mandar de novo o mesmo não muda nada (nem avisa de novo)
+    // a equipe aprova: aí é o valor do campo
+    await equipe('admin');
+    for (const resp of f.respostasDoPortal!) f = await api.aprovarResposta(cod.imp, resp.id);
+    expect(f.campos[campo.ramais]).toBe('201 Recepção\n202 Financeiro');
+    expect(f.campos[campo.operadora]).toBe(vivo);
+    expect(f.respostasDoPortal).toEqual([]);
+    expect(f.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'aprovou')).toHaveLength(2);
+    // mandar de novo o que já está no campo não cria resposta (nem avisa de novo)
+    await noPortal(CARLOS);
     expect((await portal.preencher(cod.imp, { [campo.operadora]: vivo })).preenchidos).toBe(2);
     await equipe('admin');
+    expect((await api.chamado(cod.imp)).respostasDoPortal).toEqual([]);
     expect(await avisosDoPortalDe(cod.imp)).toHaveLength(1);
-    expect((await resumosDaAuditoria()).some((s) => s.startsWith(`Carlos Lima (Hospital Vale Verde) preencheu pelo portal em ${cod.imp}: `))).toBe(true);
+    expect((await resumosDaAuditoria()).some((x) => x.startsWith(`Carlos Lima (Hospital Vale Verde) mandou pelo portal para conferir em ${cod.imp}: `))).toBe(true);
   }, DEMORA);
 
-  it('a equipe também preenche pelo cliente, e ele vê; limpar o campo tira o valor', async () => {
+  it('a equipe também preenche pelo cliente, e ele vê; editar e aprovar grava o editado; descartar deixa como estava', async () => {
     await equipe('admin');
     await api.alterar(cod.imp, { campos: { [campo.ura]: '1 Agendamento · 2 Financeiro' } });
     await noPortal(CARLOS);
     const [card] = await minha();
-    expect(card!.campos.find((x) => x.id === campo.ura)!.valor).toBe('1 Agendamento · 2 Financeiro');
+    expect(card!.campos.find((x) => x.id === campo.ura)).toMatchObject({ valor: '1 Agendamento · 2 Financeiro', em: expect.any(String) });
     expect(card!.preenchidos).toBe(3);
     const r = await portal.preencher(cod.imp, { [campo.operadora]: null });
-    expect(r.campos.find((x) => x.id === campo.operadora)!.valor).toBeNull();
-    expect(r.preenchidos).toBe(2);
+    expect(r.campos.find((x) => x.id === campo.operadora)).toMatchObject({ valor: vivo, resposta: { situacao: 'esperando', valor: null } });
+    expect(r.preenchidos).toBe(3);
+    await equipe('admin');
+    const resp = (await api.chamado(cod.imp)).respostasDoPortal![0]!;
+    const claro = (await api.opcoes()).campos.find((x) => x.id === campo.operadora)!.opcoes.find((o) => o.nome === 'Claro')!.id;
+    const f = await api.aprovarResposta(cod.imp, resp.id, claro);
+    expect(f.campos[campo.operadora]).toBe(claro);
+    expect(f.historico.some((e) => e.texto === 'aprovou a resposta do portal em Operadora atual (teste) (editada antes de aprovar)')).toBe(true);
+    expect((await erroDe(api.aprovarResposta(cod.imp, resp.id))).message).toBe('Esta resposta já foi decidida.');
+    // descartar: o campo fica como estava, e o cliente vê que não foi usada
+    await noPortal(CARLOS);
+    await portal.preencher(cod.imp, { [campo.ura]: 'outra URA' });
+    await equipe('leitor');
+    expect(await status(api.descartarResposta(cod.imp, 'x'))).toBe(403);
+    await equipe('admin');
+    const outra = (await api.chamado(cod.imp)).respostasDoPortal![0]!;
+    await api.descartarResposta(cod.imp, outra.id);
+    await noPortal(CARLOS);
+    expect((await minha())[0]!.campos.find((x) => x.id === campo.ura)).toMatchObject({ valor: '1 Agendamento · 2 Financeiro', resposta: { situacao: 'descartada', valor: 'outra URA' } });
+  }, DEMORA);
+
+  it('a equipe decide o que viu (2.6.3): se o cliente mudou a resposta depois, aprovar e descartar recusam e nada muda', async () => {
+    await noPortal(CARLOS);
+    await portal.preencher(cod.imp, { [campo.ura]: 'URA de antes' });
+    await equipe('admin');
+    const vista = (await api.chamado(cod.imp)).respostasDoPortal!.find((x) => x.campoId === campo.ura)!;
+    await noPortal(CARLOS);
+    await portal.preencher(cod.imp, { [campo.ura]: 'URA de agora' });
+    await equipe('admin');
+    const mudou = 'O cliente mudou esta resposta depois que você abriu o card. Confira a nova antes de decidir.';
+    expect((await erroDe(api.aprovarResposta(cod.imp, vista.id, undefined, vista.em))).message).toBe(mudou);
+    expect((await erroDe(api.descartarResposta(cod.imp, vista.id, vista.em))).message).toBe(mudou);
+    const f = await api.chamado(cod.imp);
+    expect(f.campos[campo.ura]).toBe('1 Agendamento · 2 Financeiro');
+    const agora = f.respostasDoPortal!.find((x) => x.campoId === campo.ura)!;
+    expect(agora).toMatchObject({ id: vista.id, valor: 'URA de agora' });
+    // a que está na tela vale
+    expect((await api.descartarResposta(cod.imp, agora.id, agora.em)).respostasDoPortal).toEqual([]);
+  }, DEMORA);
+
+  it('o arquivo do cliente só vira anexo do campo quando a equipe aprova', async () => {
+    await noPortal(CARLOS);
+    const CSV = `data:text/csv;base64,${btoa('201;Recepção')}`;
+    const r = await portal.preencher(cod.imp, {}, [{ campoId: campo.ramais, fileName: 'ramais.csv', conteudo: CSV }]);
+    expect(r.campos.find((x) => x.id === campo.ramais)!.resposta!.arquivos.map((a) => a.nome)).toEqual(['ramais.csv']);
+    // a lista não recebe arquivo
+    expect((await erroDe(portal.preencher(cod.imp, {}, [{ campoId: campo.operadora, fileName: 'x.csv', conteudo: CSV }]))).message).toMatch(/não recebe arquivo/);
+    await equipe('admin');
+    let f = await api.chamado(cod.imp);
+    expect(f.anexosDosCampos.some((a) => a.nome === 'ramais.csv')).toBe(false);
+    const resp = f.respostasDoPortal!.find((x) => x.campoId === campo.ramais)!;
+    expect(resp).toMatchObject({ valor: null, mandouValor: false, arquivos: [{ nome: 'ramais.csv' }] });
+    f = await api.aprovarResposta(cod.imp, resp.id);
+    expect(f.anexosDosCampos.find((a) => a.nome === 'ramais.csv')).toMatchObject({ campoId: campo.ramais, opcaoId: null });
+    // a resposta só com arquivo não mexe no valor do campo
+    expect(f.campos[campo.ramais]).toBe('201 Recepção\n202 Financeiro');
+    await noPortal(CARLOS);
+    expect((await minha())[0]!.campos.find((x) => x.id === campo.ramais)).toMatchObject({ resposta: null, arquivos: [{ nome: 'ramais.csv' }] });
   }, DEMORA);
 
   it('o cliente não grava o que não é do portal, nem inventa opção', async () => {
@@ -605,7 +687,8 @@ describe('a implantação no portal na prévia', () => {
     const configuracao = card!.fases.find((x) => x.nome === 'Configuração')!;
     expect(configuracao.itens.length).toBeGreaterThan(0);
     expect(configuracao.itens.every((i) => i.feitos === i.total)).toBe(true);
-    expect(Object.keys(curadoria.itens[0]!).sort()).toEqual(['feitos', 'nome', 'produto', 'total']);
+    // sem o valor: o nome, a conta, a data (2.6.3) e o campo (para o que o cliente vê)
+    expect(Object.keys(curadoria.itens[0]!).sort()).toEqual(['campoId', 'em', 'feitos', 'nome', 'produto', 'total']);
     const algum = card!.campos[0]!;
     const r = await erroDe(portal.preencher(card!.codigo, { [algum.id]: 'depois de pronto' }));
     expect(r.status).toBe(400);

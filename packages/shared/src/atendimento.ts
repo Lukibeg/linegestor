@@ -454,6 +454,21 @@ export type TipoCampo = (typeof TIPOS_CAMPO)[number];
  * escolher. As caixinhas, o checklist, os módulos e o documento são trabalho da equipe, na ficha.
  */
 export const TIPOS_DE_CAMPO_NO_PORTAL: readonly TipoCampo[] = ['texto', 'texto_longo', 'numero', 'data', 'sim_nao', 'lista', 'lista_varios'];
+/**
+ * Como o campo da implantação aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou
+ * visualizar nas configurações do painel de implantação"): só se está feito (o nome, ✓ e a data — o padrão), o cliente vê (também o
+ * que está preenchido e os arquivos) ou o cliente preenche (vê e manda resposta, que espera a equipe aprovar).
+ */
+export const MODOS_NO_PORTAL = ['feito', 've', 'preenche'] as const;
+export type ModoNoPortal = (typeof MODOS_NO_PORTAL)[number];
+export const NOME_MODO_NO_PORTAL: Record<ModoNoPortal, string> = { feito: 'Só se está feito', ve: 'O cliente vê', preenche: 'O cliente preenche' };
+/** Os tipos que o cliente preenche (2.6.3): os de escrever e de escolher, e o documento (só o arquivo). */
+export const TIPOS_QUE_O_CLIENTE_PREENCHE: readonly TipoCampo[] = [...TIPOS_DE_CAMPO_NO_PORTAL, 'documento'];
+/** O modo do campo: o escolhido, ou o da chave antiga do 2.5 ("O cliente preenche no portal"); o "preenche" num tipo que não se preenche só vê. */
+export function modoDoCampo(c: { tipo: TipoCampo; modoNoPortal?: ModoNoPortal | null; noPortal?: boolean | null }): ModoNoPortal {
+  const m: ModoNoPortal = c.modoNoPortal ?? (c.noPortal ? 'preenche' : 'feito');
+  return m === 'preenche' && !TIPOS_QUE_O_CLIENTE_PREENCHE.includes(c.tipo) ? 've' : m;
+}
 export const NOME_TIPO_CAMPO: Record<TipoCampo, string> = {
   texto: 'Texto curto', texto_longo: 'Texto longo', numero: 'Número', data: 'Data', sim_nao: 'Sim ou não',
   lista: 'Lista (escolhe uma opção)', lista_varios: 'Lista (escolhe várias)',
@@ -612,6 +627,8 @@ export type CampoPersonalizado = {
    * escrever lá é o valor do campo no card. Só nos tipos de `TIPOS_DE_CAMPO_NO_PORTAL`.
    */
   noPortal?: boolean;
+  /** Como aparece no portal (2.6.3): só se está feito, o cliente vê ou o cliente preenche. Ausente: só se está feito (ou o `noPortal` do 2.5). */
+  modoNoPortal?: ModoNoPortal;
 };
 /** Ligar ou desligar o checklist na Implantação de um campo (2.4.8): a caixinha ao lado do campo, em Configurar › Campos. */
 export const ChecklistNaImplantacaoSchema = z.object({ ligar: z.boolean() });
@@ -1611,8 +1628,10 @@ export const CampoGravarSchema = z.object({
   anexos: z.boolean().default(false),
   /** a largura no grupo do meio da ficha (2.4.7): metade ou a linha inteira; vazio, pelo tipo */
   largura: z.enum(LARGURAS_DO_CAMPO).nullish().transform((v) => v ?? null),
-  /** o cliente preenche no portal (2.5): o campo entra no formulário da implantação do portal do cliente */
+  /** o cliente preenche no portal (2.5): a chave antiga; desde o 2.6.3, `modoNoPortal` */
   noPortal: z.boolean().default(false),
+  /** como aparece no portal (2.6.3): só se está feito, o cliente vê, o cliente preenche */
+  modoNoPortal: z.enum(MODOS_NO_PORTAL).optional(),
 }).superRefine((c, ctx) => {
   if (c.tipo === 'modulos' && !c.produtoId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtoId'], message: 'Escolha o produto: os módulos são os dele' });
   if (c.escolhidosEm && c.tipo !== 'modulos') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['escolhidosEm'], message: 'Só os módulos do produto seguem outro campo' });
@@ -1629,7 +1648,10 @@ export const CampoGravarSchema = z.object({
   // a caixinha única (2.4.11): a opção é a do Gestor (opcoesDaCaixinhaUnica), e não a que veio escrita
   : c.tipo === 'feito' ? { ...c, opcoes: [], origens: [], incluirNaHora: false } : { ...c, origens: [] }))
   // o portal só mostra os tipos de escrever e de escolher (2.5): nos outros, a marca não fica
-  .transform((c) => ({ ...c, noPortal: c.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.tipo) }));
+  .transform((c) => {
+    const modoNoPortal = modoDoCampo(c);
+    return { ...c, modoNoPortal, noPortal: modoNoPortal === 'preenche' };
+  });
 /**
  * Só as caixinhas do campo (2.3, o "Editar as caixinhas" do card: criar, renomear, tirar, mudar a ordem e as pastas), sem
  * mexer no resto do campo. Vale para todos os cards do painel. Desde o 2.4 a que sai é excluída de verdade (o Luan: "aqui eu
@@ -2378,6 +2400,8 @@ export type CartaoChamado = {
   partes: ProgressoDaParte[];
   /** o prazo escrito no chamado (2.4.11, no painel com o prazo manual): o dia e a hora; nulo, sem prazo escrito */
   prazoEscrito?: string | null;
+  /** quantas respostas do cliente pelo portal esperam a equipe conferir (2.6.3): o selo "Resposta do cliente" */
+  respostasParaConferir?: number;
 };
 
 // =====================================================================
@@ -2456,6 +2480,26 @@ export type AnexoChamado = { id: string; nome: string; tipo: string; tamanho: nu
  * visualização"): do campo todo (`opcaoId` nulo) ou de uma caixinha. Sai do card quem anexou ou quem cuida dos chamados.
  */
 export type AnexoDoCampo = AnexoChamado & { campoId: string; opcaoId: string | null; por: PessoaCurta | null; em: string; podeTirar: boolean };
+/**
+ * A resposta do cliente pelo portal que espera a equipe (2.6.3, o Luan: "vai aparecer para mim lá no card da implantação o que ele
+ * fez, e eu vou ter a opção de aprovar ou então de editar antes de aprovar"): o valor que ele mandou (nulo: pediu para limpar), os
+ * arquivos, quem (a pessoa e a empresa) e quando.
+ */
+export type RespostaNaFicha = {
+  id: string; campoId: string; valor: ValorDoCampo | null; arquivos: AnexoChamado[]; por: string; em: string;
+  /** mandou um valor (o `valor` nulo, então, pede para limpar o campo); falso: só mandou arquivo */
+  mandouValor: boolean;
+};
+/** Aprovar a resposta (2.6.3): sem `valor`, o que veio; com ele, o editado (`null` limpa o campo). */
+/**
+ * Aprovar e descartar levam o `em` da resposta como a equipe viu (a hora dela na ficha): se o cliente mandou de novo depois, a decisão
+ * é recusada — a equipe decide o que viu, nunca o que não viu. Sem o `em` (uma integração), decide a que estiver esperando.
+ */
+export const AprovarRespostaSchema = z.object({ valor: z.unknown().optional(), em: z.string().max(40).optional() });
+export type AprovarRespostaEntrada = z.input<typeof AprovarRespostaSchema>;
+export const DescartarRespostaSchema = z.object({ em: z.string().max(40).optional() });
+export type DescartarRespostaEntrada = z.input<typeof DescartarRespostaSchema>;
+export const RESPOSTA_MUDOU = 'O cliente mudou esta resposta depois que você abriu o card. Confira a nova antes de decidir.';
 /** Até quantos anexos cabem em cada campo (ou em cada caixinha). */
 export const MAX_ANEXOS_DO_CAMPO = 20;
 /**
@@ -2530,6 +2574,8 @@ export type FichaChamado = CartaoChamado & {
   marcas: MarcasDosCampos;
   /** os anexos dos campos e das caixinhas (2.3), na ordem em que chegaram */
   anexosDosCampos: AnexoDoCampo[];
+  /** as respostas do cliente pelo portal que esperam a equipe conferir (2.6.3), uma por campo */
+  respostasDoPortal?: RespostaNaFicha[];
   /** os anexos do relato e da descrição (as imagens, 2.4.11; os arquivos, 2.4.12), na ordem em que chegaram */
   imagensDosTextos: ImagemDoTexto[];
   /**
@@ -2797,7 +2843,13 @@ export function textoDoEvento(tipo: TipoEvento, d: Record<string, any>): string 
     case 'observador': return d.acao === 'saiu' ? `deixou de observar` : `passou a observar`;
     case 'lixeira': return d.acao === 'restaurou' ? 'restaurou da lixeira' : 'mandou para a lixeira';
     // o portal do cliente (2.5): a mensagem em si fica no cartão do portal, e não no histórico
-    case 'portal': return d.acao === 'apagou' ? 'apagou uma mensagem do portal' : d.de === 'equipe' ? 'respondeu ao cliente pelo portal' : 'escreveu pelo portal do cliente';
+    case 'portal': {
+      // 2.6.3: a resposta do cliente que espera a equipe conferir
+      if (d.acao === 'mandou') return `mandou pelo portal para conferir: ${Array.isArray(d.campos) ? (d.campos as string[]).join(', ') : d.campo}`;
+      if (d.acao === 'aprovou') return `aprovou a resposta do portal em ${d.campo}${d.editada ? ' (editada antes de aprovar)' : ''}`;
+      if (d.acao === 'descartou') return `descartou a resposta do portal em ${d.campo}`;
+      return d.acao === 'apagou' ? 'apagou uma mensagem do portal' : d.de === 'equipe' ? 'respondeu ao cliente pelo portal' : 'escreveu pelo portal do cliente';
+    }
     // a linha do Helena como estava escrita lá ("A etiqueta P/R Ingline foi adicionada")
     case 'helena': return `no Helena: ${d.texto ?? ''}`;
     case 'implantacao': {
@@ -3255,6 +3307,42 @@ export function filtrarCartoes<T extends CartaoParaLista>(lista: T[], f: Partial
     if (termos.length && !(codigo && c.codigo === `${codigo.sigla}-${codigo.numero}`) && !termos.every((t) => c.busca.includes(t))) return false;
     return true;
   });
+}
+
+// =====================================================================
+//  AS SUGESTÕES DO CHAMADO LIGADO (2.6.3, o Luan: "eu vou botando int, ele já indica todos os chamados que tem lá, do mais
+//  recente para o mais antigo… às vezes eu não vou decorar qual é o código do chamado… de 10 em 10… e já fala também o nome")
+// =====================================================================
+
+/** Quantas sugestões de cada vez. */
+export const SUGESTOES_POR_VEZ = 10;
+export type SugestaoDeChamado = Pick<CartaoChamado, 'id' | 'codigo' | 'titulo' | 'cliente' | 'situacao' | 'criadoEm'>;
+export const SugestoesDeChamadoSchema = z.object({ q: z.string().trim().max(200).default(''), pagina: z.coerce.number().int().min(1).max(500).default(1) });
+/**
+ * Os chamados para ligar, do mais novo para o mais antigo, 10 por vez. O que foi escrito pode ser o começo do código ("int", "imp-7",
+ * "imp 7": os daquele painel, e com o número, os que começam por ele) ou o nome (o título, o cliente e o resto do que a busca da
+ * lista acha). Começo de código é o que bate com o começo da sigla de algum painel (`siglas`); o resto é nome.
+ */
+export function sugestoesDeChamado<T extends CartaoParaLista>(lista: readonly T[], q: string, siglas: readonly string[], pagina = 1): { itens: SugestaoDeChamado[]; temMais: boolean } {
+  const termo = paraBusca(q).trim();
+  const comoCodigo = /^([a-z]{1,5})(?:[\s-]+(\d{0,7})|(\d{1,7}))?$/.exec(termo);
+  const letras = comoCodigo?.[1] ?? '';
+  const numero = comoCodigo?.[2] || comoCodigo?.[3] || '';
+  const porCodigo = !!comoCodigo && siglas.some((s) => paraBusca(s).startsWith(letras));
+  const termos = termo.split(/\s+/).filter(Boolean);
+  const achados = lista.filter((c) => {
+    if (!termo) return true;
+    if (porCodigo) {
+      const [sigla, num] = paraBusca(c.codigo).split('-');
+      return !!sigla && (numero ? sigla === letras && (num ?? '').startsWith(numero) : sigla.startsWith(letras));
+    }
+    return termos.every((t) => c.busca.includes(t));
+  }).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.numero - a.numero);
+  const inicio = (pagina - 1) * SUGESTOES_POR_VEZ;
+  return {
+    itens: achados.slice(inicio, inicio + SUGESTOES_POR_VEZ).map((c) => ({ id: c.id, codigo: c.codigo, titulo: c.titulo, cliente: c.cliente, situacao: c.situacao, criadoEm: c.criadoEm })),
+    temMais: achados.length > inicio + SUGESTOES_POR_VEZ,
+  };
 }
 
 const prazoVencido = (c: CartaoChamado) => c.prazos.resposta.situacao === 'vencido' || c.prazos.solucao.situacao === 'vencido';

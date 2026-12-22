@@ -249,3 +249,8 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 @media (prefers-reduced-motion: reduce) {
   :root.portal-tema *, :root.portal-tema *::before, :root.portal-tema *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* 2.6.3: o item da fase com o campo (o que o cliente vê ou preenche) ganha espaço e uma linha em cima */
+.p-itens-da-fase li.p-item-com-campo { padding: 10px 0 12px; border-top: 1px solid var(--line); color: var(--ink); }
+.p-itens-da-fase li.p-item-com-campo:first-child { border-top: 0; padding-top: 2px; }
+.p-itens-da-fase li.p-item-com-campo + li:not(.p-item-com-campo) { border-top: 1px solid var(--line); padding-top: 10px; }

@@ -532,7 +532,13 @@ export async function garantirMatriz(db: Db, clientId: string) {
   if (!tem) await db.insert(clientUnits).values({ id: newId(), clientId, name: MATRIZ, isMain: true });
 }
 
-/** As unidades do cliente, com a Matriz primeiro e quantos aparelhos cada uma tem. */
+/** A unidade padrão do cliente (a da estrela): a Matriz, ou a que a equipe escolheu (2.6.3). */
+async function padraoDe(db: Db, clientId: string) {
+  const [u] = await db.select().from(clientUnits).where(and(eq(clientUnits.clientId, clientId), eq(clientUnits.isMain, true), isNull(clientUnits.deletedAt))).limit(1);
+  return u!;
+}
+
+/** As unidades do cliente, com a padrão primeiro e quantos aparelhos cada uma tem. */
 export async function listUnits(db: Db, clientId: string) {
   const [client] = await db.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId));
   if (!client) throw new NotFound('Cliente');
@@ -572,7 +578,7 @@ export async function createUnit(db: Db, clientId: string, data: UnidadeGravar) 
 export async function unidadeDoCliente(db: Db, clientId: string, name: string | null | undefined): Promise<string> {
   await garantirMatriz(db, clientId);
   const nome = (name ?? '').trim();
-  if (!nome) return MATRIZ;
+  if (!nome) return (await padraoDe(db, clientId)).name;
   const [achou] = await db.select({ name: clientUnits.name }).from(clientUnits)
     .where(and(eq(clientUnits.clientId, clientId), isNull(clientUnits.deletedAt), sql`lower(${clientUnits.name}) = lower(${nome})`)).limit(1);
   if (achou) return achou.name;
@@ -603,11 +609,35 @@ export async function updateUnit(db: Db, clientId: string, unitId: string, data:
   });
 }
 
-/** Tira a unidade da lista. A Matriz não sai, e unidade com aparelho também não. */
+/**
+ * Torna a unidade a padrão do cliente (2.6.3, o pedido do Luan: "quero poder trocar quem é a unidade
+ * padrão"). A estrela sai da antiga. O aparelho sem unidade marcada contava na padrão; ele recebe o
+ * nome da antiga, para continuar onde estava. Na mesma unidade, nada muda (`antiga` vem nula).
+ */
+export async function tornarPadrao(db: Db, clientId: string, unitId: string) {
+  const [client] = await db.select({ id: clients.id, name: clients.tradeName }).from(clients).where(eq(clients.id, clientId));
+  if (!client) throw new NotFound('Cliente');
+  await garantirMatriz(db, clientId);
+  return db.transaction(async (tx) => {
+    // uma troca de cada vez no mesmo cliente: assim nunca ficam duas estrelas
+    const doCliente = await tx.select().from(clientUnits).where(and(eq(clientUnits.clientId, clientId), isNull(clientUnits.deletedAt))).for('update');
+    const nova = doCliente.find((u) => u.id === unitId);
+    if (!nova) throw new NotFound('Unidade');
+    const antiga = doCliente.find((u) => u.isMain);
+    if (!antiga || antiga.id === nova.id) return { unidade: nova, antiga: null, clientName: client.name, preenchidos: 0 };
+    const preenchidos = await tx.update(devices).set({ unit: antiga.name, updatedAt: new Date() })
+      .where(and(eq(devices.clientId, clientId), sql`coalesce(trim(${devices.unit}), '') = ''`)).returning({ id: devices.id });
+    await tx.update(clientUnits).set({ isMain: false, updatedAt: new Date() }).where(eq(clientUnits.id, antiga.id));
+    const [row] = await tx.update(clientUnits).set({ isMain: true, updatedAt: new Date() }).where(eq(clientUnits.id, nova.id)).returning();
+    return { unidade: row!, antiga, clientName: client.name, preenchidos: preenchidos.length };
+  });
+}
+
+/** Tira a unidade da lista. A padrão não sai, e unidade com aparelho também não. */
 export async function removeUnit(db: Db, clientId: string, unitId: string) {
   const [cur] = await db.select().from(clientUnits).where(and(eq(clientUnits.id, unitId), eq(clientUnits.clientId, clientId), isNull(clientUnits.deletedAt)));
   if (!cur) throw new NotFound('Unidade');
-  if (cur.isMain) throw new BadRequest('A Matriz é a unidade padrão do cliente e não pode ser removida. Se quiser, renomeie.');
+  if (cur.isMain) throw new BadRequest(`"${cur.name}" é a unidade padrão do cliente e não pode ser removida. Antes, torne outra unidade a padrão.`);
   const [n] = await db.select({ n: sql<number>`count(*)` }).from(devices)
     .where(and(eq(devices.clientId, clientId), isNull(devices.deletedAt), sql`lower(trim(${devices.unit})) = lower(${cur.name})`));
   if (Number(n?.n ?? 0) > 0) throw new BadRequest(`A unidade "${cur.name}" ainda tem ${n!.n} aparelho(s). Mova-os para outra unidade antes de remover.`);

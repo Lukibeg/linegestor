@@ -13,11 +13,11 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
-import { TIPOS_DE_CAMPO_NO_PORTAL, type CampoPersonalizado, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
+import { modoDoCampo, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
 import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
-import { campoAparece, contaDoCampo, etapaEhDaParte, itensDoChecklist, modulosDoChecklist, partesDoChamado, type CamposComAnexo } from './implantacao.js';
+import { campoAparece, contaDoCampo, etapaEhDaParte, itensDoChecklist, modulosDoChecklist, nomeCompletoDoCampo, partesDoChamado, type CamposComAnexo } from './implantacao.js';
 import { printsDoTexto } from './base.js';
 import { mesCurto, somarMeses } from './relatorios.js';
 import { PaginacaoSchema } from './schemas.js';
@@ -418,7 +418,13 @@ export function fasesNoPortal(etapas: ReadonlyArray<Pick<EtapaPainel, 'id' | 'no
  * eu quero ver tudo que teve curadoria, configuração, teste"; ele escolheu "Datas e itens": quando a fase começou e terminou,
  * e a lista do que foi feito nela, sem os valores (nada de senha ou IP vai para o portal).
  */
-export type ItemDaFase = { nome: string; produto: string | null; feitos: number; total: number };
+export type ItemDaFase = {
+  nome: string; produto: string | null; feitos: number; total: number;
+  /** quando ficou feito (2.6.3): a marca da caixinha, a última mudança do campo ou o anexo; nulo sem data ou não feito */
+  em?: string | null;
+  /** o campo do item (2.6.3), para o portal mostrar o valor e o que o cliente preenche; nulo nas caixinhas, nos módulos e no checklist */
+  campoId?: string | null;
+};
 export type FaseDaImplantacao = FaseNoPortal & { inicio: string | null; fim: string | null; itens: ItemDaFase[] };
 /** Uma passagem do card por uma etapa: o histórico (nasceu nela, ou mudou para ela), em ordem. */
 export type PassagemPelaEtapa = { etapaId: string; em: string };
@@ -460,6 +466,34 @@ export function fasesDaImplantacao(
 const faseEhDaParte = (etapa: string, parte: string) => etapaEhDaParte(etapa, parte) || etapaEhDaParte(etapa.replace(/^\s*em\s+/i, ''), parte);
 
 /**
+ * A última mudança de cada campo (2.6.3), do histórico do card: pelo `campoId` do evento `campo`; o evento de antes do 2.6.3 (sem
+ * o id) casa pelo nome completo ("Horário (LinePBX)") quando só um campo do painel tem esse nome.
+ */
+export function quandoDosCampos(
+  eventos: ReadonlyArray<{ data: Record<string, unknown>; em: string }>, campos: readonly CampoPersonalizado[],
+  produtos: ReadonlyMap<string, { nome: string }> | ReadonlyArray<{ id: string; nome: string }>,
+): Map<string, string> {
+  const porNome = new Map<string, string | null>();
+  for (const c of campos) {
+    const n = nomeCompletoDoCampo(c, produtos);
+    porNome.set(n, porNome.has(n) ? null : c.id);
+  }
+  const ids = new Set(campos.map((c) => c.id));
+  const r = new Map<string, string>();
+  for (const e of eventos) {
+    const id = typeof e.data.campoId === 'string' ? e.data.campoId : typeof e.data.campo === 'string' ? porNome.get(e.data.campo) ?? null : null;
+    if (!id || !ids.has(id)) continue;
+    const antes = r.get(id);
+    if (!antes || e.em > antes) r.set(id, e.em);
+  }
+  return r;
+}
+/** De onde vem a data de cada item (2.6.3): a última mudança dos campos, as marcas das caixinhas e o último anexo de cada campo. */
+export type QuandoDosItens = { campos?: ReadonlyMap<string, string>; marcas?: MarcasDosCampos | null; anexos?: ReadonlyMap<string, string> };
+const maisRecente = (...datas: Array<string | null | undefined>): string | null =>
+  datas.filter((d): d is string => !!d).reduce<string | null>((a, b) => (!a || b > a ? b : a), null);
+
+/**
  * Os itens de cada parte da ficha da implantação, como o cliente vê: o nome do campo, feito ou não (o valor nunca vai); as
  * caixinhas e os módulos, uma opção por item ("URA configurada"); o checklist, pela conta (os textos dele ficam na ficha).
  * Só os campos que aparecem no card (ativos, do produto que ele tem), na ordem da ficha.
@@ -467,6 +501,7 @@ const faseEhDaParte = (etapa: string, parte: string) => etapaEhDaParte(etapa, pa
 export function itensDasPartesNoPortal(
   campos: readonly CampoPersonalizado[], produtosDoChamado: readonly string[], valores: ValoresDosCamposPortal | null | undefined,
   grupos: readonly GrupoDeCampos[] = [], anexos: CamposComAnexo = [], listas: ListasDosCampos | null = {}, nomesDosProdutos: ReadonlyMap<string, string> = new Map(),
+  quando: QuandoDosItens = {},
 ): Array<{ parte: string; itens: ItemDaFase[] }> {
   return partesDoChamado(campos, produtosDoChamado, valores, grupos, anexos, listas).map((p) => ({
     parte: p.nome,
@@ -474,32 +509,70 @@ export function itensDasPartesNoPortal(
       const produto = c.produtoId ? nomesDosProdutos.get(c.produtoId) ?? null : null;
       const v = valores?.[c.id];
       const marcadas = new Set(Array.isArray(v) ? v : []);
+      const marcas = quando.marcas?.[c.id] ?? {};
+      const daOpcao = (id: string) => ({ feitos: marcadas.has(id) ? 1 : 0, total: 1, em: marcadas.has(id) ? marcas[id]?.em ?? null : null, campoId: null });
       if (c.tipo === 'caixinhas') {
-        return c.opcoes.filter((o) => o.ativa || marcadas.has(o.id)).map((o) => ({ nome: o.nome, produto, feitos: marcadas.has(o.id) ? 1 : 0, total: 1 }));
+        return c.opcoes.filter((o) => o.ativa || marcadas.has(o.id)).map((o) => ({ nome: o.nome, produto, ...daOpcao(o.id) }));
       }
       if (c.tipo === 'modulos') {
         if (!c.escolhidosEm) return [];
         const { opcoes, foraDaEscolha } = modulosDoChecklist(c, valores);
-        return opcoes.filter((o) => !foraDaEscolha.has(o.id)).map((o) => ({ nome: o.nome, produto, feitos: marcadas.has(o.id) ? 1 : 0, total: 1 }));
+        return opcoes.filter((o) => !foraDaEscolha.has(o.id)).map((o) => ({ nome: o.nome, produto, ...daOpcao(o.id) }));
       }
       const conta = contaDoCampo(c, v, valores, anexos, c.tipo === 'checklist' ? itensDoChecklist(c, campos, valores, listas?.[c.id]) : null);
-      return conta.total > 0 ? [{ nome: c.nome, produto, ...conta }] : [];
+      if (conta.total <= 0) return [];
+      // a data: a marca (a caixinha única), a última mudança do campo, o último anexo; o não feito fica sem data
+      const em = conta.feitos > 0 ? maisRecente(...Object.values(marcas).map((m) => m.em), quando.campos?.get(c.id), quando.anexos?.get(c.id)) : null;
+      return [{ nome: c.nome, produto, ...conta, em, campoId: c.tipo === 'checklist' ? null : c.id }];
     })),
   })).filter((p) => p.itens.length);
 }
 type ValoresDosCamposPortal = Parameters<typeof partesDoChamado>[2];
 
 /**
- * Os campos do formulário da implantação no portal: os marcados "O cliente preenche no portal", que aparecem neste card
- * (ativos e do produto que ele tem) e de um tipo que o portal sabe mostrar.
+ * Os campos da implantação no portal (2.6.3): os que o cliente vê e os que ele preenche, que aparecem neste card (ativos e do
+ * produto que ele tem). O "Só se está feito" nunca: o valor dele não sai do Gestor.
  */
-export function camposDoPortal<T extends Pick<CampoPersonalizado, 'ativo' | 'produtoId' | 'tipo' | 'noPortal'>>(campos: readonly T[], produtosDoChamado: readonly string[]): T[] {
-  return campos.filter((c) => c.noPortal === true && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.tipo) && campoAparece(c, produtosDoChamado));
+export function camposDoPortal<T extends Pick<CampoPersonalizado, 'ativo' | 'produtoId' | 'tipo' | 'noPortal' | 'modoNoPortal'>>(campos: readonly T[], produtosDoChamado: readonly string[]): T[] {
+  return campos.filter((c) => modoDoCampo(c) !== 'feito' && campoAparece(c, produtosDoChamado));
 }
-/** O formulário chega como os campos da ficha: pelo id do campo. */
+/** O cliente manda resposta para este campo (2.6.3): o modo "preenche" num tipo que se preenche. */
+export function campoPodeReceber(c: Pick<CampoPersonalizado, 'tipo' | 'noPortal' | 'modoNoPortal'>): boolean {
+  return modoDoCampo(c) === 'preenche';
+}
+/** O cliente manda arquivo neste campo (2.6.3): o que ele preenche e que recebe anexos (o documento sempre). */
+export function campoRecebeArquivoDoCliente(c: Pick<CampoPersonalizado, 'tipo' | 'noPortal' | 'modoNoPortal' | 'anexos'>): boolean {
+  return campoPodeReceber(c) && (c.tipo === 'documento' || !!c.anexos);
+}
+/** Até quantos arquivos o cliente manda de uma vez (2.6.3). */
+export const MAX_ARQUIVOS_DE_UMA_VEZ_NO_PORTAL = 10;
+/**
+ * O que o portal manda: as respostas pelo id do campo e (2.6.3) os arquivos de cada campo (o conteúdo em data URL, como os anexos do
+ * card). Tudo espera a equipe conferir.
+ */
 export const PortalCamposSchema = z.object({
   campos: z.record(z.string().min(1).max(80), z.unknown()).refine((r) => Object.keys(r).length <= 80, 'Campos demais de uma vez'),
+  arquivos: z.array(z.object({ campoId: z.string().min(1).max(80), fileName: z.string().trim().min(1).max(200), conteudo: z.string().min(1) }))
+    .max(MAX_ARQUIVOS_DE_UMA_VEZ_NO_PORTAL, `Mande até ${MAX_ARQUIVOS_DE_UMA_VEZ_NO_PORTAL} arquivos de uma vez`).default([]),
 });
+export type PortalCampos = z.output<typeof PortalCamposSchema>;
+/** Um arquivo de um campo, no portal (2.6.3): o nome, o tipo e o tamanho; baixa pelo endereço do card. */
+export type ArquivoNoPortal = { id: string; nome: string; tipo: string; tamanho: number; em: string; url: string };
+/** O endereço do arquivo da implantação no portal (2.6.3), como os anexos do card (sem o `/api/` da frente). */
+export const enderecoDoArquivoNoPortal = (codigo: string, id: string) => `portal/implantacao/${encodeURIComponent(codigo)}/arquivos/${id}`;
+/**
+ * O que falta o cliente responder (2.6.3): os campos que ele preenche, vazios no card e sem resposta dele esperando a equipe (o
+ * "Faltam 2 respostas suas" do Início).
+ */
+export function pendentesDoCliente(campos: ReadonlyArray<Pick<CampoNoPortal, 'modo' | 'valor' | 'resposta'>>): number {
+  return campos.filter((c) => c.modo === 'preenche' && !valorPreenchido(c.valor) && c.resposta?.situacao !== 'esperando').length;
+}
+/** A resposta que o cliente mandou e ainda espera a equipe (ou a última, descartada). */
+export type RespostaNoPortal = {
+  situacao: 'esperando' | 'descartada'; valor: ValorDoCampo | null; arquivos: ArquivoNoPortal[]; por: string; em: string;
+  /** mandou um valor (o `valor` nulo pede para limpar); falso: só mandou arquivo */
+  mandouValor: boolean;
+};
 
 /** Um campo do formulário, como o portal desenha. */
 export type CampoNoPortal = {
@@ -509,6 +582,10 @@ export type CampoNoPortal = {
   valor: ValorDoCampo | null;
   /** o grupo da ficha (Curadoria…) e o produto do campo (o bloco do LinePBX, o do LineChat) */
   grupo: string | null; produto: ProdutoNoPortal | null;
+  /** 2.6.3: vê ou preenche; a última mudança do valor; os arquivos do campo; a resposta dele que espera a equipe (ou a descartada) */
+  modo: Exclude<ModoNoPortal, 'feito'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
+  /** o cliente manda arquivo neste campo (2.6.3): o que ele preenche e recebe anexos (o documento sempre) */
+  recebeArquivo: boolean;
 };
 /** O card da implantação como o cliente vê. */
 export type ImplantacaoNoPortal = {

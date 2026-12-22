@@ -19,7 +19,7 @@ import {
 } from '@gestor/db';
 import {
   campoLigado, compararNoQuadro, compararUrgencia, csvDosChamados, dentroDoHorario, diaLocal, didFormatado, emOrdemDeArvore, faltaParaEtapa,
-  filhosQueTravam, filtrarCartoes, grafoDeLigacoes, horaLocal, linkDaConversa, macFormatado, mensalidadeQueConta, NOME_LIGACAO, ordenarCartoes, prioridadeSugeridaDoPainel,
+  filhosQueTravam, filtrarCartoes, grafoDeLigacoes, horaLocal, linkDaConversa, macFormatado, mensalidadeQueConta, NOME_LIGACAO, ordenarCartoes, sugestoesDeChamado, prioridadeSugeridaDoPainel,
   referenciasNoTexto, resumoDosPaineis, situacaoDaEtapa, trajetoria,
   type Alcance, type AnotacaoChamado, type Assunto, type AvisosNaTela, type CadastroDoCliente, type CartaoChamado,
   type CartaoParaLista, type CasoOperadora, type DadosObrigatorios, type FichaChamado, type FiltrosAtendimento, type Gravidade, type ItemChecklist, type ListasDosCampos,
@@ -42,6 +42,7 @@ import {
   podeVerVendas,
 } from './contexto.js';
 import { whatsAppPronto } from './whatsapp.js';
+import { respostasDaFicha } from './respostasDoPortal.js';
 
 /** Quantos chamados fechados o quadro mostra (o resto fica na lista, com o "ver todos"). */
 export const FECHADOS_NO_QUADRO = 30;
@@ -216,6 +217,16 @@ export async function lista(app: FastifyInstance, ator: Ator, f: FiltrosAtendime
   const { lista: todos } = await filtrados(app, ator, f);
   const inicio = (f.page - 1) * f.pageSize;
   return { items: todos.slice(inicio, inicio + f.pageSize).map(semBusca), total: todos.length, page: f.page, pageSize: f.pageSize };
+}
+
+/**
+ * As sugestões do Chamado ligado (2.6.3): os chamados dos painéis que a pessoa vê (fora da lixeira, os fechados também), pelo
+ * começo do código ou pelo nome, do mais novo para o mais antigo, 10 por vez.
+ */
+export async function sugestoesDeChamadoPara(app: FastifyInstance, ator: Ator, d: { q: string; pagina: number }) {
+  const ctx = await carregarContexto(app.db);
+  const cartoes = await carregarCartoes(app.db, ator, ctx);
+  return sugestoesDeChamado(cartoes, d.q, ctx.paineis.filter((p) => podeVerPainel(p, ator)).map((p) => p.sigla), d.pagina);
 }
 
 /** O CSV da lista com os mesmos filtros e a mesma ordem (abre no Excel do Brasil: BOM e ponto e vírgula). */
@@ -606,6 +617,8 @@ export async function fichaDoChamado(app: FastifyInstance, ator: Ator, ref: stri
     }),
     // o portal do cliente (2.5): se o cliente acompanha este chamado por lá, e as mensagens trocadas
     portal: await portalDaFicha(db, ctx, t, ator),
+    // as respostas do cliente pelo portal que esperam a equipe (2.6.3)
+    respostasDoPortal: await respostasDaFicha(db, t.id),
     observando: ator.tipo === 'pessoa' && t.watcherIds.includes(ator.id),
     pode: { trabalhar: podeTrabalhar(ator), cuidar: cuida },
   };
