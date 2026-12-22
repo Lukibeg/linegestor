@@ -247,7 +247,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     return reply.status(201).send({ id: r.id });
   });
 
-  app.get('/implantacao', { preHandler: logado, schema: { ...tag, summary: 'A implantação da empresa: as fases, o formulário (os campos que o cliente preenche) e a conversa' } },
+  app.get('/implantacao', { preHandler: logado, schema: { ...tag, summary: 'A implantação da empresa: as fases e o formulário (os campos que o cliente vê e os que ele preenche)' } },
     async (req) => pc.implantacoes(app, s(req)));
 
   // 2.6.3: o que o cliente manda espera a equipe conferir (aprovar, editar e aprovar, descartar); o arquivo vai até 20 MB

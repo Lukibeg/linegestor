@@ -29,7 +29,7 @@ describe('o menu do portal', () => {
     expect(ids(TUDO)).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
     expect(ids(TUDO, resumo())).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
     expect(ids(TUDO, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
-    // 2.6.1 (o Luan, 14/12): concluída, continua no menu — o cliente revê as fases e a conversa
+    // 2.6.1 (o Luan, 14/12): concluída, continua no menu — o cliente revê as fases
     expect(ids(TUDO, resumo({ implantacao: { ...andando, encerrada: true } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
     // desligada nos ajustes, não aparece nem com o card
     expect(ids({ ...TUDO, implantacao: false }, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);

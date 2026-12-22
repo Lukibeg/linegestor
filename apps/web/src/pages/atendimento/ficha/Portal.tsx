@@ -4,10 +4,10 @@
  * O que o cliente escreve pelo portal aparece aqui — e não nas anotações —, e a equipe responde por aqui: a resposta aparece
  * para ele no portal, com o primeiro nome de quem respondeu. A anotação continua sendo da equipe: o cliente nunca lê.
  *
- * A seção aparece no chamado que o cliente acompanha pelo portal (o painel está nos ajustes do portal e o chamado tem cliente;
- * o card da implantação, na página Implantação) e no que já tem mensagens — se o portal foi desligado depois, a conversa fica
- * à vista, sem o Responder. Ela diz também como o chamado aparece para o cliente (Recebido, Em atendimento, Aguardando você…),
- * que não é o nome da etapa.
+ * A seção aparece no chamado que o cliente acompanha pelo portal (o painel está nos ajustes do portal e o chamado tem cliente) e no
+ * que já tem mensagens — se o portal foi desligado depois, a conversa fica à vista, sem o Responder. Ela diz também como o chamado
+ * aparece para o cliente (Recebido, Em atendimento, Aguardando você…), que não é o nome da etapa. O card da implantação não tem
+ * conversa pelo portal (2.6.4: é o grupo do WhatsApp): a seção só aparece nele com as mensagens de antes, para ler.
  */
 import { useState } from 'react';
 import { Globe, Send, Trash2 } from 'lucide-react';
@@ -32,10 +32,10 @@ export function PortalDoCliente() {
     <Secao id="portal-do-cliente" titulo="Portal do cliente" icone={<Globe size={16} />}
       dica={p.comentarios.length ? `${p.comentarios.length} ${p.comentarios.length === 1 ? 'mensagem' : 'mensagens'}` : undefined}>
       <p className="text-[13px] text-ink-2 leading-relaxed" id="portal-como-aparece">
-        {!p.visivel ? (
+        {p.onde === 'implantacao' ? (
+          <>A conversa da implantação saiu do portal: agora é pelo grupo do WhatsApp. O que já foi escrito fica guardado aqui, só para a equipe.</>
+        ) : !p.visivel ? (
           <>O cliente não acompanha mais este chamado pelo portal (essa parte do portal foi desligada nos ajustes). A conversa que já houve fica guardada aqui.</>
-        ) : p.onde === 'implantacao' ? (
-          <><b className="font-semibold text-ink">{empresa}</b> acompanha este card no portal, na página Implantação: vê as fases, preenche os campos marcados para o portal e conversa por aqui.</>
         ) : (
           <><b className="font-semibold text-ink">{empresa}</b> acompanha este chamado no portal, em Meus chamados. Para o cliente ele aparece como{' '}
             <span className="chip bg-accent-soft text-accent-ink font-medium align-baseline" title={DICA_SITUACAO_NO_PORTAL[situacao]}>{NOME_SITUACAO_NO_PORTAL[situacao]}</span>.</>

@@ -2547,8 +2547,9 @@ export type ReferenciaMostrada = { codigo: string; existe: boolean; titulo: stri
  */
 export type ComentarioDoPortal = { id: string; texto: string; de: 'cliente' | 'equipe'; autor: string; em: string; podeApagar?: boolean };
 /**
- * O portal na ficha do chamado (2.5): `visivel`, o cliente acompanha este chamado pelo portal — por `onde`: os Meus chamados
- * (o painel está nos ajustes do portal) ou a Implantação (o painel da implantação).
+ * A conversa do portal na ficha do chamado (2.5): `visivel`, o cliente acompanha este chamado nos Meus chamados e lê o que a equipe
+ * responde. `onde`: por onde ele acompanha (nulo: não acompanha mais). A implantação não tem conversa pelo portal (2.6.4: é o grupo do
+ * WhatsApp): a que já houve fica na ficha, só para ler.
  */
 export type PortalNaFicha = { visivel: boolean; onde: 'chamados' | 'implantacao' | null; comentarios: ComentarioDoPortal[] };
 

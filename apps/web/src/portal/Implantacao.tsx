@@ -1,7 +1,7 @@
 /**
  * Portal do cliente — a Implantação (Patch 2.5, decisão 0069; a tela refeita no 2.6.4).
  *
- * O cliente que está sendo implantado vê em que fase está, responde o que a equipe precisa saber e conversa com quem está cuidando.
+ * O cliente que está sendo implantado vê em que fase está, o que já ficou pronto e responde o que a equipe precisa saber.
  *
  *  - o caminho: as fases numa linha só, na largura da página (uma sequência de verdade: por isso os números). Cada uma abre (2.6.2):
  *    as datas e o que foi feito nela;
@@ -9,7 +9,8 @@
  *    onze caixas de texto abertas de uma vez, a página tinha quatro telas de altura). Salvou, abre a próxima sem resposta;
  *  - o que o cliente vê e o que ele preenche o Luan escolhe campo a campo (2.6.3, decisão 0077). O que ele manda espera a equipe aprovar no
  *    card. Todo arquivo tem o Ver (a imagem e o PDF abrem na tela) e o Baixar;
- *  - a conversa com a equipe fica ao lado, sempre à vista (no celular, embaixo).
+ *  - sem conversa pelo portal (2.6.4, o Luan: "n precisa desse lance de conversa na verdade pq toda implantação criamos um grupo no
+ *    whatsapp"): a dos Meus chamados continua.
  */
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ import {
   camposSemFase, dataEHora, datasDaFase, faltaResponder, faseAberta, gruposDosItensDaFase, nomeDaImplantacao, oQueMudou, podeVerNaTela, prontosNaFase, proximaPergunta, quando,
   respondidasNaFase, resumoDaResposta, situacaoDaPergunta, valoresIniciais, type ItemNaTela, type SituacaoDaPergunta, type ValorNaTela, type ValoresDoFormulario,
 } from './logica.js';
-import { Carregando, Conversa, Erro, erroDoPortal, Vazio } from './pecas.js';
+import { Carregando, Erro, erroDoPortal, Vazio } from './pecas.js';
 
 const LeitorDePdf = lazy(() => import('../components/LeitorDePdf.js'));
 
@@ -80,23 +81,14 @@ function Card({ c, eu, varios }: { c: ImplantacaoNoPortal; eu: EuPortal; varios:
 
       <Caminho c={c} aberta={indice} onAbrir={setAberta} painel={painel} />
 
-      <div className="p-implantacao">
-        <div className="min-w-0 flex flex-col gap-6">
-          {f && <Fase key={indice} f={f} numero={indice + 1} c={c} r={r} id={painel} />}
-          {soltos.length > 0 && (
-            <section className="p-superficie p-fase-cartao" aria-labelledby={`outras-${c.codigo}`} data-outras={c.codigo}>
-              <h3 className="p-subtitulo p-fase-cabeca" id={`outras-${c.codigo}`}>Outras informações</h3>
-              <Itens grupos={[{ produto: null, itens: soltos.map((x) => ({ nome: x.nome, feito: valorPreenchido(x.valor), conta: null, em: x.em, campoId: x.id })) }]} c={c} r={r} />
-            </section>
-          )}
-        </div>
-        <section className="p-superficie p-implantacao-conversa" aria-labelledby={`conversa-${c.codigo}`} data-conversa={c.codigo}>
-          <h3 className="p-h3 mb-3" id={`conversa-${c.codigo}`}>Conversa com a equipe</h3>
-          <Conversa mensagens={c.comentarios} podeEscrever={c.podeComentar} rolavel id={`mensagem-${c.codigo}`}
-            vazia={c.podeComentar ? 'Tem alguma dúvida, ou prefere mandar as informações de outro jeito? Escreva aqui: a equipe recebe na hora.' : 'Esta implantação não teve mensagens pelo portal.'}
-            fechada="Implantação concluída. Para qualquer ajuste, abra um chamado."
-            onEnviar={async (texto) => { await api.portal.comentar(c.codigo, texto); await depois(); }} />
-        </section>
+      <div className="mt-5 flex flex-col gap-6">
+        {f && <Fase key={indice} f={f} numero={indice + 1} c={c} r={r} id={painel} />}
+        {soltos.length > 0 && (
+          <section className="p-superficie p-fase-cartao" aria-labelledby={`outras-${c.codigo}`} data-outras={c.codigo}>
+            <h3 className="p-subtitulo p-fase-cabeca" id={`outras-${c.codigo}`}>Outras informações</h3>
+            <Itens grupos={[{ produto: null, itens: soltos.map((x) => ({ nome: x.nome, feito: valorPreenchido(x.valor), conta: null, em: x.em, campoId: x.id })) }]} c={c} r={r} />
+          </section>
+        )}
       </div>
     </article>
   );
@@ -366,7 +358,7 @@ function NotaDaResposta({ campo }: { campo: CampoNoPortal }) {
   if (x.situacao === 'descartada') {
     return (
       <p className="rounded-xl bg-signal-soft px-3.5 py-2.5 text-[14px] leading-[21px] text-ink" data-resposta="descartada">
-        A equipe não usou a resposta que {x.por} mandou {quando(x.em)}. O que vale é o que está aqui. Se quiser, mande de novo ou fale com a equipe na conversa.
+        A equipe não usou a resposta que {x.por} mandou {quando(x.em)}. O que vale é o que está aqui. Se quiser, mande de novo ou fale com a equipe no grupo do WhatsApp.
       </p>
     );
   }

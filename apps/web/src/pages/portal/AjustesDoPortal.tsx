@@ -197,9 +197,9 @@ function OPortal({ pode }: { pode: boolean }) {
                       const marcados = opcoes.data?.campos.filter((c) => c.painelId === p.id && c.noPortal && c.ativo).length;
                       return (
                         <p key={p.id}>
-                          {marcados === undefined ? `O cliente preenche os campos do painel ${p.nome} marcados “O cliente preenche no portal”.`
+                          {marcados === undefined ? `O cliente preenche os campos do painel ${p.nome} marcados “O cliente preenche”.`
                             : marcados ? `${plural(marcados, 'campo', 'campos')} do painel ${p.nome} ${marcados === 1 ? 'está marcado' : 'estão marcados'} para o cliente preencher.`
-                              : <span className="text-signal">Nenhum campo do painel {p.nome} está marcado para o cliente preencher: ele vê as fases e a conversa, sem formulário.</span>}
+                              : <span className="text-signal">Nenhum campo do painel {p.nome} está marcado para o cliente preencher: ele só vê as fases e o que já está pronto.</span>}
                           {pode && <> <Link className="link" to={`/atendimento/ajustes?aba=campos&painel=${p.id}`}>Escolher os campos</Link></>}
                         </p>
                       );

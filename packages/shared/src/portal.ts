@@ -257,7 +257,7 @@ export type MostraDoPortal = Record<SecaoDoPortal, boolean>;
 export const NOME_SECAO_DO_PORTAL: Record<SecaoDoPortal, { titulo: string; dica: string }> = {
   chamados: { titulo: 'Meus chamados', dica: 'O cliente vê os chamados da empresa dele: o código, o título, a situação e as mensagens trocadas pelo portal. Nunca as anotações, a descrição, a solução nem os anexos.' },
   abrirChamado: { titulo: 'Abrir chamado pelo formulário do portal', dica: 'Ligado: o cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do painel dos Meus chamados. Desligado: o botão Abrir chamado abre o WhatsApp do suporte, com a mensagem pronta.' },
-  implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, preenche os campos marcados "O cliente preenche no portal" e troca mensagens com a equipe.' },
+  implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, o que já está pronto e preenche os campos marcados "O cliente preenche".' },
   equipamentos: { titulo: 'Equipamentos', dica: 'A página dos aparelhos da Ingline com a empresa (aparece no menu quando ela tem algum): o modelo com a foto, o MAC ou o número de série, a unidade, desde quando e como chegou (comodato, locação ou comprado), e os recibos de entrega. Nunca o valor, o IP, o login nem a senha do aparelho.' },
   empresa: { titulo: 'Minha empresa', dica: 'Os produtos e módulos ativos, os números, os aparelhos e os contatos cadastrados — só para ler.' },
 };
@@ -390,7 +390,7 @@ export const PortalAbrirChamadoSchema = z.object({
 export type PortalAbrirChamado = z.infer<typeof PortalAbrirChamadoSchema>;
 export type PortalAbrirChamadoEntrada = z.input<typeof PortalAbrirChamadoSchema>;
 
-/** Uma mensagem do portal (do cliente, ou a resposta da equipe pela ficha). */
+/** Uma mensagem do portal num chamado (do cliente, ou a resposta da equipe pela ficha). */
 export const PortalComentarioSchema = z.object({
   texto: z.string().max(3000, 'A mensagem vai até 3.000 letras').transform(textoLimpo).pipe(z.string().min(1, 'Escreva a mensagem')),
 });
@@ -399,6 +399,11 @@ export const PortalComentarioSchema = z.object({
 //  A IMPLANTAÇÃO NO PORTAL (2.5)
 // =====================================================================
 
+/**
+ * A implantação não tem conversa pelo portal (2.6.4, o Luan: "n precisa desse lance de conversa na verdade pq toda implantação criamos
+ * um grupo no whatsapp"). É a recusa para a aba que ficou aberta desde antes, do cliente ou da equipe.
+ */
+export const SEM_CONVERSA_NA_IMPLANTACAO = 'A implantação não tem conversa pelo portal: fale pelo grupo do WhatsApp.';
 /** Uma fase da implantação como o cliente vê: as etapas do painel, na ordem. */
 export type FaseNoPortal = { nome: string; momento: 'feita' | 'atual' | 'adiante' };
 /**
@@ -612,7 +617,6 @@ export type ImplantacaoNoPortal = {
   campos: CampoNoPortal[]; preenchidos: number;
   /** enquanto o card não encerra */
   podePreencher: boolean;
-  comentarios: ComentarioDoPortal[]; podeComentar: boolean;
 };
 
 /** A Minha empresa: o que o cadastro do cliente diz, só para ler. */

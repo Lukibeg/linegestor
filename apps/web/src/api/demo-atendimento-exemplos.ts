@@ -1546,46 +1546,37 @@ export const CAMPOS_DO_PORTAL_NA_IMPLANTACAO: Array<{ produto: 'linepbx' | 'line
 /** Os campos que a cliente só vê no portal (2.6.3): o que a equipe colheu e ela confere. */
 export const CAMPOS_QUE_O_CLIENTE_VE: Array<{ produto: 'linepbx' | 'linechat'; nome: string }> = [{ produto: 'linepbx', nome: 'IP do cliente' }];
 
-/** Um passo da implantação que o cliente acompanha pelo portal: quem fez (a equipe ou a cliente), o que preencheu e o que escreveu. */
+/** Um passo da implantação que o cliente acompanha pelo portal: quem fez (a equipe ou a cliente) e o que preencheu. */
 export type PassoDaImplantacaoDoPortal = {
   dias: number; hora: string; de: Pessoa | 'cliente';
   campos?: Array<{ produto: 'linepbx' | 'linechat'; nome: string; valor: string }>;
   /** a equipe aprova o que a cliente mandou e ainda espera (2.6.3) */
   aprovar?: boolean;
-  /** a mensagem do portal: da cliente, ou a resposta da equipe pela ficha */
-  mensagem?: string;
 };
 /**
  * A implantação que a cliente acompanha pelo portal: a unidade nova da Clínica Aurora, na Curadoria (o card foi aberto
  * direto no painel, pelo Lúcio). A Maria preencheu os ramais e o horário pelo portal, a equipe preencheu os usuários do call
- * center por ela ("a gente também vai poder preencher para ele"), e os dois conversam no card. Falta o resto.
+ * center por ela ("a gente também vai poder preencher para ele"). Falta o resto. A conversa é no grupo do WhatsApp (2.6.4).
  */
 export const IMPLANTACAO_DO_PORTAL: { titulo: string; cliente: string; produtos: string[]; por: Pessoa; dias: number; hora: string; passos: PassoDaImplantacaoDoPortal[] } = {
   titulo: 'Implantação — Clínica Aurora (unidade Pituba)', cliente: AURORA, produtos: ['linepbx', 'linechat'], por: 'lucio', dias: 6, hora: '09:30',
   passos: [
     { dias: 6, hora: '09:40', de: 'lucio', campos: [{ produto: 'linepbx', nome: 'IP do cliente', valor: '187.45.210.18 (o link da unidade Pituba)' }] },
     {
-      dias: 6, hora: '09:50', de: 'lucio',
-      mensagem: 'Olá, Maria! Para montar a central e o WhatsApp da unidade Pituba, preciso de algumas informações de vocês. Estão no formulário desta página: preencha o que souber, e o que faltar a gente completa junto.',
-    },
-    {
       dias: 4, hora: '15:10', de: 'cliente', campos: [
         { produto: 'linepbx', nome: 'Lista de ramais', valor: '300 Recepção Pituba\n301 Consultório 1\n302 Consultório 2\n303 Sala de vacinas\n304 Gerência (Juliana)' },
         { produto: 'linepbx', nome: 'Horário de atendimento', valor: 'Segunda a sexta, das 7h às 19h; sábado, das 7h às 12h. Fora do horário: a mensagem de fechado e o WhatsApp da recepção.' },
       ],
     },
-    { dias: 4, hora: '15:14', de: 'cliente', mensagem: 'Preenchi os ramais e o horário. A URA eu confirmo com a Juliana e coloco aqui até sexta.' },
     // 2.6.3: o que a cliente manda espera a equipe conferir
     { dias: 4, hora: '16:02', de: 'lucio', aprovar: true },
     { dias: 3, hora: '10:20', de: 'lucio', campos: [{ produto: 'linepbx', nome: 'Usuários do callcenter', valor: 'Recepção Pituba: Ana (300, manhã) e Paula (300, tarde)' }] },
-    { dias: 3, hora: '10:25', de: 'lucio', mensagem: 'Perfeito, Maria. Já deixei os usuários do call center preenchidos com o que combinamos por telefone. Ficam faltando a URA, os números e a parte do LineChat.' },
     // a URA que a cliente mandou e ainda espera a equipe (o quadro amarelo no card)
     {
       dias: 1, hora: '17:40', de: 'cliente', campos: [
         { produto: 'linepbx', nome: 'Estrutura da URA', valor: '"Olá, você ligou para a Clínica Aurora, unidade Pituba."\n1 Agendamento → Recepção (300)\n2 Resultados de exames → 303\n3 Falar com a gerência → 304' },
       ],
     },
-    { dias: 1, hora: '17:42', de: 'cliente', mensagem: 'A Juliana aprovou a URA, coloquei aí.' },
   ],
 };
 

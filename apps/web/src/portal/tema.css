@@ -223,17 +223,6 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
   .p-fase:last-child[data-aberta] .p-fase-botao::after { right: 0; }
 }
 
-/* a fase aberta e, no computador, a conversa ao lado, que acompanha a rolagem */
-.p-implantacao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 20px; }
-.p-implantacao-conversa { padding: 18px 16px; }
-@media (min-width: 1024px) {
-  .p-implantacao { grid-template-columns: minmax(0, 1fr) 344px; align-items: start; }
-  .p-implantacao-conversa { position: sticky; top: 84px; padding: 20px; }
-  .p-conversa-rolavel { max-height: min(44vh, 440px); overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; margin-right: -6px; }
-  /* há mensagem mais antiga acima: a de cima some aos poucos, em vez de aparecer cortada */
-  .p-conversa-rolavel[data-tem-acima] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28px); mask-image: linear-gradient(to bottom, transparent, #000 28px); }
-}
-
 /* o cartão da fase: a cabeça com as datas e quanto falta, e os itens de ponta a ponta, uma linha cada */
 .p-fase-cartao { overflow: hidden; --lado: 16px; }
 @media (min-width: 640px) { .p-fase-cartao { --lado: 24px; } }
@@ -259,6 +248,8 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 .p-pergunta[data-aberta] .p-pergunta-seta { transform: rotate(180deg); }
 .p-pergunta[data-aberta] .p-pergunta-nome { font-weight: 700; }
 .p-pergunta-corpo { display: flex; flex-direction: column; gap: 12px; padding: 0 var(--lado) 20px calc(var(--lado) + 30px); animation: p-abre 160ms ease-out; }
+/* a caixa e o texto não passam da largura boa de ler, mesmo com o cartão na largura da página */
+.p-pergunta-corpo > *, .p-informacao > div > :not(:first-child) { max-width: 720px; }
 @keyframes p-abre { from { opacity: 0; transform: translateY(-4px); } }
 .p-informacao { display: flex; align-items: flex-start; gap: 12px; padding: 14px var(--lado); }
 @media (min-width: 640px) { .p-informacao { padding-right: calc(var(--lado) + 30px); } }
