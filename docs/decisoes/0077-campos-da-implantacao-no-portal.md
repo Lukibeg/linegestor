@@ -55,3 +55,22 @@ a opção dele baixar, como a opção também dele pré-visualizar."*
 - O cliente não marca caixinha, checklist nem módulos (é trabalho da equipe).
 - Sem "aprovar tudo" de uma vez.
 - Os chamados comuns (fora da implantação) não mudam.
+
+## Revisto no 2.6.4 (22/12/2026): o campo que não aparece no portal
+
+O Luan, com o print da janela do campo Liberação SBC operadora atual (Sim ou não, na Curadoria): *"e se eu n quiser q apareça essa
+info pra ele no portal?"* O mínimo era o "Só se está feito", que mostra o nome do item, o ✓ e a data.
+
+1. **Uma quarta escolha, a primeira da lista: "Não aparece"** (`portal_mode = 'oculto'`, sem migração: a coluna já é texto). Vale
+   em todo tipo de campo. O campo não vai para o portal: nem o nome na fase, nem o valor, nem os arquivos, e o cliente não manda
+   resposta para ele. A recusa de um pedido feito por fora da tela não diz o nome do campo.
+2. **Para a equipe nada muda**: o campo, os arquivos, a conta da parte e o obrigatório da etapa continuam iguais. A resposta que já
+   esperava continua no card, para aprovar ou descartar.
+3. **O checklist que só tira itens de campos que não aparecem também não aparece** (o "Checklist na Implantação" leva o nome do
+   campo: "Estrutura da URA (implantação)"). É uma conta (`foraDoPortal`), e não uma gravação: quando o campo volta a aparecer, o
+   checklist volta junto. Para mostrar só o checklist, a escolha dele é "O cliente vê".
+4. Na lista dos campos, o selo **"não aparece no portal"**.
+5. O campo novo continua começando em "Só se está feito".
+
+A prévia não guardava a escolha feita na janela do campo desde o 2.6.3 (o servidor sempre guardou); agora guarda pelo mesmo caminho
+(`portalPeloTipo`).

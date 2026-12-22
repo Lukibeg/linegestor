@@ -133,6 +133,8 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   nela, o cliente vê quando começou e terminou e a lista do que foi feito (os campos e as caixinhas da parte da ficha com o nome
   da fase), com ✓ e, desde o 2.6.3, **a data e a hora** em que cada item ficou feito. A implantação concluída também abre as fases.
   Desde o 2.6.3, cada campo escolhe em Painéis › Ajustes › Campos ("No portal do cliente") como aparece aqui:
+  - **Não aparece** (2.6.4): o campo é só da equipe, e o cliente não vê nem o nome dele. O "Checklist na Implantação" ligado nesse
+    campo some junto (para mostrar só o checklist, escolha "O cliente vê" nele);
   - **Só se está feito** (o padrão): o nome, ✓ e a data — o valor nunca sai do Gestor;
   - **O cliente vê**: também o que está preenchido e os arquivos do campo;
   - **O cliente preenche**: ele vê e manda a resposta ali mesmo, dentro da fase (e o arquivo, se o campo recebe anexos). A resposta
