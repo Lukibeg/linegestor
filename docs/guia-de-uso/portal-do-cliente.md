@@ -132,14 +132,22 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 - **Implantação**: as fases do card de implantação da empresa e uma conversa com a equipe. **Cada fase abre** (2.6.2): clicando
   nela, o cliente vê quando começou e terminou e a lista do que foi feito (os campos e as caixinhas da parte da ficha com o nome
   da fase), com ✓ e, desde o 2.6.3, **a data e a hora** em que cada item ficou feito. A implantação concluída também abre as fases.
-  Desde o 2.6.3, cada campo escolhe em Painéis › Ajustes › Campos ("No portal do cliente") como aparece aqui:
-  - **Não aparece** (2.6.4): o campo é só da equipe, e o cliente não vê nem o nome dele. O "Checklist na Implantação" ligado nesse
-    campo some junto (para mostrar só o checklist, escolha "O cliente vê" nele);
-  - **Só se está feito** (o padrão): o nome, ✓ e a data — o valor nunca sai do Gestor;
-  - **O cliente vê**: também o que está preenchido e os arquivos do campo;
+  Desde o 2.6.3, cada campo escolhe em Painéis › Ajustes › Campos ("No portal do cliente") como aparece aqui (no 2.6.4 virou uma
+  lista com três escolhas):
+  - **Não aparece**: o campo é só da equipe, e o cliente não vê nem o nome dele. O "Checklist na Implantação" ligado nesse campo some
+    junto (para mostrar só o checklist, escolha "O cliente vê" nele);
+  - **O cliente vê**: o que está preenchido, os arquivos do campo e quando ficou feito;
   - **O cliente preenche**: ele vê e manda a resposta ali mesmo, dentro da fase (e o arquivo, se o campo recebe anexos). A resposta
     **não entra no campo na hora**: espera a equipe no card (o quadro amarelo embaixo do campo: Aprovar, Editar e aprovar,
-    Descartar). Enquanto espera, ele vê "Esperando a equipe conferir"; descartada, ele vê que a equipe não usou.
+    Descartar). Enquanto espera, ele vê "Esperando a equipe"; descartada, "A equipe não usou".
+
+  **O campo em que ninguém escolheu**: as caixinhas, os checklists e os módulos aparecem com ✓ e a data; os outros (texto, data, lista,
+  Sim ou não, documento) não aparecem. Os arquivos das caixinhas, dos checklists e dos módulos ficam sempre só com a equipe.
+
+  Desde o 2.6.4 a página mostra **uma pergunta aberta por vez**: cada uma é uma linha com a situação e o começo da resposta; ele
+  responde, salva, e a próxima sem resposta abre sozinha. No alto, quantas respostas faltam. O que ele escreveu e não salvou continua
+  lá se ele for a outra página do portal. A conversa com a equipe fica ao lado (no celular, embaixo).
+
   O cliente vê exatamente o que está escrito: não use "vê" nem "preenche" em campo com senha ou IP de servidor. Todo arquivo tem
   o **Ver** (a imagem e o PDF abrem na tela) e o **Baixar**. Os campos de ver ou preencher que não estão em nenhuma fase ficam em
   "Outras informações", depois das fases.

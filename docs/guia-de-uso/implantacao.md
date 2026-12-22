@@ -50,8 +50,9 @@ Voltar a negociação e mover de novo não abre outro card.
 - **A Curadoria.** Quem cuida da curadoria preenche os dados do cliente (os usuários, os números, o chatbot, o horário, o
   acesso à BM, os ramais, a URA) e marca os **Módulos a ativar**: os que o cliente contratou. Para o card sair da
   Curadoria, alguém precisa ser o responsável (a janela pergunta).
-- **O cliente pelo portal (2.6.3).** Em Painéis › Ajustes › Campos, cada campo escolhe como aparece no portal: **Não aparece**
-  (2.6.4: o campo é só da equipe, e no card nada muda), **Só se está feito**, **O cliente vê** ou **O cliente preenche**. O que o cliente manda aparece no card embaixo do campo, num quadro
+- **O cliente pelo portal (2.6.3).** Em Painéis › Ajustes › Campos, cada campo escolhe numa lista como aparece no portal: **Não
+  aparece** (o campo é só da equipe, e no card nada muda), **O cliente vê** ou **O cliente preenche**. Sem escolha, só as caixinhas, os
+  checklists e os módulos aparecem, com ✓ e a data (2.6.4). O que o cliente manda aparece no card embaixo do campo, num quadro
   amarelo, e só vale depois que alguém aprova: **Aprovar** (o que veio), **Editar e aprovar** (muda antes) ou **Descartar** (o
   campo fica como está). O arquivo dele vira anexo do campo na aprovação. O cartão ganha o selo **Resposta do cliente** enquanto
   houver resposta esperando, e o aviso chega no sininho de quem cuida do card. Tudo fica no histórico. Se o cliente mandar de
