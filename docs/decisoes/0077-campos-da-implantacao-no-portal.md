@@ -61,7 +61,8 @@ a opção dele baixar, como a opção também dele pré-visualizar."*
 O Luan, com o print da janela do campo Liberação SBC operadora atual (Sim ou não, na Curadoria): *"e se eu n quiser q apareça essa
 info pra ele no portal?"* Vendo as quatro escolhas na prévia: *"n precisa desse 'só se está feita' e eses quadrados então muito
 crand faça unma lista de seleção pra ficar mais curto"*. E, com o print da Implantação da Clínica Irba no portal: *"essa tela eu
-queria q vc desse uma emlhorada nela"*.
+queria q vc desse uma emlhorada nela"*. Vendo a tela nova na prévia: *"n precisa desse lance de conversa na verdade pq toda implantação
+criamos um grupo no whatsapp"*.
 
 ### O que aparece
 
@@ -90,7 +91,9 @@ A página tinha quatro telas de altura: as onze caixas de texto abertas de uma v
 3. **Quanto falta**, numa frase e numa barra. Fase sem pergunta para ele conta os itens prontos da equipe.
 4. **O que ele escreveu e não salvou** avisa na linha ("Falta salvar"), continua lá se ele for a outra página do portal, e um Salvar
    manda todas. Fechar a aba com resposta por salvar pergunta antes.
-5. **A conversa** fica ao lado no computador e acompanha a rolagem; no celular, embaixo.
+5. **Sem conversa pelo portal na implantação**: ela é no grupo do WhatsApp. Saiu da página do cliente e do card da equipe (com o
+   Responder), e o servidor recusa a mensagem de uma aba aberta desde antes (`SEM_CONVERSA_NA_IMPLANTACAO`). O que já foi escrito fica
+   guardado no card, só para a equipe ler. A conversa dos Meus chamados não muda.
 6. O erro (o arquivo grande demais, a resposta recusada) aparece na própria pergunta.
 7. O menu com os seis destinos passava da borda na janela de 1024, e o "Equipamentos" da barra do celular também: os dois cabem agora.
 

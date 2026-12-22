@@ -129,7 +129,7 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   assuntos dos painéis: o cliente vê do jeito que está nos Ajustes.
 - **Abrir chamado**: por enquanto, o botão abre o **WhatsApp do suporte** com a mensagem pronta (quem é, a empresa e o
   assunto). O formulário do portal existe e se liga nos Ajustes.
-- **Implantação**: as fases do card de implantação da empresa e uma conversa com a equipe. **Cada fase abre** (2.6.2): clicando
+- **Implantação**: as fases do card de implantação da empresa e as perguntas da equipe. **Cada fase abre** (2.6.2): clicando
   nela, o cliente vê quando começou e terminou e a lista do que foi feito (os campos e as caixinhas da parte da ficha com o nome
   da fase), com ✓ e, desde o 2.6.3, **a data e a hora** em que cada item ficou feito. A implantação concluída também abre as fases.
   Desde o 2.6.3, cada campo escolhe em Painéis › Ajustes › Campos ("No portal do cliente") como aparece aqui (no 2.6.4 virou uma
@@ -146,7 +146,8 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 
   Desde o 2.6.4 a página mostra **uma pergunta aberta por vez**: cada uma é uma linha com a situação e o começo da resposta; ele
   responde, salva, e a próxima sem resposta abre sozinha. No alto, quantas respostas faltam. O que ele escreveu e não salvou continua
-  lá se ele for a outra página do portal. A conversa com a equipe fica ao lado (no celular, embaixo).
+  lá se ele for a outra página do portal. **A conversa da implantação saiu do portal**: ela é no grupo do WhatsApp. O que já foi escrito
+  continua guardado no card, para a equipe.
 
   O cliente vê exatamente o que está escrito: não use "vê" nem "preenche" em campo com senha ou IP de servidor. Todo arquivo tem
   o **Ver** (a imagem e o PDF abrem na tela) e o **Baixar**. Os campos de ver ou preencher que não estão em nenhuma fase ficam em
@@ -222,7 +223,8 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 - **Uso** (Base dos clientes › Uso): quem entrou, os chamados pelo portal, o "Isso resolveu?" e as buscas sem resultado. Na
   tabela dos tutoriais, clicar num número (Não resolveu, Resolveu, Quem viu) abre quem está nele, com a empresa e quando.
 - **Na ficha do chamado**, a seção **Portal do cliente** mostra como o chamado aparece para o cliente, as mensagens dele e o
-  **Responder**. A mensagem do cliente avisa a equipe no sininho e tira a marca "aguardando o cliente".
+  **Responder**. A mensagem do cliente avisa a equipe no sininho e tira a marca "aguardando o cliente". O card da implantação não tem
+  essa seção (2.6.4): só aparece no que já tinha mensagem, para ler.
 
 ## 8. Os vídeos e o backup
 

@@ -2128,8 +2128,8 @@ export const ticketPortalAnswers = pgTable(
 );
 
 /**
- * Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do
- * cliente. Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê;
+ * Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado, pelo portal do cliente (num card da implantação, só
+ * as de antes do 2.6.4: a conversa dela é o grupo do WhatsApp). Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê;
  * o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada
  * pela ficha do chamado). Apagar só marca.
  */

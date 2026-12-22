@@ -82,7 +82,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [ticket_notes](#ticket_notes) — Uma ANOTAÇÃO no chamado (o que a equipe registra no meio do caminho).
 - [ticket_attachments](#ticket_attachments) — Um ANEXO de anotação (print, PDF, planilha, áudio), no próprio banco como os anexos dos projetos: entra no backup sem mudar nada.
 - [ticket_portal_answers](#ticket_portal_answers) — Uma RESPOSTA DO PORTAL (2.6.3, o Luan: "quando ele fizer alguma alteração, vai aparecer para mim lá no card da implantação o que ele fez, e eu vou ter a opção de aprovar ou então de editar antes de aprovar e de fato ela ser incluída no campo personalizado"): o que o cliente mandou para um campo do card da implantação, que não entra no campo até a equipe decidir.
-- [ticket_portal_comments](#ticket_portal_comments) — Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do cliente.
+- [ticket_portal_comments](#ticket_portal_comments) — Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado, pelo portal do cliente (num card da implantação, só as de antes do 2.6.4: a conversa dela é o grupo do WhatsApp).
 - [ticket_links](#ticket_links) — Uma LIGAÇÃO feita à mão entre dois chamados: relacionado, duplicado de, repete.
 - [ticket_time_entries](#ticket_time_entries) — O TEMPO GASTO: quem trabalhou no chamado, quanto e quando (o relatório da visita técnica).
 - [ticket_carrier_cases](#ticket_carrier_cases) — O CHAMADO ABERTO NA OPERADORA: o protocolo, quando abriu, o prazo que a operadora prometeu e as cobranças — num lugar só, em vez de perdido nas anotações.
@@ -1391,7 +1391,7 @@ Uma RESPOSTA DO PORTAL (2.6.3, o Luan: "quando ele fizer alguma alteração, vai
 
 ## ticket_portal_comments
 
-Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do cliente. Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê; o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada pela ficha do chamado). Apagar só marca.
+Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado, pelo portal do cliente (num card da implantação, só as de antes do 2.6.4: a conversa dela é o grupo do WhatsApp). Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê; o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada pela ficha do chamado). Apagar só marca.
 
 | Coluna | Tipo | O que guarda | Regras |
 |---|---|---|---|
