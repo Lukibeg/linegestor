@@ -265,7 +265,7 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 .p-informacao > svg { flex: none; margin-top: 2px; }
 /* no celular, a situação vai para baixo do nome e a caixa ocupa a largura toda */
 @media (max-width: 639px) {
-  .p-pergunta-botao { grid-template-columns: 18px minmax(0, 1fr) 18px; row-gap: 1px; min-height: 60px; }
+  .p-pergunta-botao { grid-template-columns: 18px minmax(0, 1fr) 18px; row-gap: 1px; min-height: 60px; align-content: center; }
   .p-pergunta-botao > svg:first-child { grid-row: 1 / span 2; }
   .p-pergunta-situacao { grid-column: 2; grid-row: 2; }
   .p-pergunta-seta { grid-column: 3; grid-row: 1 / span 2; }
