@@ -2,7 +2,7 @@
  * As peças das páginas do portal do cliente (Patch 2.5): a pétala da marca, a busca, a linha e a capa do tutorial, a situação
  * do chamado, a conversa com a equipe e os estados de sempre (carregando, erro, vazio). A cara delas mora em `tema.css`.
  */
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, MessageCircle, PlayCircle, Plus, Search, Send } from 'lucide-react';
 import { DICA_SITUACAO_NO_PORTAL, linkWhatsApp, NOME_SITUACAO_NO_PORTAL, type ComentarioDoPortal, type SituacaoNoPortal } from '@gestor/shared';
@@ -178,11 +178,16 @@ export function Situacao({ s }: { s: SituacaoNoPortal }) {
 
 /**
  * A conversa com a equipe (no chamado e na implantação): as mensagens — as da pessoa à direita, as da equipe à esquerda — e a
- * caixa de escrever. `onEnviar` devolve a promessa do envio; a caixa só limpa quando dá certo.
+ * caixa de escrever. `onEnviar` devolve a promessa do envio; a caixa só limpa quando dá certo. Com `rolavel` (a coluna ao lado da
+ * implantação, 2.6.4), as mensagens rolam por dentro e a última fica à vista.
  */
-export function Conversa({ mensagens, podeEscrever, fechada, onEnviar, rotulo = 'Escrever para a equipe', vazia }: {
-  mensagens: ComentarioDoPortal[]; podeEscrever: boolean; fechada?: string; onEnviar: (texto: string) => Promise<unknown>; rotulo?: string; vazia?: string;
+export function Conversa({ mensagens, podeEscrever, fechada, onEnviar, rotulo = 'Escrever para a equipe', vazia, rolavel = false, id = 'portal-mensagem' }: {
+  mensagens: ComentarioDoPortal[]; podeEscrever: boolean; fechada?: string; onEnviar: (texto: string) => Promise<unknown>; rotulo?: string; vazia?: string; rolavel?: boolean; id?: string;
 }) {
+  const lista = useRef<HTMLOListElement>(null);
+  const [temAcima, setTemAcima] = useState(false);
+  const olhar = () => setTemAcima((lista.current?.scrollTop ?? 0) > 4);
+  useEffect(() => { if (rolavel && lista.current) { lista.current.scrollTop = lista.current.scrollHeight; olhar(); } }, [rolavel, mensagens.length]);
   const [texto, setTexto] = useState('');
   const [mandando, setMandando] = useState(false);
   const [erro, setErro] = useState('');
@@ -195,7 +200,8 @@ export function Conversa({ mensagens, podeEscrever, fechada, onEnviar, rotulo = 
   return (
     <div>
       {mensagens.length > 0 ? (
-        <ol className="flex flex-col gap-3" aria-label="Mensagens">
+        <ol ref={lista} className={`flex flex-col gap-3 ${rolavel ? 'p-conversa-rolavel' : ''}`} aria-label="Mensagens"
+          tabIndex={rolavel ? 0 : undefined} onScroll={rolavel ? olhar : undefined} data-tem-acima={temAcima ? '' : undefined}>
           {mensagens.map((m) => (
             <li key={m.id} className="flex flex-col" data-de={m.de}>
               <span className={`text-[12.5px] text-muted mb-1 ${m.de === 'cliente' ? 'self-end' : ''}`}>
@@ -208,8 +214,8 @@ export function Conversa({ mensagens, podeEscrever, fechada, onEnviar, rotulo = 
       ) : vazia ? <p className="p-texto">{vazia}</p> : null}
       {podeEscrever ? (
         <form onSubmit={enviar} className={mensagens.length || vazia ? 'mt-4' : ''}>
-          <label className="label" htmlFor="portal-mensagem">{rotulo}</label>
-          <textarea id="portal-mensagem" className="input min-h-[92px]" value={texto} maxLength={3000} placeholder="Escreva aqui…"
+          <label className="label" htmlFor={id}>{rotulo}</label>
+          <textarea id={id} className="input min-h-[92px]" value={texto} maxLength={3000} placeholder="Escreva aqui…"
             onChange={(e) => { setTexto(e.target.value); setErro(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void enviar(); }} />
           {erro && <p className="text-bad text-[14px] mt-1.5" role="alert">{erro}</p>}

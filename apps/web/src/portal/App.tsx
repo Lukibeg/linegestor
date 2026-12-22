@@ -149,7 +149,7 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
             <Simbolo tamanho={30} titulo="" />
             <span className="p-nome-do-portal truncate">{eu.portal.titulo}</span>
           </Link>
-          <nav className="p-menu hidden lg:flex items-center gap-1 mr-auto" aria-label="Menu do portal">
+          <nav className="p-menu hidden lg:flex items-center gap-1 mr-auto" aria-label="Menu do portal" data-destinos={destinos.length}>
             {destinos.map((d) => (
               <Link key={d.id} to={d.para} aria-current={aqui === d.id ? 'page' : undefined}>
                 {d.nome}{d.id === 'chamados' && esperando && <span className="ml-1.5 w-2 h-2 rounded-full bg-signal" title="Um chamado espera a sua resposta" />}
