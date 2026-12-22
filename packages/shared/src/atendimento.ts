@@ -457,11 +457,12 @@ export const TIPOS_DE_CAMPO_NO_PORTAL: readonly TipoCampo[] = ['texto', 'texto_l
 /**
  * Como o campo da implantação aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou
  * visualizar nas configurações do painel de implantação"): só se está feito (o nome, ✓ e a data — o padrão), o cliente vê (também o
- * que está preenchido e os arquivos) ou o cliente preenche (vê e manda resposta, que espera a equipe aprovar).
+ * que está preenchido e os arquivos) ou o cliente preenche (vê e manda resposta, que espera a equipe aprovar). Desde o 2.6.4 (o Luan:
+ * "e se eu n quiser q apareça essa info pra ele no portal?"), também não aparece: o campo é só da equipe, e nem o nome dele vai.
  */
-export const MODOS_NO_PORTAL = ['feito', 've', 'preenche'] as const;
+export const MODOS_NO_PORTAL = ['oculto', 'feito', 've', 'preenche'] as const;
 export type ModoNoPortal = (typeof MODOS_NO_PORTAL)[number];
-export const NOME_MODO_NO_PORTAL: Record<ModoNoPortal, string> = { feito: 'Só se está feito', ve: 'O cliente vê', preenche: 'O cliente preenche' };
+export const NOME_MODO_NO_PORTAL: Record<ModoNoPortal, string> = { oculto: 'Não aparece', feito: 'Só se está feito', ve: 'O cliente vê', preenche: 'O cliente preenche' };
 /** Os tipos que o cliente preenche (2.6.3): os de escrever e de escolher, e o documento (só o arquivo). */
 export const TIPOS_QUE_O_CLIENTE_PREENCHE: readonly TipoCampo[] = [...TIPOS_DE_CAMPO_NO_PORTAL, 'documento'];
 /** O modo do campo: o escolhido, ou o da chave antiga do 2.5 ("O cliente preenche no portal"); o "preenche" num tipo que não se preenche só vê. */

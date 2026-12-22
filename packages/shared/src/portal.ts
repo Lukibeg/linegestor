@@ -494,9 +494,23 @@ const maisRecente = (...datas: Array<string | null | undefined>): string | null 
   datas.filter((d): d is string => !!d).reduce<string | null>((a, b) => (!a || b > a ? b : a), null);
 
 /**
+ * O campo fica fora do portal (2.6.4): está em "Não aparece", ou é um checklist em que todos os itens vêm de campos assim (o
+ * "Checklist na Implantação" leva o nome do campo: "Estrutura da URA (implantação)"). O checklist em "O cliente vê" aparece de todo
+ * jeito; a origem excluída não conta.
+ */
+export function foraDoPortal(
+  c: Pick<CampoPersonalizado, 'tipo' | 'origens' | 'noPortal' | 'modoNoPortal'>, campos: ReadonlyArray<Pick<CampoPersonalizado, 'id' | 'tipo' | 'noPortal' | 'modoNoPortal'>>,
+): boolean {
+  const modo = modoDoCampo(c);
+  if (modo !== 'feito' || c.tipo !== 'checklist') return modo === 'oculto';
+  const origens = campos.filter((x) => c.origens?.includes(x.id));
+  return origens.length > 0 && origens.every((x) => modoDoCampo(x) === 'oculto');
+}
+/**
  * Os itens de cada parte da ficha da implantação, como o cliente vê: o nome do campo, feito ou não (o valor nunca vai); as
  * caixinhas e os módulos, uma opção por item ("URA configurada"); o checklist, pela conta (os textos dele ficam na ficha).
- * Só os campos que aparecem no card (ativos, do produto que ele tem), na ordem da ficha.
+ * Só os campos que aparecem no card (ativos, do produto que ele tem), na ordem da ficha. O que fica fora do portal (2.6.4) não vem,
+ * nem as opções dele; a parte em que todos estão assim também não (a conta da equipe, no card, continua com todos).
  */
 export function itensDasPartesNoPortal(
   campos: readonly CampoPersonalizado[], produtosDoChamado: readonly string[], valores: ValoresDosCamposPortal | null | undefined,
@@ -505,7 +519,7 @@ export function itensDasPartesNoPortal(
 ): Array<{ parte: string; itens: ItemDaFase[] }> {
   return partesDoChamado(campos, produtosDoChamado, valores, grupos, anexos, listas).map((p) => ({
     parte: p.nome,
-    itens: p.blocos.flatMap((b) => b.campos.flatMap((c): ItemDaFase[] => {
+    itens: p.blocos.flatMap((b) => b.campos.filter((c) => !foraDoPortal(c, campos)).flatMap((c): ItemDaFase[] => {
       const produto = c.produtoId ? nomesDosProdutos.get(c.produtoId) ?? null : null;
       const v = valores?.[c.id];
       const marcadas = new Set(Array.isArray(v) ? v : []);
@@ -529,12 +543,14 @@ export function itensDasPartesNoPortal(
 }
 type ValoresDosCamposPortal = Parameters<typeof partesDoChamado>[2];
 
+/** Os modos em que o valor do campo sai do Gestor (o que não está aqui, nunca). */
+const MODOS_COM_O_VALOR: readonly ModoNoPortal[] = ['ve', 'preenche'];
 /**
  * Os campos da implantação no portal (2.6.3): os que o cliente vê e os que ele preenche, que aparecem neste card (ativos e do
- * produto que ele tem). O "Só se está feito" nunca: o valor dele não sai do Gestor.
+ * produto que ele tem). O "Só se está feito" e o "Não aparece" nunca: o valor deles não sai do Gestor.
  */
 export function camposDoPortal<T extends Pick<CampoPersonalizado, 'ativo' | 'produtoId' | 'tipo' | 'noPortal' | 'modoNoPortal'>>(campos: readonly T[], produtosDoChamado: readonly string[]): T[] {
-  return campos.filter((c) => modoDoCampo(c) !== 'feito' && campoAparece(c, produtosDoChamado));
+  return campos.filter((c) => MODOS_COM_O_VALOR.includes(modoDoCampo(c)) && campoAparece(c, produtosDoChamado));
 }
 /** O cliente manda resposta para este campo (2.6.3): o modo "preenche" num tipo que se preenche. */
 export function campoPodeReceber(c: Pick<CampoPersonalizado, 'tipo' | 'noPortal' | 'modoNoPortal'>): boolean {
@@ -583,7 +599,7 @@ export type CampoNoPortal = {
   /** o grupo da ficha (Curadoria…) e o produto do campo (o bloco do LinePBX, o do LineChat) */
   grupo: string | null; produto: ProdutoNoPortal | null;
   /** 2.6.3: vê ou preenche; a última mudança do valor; os arquivos do campo; a resposta dele que espera a equipe (ou a descartada) */
-  modo: Exclude<ModoNoPortal, 'feito'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
+  modo: Exclude<ModoNoPortal, 'feito' | 'oculto'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
   /** o cliente manda arquivo neste campo (2.6.3): o que ele preenche e recebe anexos (o documento sempre) */
   recebeArquivo: boolean;
 };

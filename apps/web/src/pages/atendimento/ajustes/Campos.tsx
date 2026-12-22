@@ -36,7 +36,7 @@ import {
   camposDoSistemaDoTipo, DICA_CAMPO_DO_SISTEMA, DICA_TIPO_CAMPO, MAX_CAMPOS_DO_PAINEL, MAX_OPCOES_DO_CAMPO, NOME_CAMPO_DO_SISTEMA, NOME_TIPO_CAMPO,
   NOME_LUGAR_DO_GRUPO, OBRIGATORIOS_DO_CAMPO, TIPOS_CAMPO, TIPOS_QUE_GERAM_ITENS, TIPOS_QUE_TROCAM, nomeCompletoDoCampo, chaveDoCampo, etiquetasUnicas, gruposDoPainel, mesmoGrupo, nomeDoSistemaIgual, paraBusca,
   temOpcoesEscritas, tipoTroca, LARGURAS_DO_CAMPO, NOME_LARGURA_DO_CAMPO, larguraDoCampo,
-  checklistLigadoNaImplantacao, ehPainelDaImplantacao, painelComImplantacao, podeLigarNaImplantacao, MODOS_NO_PORTAL, modoDoCampo, NOME_MODO_NO_PORTAL, TIPOS_QUE_O_CLIENTE_PREENCHE, type ModoNoPortal,
+  checklistLigadoNaImplantacao, ehPainelDaImplantacao, painelComImplantacao, podeLigarNaImplantacao, MODOS_NO_PORTAL, modoDoCampo, NOME_MODO_NO_PORTAL, TIPOS_QUE_O_CLIENTE_PREENCHE, foraDoPortal, type ModoNoPortal,
   type LarguraDoCampo, type CampoDoSistema, type CampoGravarEntrada, type CampoPersonalizado, type GrupoDoPainel, type GruposGravarEntrada, type LugarDoGrupo, type Painel, type TipoCampo,
 } from '@gestor/shared';
 import { api } from '../../../api/index.js';
@@ -396,6 +396,9 @@ function LinhaDoCampo({ c, painel, primeiro, ultimo, movendo, onMover, onEditar 
           {c.anexos && c.tipo !== 'documento' && <Chip tone="neutral" title="Na ficha, o Anexar do campo">recebe anexos</Chip>}
           {modoDoCampo(c) === 'preenche' && <Chip tone="accent" title="O cliente vê e manda resposta pelo portal, na página Implantação; vale depois que a equipe aprova">o cliente preenche no portal</Chip>}
           {modoDoCampo(c) === 've' && <Chip tone="accent" title="O cliente vê o que está preenchido e os arquivos, no portal, na página Implantação">o cliente vê no portal</Chip>}
+          {foraDoPortal(c, doPainel) && (
+            <Chip tone="muted" title={modoDoCampo(c) === 'oculto' ? 'O campo é só da equipe: no portal, o cliente não vê nem o nome dele' : 'Os itens vêm de um campo que não aparece no portal: este também não aparece'}>não aparece no portal</Chip>
+          )}
           {!c.ativo && <Chip tone="muted">desativado</Chip>}
           {pede.length > 0 && <Chip tone="signal">obrigatório: {lista(pede)}</Chip>}
         </span>
@@ -914,7 +917,10 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
         </label>}
 
         {/* 2.6.3: como o campo aparece no portal do cliente (o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar") */}
-        {daImplantacao && <NoPortalDoCliente tipo={f.tipo} anexos={f.anexos} valor={f.modoNoPortal} onChange={(m) => mudar({ modoNoPortal: m })} />}
+        {daImplantacao && (
+          <NoPortalDoCliente tipo={f.tipo} anexos={f.anexos} valor={f.modoNoPortal} onChange={(m) => mudar({ modoNoPortal: m })}
+            pelaOrigem={f.modoNoPortal !== 'oculto' && foraDoPortal(f, doPainel)} />
+        )}
 
         <fieldset className={`flex flex-col gap-2.5 rounded-lg border border-line p-3 ${f.ativo ? '' : 'opacity-60'}`} disabled={!f.ativo}>
           <legend className="label px-1 mb-0">Quando é obrigatório</legend>
@@ -1067,22 +1073,27 @@ export function ListaDeTextos({ id, valor, onChange, max, maxLetras, placeholder
 
 /** O que cada escolha faz, em uma linha (2.6.3). */
 const EXPLICACAO_DO_MODO: Record<ModoNoPortal, string> = {
+  oculto: 'É só da equipe: ele não vê nem o nome do item.',
   feito: 'Ele vê o nome do item, se está feito e quando.',
   ve: 'Também o que está preenchido e os arquivos do campo.',
   preenche: 'Ele vê e manda a resposta. Vale no card depois que a equipe aprovar.',
 };
 
 /**
- * Como o campo aparece no portal do cliente (2.6.3), na página Implantação: só se está feito, o cliente vê, o cliente preenche. O
- * preencher só nos tipos de escrever e de escolher e no documento; o arquivo dele, se o campo recebe anexos.
+ * Como o campo aparece no portal do cliente (2.6.3), na página Implantação: não aparece (2.6.4), só se está feito, o cliente vê, o
+ * cliente preenche. O preencher só nos tipos de escrever e de escolher e no documento; o arquivo dele, se o campo recebe anexos.
  */
-function NoPortalDoCliente({ tipo, anexos, valor, onChange }: { tipo: TipoCampo; anexos: boolean; valor: ModoNoPortal; onChange: (m: ModoNoPortal) => void }) {
+function NoPortalDoCliente({ tipo, anexos, valor, onChange, pelaOrigem }: {
+  tipo: TipoCampo; anexos: boolean; valor: ModoNoPortal; onChange: (m: ModoNoPortal) => void;
+  /** o checklist que só tira itens de campo que não aparece (2.6.4): também não aparece, sem escolher nada aqui */
+  pelaOrigem: boolean;
+}) {
   const podePreencher = TIPOS_QUE_O_CLIENTE_PREENCHE.includes(tipo);
   const atual = modoDoCampo({ tipo, modoNoPortal: valor });
   return (
     <fieldset className="flex flex-col gap-2" id="campo-no-portal">
       <legend className="label mb-1.5">No portal do cliente <span className="font-normal text-muted">— na página Implantação</span></legend>
-      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Como o campo aparece no portal do cliente">
+      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Como o campo aparece no portal do cliente">
         {MODOS_NO_PORTAL.map((m) => {
           const desligado = m === 'preenche' && !podePreencher;
           return (
@@ -1095,7 +1106,8 @@ function NoPortalDoCliente({ tipo, anexos, valor, onChange }: { tipo: TipoCampo;
           );
         })}
       </div>
-      {atual !== 'feito' && (
+      {pelaOrigem && <p className="text-[12.5px] text-muted">Os itens deste checklist vêm de um campo que não aparece no portal: ele também não aparece. Para mostrar, escolha O cliente vê.</p>}
+      {(atual === 've' || atual === 'preenche') && (
         <p className="text-[12.5px] text-ink-2 rounded-md bg-signal-soft px-2.5 py-1.5">
           O cliente vê exatamente o que estiver escrito e os arquivos do campo: não use em campo com senha ou IP de servidor.
           {atual === 'preenche' && tipo !== 'documento' && (anexos ? ' Ele também pode mandar arquivo.' : ' Para ele mandar arquivo, ligue "Recebe anexos".')}

@@ -253,6 +253,47 @@ describe('o que o cliente vê', () => {
     await c.s.put(`/atendimento/campos/${campo.ramais}`, { ...antes, modoNoPortal: 'preenche' });
   });
 
+  it('"Não aparece" (2.6.4): nem o nome do campo vai para o portal, e o cliente não manda resposta nem abre o arquivo; no card da equipe, tudo igual', async () => {
+    const opcoes = (await c.s.get('/atendimento/opcoes')).json().campos as any[];
+    const escondidos = [campo.senha, campo.ip, campo.tarefas].map((id) => opcoes.find((x) => x.id === id));
+    const antes = await ficha(c.s);
+    for (const f of escondidos) {
+      const r = await c.s.put(`/atendimento/campos/${f.id}`, { ...f, modoNoPortal: 'oculto' });
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.json()).toMatchObject({ modoNoPortal: 'oculto', noPortal: false });
+    }
+    const doCliente = await c.maria.get('/portal/implantacao');
+    expect(doCliente.body).not.toMatch(/"Senha do PABX"|"IP do ambiente"|10\.0\.0\.5|"URA configurada"|"Fila da recepção"/);
+    // o resto da implantação continua
+    expect(doCliente.json().items[0].fases.flatMap((f: any) => f.itens.map((i: any) => i.nome))).toEqual(expect.arrayContaining(['Ramais e nomes', 'Operadora atual']));
+    const recusa = await mandar({ campos: { [campo.ip]: '10.0.0.9' } });
+    expect(recusa.statusCode).toBe(400);
+    expect(recusa.body).not.toContain('IP do ambiente');
+    const arquivo = antes.anexosDosCampos.find((a) => a.campoId === campo.ip)!.id;
+    expect((await c.maria.get(`/portal/implantacao/${cod}/arquivos/${arquivo}`)).statusCode).toBe(404);
+    // para a equipe, o campo, o arquivo e a conta das partes continuam
+    const agora = await ficha(c.s);
+    expect(agora.partes).toEqual(antes.partes);
+    expect(agora.campos).toEqual(antes.campos);
+    expect(agora.anexosDosCampos.some((a) => a.id === arquivo)).toBe(true);
+    for (const f of escondidos) await c.s.put(`/atendimento/campos/${f.id}`, f);
+    expect((await c.maria.get('/portal/implantacao')).body).toMatch(/"IP do ambiente"/);
+  });
+
+  it('o "Checklist na Implantação" de um campo que não aparece também não aparece: o nome dele é o do campo (2.6.4)', async () => {
+    const ramais = (await c.s.get('/atendimento/opcoes')).json().campos.find((x: any) => x.id === campo.ramais);
+    const ligar = (sim: boolean) => c.s.post(`/atendimento/campos/${campo.ramais}/checklist-na-implantacao`, { ligar: sim });
+    expect((await ligar(true)).statusCode).toBe(200);
+    expect((await c.maria.get('/portal/implantacao')).body).toContain('Ramais e nomes (implantação)');
+    expect((await c.s.put(`/atendimento/campos/${campo.ramais}`, { ...ramais, modoNoPortal: 'oculto' })).statusCode).toBe(200);
+    expect((await c.maria.get('/portal/implantacao')).body).not.toContain('Ramais e nomes');
+    // no card da equipe, o checklist continua com os itens
+    expect(JSON.stringify((await ficha(c.s)).partes)).toContain('Implantação');
+    await c.s.put(`/atendimento/campos/${campo.ramais}`, ramais);
+    expect((await ligar(false)).statusCode).toBe(200);
+    expect((await c.maria.get('/portal/implantacao')).body).toContain('Ramais e nomes');
+  });
+
   it('duas pessoas do cliente no mesmo campo: uma resposta só, com os arquivos das duas', async () => {
     await c.operador.post(`/portal-admin/clientes/${c.aurora}/acessos`, { nome: 'Paulo Lima', login: 'paulo@aurora.com.br', senha: 'Aurora2026!' });
     const paulo = new Cliente(app);

@@ -492,7 +492,8 @@ export async function preencher(
   const recebe = (id: string) => {
     const c = doPainel.find((x) => x.id === id);
     if (!c || !c.ativo || !campoPodeReceber(c) || !campoAparece(c, t.productIds)) {
-      throw new BadRequest(c ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
+      // o nome do campo em "Não aparece" (2.6.4) não vai nem na recusa
+      throw new BadRequest(c && modoDoCampo(c) !== 'oculto' ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
     }
     return c;
   };

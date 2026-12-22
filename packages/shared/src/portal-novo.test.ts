@@ -15,6 +15,7 @@ import {
   caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
   arrumarQuemNoTutorial, tutoriaisNoUso, quandoDosCampos, campoPodeReceber, campoRecebeArquivoDoCliente, PortalCamposSchema, pendentesDoCliente, enderecoDoArquivoNoPortal,
 } from './portal.js';
+import { partesDoChamado } from './implantacao.js';
 
 describe('a situação que o cliente vê', () => {
   it('nunca a etapa do Suporte: recebido, em atendimento, aguardando você, resolvido ou encerrado', () => {
@@ -624,6 +625,33 @@ describe('os campos no portal (2.6.3): o cliente vê, preenche e a data de cada 
     expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 'preenche', anexos: false })).toBe(false);
     expect(campoRecebeArquivoDoCliente({ tipo: 'texto_longo', modoNoPortal: 've', anexos: true })).toBe(false);
     expect(campoRecebeArquivoDoCliente({ tipo: 'documento', modoNoPortal: 'preenche' })).toBe(true);
+  });
+  it('"Não aparece" (2.6.4): o campo some da fase e dos campos do portal, em qualquer tipo; o resto da parte fica, e a equipe conta tudo', () => {
+    expect(modoDoCampo({ tipo: 'sim_nao', modoNoPortal: 'oculto' })).toBe('oculto');
+    expect(modoDoCampo({ tipo: 'caixinhas', modoNoPortal: 'oculto', noPortal: true })).toBe('oculto');
+    expect(CampoGravarSchema.parse({ nome: 'Liberação SBC', tipo: 'sim_nao', modoNoPortal: 'oculto', noPortal: true })).toMatchObject({ modoNoPortal: 'oculto', noPortal: false });
+    const campos = [
+      campo('sbc', { nome: 'Liberação SBC', tipo: 'sim_nao', modoNoPortal: 'oculto' }), campo('ramais', { nome: 'Ramais' }),
+      campo('tarefas', { parte: 'Configuração', tipo: 'caixinhas', modoNoPortal: 'oculto', opcoes: [{ id: 'ura', nome: 'URA', ativa: true }] }),
+    ];
+    const valores = { sbc: true, ramais: '201', tarefas: ['ura'] };
+    expect(itensDasPartesNoPortal(campos, [], valores).map((p) => [p.parte, p.itens.map((i) => i.nome)])).toEqual([['Curadoria', ['Ramais']]]);
+    expect(camposDoPortal(campos, [])).toEqual([]);
+    expect(campoPodeReceber({ tipo: 'texto', modoNoPortal: 'oculto' })).toBe(false);
+    expect(partesDoChamado(campos, [], valores).map((x) => [x.nome, x.feitos, x.total])).toEqual([['Curadoria', 2, 2], ['Configuração', 1, 1]]);
+  });
+  it('o checklist que só tira itens de campo que não aparece também não aparece (o nome dele é o do campo); em "O cliente vê", aparece (2.6.4)', () => {
+    const ura = campo('ura', { nome: 'Estrutura da URA', tipo: 'texto_longo', modoNoPortal: 'oculto' });
+    const ramais = campo('ramais', { nome: 'Ramais', tipo: 'texto_longo' });
+    const checklist = (o: Partial<CampoPersonalizado> = {}) => campo('chk', { nome: 'Estrutura da URA (implantação)', parte: 'Implantação', tipo: 'checklist', origens: ['ura'], ...o });
+    const nomes = (...cs: CampoPersonalizado[]) => itensDasPartesNoPortal(cs, [], { ura: 'Menu 1\nMenu 2', ramais: '201 Recepção' }).flatMap((p) => p.itens.map((i) => i.nome)).sort();
+    expect(nomes(ura, ramais, checklist())).toEqual(['Ramais']);
+    // o que foi excluído não conta; o que também tira de um campo que aparece continua
+    expect(nomes(ura, ramais, checklist({ origens: ['ura', 'excluido'] }))).toEqual(['Ramais']);
+    expect(nomes(ura, ramais, checklist({ origens: ['ura', 'ramais'] }))).toEqual(['Estrutura da URA (implantação)', 'Ramais']);
+    expect(nomes(ura, ramais, checklist({ modoNoPortal: 've' }))).toEqual(['Estrutura da URA (implantação)', 'Ramais']);
+    // o campo volta a aparecer: o checklist volta junto
+    expect(nomes({ ...ura, modoNoPortal: 'feito' }, ramais, checklist())).toEqual(['Estrutura da URA', 'Estrutura da URA (implantação)', 'Ramais']);
   });
   it('o portal manda as respostas e os arquivos (até 10 de uma vez)', () => {
     const a = { campoId: 'ramais', fileName: 'ramais.csv', conteudo: 'data:text/csv;base64,MjAx' };

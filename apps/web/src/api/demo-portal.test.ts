@@ -595,6 +595,42 @@ describe('a implantação no portal na prévia', () => {
     expect((await api.descartarResposta(cod.imp, agora.id, agora.em)).respostasDoPortal).toEqual([]);
   }, DEMORA);
 
+  it('"Não aparece" (2.6.4): nem o nome do campo vai para o portal, e o cliente não manda resposta; no card da equipe, tudo igual', async () => {
+    await equipe('admin');
+    const ura = (await api.opcoes()).campos.find((x) => x.id === campo.ura)!;
+    const antes = await api.chamado(cod.imp);
+    expect(await api.salvarCampo(ura.painelId, ura.id, { ...ura, modoNoPortal: 'oculto' })).toMatchObject({ modoNoPortal: 'oculto', noPortal: false });
+    await noPortal(CARLOS);
+    const card = (await minha())[0]!;
+    expect(JSON.stringify([card.fases, card.campos])).not.toMatch(/Estrutura da URA|1 Agendamento/);
+    expect(card.fases.flatMap((f) => f.itens.map((i) => i.nome))).toEqual(expect.arrayContaining(['Lista de ramais', 'Ramais no telefone']));
+    expect(await status(portal.preencher(cod.imp, { [campo.ura]: 'outra' }))).toBe(400);
+    await equipe('admin');
+    // o checklist que só tira os itens da Lista de ramais some junto com ela
+    const ramais = (await api.opcoes()).campos.find((x) => x.id === campo.ramais)!;
+    await api.salvarCampo(ramais.painelId, ramais.id, { ...ramais, modoNoPortal: 'oculto' });
+    await noPortal(CARLOS);
+    expect(JSON.stringify((await minha())[0]!.fases)).not.toMatch(/Lista de ramais|Ramais no telefone/);
+    await equipe('admin');
+    await api.salvarCampo(ramais.painelId, ramais.id, ramais);
+    const agora = await api.chamado(cod.imp);
+    expect(agora.partes).toEqual(antes.partes);
+    expect(agora.campos[campo.ura]).toBe('1 Agendamento · 2 Financeiro');
+    // a escolha fica guardada, ao mudar e ao criar: "O cliente vê" mostra o valor, sem ele responder
+    expect(await api.salvarCampo(ura.painelId, ura.id, { ...ura, modoNoPortal: 've' })).toMatchObject({ modoNoPortal: 've', noPortal: false });
+    const novo = await api.salvarCampo(ura.painelId, null, { nome: 'Só da equipe', tipo: 'texto', parte: 'Curadoria', modoNoPortal: 'oculto' });
+    expect(novo).toMatchObject({ modoNoPortal: 'oculto', noPortal: false });
+    await noPortal(CARLOS);
+    const depois = (await minha())[0]!;
+    expect(depois.campos.find((x) => x.id === campo.ura)).toMatchObject({ modo: 've', valor: '1 Agendamento · 2 Financeiro' });
+    expect(JSON.stringify(depois.fases)).not.toContain('Só da equipe');
+    await equipe('admin');
+    await api.excluirCampo(novo.id);
+    await api.salvarCampo(ura.painelId, ura.id, ura);
+    await noPortal(CARLOS);
+    expect((await minha())[0]!.campos.find((x) => x.id === campo.ura)).toMatchObject({ modo: 'preenche' });
+  }, DEMORA);
+
   it('o arquivo do cliente só vira anexo do campo quando a equipe aprova', async () => {
     await noPortal(CARLOS);
     const CSV = `data:text/csv;base64,${btoa('201;Recepção')}`;

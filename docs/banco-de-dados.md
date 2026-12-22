@@ -1243,7 +1243,7 @@ Um CAMPO de um painel (o pedido do Luan na prévia: "vou ter outros painéis, en
 | `accepts_attachments` | sim/não | Recebe anexos (2.3): o Anexar do campo e o clipe de cada caixinha (os do modelo Implantação: os da Curadoria) | obrigatório · padrão: false |
 | `width` | texto | A largura no grupo do meio da ficha (2.4.7): metade ou inteiro; nulo, pelo tipo (o texto longo, a linha inteira; o curto, metade) | — |
 | `portal` | sim/não | O cliente preenche no portal (2.5, o Luan: "uma opção que o cliente vai preencher algumas informações necessárias para a curadoria como ramais, usuários do callcenter, estrutura da URA … e isso já deve refletir no campo de curadoria"): o campo aparece no formulário da implantação do portal do cliente, e o que ele escrever lá é o valor do campo no card (o mesmo `tickets.custom_fields`). A equipe continua preenchendo pela ficha. Só nos tipos que o portal sabe mostrar (`TIPOS_DE_CAMPO_NO_PORTAL`, no @gestor/shared). | obrigatório · padrão: false |
-| `portal_mode` | texto | Como o campo aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar"): `feito` (só o nome, ✓ e a data — o padrão), `ve` (também o valor e os arquivos) ou `preenche` (vê e manda resposta, que espera a equipe aprovar). A migração copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`. | obrigatório · padrão: 'feito' |
+| `portal_mode` | texto | Como o campo aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar"): `feito` (só o nome, ✓ e a data — o padrão), `ve` (também o valor e os arquivos) ou `preenche` (vê e manda resposta, que espera a equipe aprovar). A migração copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`. Desde o 2.6.4, também `oculto` (não aparece no portal, nem o nome). | obrigatório · padrão: 'feito' |
 | `source_field_ids` | JSON | De onde vêm os itens do Checklist do card (2.4.8): os ids dos campos deste painel cujo conteúdo vira item (cada linha da Lista de ramais da Curadoria). Vazio nos outros tipos e no checklist só com itens incluídos à mão. | obrigatório · padrão: [] |
 | `active` | sim/não | — | obrigatório · padrão: true |
 | `sort_order` | número inteiro | — | obrigatório · padrão: 0 |
@@ -1379,13 +1379,13 @@ Uma RESPOSTA DO PORTAL (2.6.3, o Luan: "quando ele fizer alguma alteração, vai
 | `id` | texto | Identificador único da linha | chave primária |
 | `ticket_id` | texto | — | obrigatório · liga com **tickets** |
 | `field_id` | texto | — | obrigatório · liga com **ticketFields** |
-| `value` | JSON | O valor que o cliente mandou (nulo: pediu para limpar; o documento, só arquivos) | — |
+| `value` | JSON | O que o cliente mandou: `{ valor }` (o `valor` nulo pede para limpar o campo); nulo quando ele só mandou arquivo | — |
 | `status` | texto | esperando | aprovada | descartada | obrigatório · padrão: 'esperando' |
 | `portal_user_id` | texto | A pessoa do cliente que mandou por último (nulo se o acesso saiu) e o nome dela, como aparece no card | liga com **portalUsers** |
 | `author_name` | texto | — | obrigatório |
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `updated_at` | data e hora | Última alteração | — |
-| `decided_by_id` | texto | Quem da equipe decidiu, quando, e o valor que valeu (o editado, ou o que veio) | liga com **users** |
+| `decided_by_id` | texto | Quem da equipe decidiu, quando, e o valor que valeu (`{ valor }`: o editado, ou o que veio) | liga com **users** |
 | `decided_at` | data e hora | — | — |
 | `final_value` | JSON | — | — |
 

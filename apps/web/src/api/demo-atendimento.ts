@@ -78,7 +78,7 @@ import { PROPOSTA_PDF_DEMO } from './proposta-demo-midia.js';
 import { CATALOGO_DA_NIA_DEMO, respostaDaNiaDemo } from './demo-nia.js';
 import {
   caminhoDoAssuntoNoPortal, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesDaImplantacao, itensDasPartesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
-  PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
+  PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, valorPreenchido,
   campoAparece, campoPodeReceber, campoRecebeArquivoDoCliente, idDaChave, LIMITES_PORTAL, modoDoCampo, pendentesDoCliente, quandoDosCampos,
   type ArquivoNoPortal, type RespostaNoPortal, type ValorDoCampo,
   type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PeriodoDoRelatorioDoPortal, type PortalAbrirChamado,
@@ -789,10 +789,13 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   /** Os campos do painel, na ordem dos Ajustes (todos, ou só os ativos). */
   const camposDoPainel = (painelId: string, soAtivos = false) =>
     A.campos.filter((c) => c.painelId === painelId && (!soAtivos || c.ativo)).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR'));
+  /** Como o campo aparece no portal (2.6.3), pelo tipo dele; a chave antiga do 2.5 é o "preenche" (como o servidor grava e lê). */
+  const portalPeloTipo = (tipo: CampoPersonalizado['tipo'], c: Pick<CampoPersonalizado, 'modoNoPortal' | 'noPortal'>) => {
+    const modoNoPortal = modoDoCampo({ tipo, modoNoPortal: c.modoNoPortal, noPortal: c.noPortal });
+    return { modoNoPortal, noPortal: modoNoPortal === 'preenche' };
+  };
   const campoParaTela = (c: CampoPersonalizado): CampoPersonalizado => ({
-    ...c, opcoes: c.opcoes.map((o) => ({ ...o })), ...(c.origens ? { origens: [...c.origens] } : {}),
-    // o cliente preenche no portal (2.5): só nos tipos que o portal sabe mostrar (como o servidor)
-    noPortal: !!c.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.tipo),
+    ...c, opcoes: c.opcoes.map((o) => ({ ...o })), ...(c.origens ? { origens: [...c.origens] } : {}), ...portalPeloTipo(c.tipo, c),
   });
 
   /** O chamado no quadro e na lista: sem o que o painel desligou (fica guardado) e com os campos ativos dele. */
@@ -3771,7 +3774,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const doPainel = camposDoPainel(painel.id);
     const recebe = (id: string) => {
       const c = doPainel.find((x) => x.id === id);
-      if (!c || !c.ativo || !campoPodeReceber(c) || !campoAparece(c, t.produtos)) throw bad(c ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
+      if (!c || !c.ativo || !campoPodeReceber(c) || !campoAparece(c, t.produtos)) throw bad(c && modoDoCampo(c) !== 'oculto' ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
       return c;
     };
     const pedido: Record<string, unknown> = {};
@@ -4321,7 +4324,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   const campoParaAuditoria = (c: CampoPersonalizado) => ({
     nome: c.nome, tipo: c.tipo, dica: c.dica, opcoes: c.tipo === 'modulos' ? [] : c.opcoes.map((o) => ({ ...o })), ativo: c.ativo, incluirNaHora: c.incluirNaHora,
     ...(c.parte ? { parte: c.parte } : {}), ...(c.produtoId ? { produtoId: c.produtoId } : {}), ...(c.escolhidosEm ? { escolhidosEm: c.escolhidosEm } : {}), ...(c.anexos ? { anexos: true } : {}),
-    ...(c.origens?.length ? { origens: [...c.origens] } : {}), ...(c.noPortal ? { noPortal: true } : {}),
+    ...(c.origens?.length ? { origens: [...c.origens] } : {}), ...(c.modoNoPortal && c.modoNoPortal !== 'feito' ? { modoNoPortal: c.modoNoPortal } : {}),
   });
   /**
    * Incluir uma opção numa lista do painel ali mesmo (2.0.3, a Indicação), como o servidor: só nas listas marcadas;
@@ -4480,7 +4483,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const c: CampoPersonalizado = {
       id: novoId(), painelId, nome: d.nome, tipo: d.tipo, dica: d.dica ?? null, opcoes, ativo: d.ativo, ordem: Math.max(-1, ...outros.map((x) => x.ordem)) + 1, incluirNaHora: d.tipo === 'lista' && d.incluirNaHora,
       parte: d.parte, produtoId: d.produtoId, escolhidosEm: d.tipo === 'modulos' ? d.escolhidosEm : null, anexos: d.anexos, largura: d.largura,
-      ...(d.tipo === 'checklist' ? { origens: d.origens } : {}), noPortal: d.noPortal,
+      ...(d.tipo === 'checklist' ? { origens: d.origens } : {}), ...portalPeloTipo(d.tipo, d),
     };
     A.campos.push(c);
     sincronizarModulos();
@@ -4500,8 +4503,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     conferirProdutoDoCampo(d.produtoId);
     const opcoes = conferirCampo(p, d, antes);
     Object.assign(c, { nome: d.nome, tipo: d.tipo, dica: d.dica ?? null, opcoes, ativo: d.ativo, incluirNaHora: c.tipo === 'lista' && d.incluirNaHora, parte: d.parte, produtoId: d.produtoId, escolhidosEm: c.tipo === 'modulos' ? d.escolhidosEm : null, anexos: d.anexos, largura: d.largura });
-    // o tipo não muda: a marca do portal (2.5) vale pelo tipo que o campo já tem (como o servidor)
-    c.noPortal = d.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(antes.tipo);
+    // o tipo não muda: a escolha do portal vale pelo tipo que o campo já tem (como o servidor)
+    Object.assign(c, portalPeloTipo(antes.tipo, d));
     if (c.tipo === 'checklist') c.origens = d.origens; else delete c.origens;
     sincronizarModulos();
     const pedido = gravarOndeEPedido(p, c.id, c.ativo, d);
