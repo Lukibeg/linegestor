@@ -5,7 +5,7 @@
  * então de editar antes de aprovar e de fato ela ser incluída no campo personalizado". Escolheu também arquivos ("Ver e mandar") e
  * o Descartar.
  *
- * O que não pode acontecer nunca, e está testado aqui: o valor de um campo "Só se está feito" chegar ao cliente; a resposta do
+ * O que não pode acontecer nunca, e está testado aqui: um campo que ninguém escolheu mostrar chegar ao cliente; a resposta do
  * cliente valer no card antes da aprovação; o arquivo dele aparecer na ficha antes da aprovação; o cliente abrir arquivo de campo
  * que não é para ele ver, ou de outro cliente.
  */
@@ -205,22 +205,21 @@ describe('os arquivos do cliente', () => {
 });
 
 describe('o que o cliente vê', () => {
-  it('o valor do "vê" e do "preenche", com a data; o "Só se está feito" nunca; cada item com a data em que ficou feito', async () => {
+  it('o valor do "vê" e do "preenche", com a data; o que ninguém escolheu, nem o nome; cada item com a data em que ficou feito', async () => {
     await c.s.patch(`/atendimento/chamados/${cod}`, { campos: { [campo.ip]: '10.0.0.5', [campo.senha]: 'S3nh@-do-PABX', [campo.tarefas]: [ura] } });
     const [card] = await minha();
     expect(card.campos.map((x: any) => x.id)).toEqual(expect.arrayContaining([campo.ramais, campo.operadora, campo.ip, campo.planilha]));
     expect(card.campos.map((x: any) => x.id)).not.toContain(campo.senha);
     expect(card.campos.find((x: any) => x.id === campo.ip)).toMatchObject({ modo: 've', valor: '10.0.0.5', em: expect.any(String), resposta: null });
-    expect(JSON.stringify(card)).not.toMatch(/S3nh@/);
+    expect(JSON.stringify(card)).not.toMatch(/Senha do PABX|S3nh@/);
     const itens = card.fases.flatMap((f: any) => f.itens);
     const item = (nome: string) => itens.find((i: any) => i.nome === nome);
     expect(item('URA configurada')).toMatchObject({ feitos: 1, em: expect.any(String), campoId: null });
     expect(item('Fila da recepção')).toMatchObject({ feitos: 0, em: null });
-    expect(item('Senha do PABX')).toMatchObject({ feitos: 1, em: expect.any(String), campoId: campo.senha });
     expect(item('IP do ambiente')).toMatchObject({ feitos: 1, campoId: campo.ip });
   });
 
-  it('o arquivo do campo que ele vê abre; o de campo "Só se está feito", o de outro card e o de outro cliente não', async () => {
+  it('o arquivo do campo que ele vê abre; o de campo que não aparece, o de campo de marcar, o de outro card e o de outro cliente não', async () => {
     const anexar = (campoId: string) => c.s.post(`/atendimento/chamados/${cod}/campos/${campoId}/anexos`, { opcaoId: null, anexos: [{ fileName: 'print.csv', conteudo: CSV }] });
     expect((await anexar(campo.ip)).statusCode).toBe(200);
     const [card] = await minha();
@@ -235,16 +234,29 @@ describe('o que o cliente vê', () => {
     const daSenha = (await ficha(c.s)).anexosDosCampos.find((a) => a.campoId === campo.senha)!.id;
     expect(tarefas.statusCode).toBe(200);
     expect((await abrir(daSenha)).statusCode).toBe(404);
+    // a caixinha aparece com ✓ e a data, mas o arquivo dela é da equipe
+    const caixinhas = (await c.s.get('/atendimento/opcoes')).json().campos.find((x: any) => x.id === campo.tarefas);
+    expect((await c.s.put(`/atendimento/campos/${campo.tarefas}`, { ...caixinhas, anexos: true, modoNoPortal: 've' })).statusCode).toBe(200);
+    const naCaixinha = await c.s.post(`/atendimento/chamados/${cod}/campos/${campo.tarefas}/anexos`, { opcaoId: ura, anexos: [{ fileName: 'teste.csv', conteudo: CSV }] });
+    expect(naCaixinha.statusCode, naCaixinha.body).toBe(200);
+    const daCaixinha = (await ficha(c.s)).anexosDosCampos.find((a) => a.campoId === campo.tarefas)!;
+    expect((await abrir(daCaixinha.id)).statusCode).toBe(404);
+    expect(JSON.stringify((await minha())[0])).not.toContain(daCaixinha.id);
+    await c.s.put(`/atendimento/campos/${campo.tarefas}`, caixinhas);
     // pelo card de outro cliente, ou outra pessoa
     expect((await abrir(doIp[0].id, c.joana)).statusCode).toBe(404);
     expect((await abrir(doIp[0].id, c.joana, codNorte)).statusCode).toBe(404);
   });
 
-  it('o campo que volta para "Só se está feito" sai do portal; a resposta que esperava continua na ficha', async () => {
+  it('o campo que passa para "Não aparece" sai do portal; a resposta que esperava continua na ficha', async () => {
     await mandar({ campos: { [campo.ramais]: 'trocar a recepção' } });
     const antes = (await c.s.get('/atendimento/opcoes')).json().campos.find((x: any) => x.id === campo.ramais);
-    const r = await c.s.put(`/atendimento/campos/${campo.ramais}`, { ...antes, modoNoPortal: 'feito', noPortal: false });
+    const r = await c.s.put(`/atendimento/campos/${campo.ramais}`, { ...antes, modoNoPortal: 'oculto', noPortal: false });
     expect(r.statusCode, r.body).toBe(200);
+    // a aba aberta desde o 2.6.3 ainda manda o "só se está feito", que saiu: grava, e o campo fica sem escolha (não aparece)
+    const velha = await c.s.put(`/atendimento/campos/${campo.ramais}`, { ...antes, modoNoPortal: 'feito', noPortal: false });
+    expect(velha.statusCode, velha.body).toBe(200);
+    expect(velha.json()).toMatchObject({ modoNoPortal: null, noPortal: false });
     expect((await minha())[0].campos.map((x: any) => x.id)).not.toContain(campo.ramais);
     expect(await respostaDe(campo.ramais)).toMatchObject({ valor: 'trocar a recepção' });
     // e o portal não aceita resposta nova para ele

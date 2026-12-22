@@ -362,7 +362,7 @@ describe('a implantação no portal', () => {
     expect((await ficha(c.s, cod.imp)).portal!.comentarios).toHaveLength(2);
   });
 
-  it('cada fase abre com as datas e o que a equipe fez nela, sem os valores (2.6.2: nada de senha ou IP no portal)', async () => {
+  it('cada fase abre com as datas e o que a equipe fez nela (2.6.2); o campo com texto que ninguém escolheu mostrar não aparece, nem o nome (2.6.4)', async () => {
     const etapa = (nome: string) => imp.etapas.find((e) => e.nome === nome)!.id;
     const novo = async (d: Record<string, unknown>) => {
       const r = await c.s.post(`/atendimento/paineis/${imp.id}/campos`, { parte: 'Configuração', ...d });
@@ -386,17 +386,14 @@ describe('a implantação no portal', () => {
     expect(fase('Testes').itens.map((i: any) => [i.nome, i.feitos])).toEqual([
       ['Registro do ramal no ambiente do cliente', 0], ['Login nos acessos do LinePBX Web', 0], ['Ligações ativas e receptivas', 0], ['IP do ambiente estável', 0],
     ]);
-    // os itens: o nome do campo e as opções das caixinhas, feito ou não; os do LineChat (o card não tem) ficam de fora
+    // os itens: o nome dos campos que o cliente preenche e as opções das caixinhas, feito ou não; os do LineChat (o card não tem) ficam de fora
     const itens = (nome: string) => fase(nome).itens.map((i: any) => [i.nome, i.produto, i.feitos, i.total]);
-    expect(itens('Curadoria')).toEqual(expect.arrayContaining([
-      ['Observação da curadoria', null, 1, 1], ['Ramais e nomes', 'LinePBX', 1, 1], ['Estrutura da URA', 'LinePBX', 0, 1],
-    ]));
-    expect(itens('Curadoria').map((i: any) => i[0])).not.toContain('Usuários do atendimento');
-    expect(itens('Configuração').slice(-3)).toEqual([
-      ['URA configurada', 'LinePBX', 1, 1], ['Fila da recepção', 'LinePBX', 0, 1], ['Senha do PABX', 'LinePBX', 1, 1],
-    ]);
-    // o valor nunca vai para o portal
-    expect(JSON.stringify(card.fases)).not.toMatch(/S3nh@|2 filas|201 Recepção/);
+    // (a "Estrutura da URA" do modelo ninguém escolheu mostrar)
+    expect(itens('Curadoria')).toEqual([['Operadora atual', null, 1, 1], ['Ramais e nomes', 'LinePBX', 1, 1], ['Desenho da URA do cliente', 'LinePBX', 1, 1]]);
+    expect(itens('Configuração').slice(-2)).toEqual([['URA configurada', 'LinePBX', 1, 1], ['Fila da recepção', 'LinePBX', 0, 1]]);
+    // o que ninguém escolheu não vai, nem o nome; e o valor nunca vai nos itens das fases
+    expect(JSON.stringify(card)).not.toMatch(/Senha do PABX|S3nh@|Observação da curadoria|2 filas/);
+    expect(JSON.stringify(card.fases)).not.toMatch(/201 Recepção/);
   });
 
   it('a etapa anda; encerrada, o formulário fecha', async () => {

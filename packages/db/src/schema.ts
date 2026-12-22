@@ -1826,9 +1826,9 @@ export const ticketFields = pgTable(
     portal: boolean('portal').notNull().default(false),
     /**
      * Como o campo aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar"):
-     * `feito` (só o nome, ✓ e a data — o padrão), `ve` (também o valor e os arquivos) ou `preenche` (vê e manda resposta, que espera
-     * a equipe aprovar). A migração copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`.
-     * Desde o 2.6.4, também `oculto` (não aparece no portal, nem o nome).
+     * `oculto` (não aparece, nem o nome; 2.6.4), `ve` (o valor, os arquivos e quando ficou feito) ou `preenche` (vê e manda resposta,
+     * que espera a equipe aprovar). `feito`: ninguém escolheu, e vale o do tipo (o de marcar aparece; o que tem texto, não). A migração
+     * copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`.
      */
     portalMode: text('portal_mode').notNull().default('feito'),
     /**

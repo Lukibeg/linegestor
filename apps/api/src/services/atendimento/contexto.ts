@@ -13,7 +13,7 @@ import {
   type Db,
 } from '@gestor/db';
 import {
-  MODOS_NO_PORTAL, modoDoCampo, type ModoNoPortal,
+  escolhaDoPortal,
   ajustesDaNiaCompletos, condicoesGuardadas, ajustesDoPainelCompletos, ajustesPrazosCompletos, caminhoDoAssunto, campoLigado, painelContaPrazo, prazoEscritoNoChamado, estadoDosPrazos, prazoDoAssunto, progressoDasPartes, situacaoDaEtapa, textoDeBusca, textoDoEvento, textosDosCampos,
   valoresVisiveis,
   type AjustesDaNia, type AjustesPrazos, type Assunto, type BaseDoPrazo, type CampoPersonalizado, type CartaoChamado, type CartaoParaLista, type CorPainel, type Espera, type EtapaPainel,
@@ -188,10 +188,6 @@ export function assuntoDaLinha(s: typeof ticketSubjects.$inferSelect): Assunto {
   return { id: s.id, painelId: s.panelId, paiId: s.parentId, nome: s.name, descricao: s.description, ativo: s.active, ordem: s.sortOrder, checklist: s.checklist, dePara: s.aliases, prazoSolucao: s.resolutionMinutes ?? null };
 }
 
-const comModo = (c: typeof ticketFields.$inferSelect) => {
-  const modoNoPortal = modoDoCampo({ tipo: c.kind as TipoCampo, modoNoPortal: MODOS_NO_PORTAL.includes(c.portalMode as ModoNoPortal) ? c.portalMode as ModoNoPortal : null, noPortal: c.portal });
-  return { modoNoPortal, noPortal: modoNoPortal === 'preenche' };
-};
 export function campoDaLinha(c: typeof ticketFields.$inferSelect): CampoPersonalizado {
   return {
     id: c.id, painelId: c.panelId, nome: c.name, tipo: c.kind as TipoCampo, dica: c.help,
@@ -208,8 +204,8 @@ export function campoDaLinha(c: typeof ticketFields.$inferSelect): CampoPersonal
     largura: c.width === 'metade' || c.width === 'inteiro' ? c.width : null,
     // de onde vêm os itens do checklist do card (2.4.8): só nele
     ...(c.kind === 'checklist' ? { origens: (c.sourceFieldIds as string[] | null) ?? [] } : {}),
-    // como aparece no portal (2.6.3): só se está feito, o cliente vê ou preenche; o `noPortal` do 2.5 é o "preenche"
-    ...comModo(c),
+    // como aparece no portal (2.6.3): a escolha, ou nula (vale o do tipo); o `noPortal` do 2.5 é o "preenche"
+    ...escolhaDoPortal(c.kind as TipoCampo, { modoNoPortal: c.portalMode, noPortal: c.portal }),
   };
 }
 /**

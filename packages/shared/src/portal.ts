@@ -13,7 +13,7 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
-import { modoDoCampo, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
+import { modoDoCampo, TIPOS_DE_MARCAR, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
 import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
@@ -494,15 +494,15 @@ const maisRecente = (...datas: Array<string | null | undefined>): string | null 
   datas.filter((d): d is string => !!d).reduce<string | null>((a, b) => (!a || b > a ? b : a), null);
 
 /**
- * O campo fica fora do portal (2.6.4): está em "Não aparece", ou é um checklist em que todos os itens vêm de campos assim (o
- * "Checklist na Implantação" leva o nome do campo: "Estrutura da URA (implantação)"). O checklist em "O cliente vê" aparece de todo
+ * O campo fica fora do portal (2.6.4): não aparece, ou é um checklist sem escolha em que todos os itens vêm de campos que não aparecem
+ * (o "Checklist na Implantação" leva o nome do campo: "Estrutura da URA (implantação)"). O checklist em "O cliente vê" aparece de todo
  * jeito; a origem excluída não conta.
  */
 export function foraDoPortal(
   c: Pick<CampoPersonalizado, 'tipo' | 'origens' | 'noPortal' | 'modoNoPortal'>, campos: ReadonlyArray<Pick<CampoPersonalizado, 'id' | 'tipo' | 'noPortal' | 'modoNoPortal'>>,
 ): boolean {
-  const modo = modoDoCampo(c);
-  if (modo !== 'feito' || c.tipo !== 'checklist') return modo === 'oculto';
+  if (modoDoCampo(c) === 'oculto') return true;
+  if (c.tipo !== 'checklist' || c.modoNoPortal) return false;
   const origens = campos.filter((x) => c.origens?.includes(x.id));
   return origens.length > 0 && origens.every((x) => modoDoCampo(x) === 'oculto');
 }
@@ -547,10 +547,11 @@ type ValoresDosCamposPortal = Parameters<typeof partesDoChamado>[2];
 const MODOS_COM_O_VALOR: readonly ModoNoPortal[] = ['ve', 'preenche'];
 /**
  * Os campos da implantação no portal (2.6.3): os que o cliente vê e os que ele preenche, que aparecem neste card (ativos e do
- * produto que ele tem). O "Só se está feito" e o "Não aparece" nunca: o valor deles não sai do Gestor.
+ * produto que ele tem). O que não aparece, nunca: o valor dele não sai do Gestor. O de marcar também não entra (2.6.4): o que se vê
+ * dele são os itens da fase, e os arquivos ficam só com a equipe.
  */
 export function camposDoPortal<T extends Pick<CampoPersonalizado, 'ativo' | 'produtoId' | 'tipo' | 'noPortal' | 'modoNoPortal'>>(campos: readonly T[], produtosDoChamado: readonly string[]): T[] {
-  return campos.filter((c) => MODOS_COM_O_VALOR.includes(modoDoCampo(c)) && campoAparece(c, produtosDoChamado));
+  return campos.filter((c) => !TIPOS_DE_MARCAR.includes(c.tipo) && MODOS_COM_O_VALOR.includes(modoDoCampo(c)) && campoAparece(c, produtosDoChamado));
 }
 /** O cliente manda resposta para este campo (2.6.3): o modo "preenche" num tipo que se preenche. */
 export function campoPodeReceber(c: Pick<CampoPersonalizado, 'tipo' | 'noPortal' | 'modoNoPortal'>): boolean {
@@ -599,7 +600,7 @@ export type CampoNoPortal = {
   /** o grupo da ficha (Curadoria…) e o produto do campo (o bloco do LinePBX, o do LineChat) */
   grupo: string | null; produto: ProdutoNoPortal | null;
   /** 2.6.3: vê ou preenche; a última mudança do valor; os arquivos do campo; a resposta dele que espera a equipe (ou a descartada) */
-  modo: Exclude<ModoNoPortal, 'feito' | 'oculto'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
+  modo: Exclude<ModoNoPortal, 'oculto'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
   /** o cliente manda arquivo neste campo (2.6.3): o que ele preenche e recebe anexos (o documento sempre) */
   recebeArquivo: boolean;
 };

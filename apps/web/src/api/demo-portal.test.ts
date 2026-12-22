@@ -656,7 +656,8 @@ describe('a implantação no portal na prévia', () => {
     const tentar = (campos: Record<string, unknown>) => portal.preencher(cod.imp, campos);
     const interno = await erroDe(tentar({ [campo.interno]: 'quero escrever aqui', [campo.ramais]: 'trocado' }));
     expect(interno.status).toBe(400);
-    expect(interno.message).toBe('O campo Senha do tronco (teste) não é preenchido pelo portal.');
+    // o campo que ninguém escolheu mostrar: a recusa não diz o nome dele (2.6.4)
+    expect(interno.message).toBe('Um dos campos não é preenchido pelo portal.');
     expect(await status(tentar({ [campo.doChat]: 'do outro produto' }))).toBe(400);
     expect((await erroDe(tentar({ 'nao-existe': 'x' }))).message).toBe('Um dos campos não é preenchido pelo portal.');
     expect((await erroDe(tentar({ [campo.operadora]: 'Oi' }))).message).toBe('Escolha uma das opções de Operadora atual (teste).');

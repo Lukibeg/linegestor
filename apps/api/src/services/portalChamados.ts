@@ -418,7 +418,7 @@ function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, x: ExtrasDoCard): Imp
   const quandoMudou = quandoDosCampos(x.eventos, todos, ctx.produtos);
   const ultimoAnexo = new Map<string, string>();
   for (const a of x.anexos) ultimoAnexo.set(a.campoId, a.em);
-  // o que o cliente vê e o que ele preenche: o valor, a data, os arquivos e a resposta dele (o "Só se está feito" nunca vem)
+  // o que o cliente vê e o que ele preenche: o valor, a data, os arquivos e a resposta dele (o que não aparece nunca vem)
   const campos = camposDoPortal(todos, t.productIds).map((c) => campoNoPortal(c, valores[c.id] ?? null, ctx, {
     em: maisRecenteDe(quandoMudou.get(c.id), ultimoAnexo.get(c.id)),
     arquivos: x.anexos.filter((a) => a.campoId === c.id).map(({ id, nome, tipo, tamanho, em }) => ({ id, nome, tipo, tamanho, em, url: enderecoDoArquivoNoPortal(t.code, id) })),

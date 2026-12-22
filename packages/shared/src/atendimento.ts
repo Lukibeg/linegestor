@@ -456,19 +456,37 @@ export type TipoCampo = (typeof TIPOS_CAMPO)[number];
 export const TIPOS_DE_CAMPO_NO_PORTAL: readonly TipoCampo[] = ['texto', 'texto_longo', 'numero', 'data', 'sim_nao', 'lista', 'lista_varios'];
 /**
  * Como o campo da implantação aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou
- * visualizar nas configurações do painel de implantação"): só se está feito (o nome, ✓ e a data — o padrão), o cliente vê (também o
- * que está preenchido e os arquivos) ou o cliente preenche (vê e manda resposta, que espera a equipe aprovar). Desde o 2.6.4 (o Luan:
- * "e se eu n quiser q apareça essa info pra ele no portal?"), também não aparece: o campo é só da equipe, e nem o nome dele vai.
+ * visualizar nas configurações do painel de implantação"): não aparece (é só da equipe, nem o nome vai), o cliente vê (o nome, o que
+ * está preenchido, os arquivos e quando ficou feito) ou o cliente preenche (vê e manda resposta, que espera a equipe aprovar). O "só
+ * se está feito" do 2.6.3 saiu no 2.6.4 (o Luan: "n precisa desse 'só se está feito'").
  */
-export const MODOS_NO_PORTAL = ['oculto', 'feito', 've', 'preenche'] as const;
+export const MODOS_NO_PORTAL = ['oculto', 've', 'preenche'] as const;
 export type ModoNoPortal = (typeof MODOS_NO_PORTAL)[number];
-export const NOME_MODO_NO_PORTAL: Record<ModoNoPortal, string> = { oculto: 'Não aparece', feito: 'Só se está feito', ve: 'O cliente vê', preenche: 'O cliente preenche' };
+export const NOME_MODO_NO_PORTAL: Record<ModoNoPortal, string> = { oculto: 'Não aparece', ve: 'O cliente vê', preenche: 'O cliente preenche' };
 /** Os tipos que o cliente preenche (2.6.3): os de escrever e de escolher, e o documento (só o arquivo). */
 export const TIPOS_QUE_O_CLIENTE_PREENCHE: readonly TipoCampo[] = [...TIPOS_DE_CAMPO_NO_PORTAL, 'documento'];
-/** O modo do campo: o escolhido, ou o da chave antiga do 2.5 ("O cliente preenche no portal"); o "preenche" num tipo que não se preenche só vê. */
+/**
+ * Os tipos de marcar (2.6.4): o que o cliente vê deles é cada item, com ✓ e a data. Não têm texto para vazar, e por isso aparecem mesmo
+ * sem ninguém escolher; os arquivos deles (o print de um teste) ficam só com a equipe.
+ */
+export const TIPOS_DE_MARCAR: readonly TipoCampo[] = ['caixinhas', 'feito', 'checklist', 'modulos'];
+/**
+ * O modo do campo: o escolhido, ou o da chave antiga do 2.5 ("O cliente preenche no portal"). Sem escolha, vale o do tipo: o de marcar
+ * aparece; o que tem texto ou arquivo não aparece até alguém escolher (pode ter senha ou IP). O "preenche" num tipo que não se
+ * preenche só vê.
+ */
 export function modoDoCampo(c: { tipo: TipoCampo; modoNoPortal?: ModoNoPortal | null; noPortal?: boolean | null }): ModoNoPortal {
-  const m: ModoNoPortal = c.modoNoPortal ?? (c.noPortal ? 'preenche' : 'feito');
+  const m: ModoNoPortal = c.modoNoPortal ?? (c.noPortal ? 'preenche' : TIPOS_DE_MARCAR.includes(c.tipo) ? 've' : 'oculto');
   return m === 'preenche' && !TIPOS_QUE_O_CLIENTE_PREENCHE.includes(c.tipo) ? 've' : m;
+}
+/**
+ * A escolha do portal como se grava e se lê (o mesmo no servidor e na prévia): a escolhida, pelo tipo do campo; o que não é uma escolha
+ * (o "só se está feito" do 2.6.3) vira nulo. O `noPortal` do 2.5 continua saindo igual ao "preenche".
+ */
+export function escolhaDoPortal(tipo: TipoCampo, c: { modoNoPortal?: string | null; noPortal?: boolean | null }): { modoNoPortal: ModoNoPortal | null; noPortal: boolean } {
+  const escolhido = MODOS_NO_PORTAL.find((m) => m === c.modoNoPortal) ?? (c.noPortal ? 'preenche' : null);
+  const modoNoPortal = escolhido && modoDoCampo({ tipo, modoNoPortal: escolhido });
+  return { modoNoPortal, noPortal: modoNoPortal === 'preenche' };
 }
 export const NOME_TIPO_CAMPO: Record<TipoCampo, string> = {
   texto: 'Texto curto', texto_longo: 'Texto longo', numero: 'Número', data: 'Data', sim_nao: 'Sim ou não',
@@ -628,8 +646,8 @@ export type CampoPersonalizado = {
    * escrever lá é o valor do campo no card. Só nos tipos de `TIPOS_DE_CAMPO_NO_PORTAL`.
    */
   noPortal?: boolean;
-  /** Como aparece no portal (2.6.3): só se está feito, o cliente vê ou o cliente preenche. Ausente: só se está feito (ou o `noPortal` do 2.5). */
-  modoNoPortal?: ModoNoPortal;
+  /** Como aparece no portal (2.6.3): não aparece, o cliente vê ou o cliente preenche. Nulo: ninguém escolheu, e vale o do tipo (`modoDoCampo`). */
+  modoNoPortal?: ModoNoPortal | null;
 };
 /** Ligar ou desligar o checklist na Implantação de um campo (2.4.8): a caixinha ao lado do campo, em Configurar › Campos. */
 export const ChecklistNaImplantacaoSchema = z.object({ ligar: z.boolean() });
@@ -1631,8 +1649,8 @@ export const CampoGravarSchema = z.object({
   largura: z.enum(LARGURAS_DO_CAMPO).nullish().transform((v) => v ?? null),
   /** o cliente preenche no portal (2.5): a chave antiga; desde o 2.6.3, `modoNoPortal` */
   noPortal: z.boolean().default(false),
-  /** como aparece no portal (2.6.3): só se está feito, o cliente vê, o cliente preenche */
-  modoNoPortal: z.enum(MODOS_NO_PORTAL).optional(),
+  /** como aparece no portal (2.6.3); nulo: sem escolha. O 'feito' é da aba aberta desde o 2.6.3 (o "só se está feito", que saiu) */
+  modoNoPortal: z.union([z.enum(MODOS_NO_PORTAL), z.literal('feito')]).nullish(),
 }).superRefine((c, ctx) => {
   if (c.tipo === 'modulos' && !c.produtoId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtoId'], message: 'Escolha o produto: os módulos são os dele' });
   if (c.escolhidosEm && c.tipo !== 'modulos') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['escolhidosEm'], message: 'Só os módulos do produto seguem outro campo' });
@@ -1648,11 +1666,8 @@ export const CampoGravarSchema = z.object({
 }).transform((c) => (c.tipo === 'documento' ? { ...c, anexos: true, opcoes: [], origens: [] } : c.tipo === 'checklist' ? { ...c, opcoes: [], incluirNaHora: false }
   // a caixinha única (2.4.11): a opção é a do Gestor (opcoesDaCaixinhaUnica), e não a que veio escrita
   : c.tipo === 'feito' ? { ...c, opcoes: [], origens: [], incluirNaHora: false } : { ...c, origens: [] }))
-  // o portal só mostra os tipos de escrever e de escolher (2.5): nos outros, a marca não fica
-  .transform((c) => {
-    const modoNoPortal = modoDoCampo(c);
-    return { ...c, modoNoPortal, noPortal: modoNoPortal === 'preenche' };
-  });
+  // a escolha do portal (2.6.3), pelo tipo; sem escolha, fica nula
+  .transform((c) => ({ ...c, ...escolhaDoPortal(c.tipo, c) }));
 /**
  * Só as caixinhas do campo (2.3, o "Editar as caixinhas" do card: criar, renomear, tirar, mudar a ordem e as pastas), sem
  * mexer no resto do campo. Vale para todos os cards do painel. Desde o 2.4 a que sai é excluída de verdade (o Luan: "aqui eu

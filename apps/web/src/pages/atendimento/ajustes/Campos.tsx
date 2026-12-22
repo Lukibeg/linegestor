@@ -36,7 +36,7 @@ import {
   camposDoSistemaDoTipo, DICA_CAMPO_DO_SISTEMA, DICA_TIPO_CAMPO, MAX_CAMPOS_DO_PAINEL, MAX_OPCOES_DO_CAMPO, NOME_CAMPO_DO_SISTEMA, NOME_TIPO_CAMPO,
   NOME_LUGAR_DO_GRUPO, OBRIGATORIOS_DO_CAMPO, TIPOS_CAMPO, TIPOS_QUE_GERAM_ITENS, TIPOS_QUE_TROCAM, nomeCompletoDoCampo, chaveDoCampo, etiquetasUnicas, gruposDoPainel, mesmoGrupo, nomeDoSistemaIgual, paraBusca,
   temOpcoesEscritas, tipoTroca, LARGURAS_DO_CAMPO, NOME_LARGURA_DO_CAMPO, larguraDoCampo,
-  checklistLigadoNaImplantacao, ehPainelDaImplantacao, painelComImplantacao, podeLigarNaImplantacao, MODOS_NO_PORTAL, modoDoCampo, NOME_MODO_NO_PORTAL, TIPOS_QUE_O_CLIENTE_PREENCHE, foraDoPortal, type ModoNoPortal,
+  checklistLigadoNaImplantacao, ehPainelDaImplantacao, painelComImplantacao, podeLigarNaImplantacao, MODOS_NO_PORTAL, modoDoCampo, NOME_MODO_NO_PORTAL, TIPOS_DE_MARCAR, TIPOS_QUE_O_CLIENTE_PREENCHE, foraDoPortal, type ModoNoPortal,
   type LarguraDoCampo, type CampoDoSistema, type CampoGravarEntrada, type CampoPersonalizado, type GrupoDoPainel, type GruposGravarEntrada, type LugarDoGrupo, type Painel, type TipoCampo,
 } from '@gestor/shared';
 import { api } from '../../../api/index.js';
@@ -383,6 +383,8 @@ function LinhaDoCampo({ c, painel, primeiro, ultimo, movendo, onMover, onEditar 
   const doPainel = (opcoes.data?.campos ?? []).filter((x) => x.painelId === painel.id);
   const mostraImplantacao = painelComImplantacao(painel, opcoes.data?.paineis ?? []) && podeLigarNaImplantacao(c);
   const ligado = mostraImplantacao ? checklistLigadoNaImplantacao(c, doPainel) : null;
+  // o que o cliente vê ou preenche no portal (2.6.3): só o painel da implantação aparece lá
+  const daImplantacao = ehPainelDaImplantacao(painel, opcoes.data?.paineis ?? []);
   return (
     <li className="flex items-start gap-1.5 px-2 py-2 sm:px-3" data-campo={c.nome}>
       <span className="flex shrink-0">
@@ -394,10 +396,10 @@ function LinhaDoCampo({ c, painel, primeiro, ultimo, movendo, onMover, onEditar 
           <span className="font-semibold text-ink break-words">{c.nome}</span>
           <Chip tone="neutral">{NOME_TIPO_CAMPO[c.tipo]}</Chip>
           {c.anexos && c.tipo !== 'documento' && <Chip tone="neutral" title="Na ficha, o Anexar do campo">recebe anexos</Chip>}
-          {modoDoCampo(c) === 'preenche' && <Chip tone="accent" title="O cliente vê e manda resposta pelo portal, na página Implantação; vale depois que a equipe aprova">o cliente preenche no portal</Chip>}
-          {modoDoCampo(c) === 've' && <Chip tone="accent" title="O cliente vê o que está preenchido e os arquivos, no portal, na página Implantação">o cliente vê no portal</Chip>}
-          {foraDoPortal(c, doPainel) && (
-            <Chip tone="muted" title={modoDoCampo(c) === 'oculto' ? 'O campo é só da equipe: no portal, o cliente não vê nem o nome dele' : 'Os itens vêm de um campo que não aparece no portal: este também não aparece'}>não aparece no portal</Chip>
+          {daImplantacao && !foraDoPortal(c, doPainel) && (
+            <Chip tone="accent" title={modoDoCampo(c) === 'preenche' ? 'O cliente vê e manda resposta pelo portal, na página Implantação; vale depois que a equipe aprova' : TIPOS_DE_MARCAR.includes(c.tipo) ? 'O cliente vê cada item com ✓ e a data, no portal, na página Implantação' : 'O cliente vê o que está preenchido e os arquivos, no portal, na página Implantação'}>
+              {modoDoCampo(c) === 'preenche' ? 'o cliente preenche no portal' : 'o cliente vê no portal'}
+            </Chip>
           )}
           {!c.ativo && <Chip tone="muted">desativado</Chip>}
           {pede.length > 0 && <Chip tone="signal">obrigatório: {lista(pede)}</Chip>}
@@ -662,8 +664,8 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
     produtoId: campo?.produtoId ?? inicial?.produtoId ?? '',
     escolhidosEm: campo?.escolhidosEm ?? '',
     anexos: campo?.anexos ?? false,
-    // 2.5: o cliente preenche este campo no portal; 2.6.3: ou só vê, ou só se está feito
-    modoNoPortal: (campo ? modoDoCampo(campo) : 'feito') as ModoNoPortal,
+    // 2.6.3: como o campo aparece no portal do cliente; nulo: ninguém escolheu, e vale o do tipo
+    modoNoPortal: campo?.modoNoPortal ?? null as ModoNoPortal | null,
     // 2.4.7: vazio = pelo tipo (o que a ficha fazia antes)
     largura: (campo?.largura ?? '') as LarguraDoCampo | '',
     // 2.4.8: de onde vêm os itens do checklist do card
@@ -741,7 +743,7 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
       nome, tipo: f.tipo, dica: f.dica.trim() || null, ativo: f.ativo, parte: f.parte.trim() || null, produtoId: f.produtoId || null,
       escolhidosEm: f.tipo === 'modulos' && fontes.some((c) => c.id === f.escolhidosEm) ? f.escolhidosEm : null,
       anexos: f.anexos,
-      modoNoPortal: daImplantacao ? modoDoCampo({ tipo: f.tipo, modoNoPortal: f.modoNoPortal }) : 'feito',
+      modoNoPortal: daImplantacao ? f.modoNoPortal : null,
       largura: f.largura || null,
       // na ordem dos campos (e sem os que saíram)
       origens: f.tipo === 'checklist' ? geradores.filter((c) => f.origens.includes(c.id)).map((c) => c.id) : [],
@@ -918,8 +920,8 @@ function JanelaCampo({ painel, campo, inicial, onFechar }: {
 
         {/* 2.6.3: como o campo aparece no portal do cliente (o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar") */}
         {daImplantacao && (
-          <NoPortalDoCliente tipo={f.tipo} anexos={f.anexos} valor={f.modoNoPortal} onChange={(m) => mudar({ modoNoPortal: m })}
-            pelaOrigem={f.modoNoPortal !== 'oculto' && foraDoPortal(f, doPainel)} />
+          <NoPortalDoCliente tipo={f.tipo} anexos={f.anexos} modo={foraDoPortal(f, doPainel) ? 'oculto' : modoDoCampo(f)} onChange={(m) => mudar({ modoNoPortal: m })}
+            pelaOrigem={modoDoCampo(f) !== 'oculto' && foraDoPortal(f, doPainel)} />
         )}
 
         <fieldset className={`flex flex-col gap-2.5 rounded-lg border border-line p-3 ${f.ativo ? '' : 'opacity-60'}`} disabled={!f.ativo}>
@@ -1071,48 +1073,37 @@ export function ListaDeTextos({ id, valor, onChange, max, maxLetras, placeholder
   );
 }
 
-/** O que cada escolha faz, em uma linha (2.6.3). */
-const EXPLICACAO_DO_MODO: Record<ModoNoPortal, string> = {
-  oculto: 'É só da equipe: ele não vê nem o nome do item.',
-  feito: 'Ele vê o nome do item, se está feito e quando.',
-  ve: 'Também o que está preenchido e os arquivos do campo.',
-  preenche: 'Ele vê e manda a resposta. Vale no card depois que a equipe aprovar.',
-};
+/** O que a escolha faz, em uma ou duas linhas (2.6.3). */
+function explicacaoDoPortal(modo: ModoNoPortal, tipo: TipoCampo, anexos: boolean, pelaOrigem: boolean): string {
+  if (pelaOrigem) return 'Os itens deste checklist vêm de um campo que não aparece no portal, então ele também não aparece. Para mostrar, escolha O cliente vê.';
+  if (modo === 'oculto') return 'É só da equipe: o cliente não vê nem o nome do campo.';
+  if (TIPOS_DE_MARCAR.includes(tipo)) return 'Ele vê cada item com ✓ e a data. Os arquivos ficam só com a equipe.';
+  if (modo === 've') return 'Ele vê o que está preenchido, os arquivos e quando ficou feito.';
+  const arquivo = tipo === 'documento' || anexos ? 'Ele também pode mandar arquivo.' : 'Para ele mandar arquivo, ligue "Recebe anexos".';
+  return `Ele vê e manda a resposta, que só vale no card depois que a equipe aprovar. ${arquivo}`;
+}
 
 /**
- * Como o campo aparece no portal do cliente (2.6.3), na página Implantação: não aparece (2.6.4), só se está feito, o cliente vê, o
- * cliente preenche. O preencher só nos tipos de escrever e de escolher e no documento; o arquivo dele, se o campo recebe anexos.
+ * Como o campo aparece no portal do cliente (2.6.3), na página Implantação: uma lista de seleção (2.6.4, o Luan: "esses quadrados então
+ * muito grandes, faça uma lista de seleção pra ficar mais curto") com o que faz a escolha embaixo. O preencher só entra na lista dos
+ * tipos que o cliente preenche.
  */
-function NoPortalDoCliente({ tipo, anexos, valor, onChange, pelaOrigem }: {
-  tipo: TipoCampo; anexos: boolean; valor: ModoNoPortal; onChange: (m: ModoNoPortal) => void;
-  /** o checklist que só tira itens de campo que não aparece (2.6.4): também não aparece, sem escolher nada aqui */
+function NoPortalDoCliente({ tipo, anexos, modo, onChange, pelaOrigem }: {
+  tipo: TipoCampo; anexos: boolean; modo: ModoNoPortal; onChange: (m: ModoNoPortal) => void;
+  /** o checklist que só tira itens de campo que não aparece: não aparece também, sem ninguém escolher */
   pelaOrigem: boolean;
 }) {
-  const podePreencher = TIPOS_QUE_O_CLIENTE_PREENCHE.includes(tipo);
-  const atual = modoDoCampo({ tipo, modoNoPortal: valor });
+  const opcoes = MODOS_NO_PORTAL.filter((m) => m !== 'preenche' || TIPOS_QUE_O_CLIENTE_PREENCHE.includes(tipo));
   return (
-    <fieldset className="flex flex-col gap-2" id="campo-no-portal">
-      <legend className="label mb-1.5">No portal do cliente <span className="font-normal text-muted">— na página Implantação</span></legend>
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Como o campo aparece no portal do cliente">
-        {MODOS_NO_PORTAL.map((m) => {
-          const desligado = m === 'preenche' && !podePreencher;
-          return (
-            <button key={m} type="button" role="radio" aria-checked={atual === m} disabled={desligado} onClick={() => onChange(m)} data-modo={m}
-              title={desligado ? 'Este tipo de campo é trabalho da equipe: o cliente só vê' : undefined}
-              className={`text-left rounded-lg border px-3 py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${atual === m ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-2'}`}>
-              <span className={`block text-[13.5px] font-semibold ${atual === m ? 'text-accent-ink' : 'text-ink'}`}>{NOME_MODO_NO_PORTAL[m]}</span>
-              <span className="block text-[12px] text-muted mt-0.5">{EXPLICACAO_DO_MODO[m]}</span>
-            </button>
-          );
-        })}
-      </div>
-      {pelaOrigem && <p className="text-[12.5px] text-muted">Os itens deste checklist vêm de um campo que não aparece no portal: ele também não aparece. Para mostrar, escolha O cliente vê.</p>}
-      {(atual === 've' || atual === 'preenche') && (
-        <p className="text-[12.5px] text-ink-2 rounded-md bg-signal-soft px-2.5 py-1.5">
-          O cliente vê exatamente o que estiver escrito e os arquivos do campo: não use em campo com senha ou IP de servidor.
-          {atual === 'preenche' && tipo !== 'documento' && (anexos ? ' Ele também pode mandar arquivo.' : ' Para ele mandar arquivo, ligue "Recebe anexos".')}
-        </p>
+    <div>
+      <label className="label" htmlFor="campo-no-portal">No portal do cliente</label>
+      <select id="campo-no-portal" className="input" value={modo} onChange={(e) => onChange(e.target.value as ModoNoPortal)} aria-describedby="campo-no-portal-dica">
+        {opcoes.map((m) => <option key={m} value={m}>{NOME_MODO_NO_PORTAL[m]}</option>)}
+      </select>
+      <p className="text-[12.5px] text-muted mt-1" id="campo-no-portal-dica">{explicacaoDoPortal(modo, tipo, anexos, pelaOrigem)}</p>
+      {modo !== 'oculto' && !TIPOS_DE_MARCAR.includes(tipo) && (
+        <p className="text-[12.5px] text-signal font-medium mt-1" data-aviso-do-portal="">Não use em campo com senha ou IP de servidor: o cliente lê exatamente o que estiver escrito.</p>
       )}
-    </fieldset>
+    </div>
   );
 }
