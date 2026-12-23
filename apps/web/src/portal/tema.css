@@ -91,12 +91,18 @@
 .p-menu a { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14.5px; color: var(--ink-2); }
 .p-menu a:hover { background: var(--surface-2); color: var(--ink); }
 .p-menu a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); }
+/* com os seis destinos o menu aperta, senão a conta passava da coluna da página; no notebook com o zoom em 125% (1024 a 1139), o Suporte fica só no ícone */
+.p-menu[data-destinos='6'] a { padding: 0 9px; font-size: 14px; }
+@media (min-width: 1024px) and (max-width: 1139px) {
+  .p-menu[data-destinos='6'] ~ #portal-suporte { padding-left: 11px; padding-right: 11px; }
+  .p-menu[data-destinos='6'] ~ #portal-suporte span { display: none; }
+}
 
-/* a barra de baixo (no celular): até cinco destinos, cada um com o dedo inteiro de alvo */
-.p-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+/* a barra de baixo (no celular): até cinco destinos, cada um com o dedo inteiro de alvo; o nome comprido ("Equipamentos") toma o espaço dele, senão passava da borda */
+.p-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr);
   background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
 @supports (backdrop-filter: blur(8px)) { .p-barra { background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); } }
-.p-barra a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 6px 2px;
+.p-barra a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 6px 4px;
   font-size: 11.5px; line-height: 14px; font-weight: 600; color: var(--muted); }
 .p-barra a[aria-current='page'] { color: var(--accent); }
 .p-barra a[aria-current='page']::before { content: ''; position: absolute; top: 0; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--marca); }
@@ -142,6 +148,7 @@
  * retângulo da linha, cada um com a sua borda, um embaixo do outro
  */
 .p-cartoes { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 1024px) { .p-cartoes-lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .p-cartoes > .p-linha { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; transition: border-color 120ms ease, box-shadow 120ms ease; }
 .p-cartoes > .p-linha:has(.p-linha-link:hover) { background: var(--surface); border-color: var(--line-strong); box-shadow: var(--sombra); }
 /* o título do tópico, dentro do produto (2.6) */
@@ -159,6 +166,8 @@
 /* o azulejo com o degradê da marca (o ícone de uma seção) e o do produto (a cor do catálogo) */
 .p-azulejo { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--marca); color: #ffffff; }
 .p-azulejo-claro { background: var(--accent-soft); color: var(--accent); }
+/* a bolinha na cor do produto (o título de um grupo, quando o produto não tem ícone) */
+.p-ponto { flex: none; width: 10px; height: 10px; border-radius: 999px; }
 
 /* ---------- a capa do tutorial em destaque (desenhada, sem imagem): quieta, com a cor do produto num brilho e na pétala ---------- */
 /* a altura é mínima, e não uma proporção: com proporção, a altura mínima viraria largura mínima e empurraria a tela estreita para o lado */
@@ -180,42 +189,94 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 /* ---------- o passo do tutorial (Corpo.tsx): a bolinha do número com o degradê da marca ---------- */
 :root.portal-tema .p-passo { background: var(--marca); color: #ffffff; font-weight: 800; }
 
-/* ---------- as fases da implantação (uma sequência de verdade: por isso os números) ---------- */
-.p-fases { display: flex; flex-direction: column; gap: 0; counter-reset: fase; }
-.p-fase { position: relative; padding-bottom: 18px; }
-.p-fase:last-child { padding-bottom: 0; }
-.p-fase::before { content: ''; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line-strong); }
-.p-fase:last-child::before { display: none; }
-.p-fase[data-momento='feita']::before { background: var(--accent); }
-.p-fase-bola { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 800; font-size: 13.5px;
-  background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line-strong); }
+/* ---------- a implantação: o caminho das fases (uma sequência de verdade: por isso os números) ---------- */
+/*
+ * O caminho é uma faixa de abas na largura da página (2.6.4): a linha liga as bolas, e a fase aberta ganha o traço da marca embaixo, como
+ * o destino da barra do celular. No celular ficam só as bolas (o nome da fase está no cartão); no computador, o nome e a data de cada uma.
+ */
+.p-fases { display: flex; border-bottom: 1px solid var(--line); }
+.p-fase { position: relative; display: flex; flex: 1 1 0; min-width: 0; }
+.p-fase:not(:last-child)::before { content: ''; position: absolute; top: 21px; left: calc(50% + 20px); right: calc(-50% + 20px); height: 2px; border-radius: 2px; background: var(--line-strong); }
+.p-fase[data-momento='feita']:not(:last-child)::before { background: var(--accent); }
+.p-fase-botao { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; min-height: 54px; padding: 6px 0 14px; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
+.p-fase-bola { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-family: var(--fonte-titulo), system-ui, sans-serif; font-weight: 800; font-size: 14px;
+  background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line-strong); transition: box-shadow 140ms ease; }
+.p-fase-botao:hover .p-fase-bola { box-shadow: inset 0 0 0 2px var(--accent); }
 .p-fase[data-momento='feita'] .p-fase-bola { background: var(--accent); color: #ffffff; box-shadow: none; }
-:root.portal-tema[data-theme='dark'] .p-fase[data-momento='feita'] .p-fase-bola { color: #0b0f2b; }
 .p-fase[data-momento='atual'] .p-fase-bola { background: var(--marca); color: #ffffff; box-shadow: 0 0 0 4px var(--accent-soft); }
-.p-fase-nome { padding-top: 4px; font-weight: 600; color: var(--muted); }
-.p-fase[data-momento='feita'] .p-fase-nome { color: var(--ink-2); }
-.p-fase[data-momento='atual'] .p-fase-nome { color: var(--ink); font-weight: 700; }
+:root.portal-tema[data-theme='dark'] .p-fase[data-momento='feita'] .p-fase-bola { color: #0b0f2b; }
 @media (prefers-color-scheme: dark) { :root.portal-tema:not([data-theme='light']) .p-fase[data-momento='feita'] .p-fase-bola { color: #0b0f2b; } }
-/* cada fase abre (2.6.2): o botão é a fase inteira; a aberta ganha o anel e o nome forte */
-.p-fase-botao { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
-.p-fase-botao:focus-visible .p-fase-bola { outline: 2px solid var(--accent); outline-offset: 3px; }
-.p-fase-botao:hover .p-fase-nome { color: var(--ink); }
-.p-fase[data-aberta] .p-fase-bola { outline: 2px solid var(--accent); outline-offset: 3px; }
-.p-fase[data-aberta] .p-fase-nome { color: var(--ink); }
-.p-fase[data-aberta] .p-fase-titulo { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--accent); }
-.p-fase-detalhe { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-.p-itens-da-fase { display: flex; flex-direction: column; gap: 6px; }
-.p-itens-da-fase li { display: flex; align-items: flex-start; gap: 8px; font-size: 14.5px; line-height: 20px; color: var(--muted); }
-.p-itens-da-fase li[data-feito] { color: var(--ink); }
-.p-itens-da-fase li svg { margin-top: 2px; }
-/* no computador, as fases ficam deitadas */
-@media (min-width: 760px) {
-  .p-fases { flex-direction: row; }
-  .p-fase { flex: 1 1 0; min-width: 0; padding-bottom: 0; padding-right: 10px; }
-  .p-fase-botao { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .p-fase::before { left: 38px; right: 0; top: 14px; bottom: auto; width: auto; height: 2px; }
-  .p-fase-nome { padding-top: 0; font-size: 13.5px; line-height: 18px; }
+.p-fase[data-aberta] .p-fase-botao::after { content: ''; position: absolute; left: 50%; bottom: -1px; width: 32px; height: 3px; margin-left: -16px; border-radius: 3px 3px 0 0; background: var(--marca); }
+.p-fase-botao:focus-visible { outline: none; }
+.p-fase-botao:focus-visible .p-fase-bola { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* o nome e a data: escondidos no celular (o leitor de tela continua lendo), à vista quando cabem */
+.p-fase-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (min-width: 860px) {
+  .p-so-no-celular { display: none !important; }
+  .p-fase:last-child { flex: 0 1 auto; max-width: 150px; }
+  .p-fase:not(:last-child)::before { top: 21px; left: 42px; right: 10px; }
+  .p-fase-botao { align-items: flex-start; gap: 8px; padding-bottom: 16px; text-align: left; }
+  .p-fase-texto { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; display: block; padding-right: 14px; }
+  .p-fase-nome { display: block; font-weight: 600; font-size: 14px; line-height: 19px; color: var(--muted); overflow-wrap: break-word; hyphens: manual; }
+  .p-fase-quando { display: block; margin-top: 1px; font-size: 12.5px; line-height: 18px; color: var(--muted); }
+  .p-fase-quando[data-agora] { color: var(--accent); font-weight: 600; }
+  .p-fase[data-momento='feita'] .p-fase-nome, .p-fase-botao:hover .p-fase-nome { color: var(--ink-2); }
+  .p-fase[data-momento='atual'] .p-fase-nome, .p-fase[data-aberta] .p-fase-nome { color: var(--ink); font-weight: 700; }
+  .p-fase[data-aberta] .p-fase-botao::after { left: 0; right: 14px; width: auto; margin-left: 0; }
+  .p-fase:last-child[data-aberta] .p-fase-botao::after { right: 0; }
 }
+
+/* o cartão da fase: a cabeça com as datas e quanto falta, e os itens de ponta a ponta, uma linha cada */
+.p-fase-cartao { overflow: hidden; --lado: 16px; }
+@media (min-width: 640px) { .p-fase-cartao { --lado: 24px; } }
+.p-fase-cabeca { padding: 18px var(--lado) 18px; }
+.p-grupo { border-top: 1px solid var(--line); }
+/* cada produto com a faixa do nome e um respiro antes do próximo (o Luan: "uma separação um pouquinho melhor entre os produtos") */
+.p-grupo + .p-grupo { border-top: 0; }
+.p-grupo + .p-grupo::before { content: ''; display: block; height: 14px; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.p-grupo-nome { display: flex; align-items: center; gap: 10px; padding: 12px var(--lado); background: var(--surface-2); border-bottom: 1px solid var(--line);
+  font-family: var(--fonte-titulo), system-ui, sans-serif; font-size: 16px; line-height: 22px; font-weight: 800; color: var(--ink); }
+.p-grupo-nome + .p-perguntas > li:first-child { border-top: 0; }
+.p-perguntas > li + li { border-top: 1px solid var(--line); }
+
+.p-pergunta { scroll-margin: 84px 0 96px; }
+.p-pergunta[data-aberta] { background: var(--bg); }
+.p-pergunta-botao { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 18px; align-items: center; column-gap: 12px; width: 100%; min-height: 56px; padding: 10px var(--lado); border: 0; background: none; text-align: left; cursor: pointer; font: inherit; }
+.p-pergunta-botao:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.p-pergunta-botao:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 12px; }
+.p-pergunta-nome { display: block; font-size: 15px; line-height: 21px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.p-pergunta-resumo { display: block; font-size: 13.5px; line-height: 19px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-pergunta-situacao { display: inline-flex; align-items: center; font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* só o que pede alguma coisa dele chama a atenção: o que falta responder e o que ficou por salvar ou voltou */
+.p-pergunta[data-situacao='falta'] .p-pergunta-situacao { color: var(--accent); font-weight: 600; }
+.p-pergunta:is([data-situacao='por_salvar'], [data-situacao='devolvida']) .p-pergunta-situacao { color: var(--signal); font-weight: 600; }
+.p-pergunta-seta { color: var(--muted); transition: transform 160ms ease; }
+.p-pergunta[data-aberta] .p-pergunta-seta { transform: rotate(180deg); }
+.p-pergunta[data-aberta] .p-pergunta-nome { font-weight: 700; }
+.p-pergunta-corpo { display: flex; flex-direction: column; gap: 12px; padding: 0 var(--lado) 20px calc(var(--lado) + 30px); animation: p-abre 160ms ease-out; }
+/* a caixa e o texto não passam da largura boa de ler, mesmo com o cartão na largura da página */
+.p-pergunta-corpo > *, .p-informacao > div > :not(:first-child) { max-width: 720px; }
+@keyframes p-abre { from { opacity: 0; transform: translateY(-4px); } }
+.p-informacao { display: flex; align-items: flex-start; gap: 12px; padding: 14px var(--lado); }
+@media (min-width: 640px) { .p-informacao { padding-right: calc(var(--lado) + 30px); } }
+.p-informacao > svg { flex: none; margin-top: 2px; }
+/* no celular, a situação vai para baixo do nome e a caixa ocupa a largura toda */
+@media (max-width: 639px) {
+  .p-pergunta-botao { grid-template-columns: 18px minmax(0, 1fr) 18px; row-gap: 1px; min-height: 60px; align-content: center; }
+  .p-pergunta-botao > svg:first-child { grid-row: 1 / span 2; }
+  .p-pergunta-situacao { grid-column: 2; grid-row: 2; }
+  .p-pergunta-seta { grid-column: 3; grid-row: 1 / span 2; }
+  .p-pergunta-corpo { padding-left: var(--lado); }
+}
+
+/* o que a equipe marca (as caixinhas, o checklist, os módulos): duas colunas no computador, o item com ✓ e a data */
+.p-tarefas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 24px; padding: 14px var(--lado) 20px; }
+@media (min-width: 640px) { .p-tarefas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.p-tarefas > li { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; line-height: 20px; color: var(--muted); }
+.p-tarefas > li[data-feito] { color: var(--ink); }
+.p-tarefas > li > svg { flex: none; margin-top: 1.5px; }
+.p-perguntas + .p-tarefas { border-top: 1px solid var(--line); }
+.p-grupo-nome + .p-tarefas { padding-top: 14px; }
 
 /* ---------- a conversa (o chamado e a implantação) ---------- */
 .p-fala { max-width: min(560px, 88%); border-radius: 16px; padding: 10px 14px; background: var(--surface-2); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -241,16 +302,11 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 .p-situacao[data-situacao='resolvido'] { background: var(--ok-soft); color: var(--ok); }
 .p-situacao[data-situacao='fechado'] { color: var(--muted); }
 
-/* ---------- a barra de quanto falta (o formulário da implantação) ---------- */
-.p-barra-de-progresso { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.p-barra-de-progresso > span { display: block; height: 100%; border-radius: 999px; background: var(--marca); }
+/* ---------- a barra de quanto falta (a implantação) ---------- */
+.p-barra-de-progresso { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.p-barra-de-progresso > span { display: block; height: 100%; border-radius: 999px; background: var(--marca); transition: width 400ms ease; }
 
 /* ---------- quem prefere menos movimento ---------- */
 @media (prefers-reduced-motion: reduce) {
   :root.portal-tema *, :root.portal-tema *::before, :root.portal-tema *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
-
-/* 2.6.3: o item da fase com o campo (o que o cliente vê ou preenche) ganha espaço e uma linha em cima */
-.p-itens-da-fase li.p-item-com-campo { padding: 10px 0 12px; border-top: 1px solid var(--line); color: var(--ink); }
-.p-itens-da-fase li.p-item-com-campo:first-child { border-top: 0; padding-top: 2px; }
-.p-itens-da-fase li.p-item-com-campo + li:not(.p-item-com-campo) { border-top: 1px solid var(--line); padding-top: 10px; }

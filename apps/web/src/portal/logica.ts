@@ -3,8 +3,8 @@
  * pessoa dispensou, a lista de chamados, as frases do Início, o formulário da implantação e a conferência do print.
  */
 import {
-  chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, pendentesDoCliente, valorPreenchido,
-  type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ProdutoNoPortal, type ResumoDoPortal,
+  chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, paraBusca, pendentesDoCliente, textoDoValor, valorPreenchido,
+  type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ResumoDoPortal,
   NOME_SEM_TOPICO, type TopicoNoCartao, type AparelhoNoPortal, type FaseDaImplantacao, type ItemDaFase,
 } from '@gestor/shared';
 import { data as dataCurta } from '../lib/format.js';
@@ -227,22 +227,6 @@ export function oQueMudou(campos: readonly CampoNoPortal[], valores: ValoresDoFo
   return Object.fromEntries(campos.filter((c) => c.id in antes && c.id in valores && paraComparar(valores[c.id]) !== paraComparar(antes[c.id])).map((c) => [c.id, paraMandar(valores[c.id])]));
 }
 
-/** Quantos campos estão preenchidos na tela, do jeito que o servidor conta (o "não" conta; o texto em branco, não). */
-export const preenchidosNoFormulario = (campos: readonly CampoNoPortal[], valores: ValoresDoFormulario): number =>
-  campos.filter((c) => valorPreenchido(c.id in valores ? valores[c.id] : valorNaTela(c))).length;
-
-/** Os campos em blocos por produto (o do LinePBX, o do LineChat), na ordem em que vieram; os sem produto ficam num bloco só. */
-export function blocosDoFormulario(campos: readonly CampoNoPortal[]): Array<{ chave: string; produto: ProdutoNoPortal | null; campos: CampoNoPortal[] }> {
-  const blocos: Array<{ chave: string; produto: ProdutoNoPortal | null; campos: CampoNoPortal[] }> = [];
-  for (const c of campos) {
-    const chave = c.produto?.id ?? '';
-    let b = blocos.find((x) => x.chave === chave);
-    if (!b) { b = { chave, produto: c.produto, campos: [] }; blocos.push(b); }
-    b.campos.push(c);
-  }
-  return blocos;
-}
-
 // ---------- o print do chamado ----------
 
 /** Os tipos que o servidor aceita como print (confere pelos primeiros bytes): PNG, JPG, WEBP e GIF. */
@@ -337,11 +321,11 @@ export function gruposDosItensDaFase(itens: readonly ItemDaFase[]): Array<{ prod
 
 // ---------- os campos dentro das fases (2.6.3) ----------
 
-/** "Feito em 21/12/2026 às 14:32", no relógio de quem está olhando; sem data, vazio. */
-export function quandoFeito(iso: string | null | undefined): string {
+/** "21/12/2026 às 14:32", no relógio de quem está olhando; sem data, vazio. */
+export function dataEHora(iso: string | null | undefined): string {
   const d = iso ? new Date(iso) : null;
   if (!d || Number.isNaN(d.getTime())) return '';
-  return `Feito em ${dataCurta(iso!)} às ${dois(d.getHours())}:${dois(d.getMinutes())}`;
+  return `${dataCurta(iso!)} às ${dois(d.getHours())}:${dois(d.getMinutes())}`;
 }
 
 /** Os campos que não estão em nenhuma fase (o grupo da ficha que não virou fase): vão para "Outras informações". */
@@ -350,15 +334,58 @@ export function camposSemFase(fases: readonly FaseDaImplantacao[], campos: reado
   return campos.filter((c) => !nasFases.has(c.id));
 }
 
-/** Quantas respostas dele ainda faltam na fase: o que ele preenche, vazio e sem resposta esperando a equipe. */
-export function faltamNaFase(fase: FaseDaImplantacao, campos: readonly CampoNoPortal[]): number {
-  const ids = new Set(fase.itens.map((i) => i.campoId).filter((x): x is string => !!x));
-  return pendentesDoCliente(campos.filter((c) => ids.has(c.id)));
-}
-
 /** O arquivo abre na tela? A imagem (não o SVG) e o PDF; o resto só baixa. */
 export function podeVerNaTela(a: { tipo: string; nome: string }): 'imagem' | 'pdf' | null {
   if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(a.tipo)) return 'imagem';
   if (a.tipo === 'application/pdf' || /\.pdf$/i.test(a.nome)) return 'pdf';
   return null;
+}
+
+// ---------- uma pergunta aberta por vez (2.6.4) ----------
+
+/**
+ * O nome da implantação sem repetir o que a página já diz: tira o "Implantação" da frente e, se sobra só o nome da empresa de quem
+ * está olhando (ou nada), não mostra. "Implantação — Clínica Aurora (unidade Pituba)" fica "Clínica Aurora (unidade Pituba)".
+ */
+export function nomeDaImplantacao(titulo: string, empresa: string): string | null {
+  const nome = titulo.trim().replace(/^implanta[çc][ãa]o(\s*[—–:-]\s*|\s*$)/i, '').trim();
+  return !nome || paraBusca(nome) === paraBusca(empresa) ? null : nome;
+}
+
+/** Como está cada pergunta para o cliente. A que a equipe não usou aparece assim mesmo com um valor no campo: ele precisa saber. */
+export type SituacaoDaPergunta = 'falta' | 'por_salvar' | 'esperando' | 'devolvida' | 'respondida';
+export function situacaoDaPergunta(c: Pick<CampoNoPortal, 'valor' | 'resposta'>, porSalvar: boolean): SituacaoDaPergunta {
+  if (porSalvar) return 'por_salvar';
+  if (c.resposta) return c.resposta.situacao === 'esperando' ? 'esperando' : 'devolvida';
+  return valorPreenchido(c.valor) ? 'respondida' : 'falta';
+}
+
+/** Ainda falta a resposta dele: vazia no card e sem nada esperando a equipe (a que a equipe não usou e ficou vazia volta a faltar). */
+export const faltaResponder = (c: CampoNoPortal): boolean => pendentesDoCliente([c]) > 0;
+
+/** A próxima pergunta sem resposta depois desta: as de baixo e, no fim, as de cima que ficaram para trás; sem nenhuma, nulo. */
+export function proximaPergunta(campos: readonly CampoNoPortal[], depoisDe: string | null): string | null {
+  const i = campos.findIndex((c) => c.id === depoisDe);
+  const emVolta = [...campos.slice(i + 1), ...campos.slice(0, Math.max(0, i))];
+  return emVolta.find(faltaResponder)?.id ?? null;
+}
+
+/** O que a linha fechada mostra: a resposta numa linha só (a que espera a equipe, se houver) e quantos arquivos tem. */
+export function resumoDaResposta(c: Pick<CampoNoPortal, 'tipo' | 'opcoes' | 'valor' | 'arquivos' | 'resposta'>): { texto: string; arquivos: number } {
+  const esperando = c.resposta?.situacao === 'esperando' ? c.resposta : null;
+  const valor = esperando?.mandouValor ? esperando.valor : c.valor;
+  const texto = c.tipo === 'documento' ? '' : textoDoValor({ tipo: c.tipo, opcoes: c.opcoes.map((o) => ({ ...o, ativa: true })) }, valor);
+  return { texto: texto.split('\n').map((l) => l.trim()).filter(Boolean).join(', '), arquivos: c.arquivos.length + (esperando?.arquivos.length ?? 0) };
+}
+
+/** Quantas das perguntas da fase o cliente já respondeu (a que espera a equipe conta). */
+export function respondidasNaFase(fase: FaseDaImplantacao, campos: readonly CampoNoPortal[]): { respondidas: number; total: number } {
+  const ids = new Set(fase.itens.map((i) => i.campoId).filter((x): x is string => !!x));
+  const perguntas = campos.filter((c) => ids.has(c.id) && c.modo === 'preenche');
+  return { respondidas: perguntas.length - pendentesDoCliente(perguntas), total: perguntas.length };
+}
+
+/** Quantos itens da fase estão prontos (os do checklist contam um a um). */
+export function prontosNaFase(fase: FaseDaImplantacao): { prontos: number; total: number } {
+  return { prontos: fase.itens.reduce((n, i) => n + i.feitos, 0), total: fase.itens.reduce((n, i) => n + i.total, 0) };
 }

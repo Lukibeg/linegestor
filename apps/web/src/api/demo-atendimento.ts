@@ -78,8 +78,8 @@ import { PROPOSTA_PDF_DEMO } from './proposta-demo-midia.js';
 import { CATALOGO_DA_NIA_DEMO, respostaDaNiaDemo } from './demo-nia.js';
 import {
   caminhoDoAssuntoNoPortal, camposDoPortal, chamadoEmAbertoNoPortal, ehPainelDaImplantacao, fasesDaImplantacao, itensDasPartesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL, mostraDoPortal,
-  PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, TIPOS_DE_CAMPO_NO_PORTAL, valorPreenchido,
-  campoAparece, campoPodeReceber, campoRecebeArquivoDoCliente, idDaChave, LIMITES_PORTAL, modoDoCampo, pendentesDoCliente, quandoDosCampos,
+  PortalAbrirChamadoSchema, PortalComentarioSchema, relatorioDosChamadosNoPortal, situacaoNoPortal, valorPreenchido,
+  SEM_CONVERSA_NA_IMPLANTACAO, campoAparece, campoPodeReceber, campoRecebeArquivoDoCliente, idDaChave, LIMITES_PORTAL, escolhaDoPortal, modoDoCampo, pendentesDoCliente, quandoDosCampos,
   type ArquivoNoPortal, type RespostaNoPortal, type ValorDoCampo,
   type CampoNoPortal, type ChamadoDoPortal, type ChamadoDoPortalInteiro, type ComentarioDoPortal, type ImplantacaoNoPortal, type PeriodoDoRelatorioDoPortal, type PortalAbrirChamado,
   type PortalAjustes, type PortalNaFicha, type RelatorioDosChamadosNoPortal, type ResumoDoPortal, type SecaoDoPortal, type SituacaoNoPortal,
@@ -355,7 +355,7 @@ function limparQuery(q: Record<string, unknown> | null | undefined): Record<stri
   return out;
 }
 /** O tipo de verdade da imagem, pelos primeiros bytes (SVG nunca é imagem que abre na tela). */
-function tipoDaImagem(b64: string): string | null {
+export function tipoDaImagem(b64: string): string | null {
   let b = '';
   try { b = atob(b64.slice(0, 24).replace(/[^A-Za-z0-9+/]/g, '')); } catch { return null; }
   const c = (i: number) => b.charCodeAt(i);
@@ -790,9 +790,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   const camposDoPainel = (painelId: string, soAtivos = false) =>
     A.campos.filter((c) => c.painelId === painelId && (!soAtivos || c.ativo)).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR'));
   const campoParaTela = (c: CampoPersonalizado): CampoPersonalizado => ({
-    ...c, opcoes: c.opcoes.map((o) => ({ ...o })), ...(c.origens ? { origens: [...c.origens] } : {}),
-    // o cliente preenche no portal (2.5): só nos tipos que o portal sabe mostrar (como o servidor)
-    noPortal: !!c.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(c.tipo),
+    ...c, opcoes: c.opcoes.map((o) => ({ ...o })), ...(c.origens ? { origens: [...c.origens] } : {}), ...escolhaDoPortal(c.tipo, c),
   });
 
   /** O chamado no quadro e na lista: sem o que o painel desligou (fica guardado) e com os campos ativos dele. */
@@ -3457,7 +3455,10 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   /** A mensagem como o cliente lê: de quem é da equipe, só o primeiro nome (o que ficou guardado na mensagem). */
   const mensagemParaOCliente = (c: MensagemDoPortalRow): ComentarioDoPortal => ({ id: c.id, texto: c.texto, de: deQuemE(c), autor: c.autor, em: c.em });
 
-  /** O portal na ficha: nulo quando o cliente não acompanha o chamado e não há mensagem nenhuma. */
+  /**
+   * A conversa do portal na ficha: nula quando o cliente não acompanha o chamado e não há mensagem nenhuma. A implantação não tem conversa
+   * pelo portal (2.6.4: é o grupo do WhatsApp); a que houve antes fica guardada, só para ler.
+   */
   function portalDaFicha(t: ChamadoRow, ator: Ator): PortalNaFicha | null {
     const onde = ondeNoPortal(t);
     const cuida = podeCuidar(ator);
@@ -3467,8 +3468,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       autor: c.userId ? S.users.find((u) => u.id === c.userId)?.name ?? c.autor : c.autor,
       podeApagar: cuida || (ator.tipo === 'pessoa' && !!c.userId && c.userId === ator.id),
     }));
-    if (!onde && !comentarios.length) return null;
-    return { visivel: !!onde, onde, comentarios };
+    const visivel = onde === 'chamados';
+    return visivel || comentarios.length ? { visivel, onde, comentarios } : null;
   }
 
   /** A sessão é de um cliente (a equipe, com o login do Gestor, só vê os tutoriais). */
@@ -3611,18 +3612,15 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   }
 
   /**
-   * A mensagem do cliente num chamado ou num card da implantação. Fica à parte das anotações (nunca vira anotação), entra no
-   * histórico ("escreveu pelo portal do cliente"), tira a marca "aguardando o cliente" — ele respondeu — e avisa a equipe. No
-   * chamado encerrado (e na implantação concluída) não entra.
+   * A mensagem do cliente num chamado. Fica à parte das anotações (nunca vira anotação), entra no histórico ("escreveu pelo portal do
+   * cliente"), tira a marca "aguardando o cliente" — ele respondeu — e avisa a equipe. No chamado encerrado não entra, nem na implantação
+   * (2.6.4: a conversa dela é o grupo do WhatsApp).
    */
   function comentarPeloPortal(s: SessaoDoPortalDemo, codigo: string, texto: string, agora: Date = agoraReal()): { id: string; chamadoId: string; resumo: string } {
     exigirCliente(s);
     const { t, onde, painel } = umDoCliente(s, S.ajustesPortal, codigo, ['chamados', 'implantacao']);
-    if (tipoDaEtapaDe(t) === 'fechado') {
-      throw bad(onde === 'implantacao'
-        ? 'Esta implantação já foi concluída. Para falar com a equipe, use o WhatsApp do suporte.'
-        : 'Este chamado está encerrado. Se o problema voltou, abra um novo chamado.');
-    }
+    if (onde === 'implantacao') throw bad(SEM_CONVERSA_NA_IMPLANTACAO);
+    if (tipoDaEtapaDe(t) === 'fechado') throw bad('Este chamado está encerrado. Se o problema voltou, abra um novo chamado.');
     const ator = atorDoPortal(s);
     const id = novoId();
     A.portal.push({ id, chamadoId: t.id, portalUserId: s.usuario.id, userId: null, autor: s.usuario.nome, texto, em: iso(agora), deletedAt: null });
@@ -3646,7 +3644,9 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   function responderNoPortal(ator: Ator, ref: string, texto: string, agora: Date = agoraReal()): Feito {
     exigirTrabalhar(ator);
     const t = chamadoVisivel(ref, ator);
-    if (!ondeNoPortal(t)) throw bad('O cliente não acompanha este chamado pelo portal (o painel não está nos ajustes do portal, ou o chamado não tem cliente).');
+    const onde = ondeNoPortal(t);
+    if (onde === 'implantacao') throw bad(SEM_CONVERSA_NA_IMPLANTACAO);
+    if (!onde) throw bad('O cliente não acompanha este chamado pelo portal (o painel não está nos ajustes do portal, ou o chamado não tem cliente).');
     const pessoa = pessoaDoAtor(ator);
     A.portal.push({ id: novoId(), chamadoId: t.id, portalUserId: null, userId: pessoa, autor: primeiroNome(ator.nome), texto, em: iso(agora), deletedAt: null });
     registrarEvento(t.id, 'portal', ator, { acao: 'comentou', de: 'equipe' }, agora);
@@ -3731,13 +3731,12 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       abertaEm: t.criadoEm, atualizadaEm: t.ultimaAtividadeEm,
       encerrada, etapa: etapa?.nome ?? '—', fases: fasesDaImplantacao(painel.etapas, t.etapaId, passagens, partes),
       campos, preenchidos: campos.filter((c) => c.modo === 'preenche' && valorPreenchido(c.valor)).length, podePreencher: !encerrada,
-      comentarios: mensagensDoPortal(t.id).map(mensagemParaOCliente), podeComentar: !encerrada,
     };
   }
   /** Os cards do cliente no painel da implantação: os que estão andando primeiro; depois os concluídos. */
   const cardsDoCliente = (s: SessaoDoPortalDemo, ajustes: PortalAjustes) =>
     linhasDoCliente(s, ajustes, 'implantacao').map(cardDaImplantacaoNoPortal).sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
-  /** A implantação do cliente: os cards dele no painel da implantação, com as fases, o formulário e a conversa. */
+  /** A implantação do cliente: os cards dele no painel da implantação, com as fases e o formulário. */
   function implantacoesDoPortal(s: SessaoDoPortalDemo): { items: ImplantacaoNoPortal[] } {
     return { items: cardsDoCliente(s, exigirNoPortal(s, 'implantacao')) };
   }
@@ -3771,7 +3770,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const doPainel = camposDoPainel(painel.id);
     const recebe = (id: string) => {
       const c = doPainel.find((x) => x.id === id);
-      if (!c || !c.ativo || !campoPodeReceber(c) || !campoAparece(c, t.produtos)) throw bad(c ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
+      if (!c || !c.ativo || !campoPodeReceber(c) || !campoAparece(c, t.produtos)) throw bad(c && modoDoCampo(c) !== 'oculto' ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
       return c;
     };
     const pedido: Record<string, unknown> = {};
@@ -3783,7 +3782,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     if (!lidos.ok) throw bad(lidos.erro);
     const guardar = arquivos.map((a) => {
       const c = recebe(a.campoId);
-      if (!campoRecebeArquivoDoCliente(c)) throw bad(`O campo ${c.nome} não recebe arquivo: escreva a resposta, ou mande o arquivo pela conversa.`);
+      if (!campoRecebeArquivoDoCliente(c)) throw bad(`O campo ${c.nome} não recebe arquivo: escreva a resposta, ou mande o arquivo no grupo do WhatsApp.`);
       return { c, ...anexoParaGuardar(a, LIMITES_PORTAL.arquivo) };
     });
     const quem = quemEDoPortal(s);
@@ -4321,7 +4320,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   const campoParaAuditoria = (c: CampoPersonalizado) => ({
     nome: c.nome, tipo: c.tipo, dica: c.dica, opcoes: c.tipo === 'modulos' ? [] : c.opcoes.map((o) => ({ ...o })), ativo: c.ativo, incluirNaHora: c.incluirNaHora,
     ...(c.parte ? { parte: c.parte } : {}), ...(c.produtoId ? { produtoId: c.produtoId } : {}), ...(c.escolhidosEm ? { escolhidosEm: c.escolhidosEm } : {}), ...(c.anexos ? { anexos: true } : {}),
-    ...(c.origens?.length ? { origens: [...c.origens] } : {}), ...(c.noPortal ? { noPortal: true } : {}),
+    ...(c.origens?.length ? { origens: [...c.origens] } : {}), ...(c.modoNoPortal ? { modoNoPortal: c.modoNoPortal } : {}),
   });
   /**
    * Incluir uma opção numa lista do painel ali mesmo (2.0.3, a Indicação), como o servidor: só nas listas marcadas;
@@ -4480,7 +4479,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     const c: CampoPersonalizado = {
       id: novoId(), painelId, nome: d.nome, tipo: d.tipo, dica: d.dica ?? null, opcoes, ativo: d.ativo, ordem: Math.max(-1, ...outros.map((x) => x.ordem)) + 1, incluirNaHora: d.tipo === 'lista' && d.incluirNaHora,
       parte: d.parte, produtoId: d.produtoId, escolhidosEm: d.tipo === 'modulos' ? d.escolhidosEm : null, anexos: d.anexos, largura: d.largura,
-      ...(d.tipo === 'checklist' ? { origens: d.origens } : {}), noPortal: d.noPortal,
+      ...(d.tipo === 'checklist' ? { origens: d.origens } : {}), ...escolhaDoPortal(d.tipo, d),
     };
     A.campos.push(c);
     sincronizarModulos();
@@ -4500,8 +4499,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
     conferirProdutoDoCampo(d.produtoId);
     const opcoes = conferirCampo(p, d, antes);
     Object.assign(c, { nome: d.nome, tipo: d.tipo, dica: d.dica ?? null, opcoes, ativo: d.ativo, incluirNaHora: c.tipo === 'lista' && d.incluirNaHora, parte: d.parte, produtoId: d.produtoId, escolhidosEm: c.tipo === 'modulos' ? d.escolhidosEm : null, anexos: d.anexos, largura: d.largura });
-    // o tipo não muda: a marca do portal (2.5) vale pelo tipo que o campo já tem (como o servidor)
-    c.noPortal = d.noPortal && TIPOS_DE_CAMPO_NO_PORTAL.includes(antes.tipo);
+    // o tipo não muda: a escolha do portal vale pelo tipo que o campo já tem (como o servidor)
+    Object.assign(c, escolhaDoPortal(antes.tipo, d));
     if (c.tipo === 'checklist') c.origens = d.origens; else delete c.origens;
     sincronizarModulos();
     const pedido = gravarOndeEPedido(p, c.id, c.ativo, d);
@@ -5352,8 +5351,8 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         }
       } catch (err) { A.erros.push(`implantação ${ex.negociacao}: ${err instanceof Error ? err.message : String(err)}`); }
     }
-    // a implantação que a Clínica Aurora acompanha pelo portal (2.5): o que a equipe e a cliente preencheram, e a conversa —
-    // pelas mesmas funções da ficha e do portal
+    // a implantação que a Clínica Aurora acompanha pelo portal (2.5): o que a equipe e a cliente preencheram, pelas mesmas funções da
+    // ficha e do portal
     if (cardDoPortal) {
       const card = A.chamados.find((x) => x.id === cardDoPortal)!;
       for (const p of IMPLANTACAO_DO_PORTAL.passos) {
@@ -5362,13 +5361,11 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
           const campos = Object.fromEntries((p.campos ?? []).map((x) => [campoDaImplantacao(x.produto, x.nome).id, x.valor]));
           if (p.de === 'cliente') {
             if (p.campos?.length) preencherPeloPortal(clienteDoPortal(), card.codigo, campos, [], quando);
-            if (p.mensagem) comentarPeloPortal(clienteDoPortal(), card.codigo, p.mensagem, new Date(quando.getTime() + MINUTO));
           } else {
             const ator = atorDaPessoa(idDa(p.de));
             // 2.6.3: a equipe confere o que a cliente mandou e aprova
             if (p.aprovar) for (const r of A.respostas.filter((x) => x.chamadoId === card.id && x.situacao === 'esperando')) aprovarResposta(ator, card.id, r.id, {}, quando);
             if (p.campos?.length) alterar(ator, card.id, { campos }, quando);
-            if (p.mensagem) responderNoPortal(ator, card.id, p.mensagem, new Date(quando.getTime() + MINUTO));
           }
         } catch (err) { A.erros.push(`implantação do portal: ${err instanceof Error ? err.message : String(err)}`); }
       }

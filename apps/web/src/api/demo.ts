@@ -9,7 +9,7 @@
  * Entrar: qualquer um destes e-mails com a senha "demo":
  *   admin@gestor.local (Administrador) · tecnico@gestor.local (Técnico) · operador@gestor.local (Operador) · leitor@gestor.local (Leitor)
  */
-import { chaveDoNomeDoTopico, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, type TopicoDoPortal } from '@gestor/shared';
+import { chaveDoNomeDoTopico, FORMATO_DO_ICONE, IconeGravarSchema, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, type ProdutoComIcone, type TopicoDoPortal } from '@gestor/shared';
 import { problemaDoRecibo, problemaParaAnexar, ReciboAnexarSchema, relatoriosInventario, tipoDoRecibo, UsuarioAtualizarSchema, type BaseInventario } from '@gestor/shared';
 import { ALL_PERMISSIONS, DEFAULT_ROLES, FiltrosChamadosSchema, ListaChamadosSchema, MODULOS_INICIAIS, PainelChamadosSchema, type ItemPainel, PERMISSIONS, PRODUTOS_INICIAIS, VAZIO, VERSAO_PAINEL, camposDeLista, comFechamento, diaEmBrasilia, etapasDaEquipe, listarChamados, painelPadrao, primeiroDiaDe, resumirChamados, type Chamado, type ContextoChamados, cnpjLimpo, cnpjValido, diaAoMeioDia, paraBusca, temDataDeAtivacao, didFormatado, didLimpo, gerarFaixaDids, identificacaoAparelho, macFormatado, macLimpo, macValido, MODALIDADES, reais, serieLimpa } from '@gestor/shared';
 import {
@@ -34,7 +34,7 @@ import {
   TIPOS_IMAGEM_PORTAL, TutoriaisListarSchema, TutorialGravarSchema, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar,
 } from '@gestor/shared';
 import type { Api } from './index.js';
-import { acessoDoEnvioDemo, acessoDoPortalDemo, chamadosDoContatoDemo, criarAtendimentoDemo, lixeiraDosChamadosDemo, restaurarChamadoDaLixeiraDemo, type CadastroDaPrevia, type SessaoDoPortalDemo } from './demo-atendimento.js';
+import { acessoDoEnvioDemo, acessoDoPortalDemo, chamadosDoContatoDemo, criarAtendimentoDemo, lixeiraDosChamadosDemo, restaurarChamadoDaLixeiraDemo, tipoDaImagem, type CadastroDaPrevia, type SessaoDoPortalDemo } from './demo-atendimento.js';
 import { criarPortalDemo } from './demo-portal.js';
 import { mostraDoPortal, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import type { AssinaturaNoCadastro } from '@gestor/shared';
@@ -171,6 +171,8 @@ const S = {
   topicosPortal: [] as TopicoPortalRow[],
   portalSessao: null as string | null,
   ajustesPortal: { ...AJUSTES_PORTAL_PADRAO, email: 'suporte@exemplo.com.br' } as PortalAjustes,
+  // o ícone de cada produto no portal (2.6.4), pelo id: a própria imagem, embutida
+  iconesDosProdutos: {} as Record<string, string>,
   // a IA da base (1.8) já vem ligada na prévia — Anthropic, com um preço e um uso do mês de exemplo. A chave
   // não existe de verdade (só marcamos que existe) e a resposta é montada sem IA (ver `respostaDemo`)
   ajustesIa: {
@@ -2314,11 +2316,18 @@ function sessaoPortalDemo(): SessaoPortalDemo {
   if (!a.ativo || !situacaoClienteDemo(a.clienteId).naBase) throw new ApiError(401, 'Seu acesso ao portal está suspenso. Fale com o suporte da Ingline.');
   return { a, u: null, ativos: ativosDoClienteDemo(a.clienteId) };
 }
+/** O ícone de cada produto que tem um (2.6.4): o produto na lixeira sai, com o ícone guardado (como no servidor). */
+const produtosComIconeDemo = (): ProdutoComIcone[] => S.products.filter((p) => !p.deletedAt).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'pt-BR'))
+  .map((p) => ({ id: p.id, nome: p.name, cor: p.color, icone: S.iconesDosProdutos[p.id] ?? null }));
 /** `mostra` (2.5): o que esta sessão vê além dos tutoriais — a equipe, com o login do Gestor, só os tutoriais. */
 const euPortalDemo = (sessao: SessaoPortalDemo): EuPortal => {
-  if (sessao.u) return { nome: sessao.u.name, login: sessao.u.email, equipe: true, cliente: { nome: NOME_DA_EQUIPE_NO_PORTAL, logo: null }, portal: S.ajustesPortal, mostra: mostraDoPortal(S.ajustesPortal, true) };
+  const comum = {
+    portal: S.ajustesPortal, mostra: mostraDoPortal(S.ajustesPortal, !!sessao.u),
+    icones: Object.fromEntries(produtosComIconeDemo().flatMap((p) => (p.icone ? [[p.id, p.icone]] : []))),
+  };
+  if (sessao.u) return { nome: sessao.u.name, login: sessao.u.email, equipe: true, cliente: { nome: NOME_DA_EQUIPE_NO_PORTAL, logo: null }, ...comum };
   const c = S.clients.find((x) => x.id === sessao.a.clienteId);
-  return { nome: sessao.a.nome, login: sessao.a.login, equipe: false, cliente: { nome: c?.tradeName ?? '—', logo: c?.logoUrl ?? null }, portal: S.ajustesPortal, mostra: mostraDoPortal(S.ajustesPortal, false) };
+  return { nome: sessao.a.nome, login: sessao.a.login, equipe: false, cliente: { nome: c?.tradeName ?? '—', logo: c?.logoUrl ?? null }, ...comum };
 };
 /** A sessão do portal como as regras dos chamados e o portal novo leem (2.5, como a `SessaoPortal` do servidor). */
 const sessaoParaOsChamados = (x: SessaoPortalDemo): SessaoDoPortalDemo => (x.u
@@ -4230,6 +4239,31 @@ export const demoApi: Api = {
       S.ajustesPortal = { ...p.data, email: p.data.email || null };
       audit('update', 'portal', 'Mudou os ajustes do portal do cliente', null, { before: antes, after: S.ajustesPortal });
       return S.ajustesPortal;
+    },
+    // o ícone de cada produto no portal (2.6.4)
+    async icones() { await wait(40); requirePerm('records.read'); return produtosComIconeDemo(); },
+    async guardarIcone(produtoId, dataUrl) {
+      await wait(200); requirePerm('admin.manage');
+      const d = IconeGravarSchema.safeParse({ dataUrl });
+      if (!d.success) throw bad(d.error.issues[0]?.message ?? 'Dados inválidos');
+      const p = S.products.find((x) => x.id === produtoId && !x.deletedAt);
+      if (!p) throw notFound('Produto');
+      // o tipo de verdade, pelos bytes: não vale o que o nome diz
+      const tipo = tipoDaImagem(d.data.dataUrl.slice(d.data.dataUrl.indexOf(',') + 1));
+      if (!tipo || tipo === 'image/gif') throw bad(FORMATO_DO_ICONE);
+      const trocou = !!S.iconesDosProdutos[produtoId];
+      S.iconesDosProdutos[produtoId] = d.data.dataUrl;
+      audit('update', 'portal', trocou ? `Trocou o ícone do produto ${p.name} no portal do cliente` : `Pôs um ícone no produto ${p.name} do portal do cliente`, p.id);
+      return produtosComIconeDemo().find((x) => x.id === produtoId)!;
+    },
+    async tirarIcone(produtoId) {
+      await wait(); requirePerm('admin.manage');
+      const p = S.products.find((x) => x.id === produtoId && !x.deletedAt);
+      if (!p) throw notFound('Produto');
+      if (!S.iconesDosProdutos[produtoId]) throw notFound('Ícone');
+      delete S.iconesDosProdutos[produtoId];
+      audit('update', 'portal', `Tirou o ícone do produto ${p.name} do portal do cliente`, p.id);
+      return produtosComIconeDemo().find((x) => x.id === produtoId)!;
     },
     // 2.5: os painéis para os Meus chamados, os avisos (com o envio), o Uso e o e-mail de envio
     ...portalNovoDemo.equipe,

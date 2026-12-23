@@ -101,12 +101,12 @@ describe('os exemplos do portal na prévia', () => {
     expect(aviso).toMatchObject({ lido: false, texto: `Maria Souza (Clínica Aurora) abriu o ${meu.codigo} pelo portal: "Ramal novo para a sala de vacinas"` });
     expect(painel(op, 'SUP').ajustes.supervisores).toContain(luan.id);
 
-    // a implantação da unidade nova: as fases, o formulário (os campos marcados para o portal) e a conversa
+    // a implantação da unidade nova: as fases e o formulário (os campos marcados para o portal)
     const cards = (await portal.implantacao()).items;
     expect(cards).toHaveLength(1);
     const card = cards[0]!;
     cod.impDaAurora = card.codigo;
-    expect(card).toMatchObject({ titulo: 'Implantação — Clínica Aurora (unidade Pituba)', etapa: 'Curadoria', encerrada: false, podePreencher: true, podeComentar: true });
+    expect(card).toMatchObject({ titulo: 'Implantação — Clínica Aurora (unidade Pituba)', etapa: 'Curadoria', encerrada: false, podePreencher: true });
     expect(card.produtos.map((p) => p.nome).sort()).toEqual(['LineChat', 'LinePBX']);
     // o Stand By, que fica antes da entrada do painel, não é um passo do caminho
     expect(card.fases.map((x) => [x.nome, x.momento])).toEqual([
@@ -125,14 +125,14 @@ describe('os exemplos do portal na prévia', () => {
     const ura = card.campos.find((c) => c.nome === 'Estrutura da URA')!;
     expect(ura).toMatchObject({ valor: null, resposta: { situacao: 'esperando', por: 'Maria Souza' } });
     expect(ura.resposta!.valor).toMatch(/unidade Pituba/);
-    expect(card.comentarios.map((m) => [m.de, m.autor])).toEqual([['equipe', 'Lúcio'], ['cliente', 'Maria Souza'], ['equipe', 'Lúcio'], ['cliente', 'Maria Souza']]);
     // cada item com a data em que ficou feito; o que espera ainda não está feito
     const itens = card.fases.find((x) => x.nome === 'Curadoria')!.itens;
     expect(itens.find((i) => i.nome === 'Lista de ramais')).toMatchObject({ feitos: 1, em: expect.any(String) });
     expect(itens.find((i) => i.nome === 'Estrutura da URA')).toMatchObject({ feitos: 0, em: null });
     // na ficha: o que a Maria mandou e a equipe aprovou é o valor do campo; a URA espera no quadro da resposta
     const fi = await api.chamado(card.codigo);
-    expect(fi.portal).toMatchObject({ visivel: true, onde: 'implantacao' });
+    // sem conversa pelo portal na implantação (2.6.4), a ficha não tem a seção
+    expect(fi.portal).toBeNull();
     const ramais = card.campos.find((c) => c.nome === 'Lista de ramais')!;
     expect(fi.campos[ramais.id]).toBe(ramais.valor);
     expect(fi.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'mandou' && e.porNome === 'Maria Souza (portal)')).toHaveLength(2);
@@ -470,6 +470,16 @@ describe('a conversa com a equipe na prévia', () => {
     expect(doAberto).toBeLessThan(doEncerrado);
     expect(lista.slice(0, doEncerrado).filter((c) => !chamadoEmAbertoNoPortal(c.situacao)).every((c) => c.atualizadoEm >= lista[doEncerrado]!.atualizadoEm)).toBe(true);
   }, DEMORA);
+
+  it('desligados nos ajustes, a conversa que já houve continua na ficha, e a equipe não responde por ela', async () => {
+    await mudarAjustes({ chamados: false });
+    const f = await api.chamado(cod.aurora);
+    expect(f.portal).toMatchObject({ visivel: false, onde: null });
+    expect(f.portal!.comentarios.length).toBeGreaterThan(0);
+    expect((await erroDe(api.responderNoPortal(cod.aurora, 'Oi'))).message).toMatch(/não acompanha/);
+    await ligarTudo();
+    expect((await api.chamado(cod.aurora)).portal).toMatchObject({ visivel: true, onde: 'chamados' });
+  }, DEMORA);
 });
 
 describe('a implantação no portal na prévia', () => {
@@ -485,7 +495,7 @@ describe('a implantação no portal na prévia', () => {
     cod.imp = (await api.criar({ painelId: painel(op, 'IMP').id, titulo: 'Hospital Vale Verde — LinePBX', clienteId: vale.id, produtos: [produtoPeloNome(op, 'LinePBX').id] })).codigo;
     const [card, ...resto] = await minha();
     expect(resto).toHaveLength(0);
-    expect(card).toMatchObject({ codigo: cod.imp, titulo: 'Hospital Vale Verde — LinePBX', etapa: 'Curadoria', encerrada: false, podePreencher: true, podeComentar: true, preenchidos: 0, comentarios: [] });
+    expect(card).toMatchObject({ codigo: cod.imp, titulo: 'Hospital Vale Verde — LinePBX', etapa: 'Curadoria', encerrada: false, podePreencher: true, preenchidos: 0 });
     expect(card!.fases.map((x) => x.momento)).toEqual(['atual', 'adiante', 'adiante', 'adiante', 'adiante']);
     // do LinePBX e os sem produto; os do LineChat não são deste card, e o interno não é do portal
     const ids = card!.campos.map((x) => x.id);
@@ -524,7 +534,7 @@ describe('a implantação no portal na prévia', () => {
     const mandou = f.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'mandou');
     expect(mandou).toHaveLength(1);
     expect(mandou[0]).toMatchObject({ porNome: 'Carlos Lima (portal)', por: null, texto: 'mandou pelo portal para conferir: Lista de ramais (LinePBX), Operadora atual (teste)' });
-    expect(f.portal).toMatchObject({ visivel: true, onde: 'implantacao' });
+    expect(f.portal).toBeNull();
     // o responsável e o observador recebem um aviso só, o do portal (e não também o "mudou no card")
     expect((await avisosDoPortalDe(cod.imp)).map((a) => a.texto)).toEqual([`Carlos Lima (Hospital Vale Verde) mandou pelo portal para conferir no ${cod.imp}: Lista de ramais (LinePBX) · Operadora atual (teste)`]);
     await equipe('operador');
@@ -595,6 +605,42 @@ describe('a implantação no portal na prévia', () => {
     expect((await api.descartarResposta(cod.imp, agora.id, agora.em)).respostasDoPortal).toEqual([]);
   }, DEMORA);
 
+  it('"Não aparece" (2.6.4): nem o nome do campo vai para o portal, e o cliente não manda resposta; no card da equipe, tudo igual', async () => {
+    await equipe('admin');
+    const ura = (await api.opcoes()).campos.find((x) => x.id === campo.ura)!;
+    const antes = await api.chamado(cod.imp);
+    expect(await api.salvarCampo(ura.painelId, ura.id, { ...ura, modoNoPortal: 'oculto' })).toMatchObject({ modoNoPortal: 'oculto', noPortal: false });
+    await noPortal(CARLOS);
+    const card = (await minha())[0]!;
+    expect(JSON.stringify([card.fases, card.campos])).not.toMatch(/Estrutura da URA|1 Agendamento/);
+    expect(card.fases.flatMap((f) => f.itens.map((i) => i.nome))).toEqual(expect.arrayContaining(['Lista de ramais', 'Ramais no telefone']));
+    expect(await status(portal.preencher(cod.imp, { [campo.ura]: 'outra' }))).toBe(400);
+    await equipe('admin');
+    // o checklist que só tira os itens da Lista de ramais some junto com ela
+    const ramais = (await api.opcoes()).campos.find((x) => x.id === campo.ramais)!;
+    await api.salvarCampo(ramais.painelId, ramais.id, { ...ramais, modoNoPortal: 'oculto' });
+    await noPortal(CARLOS);
+    expect(JSON.stringify((await minha())[0]!.fases)).not.toMatch(/Lista de ramais|Ramais no telefone/);
+    await equipe('admin');
+    await api.salvarCampo(ramais.painelId, ramais.id, ramais);
+    const agora = await api.chamado(cod.imp);
+    expect(agora.partes).toEqual(antes.partes);
+    expect(agora.campos[campo.ura]).toBe('1 Agendamento · 2 Financeiro');
+    // a escolha fica guardada, ao mudar e ao criar: "O cliente vê" mostra o valor, sem ele responder
+    expect(await api.salvarCampo(ura.painelId, ura.id, { ...ura, modoNoPortal: 've' })).toMatchObject({ modoNoPortal: 've', noPortal: false });
+    const novo = await api.salvarCampo(ura.painelId, null, { nome: 'Só da equipe', tipo: 'texto', parte: 'Curadoria', modoNoPortal: 'oculto' });
+    expect(novo).toMatchObject({ modoNoPortal: 'oculto', noPortal: false });
+    await noPortal(CARLOS);
+    const depois = (await minha())[0]!;
+    expect(depois.campos.find((x) => x.id === campo.ura)).toMatchObject({ modo: 've', valor: '1 Agendamento · 2 Financeiro' });
+    expect(JSON.stringify(depois.fases)).not.toContain('Só da equipe');
+    await equipe('admin');
+    await api.excluirCampo(novo.id);
+    await api.salvarCampo(ura.painelId, ura.id, ura);
+    await noPortal(CARLOS);
+    expect((await minha())[0]!.campos.find((x) => x.id === campo.ura)).toMatchObject({ modo: 'preenche' });
+  }, DEMORA);
+
   it('o arquivo do cliente só vira anexo do campo quando a equipe aprova', async () => {
     await noPortal(CARLOS);
     const CSV = `data:text/csv;base64,${btoa('201;Recepção')}`;
@@ -620,7 +666,8 @@ describe('a implantação no portal na prévia', () => {
     const tentar = (campos: Record<string, unknown>) => portal.preencher(cod.imp, campos);
     const interno = await erroDe(tentar({ [campo.interno]: 'quero escrever aqui', [campo.ramais]: 'trocado' }));
     expect(interno.status).toBe(400);
-    expect(interno.message).toBe('O campo Senha do tronco (teste) não é preenchido pelo portal.');
+    // o campo que ninguém escolheu mostrar: a recusa não diz o nome dele (2.6.4)
+    expect(interno.message).toBe('Um dos campos não é preenchido pelo portal.');
     expect(await status(tentar({ [campo.doChat]: 'do outro produto' }))).toBe(400);
     expect((await erroDe(tentar({ 'nao-existe': 'x' }))).message).toBe('Um dos campos não é preenchido pelo portal.');
     expect((await erroDe(tentar({ [campo.operadora]: 'Oi' }))).message).toBe('Escolha uma das opções de Operadora atual (teste).');
@@ -634,17 +681,21 @@ describe('a implantação no portal na prévia', () => {
     expect((await tentar({})).codigo).toBe(cod.imp);
   }, DEMORA);
 
-  it('a conversa da implantação usa as mesmas mensagens', async () => {
+  it('a implantação não tem conversa pelo portal: é o grupo do WhatsApp (2.6.4)', async () => {
     await noPortal(CARLOS);
-    expect((await portal.comentar(cod.imp, 'A lista dos ramais está completa?')).id).toBeTruthy();
-    await equipe('admin');
-    expect((await avisosDoPortalDe(cod.imp)).map((a) => a.texto)).toContain(`Carlos Lima (Hospital Vale Verde) escreveu pelo portal no ${cod.imp}: "A lista dos ramais está completa?"`);
-    await api.responderNoPortal(cod.imp, 'Está sim. Falta só a URA.');
+    const doCliente = await erroDe(portal.comentar(cod.imp, 'A lista dos ramais está completa?'));
+    expect(doCliente.status).toBe(400);
+    expect(doCliente.message).toMatch(/grupo do WhatsApp/);
     const [card] = await minha();
-    expect(card!.comentarios.map((m) => [m.de, m.autor, m.texto])).toEqual([['cliente', 'Carlos Lima', 'A lista dos ramais está completa?'], ['equipe', 'Luan', 'Está sim. Falta só a URA.']]);
-    expect((await api.chamado(cod.imp)).portal!.comentarios).toHaveLength(2);
-    // a mensagem do card da implantação não aparece nos Meus chamados
+    expect(card).not.toHaveProperty('comentarios');
+    expect(card).not.toHaveProperty('podeComentar');
+    // o card da implantação não aparece nos Meus chamados
     expect((await portal.chamados()).items.map((c) => c.codigo)).not.toContain(cod.imp);
+    await equipe('admin');
+    const daEquipe = await erroDe(api.responderNoPortal(cod.imp, 'Está sim. Falta só a URA.'));
+    expect(daEquipe.status).toBe(400);
+    expect(daEquipe.message).toMatch(/grupo do WhatsApp/);
+    expect((await api.chamado(cod.imp)).portal).toBeNull();
   }, DEMORA);
 
   it('a etapa anda; encerrada, o formulário fecha', async () => {
@@ -677,7 +728,7 @@ describe('a implantação no portal na prévia', () => {
     await portal.sair();
     await portal.entrar('fernanda.otica', senha);
     const [card] = await minha();
-    expect(card).toMatchObject({ encerrada: true, podePreencher: false, podeComentar: false, etapa: 'Implantado - Concluído' });
+    expect(card).toMatchObject({ encerrada: true, podePreencher: false, etapa: 'Implantado - Concluído' });
     expect(card!.fases.at(-1)).toMatchObject({ nome: 'Implantado - Concluído', momento: 'atual', fim: null });
     expect(card!.fases.slice(0, -1).every((x) => x.momento === 'feita')).toBe(true);
     // a concluída abre as fases de antes (2.6.2): as datas e o que foi feito em cada uma, sem os valores
@@ -693,7 +744,7 @@ describe('a implantação no portal na prévia', () => {
     const r = await erroDe(portal.preencher(card!.codigo, { [algum.id]: 'depois de pronto' }));
     expect(r.status).toBe(400);
     expect(r.message).toMatch(/já foi concluída/);
-    expect((await erroDe(portal.comentar(card!.codigo, 'Ainda aí?'))).message).toMatch(/já foi concluída/);
+    expect((await erroDe(portal.comentar(card!.codigo, 'Ainda aí?'))).message).toMatch(/grupo do WhatsApp/);
     expect((await portal.resumo()).implantacao).toMatchObject({ encerrada: true });
   }, DEMORA);
 
@@ -703,10 +754,7 @@ describe('a implantação no portal na prévia', () => {
     expect(await status(portal.implantacao())).toBe(403);
     expect(await status(portal.preencher(cod.imp, { [campo.ramais]: 'x' }))).toBe(403);
     expect((await portal.resumo()).implantacao).toBeNull();
-    // a ficha continua mostrando a conversa que já houve, mas o cliente não acompanha mais
-    expect((await api.chamado(cod.imp)).portal).toMatchObject({ visivel: false, onde: null });
     await ligarTudo();
-    expect((await api.chamado(cod.imp)).portal).toMatchObject({ visivel: true, onde: 'implantacao' });
   }, DEMORA);
 });
 
@@ -1295,5 +1343,42 @@ describe('os tópicos dos tutoriais na prévia (2.6)', () => {
     await admin.removerTopico(outro.id);
     expect((await admin.tutorial(g.numero)).topico).toBeNull();
     await admin.remover(g.numero);
+  }, DEMORA);
+});
+
+describe('o ícone dos produtos no portal na prévia (2.6.4)', () => {
+  const doLinePBX = async () => (await admin.icones()).find((p) => p.nome === 'LinePBX')!;
+  it('sem ícone, a tela usa a letra; quem administra põe a imagem, e o cliente e a equipe no portal veem', async () => {
+    await equipe('admin');
+    const p = await doLinePBX();
+    expect(p.icone).toBeNull();
+    expect((await noPortal(MARIA)).icones).toEqual({});
+    expect(await admin.guardarIcone(p.id, PNG)).toMatchObject({ id: p.id, nome: 'LinePBX', icone: PNG });
+    expect((await portal.eu()).icones).toEqual({ [p.id]: PNG });
+    // é do produto, e não do cliente: a outra empresa e a equipe que entra no portal veem o mesmo
+    expect((await noPortal(CARLOS)).icones[p.id]).toBe(PNG);
+    expect((await noPortal('tecnico@gestor.local')).icones[p.id]).toBe(PNG);
+    expect(await resumosDaAuditoria()).toContain('Pôs um ícone no produto LinePBX do portal do cliente');
+  }, DEMORA);
+
+  it('como no servidor: só quem administra, só imagem de verdade, e pequena', async () => {
+    const { id } = await doLinePBX();
+    expect(await status(admin.guardarIcone(id, SVG))).toBe(400);
+    expect(await status(admin.guardarIcone(id, SVG.replace('image/png', 'image/svg+xml')))).toBe(400);
+    expect(await status(admin.guardarIcone(id, `${PNG.replace(/=+$/, '')}${'A'.repeat(420_000)}`))).toBe(400);
+    expect(await status(admin.guardarIcone('nao-existe', PNG))).toBe(404);
+    await equipe('operador');
+    expect(await status(admin.guardarIcone(id, PNG))).toBe(403);
+    expect(await status(admin.tirarIcone(id))).toBe(403);
+    expect((await doLinePBX()).icone).toBe(PNG);
+  }, DEMORA);
+
+  it('tirar volta para a letra', async () => {
+    await equipe('admin');
+    const { id } = await doLinePBX();
+    expect(await admin.tirarIcone(id)).toMatchObject({ id, icone: null });
+    expect(await status(admin.tirarIcone(id))).toBe(404);
+    expect((await noPortal(MARIA)).icones).toEqual({});
+    expect(await resumosDaAuditoria()).toContain('Tirou o ícone do produto LinePBX do portal do cliente');
   }, DEMORA);
 });

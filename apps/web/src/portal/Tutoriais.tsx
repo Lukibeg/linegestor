@@ -19,7 +19,7 @@ import { CorpoDoTutorial, linkDoPortal, mapaDeArquivos, temCorpo, VideoDoTutoria
 import { BotaoSuporte, ContatoDoSuporte, linkDoSuporte, useSobre, useTituloDaAba } from './comum.js';
 import { useInicio } from './Inicio.js';
 import {
-  BotaoAbrirChamado, CaixaDeBusca, CapaDeTutorial, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, Pilula, Secao, useComoAbrirChamado, Vazio,
+  BotaoAbrirChamado, CaixaDeBusca, CapaDeTutorial, Carregando, CartaoSuporte, Erro, erroDoPortal, LinhaDeTutorial, MarcaDoProduto, Pilula, Secao, useComoAbrirChamado, Vazio,
 } from './pecas.js';
 import { destaquesDosTutoriais, gruposDosTutoriais } from './logica.js';
 
@@ -72,7 +72,7 @@ export function Tutoriais({ eu }: { eu: EuPortal }) {
             <section key={g.chave || 'produto'} className="mt-6" aria-label={g.nome || produto?.nome || 'Tutoriais'} data-produto={g.chave || undefined}>
               {!id && (
                 <h2 className="p-h3 mb-2 flex items-center gap-2">
-                  <span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: g.cor ?? 'var(--accent)' }} />{g.nome}
+                  <MarcaDoProduto icone={eu.icones[g.chave]} nome={g.nome} cor={g.cor} />{g.nome}
                 </h2>
               )}
               {g.topicos.map((tp, i) => (

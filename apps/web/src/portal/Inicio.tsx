@@ -4,7 +4,7 @@
  * A faixa azul-marinho com a saudação e a busca é o único lugar ousado do portal. Logo abaixo, o que está acontecendo com a
  * empresa da pessoa: os chamados em aberto (e se algum espera a resposta dela), a implantação que está andando (e quantas
  * respostas faltam) e o cadastro. Depois, as notícias (08/12: o feed que a equipe publica, no lugar dos tutoriais em
- * destaque), os produtos e os tutoriais novos.
+ * destaque) e os tutoriais novos. Os produtos ficam na página Tutoriais (2.6.4, o Luan: "n precisa dessa parte de os produtos aqui").
  *
  * A equipe (o login do Gestor) vê só os tutoriais: os chamados, a implantação e a empresa são de um cliente.
  */
@@ -17,7 +17,7 @@ import type { EuPortal, InicioPortal } from '../api/types.js';
 import { primeiroNome, useResumo, useTituloDaAba } from './comum.js';
 import { andamentoDasFases, fraseDosChamados } from './logica.js';
 import {
-  AzulejoDoProduto, BotaoAbrirChamado, CaixaDeBusca, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Petala, Secao, Situacao, useComoAbrirChamado, Vazio,
+  BotaoAbrirChamado, CaixaDeBusca, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Petala, Secao, Situacao, useComoAbrirChamado, Vazio,
 } from './pecas.js';
 import { FeedDeNoticias } from './Noticias.js';
 
@@ -140,44 +140,17 @@ function ParteDaEmpresa({ e, aparelhos, nome }: { e: NonNullable<ResumoDoPortal[
   );
 }
 
-/** Os tutoriais do Início: os produtos e os novos. */
+/** Os tutoriais novos, com o caminho para todos. */
 function Tutoriais({ d }: { d: InicioPortal }) {
-  const produtos = d.produtos.filter((p) => p.tutoriais > 0);
   const novos = d.recentes.slice(0, 4);
   if (!d.total) {
     return <div className="mt-8"><Vazio icone={<BookOpen size={20} />} titulo="Os tutoriais aparecem aqui" texto="Assim que a equipe publicar o passo a passo dos produtos, ele aparece nesta página." /></div>;
   }
   const verTodos = <Link to="/portal/tutoriais" className="link font-semibold text-[14px] min-h-[44px] inline-flex items-center">Ver todos os {d.total} tutoriais</Link>;
+  if (!novos.length) return <p className="mt-8">{verTodos}</p>;
   return (
-    <>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8">
-        {/* o "Ver todos" fica embaixo da lista: no alto, ele desalinharia o título com o "Novos por aqui" ao lado */}
-        <Secao titulo="Os produtos" id="portal-produtos">
-          <ul className="p-superficie p-lista">
-            {produtos.map((p) => <LinhaDeProduto key={p.id} id={p.id} nome={p.nome} cor={p.cor} n={p.tutoriais} />)}
-            {d.geral > 0 && <LinhaDeProduto id="geral" nome="Geral" cor={null} n={d.geral} dica="O suporte e as dúvidas de todos os produtos" />}
-          </ul>
-          <p className="mt-2">{verTodos}</p>
-        </Secao>
-        {novos.length > 0 && (
-          <Secao titulo="Novos por aqui" id="portal-novos">
-            <ul className="p-cartoes">{novos.map((t) => <LinhaDeTutorial key={t.id} t={t} />)}</ul>
-          </Secao>
-        )}
-      </div>
-    </>
-  );
-}
-
-export function LinhaDeProduto({ id, nome, cor, n, dica }: { id: string; nome: string; cor: string | null; n: number; dica?: string }) {
-  return (
-    <li className="p-linha">
-      <AzulejoDoProduto nome={nome} cor={cor}>{id === 'geral' ? <BookOpen size={19} /> : undefined}</AzulejoDoProduto>
-      <span className="min-w-0 flex-1">
-        <Link to={`/portal/produto/${id}`} className="p-linha-link block font-semibold text-[15.5px] text-ink truncate">{nome}</Link>
-        <span className="block p-miudo truncate">{dica ?? `${n} ${n === 1 ? 'tutorial' : 'tutoriais'}`}</span>
-      </span>
-      <ChevronRight size={18} className="text-muted shrink-0" aria-hidden />
-    </li>
+    <Secao titulo="Novos por aqui" id="portal-novos" acao={verTodos}>
+      <ul className="p-cartoes p-cartoes-lado">{novos.map((t) => <LinhaDeTutorial key={t.id} t={t} />)}</ul>
+    </Secao>
   );
 }

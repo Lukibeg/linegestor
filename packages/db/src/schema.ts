@@ -720,6 +720,22 @@ export const sessions = pgTable(
 );
 
 /**
+ * O ícone de um produto no portal do cliente (2.6.4), no próprio banco: um por produto que tem. Sem linha aqui, o portal mostra a
+ * primeira letra do nome na cor do produto. Quem administra troca em Base dos clientes › Ajustes; o navegador deixa a imagem
+ * quadrada (256 px) antes de mandar, e o servidor só aceita PNG, JPG e WEBP de verdade (nunca SVG).
+ */
+export const productIcons = pgTable('product_icons', {
+  productId: text('product_id').primaryKey().references(() => products.id, { onDelete: 'cascade' }),
+  /** Tipo da imagem, conferido pelos bytes: image/png, image/jpeg, image/webp */
+  mimeType: text('mime_type').notNull(),
+  /** A imagem em base64 (sem o prefixo "data:") */
+  dataBase64: text('data_base64').notNull(),
+  sizeBytes: integer('size_bytes').notNull().default(0),
+  /** Vai no endereço da imagem: trocou, o navegador busca a nova */
+  updatedAt: updatedAt(),
+});
+
+/**
  * O COFRE. Toda senha do sistema mora aqui, cifrada (AES-256-GCM) com a chave-mestra
  * que fica FORA do banco. Sem a chave, esta tabela é ruído.
  */
@@ -1826,8 +1842,9 @@ export const ticketFields = pgTable(
     portal: boolean('portal').notNull().default(false),
     /**
      * Como o campo aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar"):
-     * `feito` (só o nome, ✓ e a data — o padrão), `ve` (também o valor e os arquivos) ou `preenche` (vê e manda resposta, que espera
-     * a equipe aprovar). A migração copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`.
+     * `oculto` (não aparece, nem o nome; 2.6.4), `ve` (o valor, os arquivos e quando ficou feito) ou `preenche` (vê e manda resposta,
+     * que espera a equipe aprovar). `feito`: ninguém escolheu, e vale o do tipo (o de marcar aparece; o que tem texto, não). A migração
+     * copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`.
      */
     portalMode: text('portal_mode').notNull().default('feito'),
     /**
@@ -2127,8 +2144,8 @@ export const ticketPortalAnswers = pgTable(
 );
 
 /**
- * Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do
- * cliente. Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê;
+ * Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado, pelo portal do cliente (num card da implantação, só
+ * as de antes do 2.6.4: a conversa dela é o grupo do WhatsApp). Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê;
  * o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada
  * pela ficha do chamado). Apagar só marca.
  */

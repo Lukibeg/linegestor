@@ -15,8 +15,8 @@ a opção dele baixar, como a opção também dele pré-visualizar."*
 
 ## O que ficou decidido
 
-1. **O modo de cada campo** (Painéis › Ajustes › Campos, no painel da implantação): **Só se está feito** (o padrão: o nome, ✓ e
-   a data), **O cliente vê** (também o valor e os arquivos do campo) e **O cliente preenche** (vê e manda resposta). O preencher
+1. **O modo de cada campo** (mudou no 2.6.4, no fim desta página; Painéis › Ajustes › Campos, no painel da implantação): **Só se está
+   feito** (o padrão: o nome, ✓ e a data), **O cliente vê** (também o valor e os arquivos do campo) e **O cliente preenche** (vê e manda resposta). O preencher
    vale nos tipos de escrever e de escolher e no documento (só o arquivo); nos outros, o "preenche" vira "vê". A chave do 2.5
    ("O cliente preenche no portal") virou o "preenche" (a migração 0047 copia). O aviso junto da escolha: o cliente vê exatamente
    o que está escrito — não usar em campo com senha ou IP de servidor.
@@ -55,3 +55,51 @@ a opção dele baixar, como a opção também dele pré-visualizar."*
 - O cliente não marca caixinha, checklist nem módulos (é trabalho da equipe).
 - Sem "aprovar tudo" de uma vez.
 - Os chamados comuns (fora da implantação) não mudam.
+
+## Revisto no 2.6.4 (22/12/2026): três escolhas, e a tela do portal refeita
+
+O Luan, com o print da janela do campo Liberação SBC operadora atual (Sim ou não, na Curadoria): *"e se eu n quiser q apareça essa
+info pra ele no portal?"* Vendo as quatro escolhas na prévia: *"n precisa desse 'só se está feita' e eses quadrados então muito
+crand faça unma lista de seleção pra ficar mais curto"*. E, com o print da Implantação da Clínica Irba no portal: *"essa tela eu
+queria q vc desse uma emlhorada nela"*. Vendo a tela nova na prévia: *"n precisa desse lance de conversa na verdade pq toda implantação
+criamos um grupo no whatsapp"*.
+
+### O que aparece
+
+1. **Três escolhas, numa lista de seleção**: **Não aparece** (`oculto`), **O cliente vê** (`ve`) e **O cliente preenche**
+   (`preenche`, só nos tipos que se preenchem). O "Só se está feito" saiu.
+2. **Sem escolha, vale o tipo do campo.** O de marcar (caixinhas, caixinha única, checklist, módulos) aparece, porque é o andamento da
+   implantação: cada item com ✓ e a data. O que guarda uma informação (texto, número, data, lista, Sim ou não, documento) **não
+   aparece**: o que vai para o cliente é decisão de alguém, e não o que sobrou. No banco, o `feito` do 2.6.3 passou a querer dizer
+   "ninguém escolheu" (`portal_mode` já é texto e obrigatório: **sem migração**), e a aba aberta desde o 2.6.3 continua gravando.
+3. **Não aparece quer dizer nada**: nem o nome na fase, nem o valor, nem os arquivos, e a recusa de um pedido feito por fora da tela
+   não diz o nome do campo. O checklist que só tira itens de campos que não aparecem some junto, porque leva o nome deles ("Estrutura
+   da URA (implantação)"). É uma conta (`foraDoPortal`), não uma gravação: o campo volta, o checklist volta. Para mostrar só o
+   checklist, a escolha dele é "O cliente vê".
+4. **O de marcar mostra só os itens**: os arquivos dele ficam com a equipe em qualquer escolha.
+5. **Para a equipe nada muda**: o campo, os arquivos, a conta da parte e o obrigatório da etapa. A resposta que já esperava continua no
+   card, para aprovar ou descartar. Na lista dos campos, o selo é só do que o cliente vê ou preenche.
+
+### A tela do portal
+
+A página tinha quatro telas de altura: as onze caixas de texto abertas de uma vez e a conversa no fim de tudo.
+
+1. **O caminho** é uma faixa de abas na largura da página. No celular ficam os números; o nome da fase está no cartão.
+2. **Uma pergunta por linha, uma aberta por vez**: a linha mostra a situação (Responder, Esperando a equipe, A equipe não usou, ou a
+   data) e o começo da resposta. Ao abrir a página, a primeira sem resposta já vem aberta; salvou, abre a próxima. A lista nunca muda
+   sozinha enquanto a pessoa escreve.
+3. **Quanto falta**, numa frase e numa barra. Fase sem pergunta para ele conta os itens prontos da equipe.
+4. **O que ele escreveu e não salvou** avisa na linha ("Falta salvar"), continua lá se ele for a outra página do portal, e um Salvar
+   manda todas. Fechar a aba com resposta por salvar pergunta antes.
+5. **Sem conversa pelo portal na implantação**: ela é no grupo do WhatsApp. Saiu da página do cliente e do card da equipe (com o
+   Responder), e o servidor recusa a mensagem de uma aba aberta desde antes (`SEM_CONVERSA_NA_IMPLANTACAO`). O que já foi escrito fica
+   guardado no card, só para a equipe ler. A conversa dos Meus chamados não muda.
+6. O erro (o arquivo grande demais, a resposta recusada) aparece na própria pergunta.
+7. O menu com os seis destinos passava da borda na janela de 1024, e o "Equipamentos" da barra do celular também: os dois cabem agora.
+8. **Menos coisa na pergunta e mais separação entre os produtos** (os comentários dele na prévia, 22/12): saíram o botão "Próxima
+   pergunta" (*"n precisa disso nem desse ate 20 mb"*: para abrir outra, clica-se nela) e o "Até 20 MB" ao lado do Anexar arquivo (o
+   limite só é dito quando o arquivo passa dele); cada produto da fase tem uma faixa com o nome e um respiro antes do próximo (*"gostaria
+   que tivesse uma separação um pouquinho melhor entre os produtos"*).
+
+A prévia não guardava a escolha feita na janela do campo desde o 2.6.3 (o servidor sempre guardou). Agora os dois usam a mesma regra
+(`escolhaDoPortal`).

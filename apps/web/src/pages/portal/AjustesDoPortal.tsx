@@ -5,6 +5,7 @@
  *  - O que o portal mostra (2.5): os Meus chamados (e de quais painéis eles vêm), o Abrir chamado, a Implantação e a Minha
  *    empresa. Desligado, some do menu do cliente e o servidor recusa o pedido.
  *  - Os tópicos dos tutoriais (2.6): as partes de cada produto no portal, na ordem da equipe (`Topicos.tsx`).
+ *  - Os ícones dos produtos (2.6.4): o quadradinho de cada produto no portal (`Icones.tsx`).
  *  - O e-mail de envio (2.5): a conta que manda os avisos do portal por e-mail. A senha vai para o cofre e nunca volta
  *    para a tela.
  *  - O endereço do portal e o espaço usado.
@@ -26,6 +27,7 @@ import { useAuth } from '../../lib/auth.js';
 import { data, plural } from '../../lib/format.js';
 import { linkDoPortal, tamanhoDoArquivo } from '../../portal/Corpo.js';
 import { paineisSemQuemAvisar } from './contas.js';
+import { IconesDosProdutos } from './Icones.js';
 import { TopicosDosTutoriais } from './Topicos.js';
 
 export function AjustesDoPortal() {
@@ -40,7 +42,8 @@ export function AjustesDoPortal() {
         <TopicosDosTutoriais />
         <EmailDeEnvio pode={pode} />
       </div>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 min-w-0">
+        <IconesDosProdutos pode={pode} />
         <section className="card p-4 flex flex-col gap-2">
           <h2 className="font-display font-semibold">O endereço do portal</h2>
           <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-[12.5px] break-all">{enderecoDoPortal}</div>
@@ -197,9 +200,9 @@ function OPortal({ pode }: { pode: boolean }) {
                       const marcados = opcoes.data?.campos.filter((c) => c.painelId === p.id && c.noPortal && c.ativo).length;
                       return (
                         <p key={p.id}>
-                          {marcados === undefined ? `O cliente preenche os campos do painel ${p.nome} marcados “O cliente preenche no portal”.`
+                          {marcados === undefined ? `O cliente preenche os campos do painel ${p.nome} marcados “O cliente preenche”.`
                             : marcados ? `${plural(marcados, 'campo', 'campos')} do painel ${p.nome} ${marcados === 1 ? 'está marcado' : 'estão marcados'} para o cliente preencher.`
-                              : <span className="text-signal">Nenhum campo do painel {p.nome} está marcado para o cliente preencher: ele vê as fases e a conversa, sem formulário.</span>}
+                              : <span className="text-signal">Nenhum campo do painel {p.nome} está marcado para o cliente preencher: ele só vê as fases e o que já está pronto.</span>}
                           {pode && <> <Link className="link" to={`/atendimento/ajustes?aba=campos&painel=${p.id}`}>Escolher os campos</Link></>}
                         </p>
                       );

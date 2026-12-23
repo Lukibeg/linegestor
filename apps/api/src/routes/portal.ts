@@ -23,6 +23,7 @@ import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
 import * as pc from '../services/portalChamados.js';
 import * as pe from '../services/portalEquipamentos.js';
+import { iconesNoPortal, lerIcone } from '../services/portalIcones.js';
 import * as duasEtapas from '../services/twofactor.js';
 import { contentDisposition, mandarArquivo } from './portalArquivo.js';
 
@@ -71,10 +72,11 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   /**
    * Quem sou eu, para a tela (o nome, o login, o cliente — ou a equipe — e o nome do portal). `mostra` (2.5): o que esta
-   * sessão vê além dos tutoriais — os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa.
+   * sessão vê além dos tutoriais — os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa. `icones` (2.6.4): o
+   * endereço do ícone de cada produto que tem um (pelo id do produto); sem ícone, a tela mostra a primeira letra.
    */
   const eu = async (sessao: svc.SessaoPortal) => {
-    const portal = await svc.lerAjustes(app.db);
+    const [portal, icones] = await Promise.all([svc.lerAjustes(app.db), iconesNoPortal(app.db)]);
     return {
       nome: sessao.usuario.nome, login: sessao.usuario.login, equipe: sessao.equipe,
       // o endereço leva o cliente e a versão da logo (2.6.1): o navegador guarda a imagem por uma hora, e com o endereço
@@ -83,7 +85,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
         nome: sessao.cliente.nome,
         logo: sessao.cliente.logoVersao !== null ? `portal/logo?c=${encodeURIComponent(sessao.cliente.id)}&v=${sessao.cliente.logoVersao}` : null,
       },
-      portal, mostra: mostraDoPortal(portal, sessao.equipe),
+      portal, mostra: mostraDoPortal(portal, sessao.equipe), icones,
     };
   };
 
@@ -247,7 +249,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     return reply.status(201).send({ id: r.id });
   });
 
-  app.get('/implantacao', { preHandler: logado, schema: { ...tag, summary: 'A implantação da empresa: as fases, o formulário (os campos que o cliente preenche) e a conversa' } },
+  app.get('/implantacao', { preHandler: logado, schema: { ...tag, summary: 'A implantação da empresa: as fases e o formulário (os campos que o cliente vê e os que ele preenche)' } },
     async (req) => pc.implantacoes(app, s(req)));
 
   // 2.6.3: o que o cliente manda espera a equipe conferir (aprovar, editar e aprovar, descartar); o arquivo vai até 20 MB
@@ -298,6 +300,11 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     // a logo pode ser SVG: aberta sozinha, não roda nada
     return reply.header('Content-Type', l.mimeType).header('X-Content-Type-Options', 'nosniff')
       .header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'").header('Cache-Control', 'private, max-age=3600').send(l.buffer);
+  });
+
+  app.get('/produtos/:id/icone', { preHandler: logado, schema: { ...tag, summary: 'O ícone de um produto (2.6.4)', params: z.object({ id: z.string().min(1) }) } }, async (req, reply) => {
+    const i = await lerIcone(app.db, req.params.id);
+    return reply.header('Content-Type', i.mimeType).header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=3600').send(i.buffer);
   });
 };
 

@@ -262,6 +262,16 @@ describe('a conversa com a equipe', () => {
     expect((await c.maria.get('/portal/chamados')).json().items.map((x: any) => x.codigo)).toEqual([cod.portal, cod.aurora]);
     expect((await c.maria.get('/portal/resumo')).json().chamados).toMatchObject({ abertos: 1, aguardandoVoce: 0 });
   });
+
+  it('desligados nos ajustes, a conversa que já houve continua na ficha, e a equipe não responde por ela', async () => {
+    await mudarAjustes({ mostrar: { chamados: false } });
+    const f = await ficha(c.s, cod.aurora);
+    expect(f.portal).toMatchObject({ visivel: false, onde: null });
+    expect(f.portal!.comentarios.length).toBeGreaterThan(0);
+    expect((await c.operador.post(`/atendimento/chamados/${cod.aurora}/portal/comentarios`, { texto: 'Oi' })).json().error).toMatch(/não acompanha/);
+    await ligarTudo();
+    expect((await ficha(c.s, cod.aurora)).portal).toMatchObject({ visivel: true, onde: 'chamados' });
+  });
 });
 
 describe('a implantação no portal', () => {
@@ -269,7 +279,7 @@ describe('a implantação no portal', () => {
   it('o cliente vê o card dele: as fases e só os campos que o portal preenche', async () => {
     const [card, ...resto] = await minha();
     expect(resto).toHaveLength(0);
-    expect(card).toMatchObject({ codigo: cod.imp, titulo: 'Clínica Aurora — LinePBX', etapa: 'Curadoria', encerrada: false, podePreencher: true, podeComentar: true, preenchidos: 0, comentarios: [] });
+    expect(card).toMatchObject({ codigo: cod.imp, titulo: 'Clínica Aurora — LinePBX', etapa: 'Curadoria', encerrada: false, podePreencher: true, preenchidos: 0 });
     // o card nasce na Curadoria (a entrada do painel); o "Stand By", que fica antes dela, não é um passo do caminho
     expect(card.fases.map((f: any) => [f.nome, f.momento])).toEqual([
       ['Curadoria', 'atual'], ['Configuração', 'adiante'], ['Testes', 'adiante'], ['Concluído', 'adiante'], ['Implantado', 'adiante'],
@@ -299,7 +309,8 @@ describe('a implantação no portal', () => {
     const mandou = f.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'mandou');
     expect(mandou).toHaveLength(1);
     expect(mandou[0]).toMatchObject({ porNome: 'Maria Souza (portal)', por: null });
-    expect(f.portal).toMatchObject({ visivel: true, onde: 'implantacao' });
+    // sem conversa pelo portal na implantação (2.6.4), a ficha não tem a seção
+    expect(f.portal).toBeNull();
     // o responsável e o observador recebem um aviso só, o do portal (e não também o "mudou no card")
     const aviso = (await avisosDe(c.s)).find((a) => a.tipo === 'portal' && a.chamado?.codigo === cod.imp);
     expect(aviso!.texto).toBe(`Maria Souza (Clínica Aurora) mandou pelo portal para conferir no ${cod.imp}: Ramais e nomes (LinePBX) · Operadora atual`);
@@ -354,15 +365,30 @@ describe('a implantação no portal', () => {
     expect((await tentar({})).statusCode).toBe(200);
   });
 
-  it('a conversa da implantação usa as mesmas mensagens', async () => {
-    expect((await c.maria.post(`/portal/chamados/${cod.imp}/comentarios`, { texto: 'A lista dos ramais está completa?' })).statusCode).toBe(201);
-    expect((await c.s.post(`/atendimento/chamados/${cod.imp}/portal/comentarios`, { texto: 'Está sim. Falta só a URA.' })).statusCode).toBe(200);
+  it('a implantação não tem conversa pelo portal: é o grupo do WhatsApp (2.6.4); a que já houve fica guardada na ficha, só para ler', async () => {
+    const doCliente = await c.maria.post(`/portal/chamados/${cod.imp}/comentarios`, { texto: 'A lista dos ramais está completa?' });
+    expect(doCliente.statusCode).toBe(400);
+    expect(doCliente.json().error).toMatch(/grupo do WhatsApp/);
+    const daEquipe = async () => c.s.post(`/atendimento/chamados/${cod.imp}/portal/comentarios`, { texto: 'Está sim. Falta só a URA.' });
+    expect((await daEquipe()).statusCode).toBe(400);
+    expect((await daEquipe()).json().error).toMatch(/grupo do WhatsApp/);
+    // o de outro cliente continua não existindo para ela
+    expect((await c.joana.post(`/portal/chamados/${cod.imp}/comentarios`, { texto: 'Oi' })).statusCode).toBe(404);
+    // uma mensagem de antes do 2.6.4: a equipe lê (e apaga), sem o Responder; o cliente não recebe mais
+    const [t] = await app.db.select({ id: tickets.id }).from(tickets).where(eq(tickets.code, cod.imp));
+    const antiga = newId();
+    await app.db.insert(ticketPortalComments).values({ id: antiga, ticketId: t!.id, authorName: 'Maria Souza', body: 'Mandei os ramais no formulário.', createdAt: new Date() });
+    expect((await ficha(c.s, cod.imp)).portal).toMatchObject({ visivel: false, onde: 'implantacao', comentarios: [{ de: 'cliente', texto: 'Mandei os ramais no formulário.', podeApagar: true }] });
     const [card] = await minha();
-    expect(card.comentarios.map((m: any) => [m.de, m.texto])).toEqual([['cliente', 'A lista dos ramais está completa?'], ['equipe', 'Está sim. Falta só a URA.']]);
-    expect((await ficha(c.s, cod.imp)).portal!.comentarios).toHaveLength(2);
+    expect(card).not.toHaveProperty('comentarios');
+    expect(card).not.toHaveProperty('podeComentar');
+    expect(JSON.stringify(card)).not.toMatch(/Mandei os ramais/);
+    expect((await daEquipe()).statusCode).toBe(400);
+    expect((await c.s.del(`/atendimento/chamados/${cod.imp}/portal/comentarios/${antiga}`)).statusCode).toBe(200);
+    expect((await ficha(c.s, cod.imp)).portal).toBeNull();
   });
 
-  it('cada fase abre com as datas e o que a equipe fez nela, sem os valores (2.6.2: nada de senha ou IP no portal)', async () => {
+  it('cada fase abre com as datas e o que a equipe fez nela (2.6.2); o campo com texto que ninguém escolheu mostrar não aparece, nem o nome (2.6.4)', async () => {
     const etapa = (nome: string) => imp.etapas.find((e) => e.nome === nome)!.id;
     const novo = async (d: Record<string, unknown>) => {
       const r = await c.s.post(`/atendimento/paineis/${imp.id}/campos`, { parte: 'Configuração', ...d });
@@ -386,17 +412,14 @@ describe('a implantação no portal', () => {
     expect(fase('Testes').itens.map((i: any) => [i.nome, i.feitos])).toEqual([
       ['Registro do ramal no ambiente do cliente', 0], ['Login nos acessos do LinePBX Web', 0], ['Ligações ativas e receptivas', 0], ['IP do ambiente estável', 0],
     ]);
-    // os itens: o nome do campo e as opções das caixinhas, feito ou não; os do LineChat (o card não tem) ficam de fora
+    // os itens: o nome dos campos que o cliente preenche e as opções das caixinhas, feito ou não; os do LineChat (o card não tem) ficam de fora
     const itens = (nome: string) => fase(nome).itens.map((i: any) => [i.nome, i.produto, i.feitos, i.total]);
-    expect(itens('Curadoria')).toEqual(expect.arrayContaining([
-      ['Observação da curadoria', null, 1, 1], ['Ramais e nomes', 'LinePBX', 1, 1], ['Estrutura da URA', 'LinePBX', 0, 1],
-    ]));
-    expect(itens('Curadoria').map((i: any) => i[0])).not.toContain('Usuários do atendimento');
-    expect(itens('Configuração').slice(-3)).toEqual([
-      ['URA configurada', 'LinePBX', 1, 1], ['Fila da recepção', 'LinePBX', 0, 1], ['Senha do PABX', 'LinePBX', 1, 1],
-    ]);
-    // o valor nunca vai para o portal
-    expect(JSON.stringify(card.fases)).not.toMatch(/S3nh@|2 filas|201 Recepção/);
+    // (a "Estrutura da URA" do modelo ninguém escolheu mostrar)
+    expect(itens('Curadoria')).toEqual([['Operadora atual', null, 1, 1], ['Ramais e nomes', 'LinePBX', 1, 1], ['Desenho da URA do cliente', 'LinePBX', 1, 1]]);
+    expect(itens('Configuração').slice(-2)).toEqual([['URA configurada', 'LinePBX', 1, 1], ['Fila da recepção', 'LinePBX', 0, 1]]);
+    // o que ninguém escolheu não vai, nem o nome; e o valor nunca vai nos itens das fases
+    expect(JSON.stringify(card)).not.toMatch(/Senha do PABX|S3nh@|Observação da curadoria|2 filas/);
+    expect(JSON.stringify(card.fases)).not.toMatch(/201 Recepção/);
   });
 
   it('a etapa anda; encerrada, o formulário fecha', async () => {
@@ -408,7 +431,7 @@ describe('a implantação no portal', () => {
     expect((await minha())[0].fases.map((f: any) => [f.nome, f.momento]).slice(0, 2)).toEqual([['Stand By', 'atual'], ['Curadoria', 'adiante']]);
     await app.db.update(tickets).set({ stageId: etapa('Implantado'), closedAt: new Date() }).where(eq(tickets.code, cod.imp));
     const [card] = await minha();
-    expect(card).toMatchObject({ encerrada: true, podePreencher: false, podeComentar: false, etapa: 'Implantado' });
+    expect(card).toMatchObject({ encerrada: true, podePreencher: false, etapa: 'Implantado' });
     expect(card.fases.at(-1)).toMatchObject({ nome: 'Implantado', momento: 'atual' });
     const r = await c.maria.put(`/portal/implantacao/${cod.imp}/campos`, { campos: { [campo.ramais]: 'depois de pronto' } });
     expect(r.statusCode).toBe(400);
@@ -420,7 +443,6 @@ describe('a implantação no portal', () => {
     await mudarAjustes({ mostrar: { implantacao: false } });
     expect((await c.maria.get('/portal/implantacao')).statusCode).toBe(403);
     expect((await c.maria.get('/portal/resumo')).json().implantacao).toBeNull();
-    expect((await ficha(c.s, cod.imp)).portal).toMatchObject({ visivel: false, onde: null });
     await ligarTudo();
   });
 });

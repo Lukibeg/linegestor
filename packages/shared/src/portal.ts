@@ -13,7 +13,7 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
-import { modoDoCampo, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
+import { modoDoCampo, TIPOS_DE_MARCAR, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
 import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
@@ -257,7 +257,7 @@ export type MostraDoPortal = Record<SecaoDoPortal, boolean>;
 export const NOME_SECAO_DO_PORTAL: Record<SecaoDoPortal, { titulo: string; dica: string }> = {
   chamados: { titulo: 'Meus chamados', dica: 'O cliente vê os chamados da empresa dele: o código, o título, a situação e as mensagens trocadas pelo portal. Nunca as anotações, a descrição, a solução nem os anexos.' },
   abrirChamado: { titulo: 'Abrir chamado pelo formulário do portal', dica: 'Ligado: o cliente conta o que está acontecendo (com print, se quiser) e o chamado nasce na entrada do painel dos Meus chamados. Desligado: o botão Abrir chamado abre o WhatsApp do suporte, com a mensagem pronta.' },
-  implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, preenche os campos marcados "O cliente preenche no portal" e troca mensagens com a equipe.' },
+  implantacao: { titulo: 'Acompanhar a implantação', dica: 'O cliente com um card no painel da implantação vê as fases, o que já está pronto e preenche os campos marcados "O cliente preenche".' },
   equipamentos: { titulo: 'Equipamentos', dica: 'A página dos aparelhos da Ingline com a empresa (aparece no menu quando ela tem algum): o modelo com a foto, o MAC ou o número de série, a unidade, desde quando e como chegou (comodato, locação ou comprado), e os recibos de entrega. Nunca o valor, o IP, o login nem a senha do aparelho.' },
   empresa: { titulo: 'Minha empresa', dica: 'Os produtos e módulos ativos, os números, os aparelhos e os contatos cadastrados — só para ler.' },
 };
@@ -390,7 +390,7 @@ export const PortalAbrirChamadoSchema = z.object({
 export type PortalAbrirChamado = z.infer<typeof PortalAbrirChamadoSchema>;
 export type PortalAbrirChamadoEntrada = z.input<typeof PortalAbrirChamadoSchema>;
 
-/** Uma mensagem do portal (do cliente, ou a resposta da equipe pela ficha). */
+/** Uma mensagem do portal num chamado (do cliente, ou a resposta da equipe pela ficha). */
 export const PortalComentarioSchema = z.object({
   texto: z.string().max(3000, 'A mensagem vai até 3.000 letras').transform(textoLimpo).pipe(z.string().min(1, 'Escreva a mensagem')),
 });
@@ -399,6 +399,11 @@ export const PortalComentarioSchema = z.object({
 //  A IMPLANTAÇÃO NO PORTAL (2.5)
 // =====================================================================
 
+/**
+ * A implantação não tem conversa pelo portal (2.6.4, o Luan: "n precisa desse lance de conversa na verdade pq toda implantação criamos
+ * um grupo no whatsapp"). É a recusa para a aba que ficou aberta desde antes, do cliente ou da equipe.
+ */
+export const SEM_CONVERSA_NA_IMPLANTACAO = 'A implantação não tem conversa pelo portal: fale pelo grupo do WhatsApp.';
 /** Uma fase da implantação como o cliente vê: as etapas do painel, na ordem. */
 export type FaseNoPortal = { nome: string; momento: 'feita' | 'atual' | 'adiante' };
 /**
@@ -494,9 +499,23 @@ const maisRecente = (...datas: Array<string | null | undefined>): string | null 
   datas.filter((d): d is string => !!d).reduce<string | null>((a, b) => (!a || b > a ? b : a), null);
 
 /**
+ * O campo fica fora do portal (2.6.4): não aparece, ou é um checklist sem escolha em que todos os itens vêm de campos que não aparecem
+ * (o "Checklist na Implantação" leva o nome do campo: "Estrutura da URA (implantação)"). O checklist em "O cliente vê" aparece de todo
+ * jeito; a origem excluída não conta.
+ */
+export function foraDoPortal(
+  c: Pick<CampoPersonalizado, 'tipo' | 'origens' | 'noPortal' | 'modoNoPortal'>, campos: ReadonlyArray<Pick<CampoPersonalizado, 'id' | 'tipo' | 'noPortal' | 'modoNoPortal'>>,
+): boolean {
+  if (modoDoCampo(c) === 'oculto') return true;
+  if (c.tipo !== 'checklist' || c.modoNoPortal) return false;
+  const origens = campos.filter((x) => c.origens?.includes(x.id));
+  return origens.length > 0 && origens.every((x) => modoDoCampo(x) === 'oculto');
+}
+/**
  * Os itens de cada parte da ficha da implantação, como o cliente vê: o nome do campo, feito ou não (o valor nunca vai); as
  * caixinhas e os módulos, uma opção por item ("URA configurada"); o checklist, pela conta (os textos dele ficam na ficha).
- * Só os campos que aparecem no card (ativos, do produto que ele tem), na ordem da ficha.
+ * Só os campos que aparecem no card (ativos, do produto que ele tem), na ordem da ficha. O que fica fora do portal (2.6.4) não vem,
+ * nem as opções dele; a parte em que todos estão assim também não (a conta da equipe, no card, continua com todos).
  */
 export function itensDasPartesNoPortal(
   campos: readonly CampoPersonalizado[], produtosDoChamado: readonly string[], valores: ValoresDosCamposPortal | null | undefined,
@@ -505,7 +524,7 @@ export function itensDasPartesNoPortal(
 ): Array<{ parte: string; itens: ItemDaFase[] }> {
   return partesDoChamado(campos, produtosDoChamado, valores, grupos, anexos, listas).map((p) => ({
     parte: p.nome,
-    itens: p.blocos.flatMap((b) => b.campos.flatMap((c): ItemDaFase[] => {
+    itens: p.blocos.flatMap((b) => b.campos.filter((c) => !foraDoPortal(c, campos)).flatMap((c): ItemDaFase[] => {
       const produto = c.produtoId ? nomesDosProdutos.get(c.produtoId) ?? null : null;
       const v = valores?.[c.id];
       const marcadas = new Set(Array.isArray(v) ? v : []);
@@ -529,12 +548,15 @@ export function itensDasPartesNoPortal(
 }
 type ValoresDosCamposPortal = Parameters<typeof partesDoChamado>[2];
 
+/** Os modos em que o valor do campo sai do Gestor (o que não está aqui, nunca). */
+const MODOS_COM_O_VALOR: readonly ModoNoPortal[] = ['ve', 'preenche'];
 /**
  * Os campos da implantação no portal (2.6.3): os que o cliente vê e os que ele preenche, que aparecem neste card (ativos e do
- * produto que ele tem). O "Só se está feito" nunca: o valor dele não sai do Gestor.
+ * produto que ele tem). O que não aparece, nunca: o valor dele não sai do Gestor. O de marcar também não entra (2.6.4): o que se vê
+ * dele são os itens da fase, e os arquivos ficam só com a equipe.
  */
 export function camposDoPortal<T extends Pick<CampoPersonalizado, 'ativo' | 'produtoId' | 'tipo' | 'noPortal' | 'modoNoPortal'>>(campos: readonly T[], produtosDoChamado: readonly string[]): T[] {
-  return campos.filter((c) => modoDoCampo(c) !== 'feito' && campoAparece(c, produtosDoChamado));
+  return campos.filter((c) => !TIPOS_DE_MARCAR.includes(c.tipo) && MODOS_COM_O_VALOR.includes(modoDoCampo(c)) && campoAparece(c, produtosDoChamado));
 }
 /** O cliente manda resposta para este campo (2.6.3): o modo "preenche" num tipo que se preenche. */
 export function campoPodeReceber(c: Pick<CampoPersonalizado, 'tipo' | 'noPortal' | 'modoNoPortal'>): boolean {
@@ -583,7 +605,7 @@ export type CampoNoPortal = {
   /** o grupo da ficha (Curadoria…) e o produto do campo (o bloco do LinePBX, o do LineChat) */
   grupo: string | null; produto: ProdutoNoPortal | null;
   /** 2.6.3: vê ou preenche; a última mudança do valor; os arquivos do campo; a resposta dele que espera a equipe (ou a descartada) */
-  modo: Exclude<ModoNoPortal, 'feito'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
+  modo: Exclude<ModoNoPortal, 'oculto'>; em: string | null; arquivos: ArquivoNoPortal[]; resposta: RespostaNoPortal | null;
   /** o cliente manda arquivo neste campo (2.6.3): o que ele preenche e recebe anexos (o documento sempre) */
   recebeArquivo: boolean;
 };
@@ -595,7 +617,6 @@ export type ImplantacaoNoPortal = {
   campos: CampoNoPortal[]; preenchidos: number;
   /** enquanto o card não encerra */
   podePreencher: boolean;
-  comentarios: ComentarioDoPortal[]; podeComentar: boolean;
 };
 
 /** A Minha empresa: o que o cadastro do cliente diz, só para ler. */

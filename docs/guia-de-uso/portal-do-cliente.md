@@ -1,8 +1,8 @@
 # Portal do cliente
 
-A central de ajuda que o **cliente** acessa: o passo a passo dos produtos dele, com vídeo, print e
-arquivo para baixar. Cada pessoa do cliente entra com o login e a senha que o suporte criou para ela,
-e vê só os tutoriais dos produtos que a empresa dela tem. O endereço é o do sistema com `/portal` no fim
+A central de ajuda que o **cliente** acessa: o passo a passo dos produtos, com vídeo, print e arquivo para
+baixar. Cada pessoa do cliente entra com o login e a senha que o suporte criou para ela, e vê os tutoriais de
+todos os produtos da Ingline (2.6.1). O endereço é o do sistema com `/portal` no fim
 (gestao.inglinesystems.com.br/portal).
 
 Do lado da equipe, fica no menu **Base de conhecimento › Base dos clientes** (até o 1.9, menu
@@ -115,8 +115,8 @@ sozinhos**, com as mesmas senhas.
 Desde o 2.5, o portal tem a cara do site da Ingline (tema claro e escuro, a logo na tela de entrar), com o menu no alto e, no
 celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 
-- **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, os produtos dele e as **notícias**
-  (as três mais recentes; cada uma abre a matéria inteira).
+- **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, as **notícias** (as três mais
+  recentes; cada uma abre a matéria inteira) e os tutoriais novos. A lista dos produtos saiu daqui no 2.6.4: ela está em Tutoriais.
 - **Tutoriais**: no alto, os **Em destaque** (até seis, marcados no editor, como o tutorial geral com o passeio pelo módulo);
   embaixo, todos, **por produto e, dentro de cada um, pelos tópicos** (2.6), na ordem dos Ajustes, com os sem tópico no fim, em
   **Outros**. Cada tutorial é um **cartão separado** (também na busca e nos novos do Início).
@@ -129,15 +129,26 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   assuntos dos painéis: o cliente vê do jeito que está nos Ajustes.
 - **Abrir chamado**: por enquanto, o botão abre o **WhatsApp do suporte** com a mensagem pronta (quem é, a empresa e o
   assunto). O formulário do portal existe e se liga nos Ajustes.
-- **Implantação**: as fases do card de implantação da empresa e uma conversa com a equipe. **Cada fase abre** (2.6.2): clicando
+- **Implantação**: as fases do card de implantação da empresa e as perguntas da equipe. **Cada fase abre** (2.6.2): clicando
   nela, o cliente vê quando começou e terminou e a lista do que foi feito (os campos e as caixinhas da parte da ficha com o nome
   da fase), com ✓ e, desde o 2.6.3, **a data e a hora** em que cada item ficou feito. A implantação concluída também abre as fases.
-  Desde o 2.6.3, cada campo escolhe em Painéis › Ajustes › Campos ("No portal do cliente") como aparece aqui:
-  - **Só se está feito** (o padrão): o nome, ✓ e a data — o valor nunca sai do Gestor;
-  - **O cliente vê**: também o que está preenchido e os arquivos do campo;
+  Desde o 2.6.3, cada campo escolhe em Painéis › Ajustes › Campos ("No portal do cliente") como aparece aqui (no 2.6.4 virou uma
+  lista com três escolhas):
+  - **Não aparece**: o campo é só da equipe, e o cliente não vê nem o nome dele. O "Checklist na Implantação" ligado nesse campo some
+    junto (para mostrar só o checklist, escolha "O cliente vê" nele);
+  - **O cliente vê**: o que está preenchido, os arquivos do campo e quando ficou feito;
   - **O cliente preenche**: ele vê e manda a resposta ali mesmo, dentro da fase (e o arquivo, se o campo recebe anexos). A resposta
     **não entra no campo na hora**: espera a equipe no card (o quadro amarelo embaixo do campo: Aprovar, Editar e aprovar,
-    Descartar). Enquanto espera, ele vê "Esperando a equipe conferir"; descartada, ele vê que a equipe não usou.
+    Descartar). Enquanto espera, ele vê "Esperando a equipe"; descartada, "A equipe não usou".
+
+  **O campo em que ninguém escolheu**: as caixinhas, os checklists e os módulos aparecem com ✓ e a data; os outros (texto, data, lista,
+  Sim ou não, documento) não aparecem. Os arquivos das caixinhas, dos checklists e dos módulos ficam sempre só com a equipe.
+
+  Desde o 2.6.4 a página mostra **uma pergunta aberta por vez**: cada uma é uma linha com a situação e o começo da resposta; ele
+  responde, salva, e a próxima sem resposta abre sozinha. No alto, quantas respostas faltam. O que ele escreveu e não salvou continua
+  lá se ele for a outra página do portal. **A conversa da implantação saiu do portal**: ela é no grupo do WhatsApp. O que já foi escrito
+  continua guardado no card, para a equipe.
+
   O cliente vê exatamente o que está escrito: não use "vê" nem "preenche" em campo com senha ou IP de servidor. Todo arquivo tem
   o **Ver** (a imagem e o PDF abrem na tela) e o **Baixar**. Os campos de ver ou preencher que não estão em nenhuma fase ficam em
   "Outras informações", depois das fases.
@@ -163,7 +174,7 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   no canto da tela.
 - **Minha conta**: o login, trocar a senha (com o aviso de que o suporte vê a senha) e sair.
 
-Tutorial de produto que o cliente não tem não aparece, nem pela busca, nem pelo link.
+O tutorial de um produto que o cliente não tem também aparece (2.6.1): é uma forma de divulgar.
 
 ## 6. A equipe no portal
 
@@ -172,8 +183,7 @@ nada: vale para quem já existe e para quem for criado depois. Em Base dos clien
 portal** leva até lá (ou abra `/portal`).
 
 - **Vê todos os tutoriais publicados**, de todos os produtos e módulos (o rascunho continua só aqui no
-  Gestor). No topo, no lugar do cliente, aparece **Equipe Ingline**, e o início avisa que a equipe vê
-  tudo — cada cliente vê só os dos produtos que tem.
+  Gestor). No topo, no lugar do cliente, aparece **Equipe Ingline**.
 - **A visita da equipe não conta** no número de visualizações do tutorial: o número é o dos clientes.
 - **Usa o código de 6 dígitos no Gestor?** O portal pede o código também, depois da senha (ou um
   código de recuperação).
@@ -200,6 +210,9 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
   renomear (os tutoriais acompanham), as setas para mudar a ordem (é a ordem do portal) e a lixeira para tirar (os tutoriais
   dele vão para **Outros**; Administração › Lixeira restaura, e eles voltam). Mexe quem escreve no portal. Na atualização do
   2.6, cada módulo que já tinha tutorial (o FOP2, o Omniboard) virou um tópico com o mesmo nome;
+- **Ícones dos produtos** (2.6.4): o quadradinho de cada produto na Empresa, nos Tutoriais e na Implantação do portal. **Escolher** (ou
+  arraste a imagem até a linha do produto) e ele aparece na hora para todos os clientes, sem precisar do Salvar. Serve PNG, JPG, WEBP ou
+  SVG: a sobra em volta é cortada sozinha, e uma imagem quadrada só com o símbolo fica melhor. **Tirar** volta para a primeira letra;
 - **Espaço usado**: quantos vídeos (no disco do servidor) e quantos prints e arquivos (no banco).
 
 ## 7.1 Notícias, avisos, o Uso e a ficha do chamado (2.5)
@@ -212,7 +225,8 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 - **Uso** (Base dos clientes › Uso): quem entrou, os chamados pelo portal, o "Isso resolveu?" e as buscas sem resultado. Na
   tabela dos tutoriais, clicar num número (Não resolveu, Resolveu, Quem viu) abre quem está nele, com a empresa e quando.
 - **Na ficha do chamado**, a seção **Portal do cliente** mostra como o chamado aparece para o cliente, as mensagens dele e o
-  **Responder**. A mensagem do cliente avisa a equipe no sininho e tira a marca "aguardando o cliente".
+  **Responder**. A mensagem do cliente avisa a equipe no sininho e tira a marca "aguardando o cliente". O card da implantação não tem
+  essa seção (2.6.4): só aparece no que já tinha mensagem, para ler.
 
 ## 8. Os vídeos e o backup
 

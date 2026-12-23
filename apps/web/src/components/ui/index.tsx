@@ -685,6 +685,29 @@ export function LogoCliente({ src, nome, tamanho = 40, className = '' }: { src: 
 }
 
 /**
+ * O quadradinho de um produto no portal do cliente (2.6.4): o ícone que a equipe escolheu (Base dos clientes › Ajustes) ou, sem
+ * ele, a primeira letra na cor do produto. O nome vem sempre escrito ao lado: o leitor de tela não precisa ouvir os dois.
+ */
+export function IconeDoProduto({ src, nome, cor, tamanho = 40, className = '' }: { src: string | null | undefined; nome: string; cor?: string | null; tamanho?: number; className?: string }) {
+  // a imagem que não abriu (e só ela: a trocada tenta de novo) dá lugar à letra
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const medida = { width: tamanho, height: tamanho, borderRadius: Math.round(tamanho * 0.3) };
+  if (src && src !== falhou) {
+    // o fio em volta vai por cima da imagem: separa o fundo branco do cartão sem virar uma moldura no ícone de cor cheia
+    return (
+      <span style={medida} className={`relative block overflow-hidden bg-white shrink-0 ${className}`}>
+        <img src={src} alt="" onError={() => setFalhou(src)} className="block w-full h-full object-contain" />
+        <span aria-hidden className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10" />
+      </span>
+    );
+  }
+  return (
+    <span aria-hidden style={{ ...medida, background: cor ?? 'var(--accent)', fontSize: Math.round(tamanho * 0.42) }}
+      className={`flex items-center justify-center font-display font-extrabold leading-none text-white shrink-0 ${className}`}>{nome.slice(0, 1).toUpperCase()}</span>
+  );
+}
+
+/**
  * Campo para escolher a logo: mostra a imagem atual, aceita arquivo ou "arraste aqui",
  * e REDUZ a imagem no próprio navegador (máx. 512 px) antes de mandar para o servidor.
  * Assim nenhuma foto de 5 MB sai do computador da pessoa.

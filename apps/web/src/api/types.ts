@@ -504,7 +504,7 @@ export type {
   UsoDoPortal, TutorialNoUso, BuscaNoUso, QuemNoTutorial, RespostaNoUso, VisitaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
 } from '@gestor/shared';
 import type { TipoDeArtigoDoPortal, TopicoNoCartao } from '@gestor/shared';
-export type { TopicoDoPortal, TopicoNoCartao, TopicoCriar } from '@gestor/shared';
+export type { TopicoDoPortal, TopicoNoCartao, TopicoCriar, ProdutoComIcone } from '@gestor/shared';
 import type { SituacaoAcesso as _SitAcesso, TipoArquivoPortal as _TipoArq, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
 
 export type ProdutoDoPortal = { id: string; nome: string; cor: string };
@@ -539,8 +539,11 @@ export type EspacoPortal = { videos: number; bytesVideos: number; arquivos: numb
 /**
  * Quem está no portal. `equipe` = entrou com o login do Gestor (decisão 0044): o "cliente" é a Equipe Ingline e vê todos os tutoriais.
  * `mostra` (2.5): o que esta sessão vê além dos tutoriais — os Meus chamados, o Abrir chamado, a Implantação e a Minha empresa.
+ * `icones` (2.6.4): o endereço do ícone de cada produto que tem um, pelo id; sem ícone, a tela mostra a primeira letra.
  */
-export type EuPortal = { nome: string; login: string; equipe: boolean; cliente: { nome: string; logo: string | null }; portal: _AjustesPortal; mostra: _Mostra };
+export type EuPortal = {
+  nome: string; login: string; equipe: boolean; cliente: { nome: string; logo: string | null }; portal: _AjustesPortal; mostra: _Mostra; icones: Record<string, string>;
+};
 /** O que o "Entrar" responde: quem entrou, ou que falta o código de 6 dígitos (a equipe que usa o código no Gestor). */
 export type EntradaPortal = EuPortal | { precisaCodigo: true };
 /** O que a tela de entrar mostra: o nome do portal e o contato do suporte (o horário de atendimento não aparece, 08/12). */

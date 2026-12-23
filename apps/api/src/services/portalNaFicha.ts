@@ -52,7 +52,10 @@ export const comentarioParaOCliente = (c: LinhaComentario): ComentarioDoPortal =
   id: c.id, texto: c.body, de: deQuem(c), autor: c.authorName, em: c.createdAt.toISOString(),
 });
 
-/** O portal na ficha: nulo quando o cliente não acompanha o chamado e não há mensagem nenhuma. */
+/**
+ * A conversa do portal na ficha: nula quando o cliente não acompanha o chamado e não há mensagem nenhuma. A implantação não tem conversa
+ * pelo portal (2.6.4: é o grupo do WhatsApp); a que houve antes fica guardada, só para ler.
+ */
 export async function portalDaFicha(db: Db, ctx: Contexto, t: LinhaChamado, ator: Ator): Promise<PortalNaFicha | null> {
   const [ajustes, porChamado] = await Promise.all([lerAjustes(db), comentariosDe(db, [t.id])]);
   const onde = ondeNoPortal(t, ctx.paineis, ajustes);
@@ -63,6 +66,6 @@ export async function portalDaFicha(db: Db, ctx: Contexto, t: LinhaChamado, ator
     autor: c.userId ? ctx.pessoas.get(c.userId)?.nome ?? c.authorName : c.authorName,
     podeApagar: cuida || (ator.tipo === 'pessoa' && !!c.userId && c.userId === ator.id),
   }));
-  if (!onde && !comentarios.length) return null;
-  return { visivel: !!onde, onde, comentarios };
+  const visivel = onde === 'chamados';
+  return visivel || comentarios.length ? { visivel, onde, comentarios } : null;
 }

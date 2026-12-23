@@ -5,10 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseDaImplantacao, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
 import {
-  andamentoDasFases, avisosAVista, blocosDoFormulario, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
-  lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, preenchidosNoFormulario, quando, separarChamados, temRespostaNova, valoresIniciais,
+  andamentoDasFases, avisosAVista, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
+  lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, quando, separarChamados, temRespostaNova, valoresIniciais,
   gruposDosTutoriais, destinosDaBarra, assuntoDoAparelho, datasDaFase, faseAberta, gruposDosItensDaFase,
-  quandoFeito, camposSemFase, faltamNaFase, podeVerNaTela,
+  camposSemFase, podeVerNaTela,
+  dataEHora, faltaResponder, nomeDaImplantacao, prontosNaFase, proximaPergunta, resumoDaResposta, respondidasNaFase, situacaoDaPergunta,
 } from './logica.js';
 
 const TUDO: MostraDoPortal = { chamados: true, abrirChamado: true, implantacao: true, equipamentos: true, empresa: true };
@@ -28,7 +29,7 @@ describe('o menu do portal', () => {
     expect(ids(TUDO)).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
     expect(ids(TUDO, resumo())).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
     expect(ids(TUDO, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
-    // 2.6.1 (o Luan, 14/12): concluída, continua no menu — o cliente revê as fases e a conversa
+    // 2.6.1 (o Luan, 14/12): concluída, continua no menu — o cliente revê as fases
     expect(ids(TUDO, resumo({ implantacao: { ...andando, encerrada: true } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
     // desligada nos ajustes, não aparece nem com o card
     expect(ids({ ...TUDO, implantacao: false }, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
@@ -147,8 +148,6 @@ describe('o Início', () => {
 describe('o formulário da implantação', () => {
   const campo = (id: string, tipo: CampoNoPortal['tipo'], valor: CampoNoPortal['valor'], o: Partial<CampoNoPortal> = {}): CampoNoPortal =>
     ({ id, nome: `Campo ${id}`, tipo, dica: null, opcoes: [], valor, grupo: 'Curadoria', produto: null, modo: 'preenche', em: null, arquivos: [], resposta: null, recebeArquivo: false, ...o });
-  const PBX = { id: 'p1', nome: 'LinePBX', cor: '#2457d6' };
-  const CHAT = { id: 'p2', nome: 'LineChat', cor: '#1f8f62' };
   const campos = [
     campo('t', 'texto', 'Recepção'), campo('l', 'texto_longo', null), campo('n', 'numero', 12.5), campo('d', 'data', '2026-12-10'),
     campo('s', 'sim_nao', null), campo('u', 'lista', 'o1', { opcoes: [{ id: 'o1', nome: 'Um' }, { id: 'o2', nome: 'Dois' }] }),
@@ -169,15 +168,6 @@ describe('o formulário da implantação', () => {
     const dois = [campo('v', 'lista_varios', ['o1', 'o2'])];
     expect(oQueMudou(dois, { v: ['o2', 'o1'] })).toEqual({});
     expect(oQueMudou(dois, { v: [] })).toEqual({ v: null });
-  });
-  it('conta os preenchidos do jeito do servidor: o "não" conta, o texto em branco não', () => {
-    expect(preenchidosNoFormulario(campos, valoresIniciais(campos))).toBe(5);
-    expect(preenchidosNoFormulario(campos, { ...valoresIniciais(campos), s: false, l: '   ' })).toBe(6);
-    expect(preenchidosNoFormulario(campos, { ...valoresIniciais(campos), v: [] })).toBe(4);
-  });
-  it('os campos em blocos por produto, na ordem em que vieram; os sem produto num bloco só', () => {
-    const blocos = blocosDoFormulario([campo('a', 'texto', null, { produto: PBX }), campo('b', 'texto', null), campo('c', 'texto', null, { produto: CHAT }), campo('d', 'texto', null, { produto: PBX })]);
-    expect(blocos.map((b) => [b.produto?.nome ?? null, b.campos.map((c) => c.id)])).toEqual([['LinePBX', ['a', 'd']], [null, ['b']], ['LineChat', ['c']]]);
   });
 });
 
@@ -363,11 +353,6 @@ describe('os campos dentro das fases (2.6.3)', () => {
   });
   const resposta = (valor: string | null, situacao: 'esperando' | 'descartada' = 'esperando', mandouValor = true) => ({ situacao, valor, mandouValor, arquivos: [], por: 'Maria', em: '2026-12-21T17:40:00.000Z' });
   const fase = (campoIds: string[]) => ({ nome: 'Curadoria', momento: 'atual' as const, inicio: null, fim: null, itens: campoIds.map((id) => ({ nome: id, produto: null, feitos: 0, total: 1, em: null, campoId: id })) });
-  it('a data e a hora do item feito, no relógio de quem olha', () => {
-    const d = new Date(2026, 11, 21, 14, 32);
-    expect(quandoFeito(d.toISOString())).toBe('Feito em 21/12/2026 às 14:32');
-    expect(quandoFeito(null)).toBe('');
-  });
   it('a resposta que espera a equipe é o que aparece para editar (e o que se compara para saber o que mudou)', () => {
     const campos = [campo('ura', { valor: 'antiga', resposta: resposta('nova') }), campo('ramais', { valor: 'card', resposta: resposta('descartada', 'descartada') }), campo('arquivo', { valor: 'card', resposta: resposta(null, 'esperando', false) })];
     expect(valoresIniciais(campos)).toEqual({ ura: 'nova', ramais: 'card', arquivo: 'card' });
@@ -376,11 +361,10 @@ describe('os campos dentro das fases (2.6.3)', () => {
     // o que ele só vê não entra no formulário
     expect(valoresIniciais([campo('ip', { modo: 've', valor: '10.0.0.5' })])).toEqual({});
   });
-  it('os campos sem fase (o grupo que não virou fase) vão para Outras informações; o que falta responder em cada fase', () => {
+  it('os campos sem fase (o grupo que não virou fase) vão para Outras informações', () => {
     const campos = [campo('a'), campo('b', { valor: 'ok' }), campo('c', { resposta: resposta('x') }), campo('d', { modo: 've' }), campo('solto')];
     const fases = [fase(['a', 'b', 'c', 'd'])];
     expect(camposSemFase(fases, campos).map((c) => c.id)).toEqual(['solto']);
-    expect(faltamNaFase(fases[0]!, campos)).toBe(1);
   });
   it('a imagem e o PDF abrem na tela; o resto só baixa', () => {
     expect(podeVerNaTela({ tipo: 'image/png', nome: 'print.png' })).toBe('imagem');
@@ -388,5 +372,74 @@ describe('os campos dentro das fases (2.6.3)', () => {
     expect(podeVerNaTela({ tipo: 'application/octet-stream', nome: 'contrato.PDF' })).toBe('pdf');
     expect(podeVerNaTela({ tipo: 'image/svg+xml', nome: 'logo.svg' })).toBeNull();
     expect(podeVerNaTela({ tipo: 'text/csv', nome: 'ramais.csv' })).toBeNull();
+  });
+});
+
+describe('a tela da implantação: uma pergunta aberta por vez (2.6.4)', () => {
+  const campo = (id: string, o: Partial<CampoNoPortal> = {}): CampoNoPortal => ({
+    id, nome: `Campo ${id}`, tipo: 'texto_longo', dica: null, opcoes: [], valor: null, grupo: 'Curadoria', produto: null,
+    modo: 'preenche', em: null, arquivos: [], resposta: null, recebeArquivo: true, ...o,
+  });
+  const arquivo = (id: string) => ({ id, nome: `${id}.pdf`, tipo: 'application/pdf', tamanho: 10, em: '2026-12-21T17:40:00.000Z', url: id });
+  const resposta = (situacao: 'esperando' | 'descartada', o: Partial<NonNullable<CampoNoPortal['resposta']>> = {}): CampoNoPortal['resposta'] =>
+    ({ situacao, valor: 'nova', mandouValor: true, arquivos: [], por: 'Maria', em: '2026-12-21T17:40:00.000Z', ...o });
+  it('o nome da implantação sem repetir o que a página já diz: o "Implantação" da frente e o nome da empresa', () => {
+    expect(nomeDaImplantacao('Implantação — Clínica Irba', 'Clínica Irba')).toBeNull();
+    expect(nomeDaImplantacao('Implantação — Clínica Aurora (unidade Pituba)', 'Clínica Aurora')).toBe('Clínica Aurora (unidade Pituba)');
+    expect(nomeDaImplantacao('implantacao - LineChat da matriz', 'Clínica Irba')).toBe('LineChat da matriz');
+    expect(nomeDaImplantacao('Virada para a nuvem', 'Clínica Irba')).toBe('Virada para a nuvem');
+    expect(nomeDaImplantacao('Implantação', 'Clínica Irba')).toBeNull();
+    expect(nomeDaImplantacao('CLINICA IRBA', 'Clínica Irba')).toBeNull();
+  });
+  it('a situação de cada pergunta: falta, por salvar, esperando a equipe, devolvida e respondida', () => {
+    expect(situacaoDaPergunta(campo('a'), false)).toBe('falta');
+    expect(situacaoDaPergunta(campo('a', { valor: 'ok' }), false)).toBe('respondida');
+    expect(situacaoDaPergunta(campo('a', { tipo: 'sim_nao', valor: false }), false)).toBe('respondida');
+    expect(situacaoDaPergunta(campo('a', { valor: 'antiga', resposta: resposta('esperando') }), false)).toBe('esperando');
+    // a que a equipe não usou aparece assim mesmo com um valor no campo: a pessoa precisa saber
+    expect(situacaoDaPergunta(campo('a', { valor: 'antiga', resposta: resposta('descartada') }), false)).toBe('devolvida');
+    // o que ela mexeu e não salvou vem na frente de tudo
+    expect(situacaoDaPergunta(campo('a', { resposta: resposta('esperando') }), true)).toBe('por_salvar');
+  });
+  it('falta responder: a vazia e a que a equipe não usou e ficou vazia; a que espera a equipe, a com valor e a que ele só vê, não', () => {
+    expect(faltaResponder(campo('a'))).toBe(true);
+    expect(faltaResponder(campo('a', { resposta: resposta('descartada') }))).toBe(true);
+    expect(faltaResponder(campo('a', { valor: 'antiga', resposta: resposta('descartada') }))).toBe(false);
+    expect(faltaResponder(campo('a', { resposta: resposta('esperando') }))).toBe(false);
+    expect(faltaResponder(campo('a', { modo: 've' }))).toBe(false);
+  });
+  it('salvou, abre a próxima sem resposta: as de baixo e, no fim, as de cima que ficaram; sem nenhuma, nada', () => {
+    const campos = [campo('a'), campo('b', { valor: 'ok' }), campo('c', { resposta: resposta('esperando') }), campo('d'), campo('ip', { modo: 've' }), campo('e')];
+    expect(proximaPergunta(campos, null)).toBe('a');
+    expect(proximaPergunta(campos, 'a')).toBe('d');
+    expect(proximaPergunta(campos, 'd')).toBe('e');
+    expect(proximaPergunta(campos, 'e')).toBe('a');
+    // a que acabou de salvar já não falta: não volta para ela
+    expect(proximaPergunta([campo('a', { valor: 'ok' }), campo('b', { valor: 'ok' })], 'a')).toBeNull();
+    // só ela falta (salvou vazia): não reabre a mesma
+    expect(proximaPergunta([campo('a'), campo('b', { valor: 'ok' })], 'a')).toBeNull();
+  });
+  it('a linha fechada mostra a resposta numa linha só (a que espera a equipe, se houver) e quantos arquivos tem', () => {
+    expect(resumoDaResposta(campo('a', { valor: '300 Recepção\n301 Consultório 1\n\n302 Consultório 2' }))).toEqual({ texto: '300 Recepção, 301 Consultório 1, 302 Consultório 2', arquivos: 0 });
+    expect(resumoDaResposta(campo('a', { valor: 'antiga', arquivos: [arquivo('x')], resposta: resposta('esperando', { arquivos: [arquivo('y')] }) }))).toEqual({ texto: 'nova', arquivos: 2 });
+    // só mandou o arquivo: o texto continua o do campo
+    expect(resumoDaResposta(campo('a', { valor: 'antiga', resposta: resposta('esperando', { valor: null, mandouValor: false, arquivos: [arquivo('y')] }) }))).toEqual({ texto: 'antiga', arquivos: 1 });
+    expect(resumoDaResposta(campo('a', { valor: 'antiga', resposta: resposta('descartada', { arquivos: [arquivo('y')] }) }))).toEqual({ texto: 'antiga', arquivos: 0 });
+    expect(resumoDaResposta(campo('a', { tipo: 'lista', valor: 'v', opcoes: [{ id: 'v', nome: 'Vivo' }] }))).toEqual({ texto: 'Vivo', arquivos: 0 });
+    // o documento é só arquivo: a conta dele não vira texto
+    expect(resumoDaResposta(campo('a', { tipo: 'documento', valor: 1, arquivos: [arquivo('x')] }))).toEqual({ texto: '', arquivos: 1 });
+    expect(resumoDaResposta(campo('a'))).toEqual({ texto: '', arquivos: 0 });
+  });
+  it('quanto já foi: as respostas dele (a que espera a equipe conta) e os itens prontos da equipe', () => {
+    const item = (campoId: string | null, feitos: number, total = 1) => ({ nome: 'x', produto: null, feitos, total, em: null, campoId });
+    const fase: FaseDaImplantacao = { nome: 'Curadoria', momento: 'atual', inicio: null, fim: null, itens: [item('a', 0), item('b', 1), item('c', 0), item('ip', 1), item(null, 3, 5), item(null, 1)] };
+    const campos = [campo('a'), campo('b', { valor: 'ok' }), campo('c', { resposta: resposta('esperando') }), campo('ip', { modo: 've', valor: '1' }), campo('solto')];
+    expect(respondidasNaFase(fase, campos)).toEqual({ respondidas: 2, total: 3 });
+    expect(prontosNaFase(fase)).toEqual({ prontos: 6, total: 10 });
+    expect(respondidasNaFase({ ...fase, itens: [] }, campos)).toEqual({ respondidas: 0, total: 0 });
+  });
+  it('a data e a hora de um item, no relógio de quem olha, sem o "Feito em" (o ✓ já diz)', () => {
+    expect(dataEHora(new Date(2026, 11, 18, 16, 2).toISOString())).toBe('18/12/2026 às 16:02');
+    expect(dataEHora(null)).toBe('');
   });
 });

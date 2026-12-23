@@ -39,6 +39,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [users](#users) — Quem entra no sistema.
 - [settings](#settings) — AJUSTES DO SISTEMA que a pessoa preenche na tela (Administração › Ajustes), em vez de mexer em arquivo no servidor.
 - [sessions](#sessions) — Sessão de login (cookie).
+- [product_icons](#product_icons) — O ícone de um produto no portal do cliente (2.6.4), no próprio banco: um por produto que tem.
 - [secrets](#secrets) — O COFRE.
 - [audit_log](#audit_log) — Quem fez o quê, em qual registro, quando — com o antes e o depois.
 - [release_notes](#release_notes) — Uma NOTA DE VERSÃO ("o que mudou na rodada 23").
@@ -82,7 +83,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [ticket_notes](#ticket_notes) — Uma ANOTAÇÃO no chamado (o que a equipe registra no meio do caminho).
 - [ticket_attachments](#ticket_attachments) — Um ANEXO de anotação (print, PDF, planilha, áudio), no próprio banco como os anexos dos projetos: entra no backup sem mudar nada.
 - [ticket_portal_answers](#ticket_portal_answers) — Uma RESPOSTA DO PORTAL (2.6.3, o Luan: "quando ele fizer alguma alteração, vai aparecer para mim lá no card da implantação o que ele fez, e eu vou ter a opção de aprovar ou então de editar antes de aprovar e de fato ela ser incluída no campo personalizado"): o que o cliente mandou para um campo do card da implantação, que não entra no campo até a equipe decidir.
-- [ticket_portal_comments](#ticket_portal_comments) — Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do cliente.
+- [ticket_portal_comments](#ticket_portal_comments) — Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado, pelo portal do cliente (num card da implantação, só as de antes do 2.6.4: a conversa dela é o grupo do WhatsApp).
 - [ticket_links](#ticket_links) — Uma LIGAÇÃO feita à mão entre dois chamados: relacionado, duplicado de, repete.
 - [ticket_time_entries](#ticket_time_entries) — O TEMPO GASTO: quem trabalhou no chamado, quanto e quando (o relatório da visita técnica).
 - [ticket_carrier_cases](#ticket_carrier_cases) — O CHAMADO ABERTO NA OPERADORA: o protocolo, quando abriu, o prazo que a operadora prometeu e as cobranças — num lugar só, em vez de perdido nas anotações.
@@ -581,6 +582,18 @@ Sessão de login (cookie). Expira sozinha.
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `ip` | texto | — | — |
 | `user_agent` | texto | — | — |
+
+## product_icons
+
+O ícone de um produto no portal do cliente (2.6.4), no próprio banco: um por produto que tem. Sem linha aqui, o portal mostra a primeira letra do nome na cor do produto. Quem administra troca em Base dos clientes › Ajustes; o navegador deixa a imagem quadrada (256 px) antes de mandar, e o servidor só aceita PNG, JPG e WEBP de verdade (nunca SVG).
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `product_id` | texto | — | chave primária · liga com **products** |
+| `mime_type` | texto | Tipo da imagem, conferido pelos bytes: image/png, image/jpeg, image/webp | obrigatório |
+| `data_base64` | texto | A imagem em base64 (sem o prefixo "data:") | obrigatório |
+| `size_bytes` | número inteiro | — | obrigatório · padrão: 0 |
+| `updated_at` | data e hora | Vai no endereço da imagem: trocou, o navegador busca a nova | — |
 
 ## secrets
 
@@ -1243,7 +1256,7 @@ Um CAMPO de um painel (o pedido do Luan na prévia: "vou ter outros painéis, en
 | `accepts_attachments` | sim/não | Recebe anexos (2.3): o Anexar do campo e o clipe de cada caixinha (os do modelo Implantação: os da Curadoria) | obrigatório · padrão: false |
 | `width` | texto | A largura no grupo do meio da ficha (2.4.7): metade ou inteiro; nulo, pelo tipo (o texto longo, a linha inteira; o curto, metade) | — |
 | `portal` | sim/não | O cliente preenche no portal (2.5, o Luan: "uma opção que o cliente vai preencher algumas informações necessárias para a curadoria como ramais, usuários do callcenter, estrutura da URA … e isso já deve refletir no campo de curadoria"): o campo aparece no formulário da implantação do portal do cliente, e o que ele escrever lá é o valor do campo no card (o mesmo `tickets.custom_fields`). A equipe continua preenchendo pela ficha. Só nos tipos que o portal sabe mostrar (`TIPOS_DE_CAMPO_NO_PORTAL`, no @gestor/shared). | obrigatório · padrão: false |
-| `portal_mode` | texto | Como o campo aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar"): `feito` (só o nome, ✓ e a data — o padrão), `ve` (também o valor e os arquivos) ou `preenche` (vê e manda resposta, que espera a equipe aprovar). A migração copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`. | obrigatório · padrão: 'feito' |
+| `portal_mode` | texto | Como o campo aparece no portal (2.6.3, o Luan: "eu quero poder selecionar qual campo o cliente vai preencher ou visualizar"): `oculto` (não aparece, nem o nome; 2.6.4), `ve` (o valor, os arquivos e quando ficou feito) ou `preenche` (vê e manda resposta, que espera a equipe aprovar). `feito`: ninguém escolheu, e vale o do tipo (o de marcar aparece; o que tem texto, não). A migração copiou o `portal` antigo para `preenche`; o `portal` continua sendo gravado igual ao `preenche`. | obrigatório · padrão: 'feito' |
 | `source_field_ids` | JSON | De onde vêm os itens do Checklist do card (2.4.8): os ids dos campos deste painel cujo conteúdo vira item (cada linha da Lista de ramais da Curadoria). Vazio nos outros tipos e no checklist só com itens incluídos à mão. | obrigatório · padrão: [] |
 | `active` | sim/não | — | obrigatório · padrão: true |
 | `sort_order` | número inteiro | — | obrigatório · padrão: 0 |
@@ -1379,19 +1392,19 @@ Uma RESPOSTA DO PORTAL (2.6.3, o Luan: "quando ele fizer alguma alteração, vai
 | `id` | texto | Identificador único da linha | chave primária |
 | `ticket_id` | texto | — | obrigatório · liga com **tickets** |
 | `field_id` | texto | — | obrigatório · liga com **ticketFields** |
-| `value` | JSON | O valor que o cliente mandou (nulo: pediu para limpar; o documento, só arquivos) | — |
+| `value` | JSON | O que o cliente mandou: `{ valor }` (o `valor` nulo pede para limpar o campo); nulo quando ele só mandou arquivo | — |
 | `status` | texto | esperando | aprovada | descartada | obrigatório · padrão: 'esperando' |
 | `portal_user_id` | texto | A pessoa do cliente que mandou por último (nulo se o acesso saiu) e o nome dela, como aparece no card | liga com **portalUsers** |
 | `author_name` | texto | — | obrigatório |
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `updated_at` | data e hora | Última alteração | — |
-| `decided_by_id` | texto | Quem da equipe decidiu, quando, e o valor que valeu (o editado, ou o que veio) | liga com **users** |
+| `decided_by_id` | texto | Quem da equipe decidiu, quando, e o valor que valeu (`{ valor }`: o editado, ou o que veio) | liga com **users** |
 | `decided_at` | data e hora | — | — |
 | `final_value` | JSON | — | — |
 
 ## ticket_portal_comments
 
-Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado ou num card da implantação, pelo portal do cliente. Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê; o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada pela ficha do chamado). Apagar só marca.
+Um COMENTÁRIO DO PORTAL (2.5): a conversa entre o cliente e a equipe num chamado, pelo portal do cliente (num card da implantação, só as de antes do 2.6.4: a conversa dela é o grupo do WhatsApp). Fica numa tabela à parte das anotações de propósito: a anotação (`ticket_notes`) é da equipe e o cliente nunca a lê; o portal só lê daqui. De quem é: uma pessoa do cliente (`portal_user_id`) ou alguém da equipe (`user_id`, a resposta dada pela ficha do chamado). Apagar só marca.
 
 | Coluna | Tipo | O que guarda | Regras |
 |---|---|---|---|

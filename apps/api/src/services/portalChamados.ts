@@ -26,7 +26,7 @@ import {
   ticketAttachments, ticketEvents, ticketPortalAnswers, ticketPortalComments, tickets, type Db,
 } from '@gestor/db';
 import {
-  campoAparece, campoPodeReceber, campoRecebeArquivoDoCliente, enderecoDoArquivoNoPortal, lerCamposDoPedido, pendentesDoCliente, LIMITES_PORTAL, MAX_ANEXOS_DO_CAMPO, mesmoValorDoCampo, modoDoCampo, nomeCompletoDoCampo, quandoDosCampos,
+  SEM_CONVERSA_NA_IMPLANTACAO, campoAparece, campoPodeReceber, campoRecebeArquivoDoCliente, enderecoDoArquivoNoPortal, lerCamposDoPedido, pendentesDoCliente, LIMITES_PORTAL, MAX_ANEXOS_DO_CAMPO, mesmoValorDoCampo, modoDoCampo, nomeCompletoDoCampo, quandoDosCampos,
   type ArquivoNoPortal, type MarcasDosCampos, type PortalCampos, type RespostaNoPortal,
   caminhoDoAssuntoNoPortal, camposDoPortal, campoLigado, chamadoEmAbertoNoPortal, ChamadoCriarSchema, fasesDaImplantacao, itensDasPartesNoPortal, lerCodigo, MAX_BYTES_DA_IMAGEM_DO_PORTAL,
   type ListasDosCampos, type PassagemPelaEtapa,
@@ -249,9 +249,9 @@ export async function abrir(app: App, s: SessaoPortal, d: PortalAbrirChamado): P
 // =====================================================================
 
 /**
- * A mensagem do cliente num chamado ou num card da implantação. Fica em `ticket_portal_comments` (nunca vira anotação),
- * entra no histórico ("escreveu pelo portal do cliente"), tira a marca "aguardando o cliente" — ele respondeu — e avisa a
- * equipe. No chamado encerrado (e na implantação concluída) não entra.
+ * A mensagem do cliente num chamado. Fica em `ticket_portal_comments` (nunca vira anotação), entra no histórico ("escreveu pelo
+ * portal do cliente"), tira a marca "aguardando o cliente" — ele respondeu — e avisa a equipe. No chamado encerrado não entra, nem na
+ * implantação (2.6.4: a conversa dela é o grupo do WhatsApp).
  */
 export async function comentar(app: App, s: SessaoPortal, codigo: string, texto: string): Promise<{ id: string; chamadoId: string; resumo: string }> {
   const db = app.db;
@@ -259,11 +259,8 @@ export async function comentar(app: App, s: SessaoPortal, codigo: string, texto:
   const ajustes = await lerAjustes(db);
   const ctx = await carregarContexto(db);
   const { t, onde, painel } = await umDoCliente(db, s, ctx, ajustes, codigo, ['chamados', 'implantacao']);
-  if (tipoDaEtapa(t, ctx) === 'fechado') {
-    throw new BadRequest(onde === 'implantacao'
-      ? 'Esta implantação já foi concluída. Para falar com a equipe, use o WhatsApp do suporte.'
-      : 'Este chamado está encerrado. Se o problema voltou, abra um novo chamado.');
-  }
+  if (onde === 'implantacao') throw new BadRequest(SEM_CONVERSA_NA_IMPLANTACAO);
+  if (tipoDaEtapa(t, ctx) === 'fechado') throw new BadRequest('Este chamado está encerrado. Se o problema voltou, abra um novo chamado.');
   const ator = atorDoPortal(s);
   const agora = new Date();
   const id = newId();
@@ -294,7 +291,9 @@ export async function responder(app: App, ator: Ator, ref: string, texto: string
   const agora = new Date();
   const ctx = await carregarContexto(db, agora);
   const t = await chamadoVisivel(db, ref, ator, ctx);
-  if (!ondeNoPortal(t, ctx.paineis, await lerAjustes(db))) {
+  const onde = ondeNoPortal(t, ctx.paineis, await lerAjustes(db));
+  if (onde === 'implantacao') throw new BadRequest(SEM_CONVERSA_NA_IMPLANTACAO);
+  if (!onde) {
     throw new BadRequest('O cliente não acompanha este chamado pelo portal (o painel não está nos ajustes do portal, ou o chamado não tem cliente).');
   }
   const pessoa = pessoaDoAtor(ator);
@@ -375,7 +374,7 @@ async function passagensDe(db: Db, ids: string[]): Promise<Map<string, PassagemP
  * (os arquivos que o cliente vê e a data do documento) e as respostas dele com os arquivos.
  */
 type ExtrasDoCard = {
-  comentarios: LinhaComentario[]; passagens: PassagemPelaEtapa[]; comAnexo: string[];
+  passagens: PassagemPelaEtapa[]; comAnexo: string[];
   eventos: Array<{ data: Record<string, unknown>; em: string }>;
   anexos: Array<{ id: string; campoId: string; nome: string; tipo: string; tamanho: number; em: string }>;
   respostas: Map<string, RespostaNoPortal>;
@@ -384,8 +383,8 @@ async function extrasDosCards(db: Db, linhas: ReadonlyArray<Pick<LinhaChamado, '
   const ids = linhas.map((t) => t.id);
   const m = new Map<string, ExtrasDoCard>();
   if (!ids.length) return m;
-  const [comentarios, passagens, comAnexo, eventos, anexos, respostas] = await Promise.all([
-    comentariosDe(db, ids), passagensDe(db, ids), camposComAnexoDe(db, ids),
+  const [passagens, comAnexo, eventos, anexos, respostas] = await Promise.all([
+    passagensDe(db, ids), camposComAnexoDe(db, ids),
     db.select({ ticketId: ticketEvents.ticketId, data: ticketEvents.data, em: ticketEvents.createdAt }).from(ticketEvents)
       .where(and(inArray(ticketEvents.ticketId, ids), eq(ticketEvents.kind, 'campo'))).orderBy(asc(ticketEvents.createdAt)),
     db.select({
@@ -399,7 +398,7 @@ async function extrasDosCards(db: Db, linhas: ReadonlyArray<Pick<LinhaChamado, '
   const arquivos = await arquivosDasRespostas(db, [...respostas.values()].flat().map((r) => r.id));
   for (const { id, code } of linhas) {
     m.set(id, {
-      comentarios: comentarios.get(id) ?? [], passagens: passagens.get(id) ?? [], comAnexo: comAnexo.get(id) ?? [],
+      passagens: passagens.get(id) ?? [], comAnexo: comAnexo.get(id) ?? [],
       eventos: eventos.filter((e) => e.ticketId === id).map((e) => ({ data: (e.data ?? {}) as Record<string, unknown>, em: e.em.toISOString() })),
       anexos: anexos.filter((a) => a.ticketId === id).map((a) => ({ id: a.id, campoId: a.campoId!, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, em: a.em.toISOString() })),
       respostas: respostasNoPortal(code, respostas.get(id) ?? [], arquivos),
@@ -418,7 +417,7 @@ function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, x: ExtrasDoCard): Imp
   const quandoMudou = quandoDosCampos(x.eventos, todos, ctx.produtos);
   const ultimoAnexo = new Map<string, string>();
   for (const a of x.anexos) ultimoAnexo.set(a.campoId, a.em);
-  // o que o cliente vê e o que ele preenche: o valor, a data, os arquivos e a resposta dele (o "Só se está feito" nunca vem)
+  // o que o cliente vê e o que ele preenche: o valor, a data, os arquivos e a resposta dele (o que não aparece nunca vem)
   const campos = camposDoPortal(todos, t.productIds).map((c) => campoNoPortal(c, valores[c.id] ?? null, ctx, {
     em: maisRecenteDe(quandoMudou.get(c.id), ultimoAnexo.get(c.id)),
     arquivos: x.anexos.filter((a) => a.campoId === c.id).map(({ id, nome, tipo, tamanho, em }) => ({ id, nome, tipo, tamanho, em, url: enderecoDoArquivoNoPortal(t.code, id) })),
@@ -434,7 +433,6 @@ function cardDaImplantacao(t: LinhaChamado, ctx: Contexto, x: ExtrasDoCard): Imp
     abertaEm: t.createdAt.toISOString(), atualizadaEm: (t.lastActivityAt ?? t.updatedAt).toISOString(),
     encerrada, etapa: etapa?.nome ?? '—', fases: fasesDaImplantacao(painel.etapas, t.stageId, x.passagens, partes),
     campos, preenchidos: campos.filter((c) => c.modo === 'preenche' && valorPreenchido(c.valor)).length, podePreencher: !encerrada,
-    comentarios: x.comentarios.map(comentarioParaOCliente), podeComentar: !encerrada,
   };
 }
 const maisRecenteDe = (...datas: Array<string | undefined>) => datas.filter((d): d is string => !!d).sort().at(-1) ?? null;
@@ -446,7 +444,7 @@ async function cardsDoCliente(db: Db, s: SessaoPortal, ctx: Contexto, ajustes: P
   return linhas.map((t) => cardDaImplantacao(t, ctx, extras.get(t.id)!)).sort((a, b) => Number(a.encerrada) - Number(b.encerrada));
 }
 
-/** A implantação do cliente: os cards dele no painel da implantação, com as fases, o formulário e a conversa. */
+/** A implantação do cliente: os cards dele no painel da implantação, com as fases e o formulário. */
 export async function implantacoes(app: App, s: SessaoPortal): Promise<{ items: ImplantacaoNoPortal[] }> {
   const ajustes = await exigir(app.db, s, 'implantacao');
   return { items: await cardsDoCliente(app.db, s, await carregarContexto(app.db), ajustes) };
@@ -492,7 +490,8 @@ export async function preencher(
   const recebe = (id: string) => {
     const c = doPainel.find((x) => x.id === id);
     if (!c || !c.ativo || !campoPodeReceber(c) || !campoAparece(c, t.productIds)) {
-      throw new BadRequest(c ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
+      // o nome do campo em "Não aparece" (2.6.4) não vai nem na recusa
+      throw new BadRequest(c && modoDoCampo(c) !== 'oculto' ? `O campo ${c.nome} não é preenchido pelo portal.` : 'Um dos campos não é preenchido pelo portal.');
     }
     return c;
   };
@@ -507,7 +506,7 @@ export async function preencher(
   if (!lidos.ok) throw new BadRequest(lidos.erro);
   const guardar = arquivos.map((a) => {
     const c = recebe(a.campoId);
-    if (!campoRecebeArquivoDoCliente(c)) throw new BadRequest(`O campo ${c.nome} não recebe arquivo: escreva a resposta, ou mande o arquivo pela conversa.`);
+    if (!campoRecebeArquivoDoCliente(c)) throw new BadRequest(`O campo ${c.nome} não recebe arquivo: escreva a resposta, ou mande o arquivo no grupo do WhatsApp.`);
     return { c, ...arquivoParaGuardar(a) };
   });
   const agora = new Date();

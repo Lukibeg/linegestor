@@ -67,7 +67,7 @@ Na ideia 7: *"esse avisos tem q ter a opção de alem desses avisos ai pode envi
    `portal` nos Avisos e WhatsApp; no sininho, na aba Citações). Vai para o responsável e os observadores; **sem responsável, para
    os supervisores do painel** — sem supervisores ninguém é avisado, e a tela dos ajustes do portal diz isso.
 7. **A Implantação.** O cliente com um card no painel da implantação vê **as fases** (as etapas do painel; o Stand By, antes da
-   entrada, não é uma fase), **o formulário** e **a conversa**.
+   entrada, não é uma fase), **o formulário** e **a conversa** (que saiu no 2.6.4: é o grupo do WhatsApp; ver a 0077).
    - O formulário são os campos do painel marcados **"O cliente preenche no portal"** (Painéis › Ajustes › Campos; só na
      Implantação e nos tipos que o portal sabe mostrar: texto, texto longo, número, data, sim ou não e as listas).
    - **O que o cliente salva é o próprio campo do card** (`custom_fields`, pelo `alterar` de sempre): aparece na Curadoria da
