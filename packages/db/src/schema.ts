@@ -720,6 +720,22 @@ export const sessions = pgTable(
 );
 
 /**
+ * O ícone de um produto no portal do cliente (2.6.4), no próprio banco: um por produto que tem. Sem linha aqui, o portal mostra a
+ * primeira letra do nome na cor do produto. Quem administra troca em Base dos clientes › Ajustes; o navegador deixa a imagem
+ * quadrada (256 px) antes de mandar, e o servidor só aceita PNG, JPG e WEBP de verdade (nunca SVG).
+ */
+export const productIcons = pgTable('product_icons', {
+  productId: text('product_id').primaryKey().references(() => products.id, { onDelete: 'cascade' }),
+  /** Tipo da imagem, conferido pelos bytes: image/png, image/jpeg, image/webp */
+  mimeType: text('mime_type').notNull(),
+  /** A imagem em base64 (sem o prefixo "data:") */
+  dataBase64: text('data_base64').notNull(),
+  sizeBytes: integer('size_bytes').notNull().default(0),
+  /** Vai no endereço da imagem: trocou, o navegador busca a nova */
+  updatedAt: updatedAt(),
+});
+
+/**
  * O COFRE. Toda senha do sistema mora aqui, cifrada (AES-256-GCM) com a chave-mestra
  * que fica FORA do banco. Sem a chave, esta tabela é ruído.
  */

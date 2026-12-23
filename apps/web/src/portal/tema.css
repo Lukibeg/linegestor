@@ -166,6 +166,8 @@
 /* o azulejo com o degradê da marca (o ícone de uma seção) e o do produto (a cor do catálogo) */
 .p-azulejo { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--marca); color: #ffffff; }
 .p-azulejo-claro { background: var(--accent-soft); color: var(--accent); }
+/* a bolinha na cor do produto (o título de um grupo, quando o produto não tem ícone) */
+.p-ponto { flex: none; width: 10px; height: 10px; border-radius: 999px; }
 
 /* ---------- a capa do tutorial em destaque (desenhada, sem imagem): quieta, com a cor do produto num brilho e na pétala ---------- */
 /* a altura é mínima, e não uma proporção: com proporção, a altura mínima viraria largura mínima e empurraria a tela estreita para o lado */
@@ -234,7 +236,6 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 .p-grupo + .p-grupo::before { content: ''; display: block; height: 14px; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .p-grupo-nome { display: flex; align-items: center; gap: 10px; padding: 12px var(--lado); background: var(--surface-2); border-bottom: 1px solid var(--line);
   font-family: var(--fonte-titulo), system-ui, sans-serif; font-size: 16px; line-height: 22px; font-weight: 800; color: var(--ink); }
-.p-grupo-nome > span { width: 8px; height: 8px; border-radius: 999px; }
 .p-grupo-nome + .p-perguntas > li:first-child { border-top: 0; }
 .p-perguntas > li + li { border-top: 1px solid var(--line); }
 

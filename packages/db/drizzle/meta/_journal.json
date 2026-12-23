@@ -337,6 +337,13 @@
       "when": 1797880659001,
       "tag": "0047_respostas_do_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798025247824,
+      "tag": "0048_icones_dos_produtos",
+      "breakpoints": true
     }
   ]
 }

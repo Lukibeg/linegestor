@@ -10,10 +10,10 @@ import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { telefoneLegivel } from '@gestor/shared';
 import { api, logoSrc } from '../api/index.js';
 import type { EuPortal } from '../api/types.js';
-import { LogoCliente } from '../components/ui/index.js';
+import { IconeDoProduto, LogoCliente } from '../components/ui/index.js';
 import { cnpjFormatado, data as dataCurta, didFormatado } from '../lib/format.js';
 import { useTituloDaAba } from './comum.js';
-import { AzulejoDoProduto, Carregando, CartaoSuporte, Erro, Secao } from './pecas.js';
+import { Carregando, CartaoSuporte, Erro, Secao } from './pecas.js';
 
 const NUMEROS_A_VISTA = 12;
 
@@ -45,7 +45,7 @@ export function Empresa({ eu }: { eu: EuPortal }) {
           <ul className="p-superficie p-lista">
             {e.produtos.map((p) => (
               <li key={p.id} className="p-linha !items-start">
-                <AzulejoDoProduto nome={p.nome} cor={p.cor} />
+                <IconeDoProduto src={logoSrc(eu.icones[p.id])} nome={p.nome} cor={p.cor} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-[15.5px] text-ink">{p.nome}</p>
                   <p className="p-miudo">{p.desde ? `Com você desde ${dataCurta(p.desde)}` : 'Em implantação'}</p>

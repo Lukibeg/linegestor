@@ -355,7 +355,7 @@ function limparQuery(q: Record<string, unknown> | null | undefined): Record<stri
   return out;
 }
 /** O tipo de verdade da imagem, pelos primeiros bytes (SVG nunca é imagem que abre na tela). */
-function tipoDaImagem(b64: string): string | null {
+export function tipoDaImagem(b64: string): string | null {
   let b = '';
   try { b = atob(b64.slice(0, 24).replace(/[^A-Za-z0-9+/]/g, '')); } catch { return null; }
   const c = (i: number) => b.charCodeAt(i);

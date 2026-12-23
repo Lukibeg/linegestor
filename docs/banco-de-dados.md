@@ -39,6 +39,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [users](#users) — Quem entra no sistema.
 - [settings](#settings) — AJUSTES DO SISTEMA que a pessoa preenche na tela (Administração › Ajustes), em vez de mexer em arquivo no servidor.
 - [sessions](#sessions) — Sessão de login (cookie).
+- [product_icons](#product_icons) — O ícone de um produto no portal do cliente (2.6.4), no próprio banco: um por produto que tem.
 - [secrets](#secrets) — O COFRE.
 - [audit_log](#audit_log) — Quem fez o quê, em qual registro, quando — com o antes e o depois.
 - [release_notes](#release_notes) — Uma NOTA DE VERSÃO ("o que mudou na rodada 23").
@@ -581,6 +582,18 @@ Sessão de login (cookie). Expira sozinha.
 | `created_at` | data e hora | Quando a linha foi criada | — |
 | `ip` | texto | — | — |
 | `user_agent` | texto | — | — |
+
+## product_icons
+
+O ícone de um produto no portal do cliente (2.6.4), no próprio banco: um por produto que tem. Sem linha aqui, o portal mostra a primeira letra do nome na cor do produto. Quem administra troca em Base dos clientes › Ajustes; o navegador deixa a imagem quadrada (256 px) antes de mandar, e o servidor só aceita PNG, JPG e WEBP de verdade (nunca SVG).
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `product_id` | texto | — | chave primária · liga com **products** |
+| `mime_type` | texto | Tipo da imagem, conferido pelos bytes: image/png, image/jpeg, image/webp | obrigatório |
+| `data_base64` | texto | A imagem em base64 (sem o prefixo "data:") | obrigatório |
+| `size_bytes` | número inteiro | — | obrigatório · padrão: 0 |
+| `updated_at` | data e hora | Vai no endereço da imagem: trocou, o navegador busca a nova | — |
 
 ## secrets
 

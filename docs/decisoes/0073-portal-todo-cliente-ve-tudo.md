@@ -19,7 +19,8 @@ cada produto"* — os tópicos do 2.6, que ele ainda não via porque o servidor 
    o produto ou não. O `tutorialValePara` saiu do pacote comum. O rascunho continua só da equipe. O arquivo abre se for de um
    tutorial (ou notícia) publicado.
 2. **Os produtos do portal** (Início e Tutoriais): os que têm tutorial publicado, mais os do próprio cliente (mesmo sem
-   tutorial), na ordem do cadastro. A seção do Início se chama "Os produtos" (era "Seus produtos").
+   tutorial), na ordem do cadastro. A seção do Início se chama "Os produtos" (era "Seus produtos"). *No 2.6.4 ela saiu do Início
+   (o Luan, 23/12: "n precisa dessa parte de os produtos aqui"): os produtos ficam na página Tutoriais.*
 3. **O editor**: o cartão "Quem vê" virou **"Onde aparece no portal"** — o Produto (ou Geral) e, no tutorial, o Tópico. O campo
    **Módulo saiu** (o tópico faz esse papel); o módulo que já estava gravado num tutorial antigo fica lá, sem esconder nada. A
    frase é sempre "Todo cliente com acesso ao portal vê".

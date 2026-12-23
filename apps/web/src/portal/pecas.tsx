@@ -6,8 +6,9 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, MessageCircle, PlayCircle, Plus, Search, Send } from 'lucide-react';
 import { DICA_SITUACAO_NO_PORTAL, linkWhatsApp, NOME_SITUACAO_NO_PORTAL, type ComentarioDoPortal, type SituacaoNoPortal } from '@gestor/shared';
+import { logoSrc } from '../api/index.js';
 import type { CartaoTutorial, EuPortal } from '../api/types.js';
-import { mensagemErro, Spinner } from '../components/ui/index.js';
+import { IconeDoProduto, mensagemErro, Spinner } from '../components/ui/index.js';
 import { BotaoSuporte, ContatoDoSuporte, primeiroNome, useSobre } from './comum.js';
 import { comoAbrirChamado, fraseDoErro, mensagemParaAbrirChamado, quando, type ComoAbrirChamado } from './logica.js';
 
@@ -54,13 +55,16 @@ export function Voltar({ para, texto }: { para: string; texto: string }) {
   return <Link to={para} className="inline-flex items-center gap-1.5 min-h-[44px] -mt-2 text-[14px] font-semibold text-ink-2 hover:text-ink"><ArrowLeft size={16} aria-hidden /> {texto}</Link>;
 }
 
-/** O título de uma parte da página, com a ação dela ao lado (um link "Ver todos", um botão). */
+/**
+ * O título de uma parte da página, com a ação dela ao lado (um link "Ver todos", um botão). A ação tem 44 px de toque, mas não
+ * empurra o título: duas partes lado a lado (os Números e os Aparelhos) começam na mesma altura, com ação ou sem.
+ */
 export function Secao({ titulo, acao, children, id, className = '' }: { titulo: string; acao?: ReactNode; children: ReactNode; id?: string; className?: string }) {
   return (
     <section className={`mt-8 ${className}`} aria-labelledby={id}>
-      <div className="flex items-end justify-between gap-3 mb-3">
+      <div className="flex items-center justify-between gap-3 mb-3">
         <h2 className="p-subtitulo" id={id}>{titulo}</h2>
-        {acao}
+        {acao && <div className="-my-2.5 shrink-0">{acao}</div>}
       </div>
       {children}
     </section>
@@ -115,13 +119,9 @@ export function CaixaDeBusca({ inicial = '', clara = false, autoFocus = false }:
 
 // ---------- os tutoriais ----------
 
-/** O quadradinho do produto: a cor do catálogo e a primeira letra. */
-export function AzulejoDoProduto({ nome, cor, children }: { nome: string; cor?: string | null; children?: ReactNode }) {
-  return (
-    <span className="p-azulejo font-display font-extrabold text-[17px]" style={cor ? { background: cor } : undefined} aria-hidden>
-      {children ?? nome.slice(0, 1).toUpperCase()}
-    </span>
-  );
+/** O produto num título (os grupos dos Tutoriais, as faixas da Implantação): o ícone dele, pequeno (2.6.4), ou a bolinha na cor. */
+export function MarcaDoProduto({ icone, nome, cor }: { icone?: string | null; nome: string; cor?: string | null }) {
+  return icone ? <IconeDoProduto src={logoSrc(icone)} nome={nome} cor={cor} tamanho={26} /> : <span aria-hidden className="p-ponto" style={{ background: cor ?? 'var(--accent)' }} />;
 }
 
 // o tópico (2.6) diz mais que o módulo: "LinePBX › Equipamento"

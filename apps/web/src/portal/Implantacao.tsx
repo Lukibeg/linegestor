@@ -27,7 +27,7 @@ import {
   camposSemFase, dataEHora, datasDaFase, faltaResponder, faseAberta, gruposDosItensDaFase, nomeDaImplantacao, oQueMudou, podeVerNaTela, prontosNaFase, proximaPergunta, quando,
   respondidasNaFase, resumoDaResposta, situacaoDaPergunta, valoresIniciais, type ItemNaTela, type SituacaoDaPergunta, type ValorNaTela, type ValoresDoFormulario,
 } from './logica.js';
-import { Carregando, Erro, erroDoPortal, Vazio } from './pecas.js';
+import { Carregando, Erro, erroDoPortal, MarcaDoProduto, Vazio } from './pecas.js';
 
 const LeitorDePdf = lazy(() => import('../components/LeitorDePdf.js'));
 
@@ -82,11 +82,11 @@ function Card({ c, eu, varios }: { c: ImplantacaoNoPortal; eu: EuPortal; varios:
       <Caminho c={c} aberta={indice} onAbrir={setAberta} painel={painel} />
 
       <div className="mt-5 flex flex-col gap-6">
-        {f && <Fase key={indice} f={f} numero={indice + 1} c={c} r={r} id={painel} />}
+        {f && <Fase key={indice} f={f} numero={indice + 1} c={c} r={r} icones={eu.icones} id={painel} />}
         {soltos.length > 0 && (
           <section className="p-superficie p-fase-cartao" aria-labelledby={`outras-${c.codigo}`} data-outras={c.codigo}>
             <h3 className="p-subtitulo p-fase-cabeca" id={`outras-${c.codigo}`}>Outras informações</h3>
-            <Itens grupos={[{ produto: null, itens: soltos.map((x) => ({ nome: x.nome, feito: valorPreenchido(x.valor), conta: null, em: x.em, campoId: x.id })) }]} c={c} r={r} />
+            <Itens grupos={[{ produto: null, itens: soltos.map((x) => ({ nome: x.nome, feito: valorPreenchido(x.valor), conta: null, em: x.em, campoId: x.id })) }]} c={c} r={r} icones={eu.icones} />
           </section>
         )}
       </div>
@@ -123,7 +123,7 @@ function Caminho({ c, aberta, onAbrir, painel }: { c: ImplantacaoNoPortal; abert
 
 // ---------- a fase aberta: as datas, quanto já foi e os itens ----------
 
-function Fase({ f, numero, c, r, id }: { f: FaseDaImplantacao; numero: number; c: ImplantacaoNoPortal; r: Respostas; id: string }) {
+function Fase({ f, numero, c, r, icones, id }: { f: FaseDaImplantacao; numero: number; c: ImplantacaoNoPortal; r: Respostas; icones: EuPortal['icones']; id: string }) {
   const { respondidas, total } = respondidasNaFase(f, c.campos);
   const { prontos, total: itens } = prontosNaFase(f);
   const faltam = total - respondidas;
@@ -150,7 +150,7 @@ function Fase({ f, numero, c, r, id }: { f: FaseDaImplantacao; numero: number; c
         ) : null}
         {!grupos.length && <p className="p-texto mt-3">{f.momento === 'adiante' ? 'Os itens desta fase aparecem aqui quando ela começar.' : 'Nesta fase, a equipe não registrou itens no sistema.'}</p>}
       </div>
-      {grupos.length > 0 && <Itens grupos={grupos} c={c} r={r} abrirAPrimeira={f.momento === 'atual'} />}
+      {grupos.length > 0 && <Itens grupos={grupos} c={c} r={r} icones={icones} abrirAPrimeira={f.momento === 'atual'} />}
     </section>
   );
 }
@@ -226,8 +226,8 @@ function useRespostas(c: ImplantacaoNoPortal, depois: () => Promise<unknown>, ch
 
 // ---------- os itens: as perguntas (uma aberta por vez), o que ele vê e o que a equipe marcou ----------
 
-function Itens({ grupos, c, r, abrirAPrimeira = false }: {
-  grupos: Array<{ produto: string | null; itens: ItemNaTela[] }>; c: ImplantacaoNoPortal; r: Respostas; abrirAPrimeira?: boolean;
+function Itens({ grupos, c, r, icones, abrirAPrimeira = false }: {
+  grupos: Array<{ produto: string | null; itens: ItemNaTela[] }>; c: ImplantacaoNoPortal; r: Respostas; icones: EuPortal['icones']; abrirAPrimeira?: boolean;
 }) {
   const toast = useToast();
   const campoDe = (card: ImplantacaoNoPortal, i: ItemNaTela) => (i.campoId ? card.campos.find((x) => x.id === i.campoId) : undefined);
@@ -246,15 +246,15 @@ function Itens({ grupos, c, r, abrirAPrimeira = false }: {
     toast.push('ok', faltava && !proxima ? 'Pronto: você respondeu tudo. A equipe vai conferir.' : 'Resposta mandada. A equipe vai conferir.');
     abrir(proxima);
   };
-  const corDe = (nome: string | null) => c.produtos.find((p) => p.nome === nome)?.cor ?? 'var(--accent)';
   return (
     <div>
       {grupos.map((g) => {
         const comCampo = g.itens.filter((i) => campoDe(c, i));
         const tarefas = g.itens.filter((i) => !campoDe(c, i));
+        const produto = c.produtos.find((p) => p.nome === g.produto);
         return (
           <div key={g.produto ?? 'geral'} className="p-grupo">
-            {g.produto && <h4 className="p-grupo-nome"><span aria-hidden style={{ background: corDe(g.produto) }} />{g.produto}</h4>}
+            {g.produto && <h4 className="p-grupo-nome"><MarcaDoProduto icone={produto && icones[produto.id]} nome={g.produto} cor={produto?.cor} />{g.produto}</h4>}
             {comCampo.length > 0 && (
               <ul className="p-perguntas">
                 {comCampo.map((i) => {

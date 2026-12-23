@@ -1,8 +1,8 @@
 # Portal do cliente
 
-A central de ajuda que o **cliente** acessa: o passo a passo dos produtos dele, com vídeo, print e
-arquivo para baixar. Cada pessoa do cliente entra com o login e a senha que o suporte criou para ela,
-e vê só os tutoriais dos produtos que a empresa dela tem. O endereço é o do sistema com `/portal` no fim
+A central de ajuda que o **cliente** acessa: o passo a passo dos produtos, com vídeo, print e arquivo para
+baixar. Cada pessoa do cliente entra com o login e a senha que o suporte criou para ela, e vê os tutoriais de
+todos os produtos da Ingline (2.6.1). O endereço é o do sistema com `/portal` no fim
 (gestao.inglinesystems.com.br/portal).
 
 Do lado da equipe, fica no menu **Base de conhecimento › Base dos clientes** (até o 1.9, menu
@@ -115,8 +115,8 @@ sozinhos**, com as mesmas senhas.
 Desde o 2.5, o portal tem a cara do site da Ingline (tema claro e escuro, a logo na tela de entrar), com o menu no alto e, no
 celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 
-- **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, os produtos dele e as **notícias**
-  (as três mais recentes; cada uma abre a matéria inteira).
+- **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, as **notícias** (as três mais
+  recentes; cada uma abre a matéria inteira) e os tutoriais novos. A lista dos produtos saiu daqui no 2.6.4: ela está em Tutoriais.
 - **Tutoriais**: no alto, os **Em destaque** (até seis, marcados no editor, como o tutorial geral com o passeio pelo módulo);
   embaixo, todos, **por produto e, dentro de cada um, pelos tópicos** (2.6), na ordem dos Ajustes, com os sem tópico no fim, em
   **Outros**. Cada tutorial é um **cartão separado** (também na busca e nos novos do Início).
@@ -174,7 +174,7 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   no canto da tela.
 - **Minha conta**: o login, trocar a senha (com o aviso de que o suporte vê a senha) e sair.
 
-Tutorial de produto que o cliente não tem não aparece, nem pela busca, nem pelo link.
+O tutorial de um produto que o cliente não tem também aparece (2.6.1): é uma forma de divulgar.
 
 ## 6. A equipe no portal
 
@@ -183,8 +183,7 @@ nada: vale para quem já existe e para quem for criado depois. Em Base dos clien
 portal** leva até lá (ou abra `/portal`).
 
 - **Vê todos os tutoriais publicados**, de todos os produtos e módulos (o rascunho continua só aqui no
-  Gestor). No topo, no lugar do cliente, aparece **Equipe Ingline**, e o início avisa que a equipe vê
-  tudo — cada cliente vê só os dos produtos que tem.
+  Gestor). No topo, no lugar do cliente, aparece **Equipe Ingline**.
 - **A visita da equipe não conta** no número de visualizações do tutorial: o número é o dos clientes.
 - **Usa o código de 6 dígitos no Gestor?** O portal pede o código também, depois da senha (ou um
   código de recuperação).
@@ -211,6 +210,9 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
   renomear (os tutoriais acompanham), as setas para mudar a ordem (é a ordem do portal) e a lixeira para tirar (os tutoriais
   dele vão para **Outros**; Administração › Lixeira restaura, e eles voltam). Mexe quem escreve no portal. Na atualização do
   2.6, cada módulo que já tinha tutorial (o FOP2, o Omniboard) virou um tópico com o mesmo nome;
+- **Ícones dos produtos** (2.6.4): o quadradinho de cada produto na Empresa, nos Tutoriais e na Implantação do portal. **Escolher** (ou
+  arraste a imagem até a linha do produto) e ele aparece na hora para todos os clientes, sem precisar do Salvar. Serve PNG, JPG, WEBP ou
+  SVG: a sobra em volta é cortada sozinha, e uma imagem quadrada só com o símbolo fica melhor. **Tirar** volta para a primeira letra;
 - **Espaço usado**: quantos vídeos (no disco do servidor) e quantos prints e arquivos (no banco).
 
 ## 7.1 Notícias, avisos, o Uso e a ficha do chamado (2.5)

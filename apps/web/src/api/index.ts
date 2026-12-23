@@ -289,6 +289,11 @@ export type Api = {
     corrigirAcesso(id: string, d: { nome: string; login: string }): Promise<{ ok: boolean }>;
     ajustes(): Promise<T.PortalAjustes>;
     salvarAjustes(d: T.PortalAjustesEntrada): Promise<T.PortalAjustes>;
+    // o ícone de cada produto no portal (2.6.4): vale na hora, para todos os clientes
+    icones(): Promise<T.ProdutoComIcone[]>;
+    /** `dataUrl`: a imagem já quadrada (lib/icone.ts), PNG, JPG ou WEBP */
+    guardarIcone(produtoId: string, dataUrl: string): Promise<T.ProdutoComIcone>;
+    tirarIcone(produtoId: string): Promise<T.ProdutoComIcone>;
     /** os painéis que podem entrar nos Meus chamados do portal (2.5) */
     paineis(): Promise<T.PainelParaOPortal[]>;
     // os avisos do portal (2.5): a faixa no alto do portal, e o envio por e-mail e pelo WhatsApp

@@ -216,6 +216,22 @@ export const LogoGravarSchema = z.object({
     .regex(/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/, 'Formato não suportado. Use PNG, JPG, WEBP ou SVG.'),
 });
 
+/** Um produto do catálogo e o endereço do ícone dele no portal (2.6.4); nulo: o portal mostra a primeira letra. */
+export type ProdutoComIcone = { id: string; nome: string; cor: string; icone: string | null };
+/** O tamanho do ícone de um produto no portal (2.6.4): a tela manda um quadrado de 256 px, que fica bem abaixo disso. */
+export const LIMITE_DO_ICONE = 300 * 1024;
+export const FORMATO_DO_ICONE = 'O ícone precisa ser uma imagem PNG, JPG ou WEBP.';
+/**
+ * O ícone de um produto no portal do cliente (2.6.4), embutido no pedido como a logo. Sem SVG e sem GIF: a imagem é mostrada para
+ * os clientes, e a tela já transforma o que a pessoa escolher num PNG quadrado.
+ */
+export const IconeGravarSchema = z.object({
+  dataUrl: z
+    .string()
+    .max(Math.ceil(LIMITE_DO_ICONE / 3) * 4 + 40, 'O ícone é grande demais (máximo 300 KB). Escolha uma imagem menor.')
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, FORMATO_DO_ICONE),
+});
+
 // ---------- Circuitos ----------
 
 /**

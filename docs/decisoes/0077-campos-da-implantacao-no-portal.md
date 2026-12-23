@@ -96,6 +96,10 @@ A página tinha quatro telas de altura: as onze caixas de texto abertas de uma v
    guardado no card, só para a equipe ler. A conversa dos Meus chamados não muda.
 6. O erro (o arquivo grande demais, a resposta recusada) aparece na própria pergunta.
 7. O menu com os seis destinos passava da borda na janela de 1024, e o "Equipamentos" da barra do celular também: os dois cabem agora.
+8. **Menos coisa na pergunta e mais separação entre os produtos** (os comentários dele na prévia, 22/12): saíram o botão "Próxima
+   pergunta" (*"n precisa disso nem desse ate 20 mb"*: para abrir outra, clica-se nela) e o "Até 20 MB" ao lado do Anexar arquivo (o
+   limite só é dito quando o arquivo passa dele); cada produto da fase tem uma faixa com o nome e um respiro antes do próximo (*"gostaria
+   que tivesse uma separação um pouquinho melhor entre os produtos"*).
 
 A prévia não guardava a escolha feita na janela do campo desde o 2.6.3 (o servidor sempre guardou). Agora os dois usam a mesma regra
 (`escolhaDoPortal`).

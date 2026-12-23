@@ -10,7 +10,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import multipart from '@fastify/multipart';
 import { z } from 'zod';
 import {
-  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoArtigo, EmailAjustesSchema, EmailTestarSchema, LIMITES_PORTAL, PortalAjustesSchema,
+  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoArtigo, EmailAjustesSchema, EmailTestarSchema, IconeGravarSchema, LIMITES_PORTAL, PortalAjustesSchema,
   PortalUsoSchema, PublicoDoAvisoSchema, TIPOS_ARQUIVO_PORTAL, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, TutorialGravarSchema,
   TutoriaisListarSchema,
 } from '@gestor/shared';
@@ -18,6 +18,7 @@ import { BadRequest } from '../plugins/errors.js';
 import * as email from '../services/email.js';
 import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
+import * as icones from '../services/portalIcones.js';
 import * as topicos from '../services/portalTopicos.js';
 import { quemNoTutorial, usoDoPortal } from '../services/portalUso.js';
 import { mandarArquivo } from './portalArquivo.js';
@@ -275,6 +276,34 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       const depois = await svc.gravarAjustes(app.db, req.body, req.user!.id);
       await app.audit(req, { action: 'update', entityType: 'portal', summary: 'Mudou os ajustes do portal do cliente', before: antes, after: depois });
       return depois;
+    });
+
+  // ---------- o ícone de cada produto no portal (2.6.4) ----------
+
+  const administra = { preHandler: app.requirePermission('admin.manage') };
+
+  app.get('/icones', { ...ver, schema: { ...tag, summary: 'Os produtos com o ícone que o cliente vê no portal' } }, async () => icones.listarIcones(app.db));
+
+  app.get('/produtos/:id/icone', { ...ver, schema: { ...tag, summary: 'A imagem do ícone de um produto', params: Id } }, async (req, reply) => {
+    const i = await icones.lerIcone(app.db, req.params.id);
+    return reply.header('Content-Type', i.mimeType).header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=3600').send(i.buffer);
+  });
+
+  app.put('/produtos/:id/icone', { ...administra, schema: { ...tag, summary: 'Pôr ou trocar o ícone de um produto no portal (PNG, JPG ou WEBP, até 300 KB)', params: Id, body: IconeGravarSchema } },
+    async (req) => {
+      const { produto, trocou } = await icones.guardarIcone(app.db, req.params.id, req.body.dataUrl);
+      await app.audit(req, {
+        action: 'update', entityType: 'portal', entityId: produto.id,
+        summary: trocou ? `Trocou o ícone do produto ${produto.nome} no portal do cliente` : `Pôs um ícone no produto ${produto.nome} do portal do cliente`,
+      });
+      return produto;
+    });
+
+  app.delete('/produtos/:id/icone', { ...administra, schema: { ...tag, summary: 'Tirar o ícone de um produto (o portal volta a mostrar a primeira letra)', params: Id } },
+    async (req) => {
+      const produto = await icones.tirarIcone(app.db, req.params.id);
+      await app.audit(req, { action: 'update', entityType: 'portal', entityId: produto.id, summary: `Tirou o ícone do produto ${produto.nome} do portal do cliente` });
+      return produto;
     });
 };
 

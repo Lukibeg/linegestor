@@ -1345,3 +1345,40 @@ describe('os tópicos dos tutoriais na prévia (2.6)', () => {
     await admin.remover(g.numero);
   }, DEMORA);
 });
+
+describe('o ícone dos produtos no portal na prévia (2.6.4)', () => {
+  const doLinePBX = async () => (await admin.icones()).find((p) => p.nome === 'LinePBX')!;
+  it('sem ícone, a tela usa a letra; quem administra põe a imagem, e o cliente e a equipe no portal veem', async () => {
+    await equipe('admin');
+    const p = await doLinePBX();
+    expect(p.icone).toBeNull();
+    expect((await noPortal(MARIA)).icones).toEqual({});
+    expect(await admin.guardarIcone(p.id, PNG)).toMatchObject({ id: p.id, nome: 'LinePBX', icone: PNG });
+    expect((await portal.eu()).icones).toEqual({ [p.id]: PNG });
+    // é do produto, e não do cliente: a outra empresa e a equipe que entra no portal veem o mesmo
+    expect((await noPortal(CARLOS)).icones[p.id]).toBe(PNG);
+    expect((await noPortal('tecnico@gestor.local')).icones[p.id]).toBe(PNG);
+    expect(await resumosDaAuditoria()).toContain('Pôs um ícone no produto LinePBX do portal do cliente');
+  }, DEMORA);
+
+  it('como no servidor: só quem administra, só imagem de verdade, e pequena', async () => {
+    const { id } = await doLinePBX();
+    expect(await status(admin.guardarIcone(id, SVG))).toBe(400);
+    expect(await status(admin.guardarIcone(id, SVG.replace('image/png', 'image/svg+xml')))).toBe(400);
+    expect(await status(admin.guardarIcone(id, `${PNG.replace(/=+$/, '')}${'A'.repeat(420_000)}`))).toBe(400);
+    expect(await status(admin.guardarIcone('nao-existe', PNG))).toBe(404);
+    await equipe('operador');
+    expect(await status(admin.guardarIcone(id, PNG))).toBe(403);
+    expect(await status(admin.tirarIcone(id))).toBe(403);
+    expect((await doLinePBX()).icone).toBe(PNG);
+  }, DEMORA);
+
+  it('tirar volta para a letra', async () => {
+    await equipe('admin');
+    const { id } = await doLinePBX();
+    expect(await admin.tirarIcone(id)).toMatchObject({ id, icone: null });
+    expect(await status(admin.tirarIcone(id))).toBe(404);
+    expect((await noPortal(MARIA)).icones).toEqual({});
+    expect(await resumosDaAuditoria()).toContain('Tirou o ícone do produto LinePBX do portal do cliente');
+  }, DEMORA);
+});
