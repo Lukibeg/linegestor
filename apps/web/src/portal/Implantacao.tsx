@@ -260,8 +260,8 @@ function Itens({ grupos, c, r, abrirAPrimeira = false }: {
                 {comCampo.map((i) => {
                   const campo = campoDe(c, i)!;
                   return campo.modo === 'preenche' && c.podePreencher
-                    ? <Pergunta key={campo.id} campo={campo} em={i.em} c={c} r={r} aberta={aberta === campo.id} focar={pediu} onAbrir={() => abrir(aberta === campo.id ? null : campo.id)}
-                        proxima={proximaPergunta(perguntasDe(c), campo.id)} onProxima={abrir} onSalvar={(faltava) => void salvar(campo, faltava)} />
+                    ? <Pergunta key={campo.id} campo={campo} em={i.em} r={r} aberta={aberta === campo.id} focar={pediu} onAbrir={() => abrir(aberta === campo.id ? null : campo.id)}
+                        temProxima={!!proximaPergunta(perguntasDe(c), campo.id)} onSalvar={(faltava) => void salvar(campo, faltava)} />
                     : <Informacao key={campo.id} campo={campo} i={i} />;
                 })}
               </ul>
@@ -296,9 +296,10 @@ const ICONE_DA_SITUACAO: Record<SituacaoDaPergunta, { icone: typeof Circle; cor:
  * Uma pergunta: a linha com a situação e o começo da resposta; aberta, a explicação, a caixa, os arquivos e o Salvar. A resposta que
  * espera a equipe, ou a que a equipe não usou, é dita dentro.
  */
-function Pergunta({ campo, em, c, r, aberta, focar, onAbrir, proxima, onProxima, onSalvar }: {
-  campo: CampoNoPortal; em: string | null; c: ImplantacaoNoPortal; r: Respostas; aberta: boolean; focar: boolean; onAbrir: () => void;
-  proxima: string | null; onProxima: (id: string) => void; onSalvar: (faltava: boolean) => void;
+function Pergunta({ campo, em, r, aberta, focar, onAbrir, temProxima, onSalvar }: {
+  campo: CampoNoPortal; em: string | null; r: Respostas; aberta: boolean; focar: boolean; onAbrir: () => void;
+  /** há outra sem resposta: o Salvar da que faltava segue para ela */
+  temProxima: boolean; onSalvar: (faltava: boolean) => void;
 }) {
   const corpo = useId();
   const linha = useRef<HTMLLIElement>(null);
@@ -337,12 +338,10 @@ function Pergunta({ campo, em, c, r, aberta, focar, onAbrir, proxima, onProxima,
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {!documento && (
               <button type="button" className="btn-primary" disabled={!r.quantos || r.salvando} onClick={() => onSalvar(faltava)} data-salvar={campo.id}>
-                {r.salvando ? <Spinner className="!text-current" /> : r.quantos > 1 ? `Salvar as ${r.quantos} respostas` : faltava && proxima ? 'Salvar e continuar' : 'Salvar'}
+                {r.salvando ? <Spinner className="!text-current" /> : r.quantos > 1 ? `Salvar as ${r.quantos} respostas` : faltava && temProxima ? 'Salvar e continuar' : 'Salvar'}
               </button>
             )}
             {campo.recebeArquivo && <BotaoMandarArquivo campo={campo} r={r} principal={documento && faltava} />}
-            {/* respondida (ou só com o arquivo) e nada por salvar: o caminho para a que falta */}
-            {!faltava && !r.quantos && proxima && <button type="button" className="btn-ghost" onClick={() => onProxima(proxima)} data-proxima="">Próxima pergunta</button>}
           </div>
           {r.erro && <p className="text-bad text-[14.5px]" role="alert">{r.erro}</p>}
         </div>
@@ -401,12 +400,12 @@ function ValorQueEleVe({ campo }: { campo: CampoNoPortal }) {
   );
 }
 
-/** O Anexar arquivo da pergunta: um por vez, até 20 MB. No documento (só arquivo), é o botão principal. */
+/** O Anexar arquivo da pergunta: um por vez; o limite só é dito quando o arquivo passa dele. No documento (só arquivo), é o botão principal. */
 function BotaoMandarArquivo({ campo, r, principal }: { campo: CampoNoPortal; r: Respostas; principal: boolean }) {
   const entrada = useRef<HTMLInputElement>(null);
   const [mandando, setMandando] = useState(false);
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+    <span className="inline-flex">
       <input ref={entrada} type="file" className="sr-only" tabIndex={-1} aria-hidden onChange={async (e) => {
         const arquivo = e.target.files?.[0];
         e.target.value = '';
@@ -417,7 +416,6 @@ function BotaoMandarArquivo({ campo, r, principal }: { campo: CampoNoPortal; r: 
       <button type="button" className={principal ? 'btn-primary' : 'btn-secondary'} disabled={mandando} onClick={() => entrada.current?.click()} data-anexar={campo.id}>
         {mandando ? <Spinner className="!text-current" /> : <Paperclip size={15} aria-hidden />} {mandando ? 'Mandando…' : 'Anexar arquivo'}
       </button>
-      <span className="p-miudo">Até {MB_DO_ARQUIVO} MB.</span>
     </span>
   );
 }
