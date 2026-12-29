@@ -18,7 +18,7 @@ import { api, IS_DEMO } from '../../../api/index.js';
 import type { ConversaDaProposta } from '../../../api/types.js';
 import { Carregando, Confirmar, Spinner, useToast } from '../../../components/ui/index.js';
 import { AnexosNovos, anexosColados, type AnexoNovo } from '../../atendimento/ImagensDoTexto.js';
-import { estadoDaConversa, passosNaTela, rotuloDoPedido, type TomDoPedido } from './logica.js';
+import { estadoDaConversa, passosNaTela, rotuloDoPedido, versaoTrocada, type TomDoPedido } from './logica.js';
 import { CHAVE_DAS_PROPOSTAS, erroDasPropostas, quandoDaProposta } from './comum.js';
 import { LinhaDoArquivo } from './Arquivos.js';
 import { BotaoDeImagem, JanelaDaImagem, lerImagens, MiniaturasDoPedido } from './ImagensDoPedido.js';
@@ -118,6 +118,7 @@ export function ConversaComIa({ proposta, podeMexer, salvarAntes, onAplicada, ve
   if (q.isLoading) return <Carregando />;
   if (q.isError || !q.data) return <p className="text-bad text-[13.5px]" role="alert">{erroDasPropostas(q.error)}</p>;
   const ia = q.data.ia;
+  const trocada = versaoTrocada(proposta);
   const podePedir = podeMexer && ia.ativa && !trabalhando && texto.trim().length >= 3 && !pedir.isPending && !lendo;
 
   return (
@@ -133,6 +134,7 @@ export function ConversaComIa({ proposta, podeMexer, salvarAntes, onAplicada, ve
           A IA mexe no gerador desta proposta (só nela), gera e confere as páginas. Nada muda até você clicar em <b className="text-ink">Aplicar</b>: aí o resultado vira uma versão nova.
         </p>
         <p className="text-[12.5px] text-muted">Um pedido de cada vez. O pedido seguinte continua do último resultado ainda não aplicado. Uma pergunta (&quot;quantas páginas tem?&quot;) é só respondida.</p>
+        {trocada && <p className="text-[12.5px] text-signal" id="proposta-conversa-trocada">A v{trocada} tem um arquivo trocado. A IA parte da proposta do Gestão, sem o que foi mudado fora: se quiser isso aqui também, peça (um print ajuda).</p>}
         {IS_DEMO && <p className="text-[12.5px] text-signal font-semibold">Na prévia, a IA não roda de verdade: o resultado é o PDF de exemplo, só para ver como funciona.</p>}
         {!ia.ativa && (
           <p className="text-[13px] rounded-lg bg-signal-soft text-ink px-3 py-2" id="proposta-ia-desligada">

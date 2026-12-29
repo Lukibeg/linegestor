@@ -7,69 +7,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, FileUp, Link2, Paperclip, Trash2, Unlink, X } from 'lucide-react';
-import { MAX_ANEXOS_DA_PROPOSTA, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, type ArquivoDaProposta, type Proposta } from '@gestor/shared';
+import { ArrowLeft, FileUp, Link2, Trash2, Unlink } from 'lucide-react';
+import type { ArquivoDaProposta, Proposta } from '@gestor/shared';
 import { api } from '../../../api/index.js';
 import { Pagina } from '../../../components/layout/AppShell.js';
 import { Confirmar, Modal, Spinner, useToast } from '../../../components/ui/index.js';
 import { JanelaDoPdf, Versoes } from './Arquivos.js';
+import { EscolherArquivos, type Escolhido } from './EscolherArquivos.js';
 import { JanelaDeLigar } from './Ligar.js';
-import { CHAVE_DAS_PROPOSTAS, ChipDaNegociacaoDaProposta, SeloFeitaFora, erroDasPropostas, tamanhoDoArquivo } from './comum.js';
-
-type Escolhido = { nome: string; bytes: number; conteudo: string };
-
-/** Os arquivos escolhidos, lidos como data URL; o que não é PDF nem Word, ou passa de 20 MB, já avisa aqui (o servidor confere de novo). */
-function lerArquivos(lista: FileList): Promise<{ ok: Escolhido[]; erros: string[] }> {
-  const erros: string[] = [];
-  const bons = [...lista].filter((f) => {
-    if (!/\.(pdf|docx)$/i.test(f.name)) { erros.push(`"${f.name}" não é PDF nem Word (.docx).`); return false; }
-    if (f.size > MAX_BYTES_DO_ANEXO_DA_PROPOSTA) { erros.push(`"${f.name}" passa de 20 MB.`); return false; }
-    return true;
-  });
-  return Promise.all(bons.map((f) => new Promise<Escolhido>((ok, falha) => {
-    const r = new FileReader();
-    r.onload = () => ok({ nome: f.name, bytes: f.size, conteudo: String(r.result) });
-    r.onerror = () => falha(new Error(`Não deu para ler "${f.name}".`));
-    r.readAsDataURL(f);
-  }))).then((ok) => ({ ok, erros }));
-}
-
-/** A escolha dos arquivos (até 4), com a lista e o tirar. */
-function EscolherArquivos({ arquivos, mudar }: { arquivos: Escolhido[]; mudar: (a: Escolhido[]) => void }) {
-  const [erros, setErros] = useState<string[]>([]);
-  const cabe = MAX_ANEXOS_DA_PROPOSTA - arquivos.length;
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="label mb-0">Os arquivos da proposta</span>
-      {!!arquivos.length && (
-        <ul className="flex flex-col gap-1" id="anexar-escolhidos">
-          {arquivos.map((a, i) => (
-            <li key={`${a.nome}-${i}`} className="flex items-center gap-2 text-[13px] rounded-lg bg-surface-2 px-2.5 py-1.5 min-w-0">
-              <Paperclip size={14} className="text-muted shrink-0" aria-hidden />
-              <span className="truncate flex-1 min-w-0" title={a.nome}>{a.nome}</span>
-              <span className="text-muted tabular-nums shrink-0">{tamanhoDoArquivo(a.bytes)}</span>
-              <button type="button" className="btn-ghost btn-xs px-1" onClick={() => mudar(arquivos.filter((_, j) => j !== i))} aria-label={`Tirar ${a.nome}`}><X size={14} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {cabe > 0 && (
-        <label className="btn-secondary btn-sm self-start cursor-pointer">
-          <FileUp size={14} aria-hidden /> {arquivos.length ? 'Mais um arquivo' : 'Escolher o PDF ou o Word'}
-          <input type="file" className="sr-only" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple id="anexar-arquivo"
-            onChange={(e) => {
-              const lista = e.target.files;
-              if (!lista?.length) return;
-              void lerArquivos(lista).then(({ ok, erros: e2 }) => { setErros(e2); mudar([...arquivos, ...ok].slice(0, MAX_ANEXOS_DA_PROPOSTA)); });
-              e.target.value = '';
-            }} />
-        </label>
-      )}
-      <p className="text-[12px] text-muted">PDF ou Word (.docx), até 20 MB cada, até {MAX_ANEXOS_DA_PROPOSTA} arquivos (a proposta, o contrato…).</p>
-      {!!erros.length && <ul className="text-bad text-[13px]" role="alert">{erros.map((e) => <li key={e}>{e}</li>)}</ul>}
-    </div>
-  );
-}
+import { CHAVE_DAS_PROPOSTAS, ChipDaNegociacaoDaProposta, SeloFeitaFora, erroDasPropostas } from './comum.js';
 
 /** Anexar a proposta feita fora: o número, o cliente, o total por mês e os arquivos. Do card, já nasce ligada a ele. */
 export function JanelaDeAnexar({ negociacao, onFechar, onAnexada }: {
@@ -193,8 +139,8 @@ export function FeitaForaTela({ inicial, podeMexer, naJanela }: { inicial: Propo
       acoes={podeMexer ? <button type="button" className="btn-primary" onClick={() => setAnexando(true)} id="feita-fora-anexar"><FileUp size={15} aria-hidden /> Anexar a v{proposta.versao + 1}</button> : <span className="chip bg-surface-2 text-muted">Só lendo</span>}>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] items-start" id="feita-fora">
         <div className="flex flex-col gap-3 min-w-0">
-          <p className="text-[13px] text-muted">Feita fora do Gestão e anexada: não tem ficha nem Gerar. Para mudar, anexe a versão nova (a proposta e o contrato, como saíram).</p>
-          {proposta.versoes.length ? <Versoes versoes={proposta.versoes} ver={setVendo} feitaFora /> : <p className="text-[13px] text-muted">Sem arquivo ainda.</p>}
+          <p className="text-[13px] text-muted">Feita fora do Gestão e anexada: não tem ficha nem Gerar. Para mudar, anexe a versão nova (a proposta e o contrato, como saíram) ou substitua o arquivo de uma versão.</p>
+          {proposta.versoes.length ? <Versoes versoes={proposta.versoes} ver={setVendo} feitaFora mexer={podeMexer ? { proposta, onMudou: depois } : undefined} /> : <p className="text-[13px] text-muted">Sem arquivo ainda.</p>}
         </div>
         <aside className="flex flex-col gap-3 lg:sticky lg:top-4">
           <section className="card p-4 flex flex-col gap-2" aria-labelledby="feita-fora-h-negociacao" id="proposta-negociacao">

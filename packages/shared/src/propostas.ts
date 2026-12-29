@@ -629,6 +629,32 @@ export type AnexarProposta = z.infer<typeof AnexarPropostaSchema>;
 export const NovaVersaoAnexadaSchema = z.object({ totalMensal: z.string().trim().max(40).default(''), arquivos: ArquivosAnexadosSchema });
 export type NovaVersaoAnexada = z.infer<typeof NovaVersaoAnexadaSchema>;
 
+// ---------- o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080) ----------
+
+/** O arquivo que entra no lugar e, se mudaram, o total por mês e a ativação como estão nele (vazio: ficam os que estavam). */
+export const SubstituirArquivoSchema = z.object({
+  arquivo: AnexoDaPropostaSchema, totalMensal: z.string().trim().max(40).default(''), ativacao: z.string().trim().max(40).default(''),
+});
+export type SubstituirArquivo = z.infer<typeof SubstituirArquivoSchema>;
+/** O nome dele na versão: na gerada, o de sempre (o cliente recebe a proposta com o nome dela); na feita fora, o do arquivo novo. */
+export const nomeDoSubstituto = (origem: OrigemDaProposta, deAntes: string, enviado: string, tipo: 'pdf' | 'docx') =>
+  (origem === 'fora' ? enviado : `${deAntes.replace(/\.(pdf|docx)$/i, '')}.${tipo}`);
+
+/** Os valores do resumo que uma troca mudou, como eram antes (nulo: não havia), para o Voltar ao original */
+export type ValoresDeAntes = Partial<Record<'total_mensal' | 'ativacao', string | null>>;
+/** O resumo da versão com o total e a ativação do arquivo novo, e como eram os que mudaram (de uma troca para a outra, valem os primeiros). */
+export function trocarValores(resumo: ResumoDoGerador, d: { totalMensal: string; ativacao: string }, antes: ValoresDeAntes = {}): { resumo: ResumoDoGerador; valores: ValoresDeAntes } {
+  const novos = { ...(d.totalMensal ? { total_mensal: d.totalMensal } : {}), ...(d.ativacao ? { ativacao: d.ativacao } : {}) };
+  const mudaram = (Object.keys(novos) as Array<keyof ValoresDeAntes>).filter((k) => novos[k] !== resumo[k]);
+  return { resumo: { ...resumo, ...novos }, valores: { ...Object.fromEntries(mudaram.map((k) => [k, resumo[k] ?? null])), ...antes } };
+}
+/** O resumo de volta ao que era, só no que a troca mudou. */
+export function voltarValores(resumo: ResumoDoGerador, valores: ValoresDeAntes): ResumoDoGerador {
+  const volta = { ...resumo };
+  for (const [k, v] of Object.entries(valores) as Array<[keyof ValoresDeAntes, string | null]>) { if (v === null) delete volta[k]; else volta[k] = v; }
+  return volta;
+}
+
 /** O tipo do arquivo anexado, pelo começo dele: o PDF começa com "%PDF"; o Word (.docx) é um zip com o nome .docx. Outro: nulo. */
 export function tipoDoArquivoAnexado(nome: string, inicio: Uint8Array): 'pdf' | 'docx' | null {
   const b = (i: number) => inicio[i] ?? -1;
@@ -638,7 +664,11 @@ export function tipoDoArquivoAnexado(nome: string, inicio: Uint8Array): 'pdf' | 
 }
 
 /** Um arquivo de uma versão: na gerada, o PDF com a proposta e o contrato (um da Ingline e, com os documentos dela, um da VoiceNet); na feita fora, o PDF ou o .docx anexado. */
-export type ArquivoDaProposta = { id: string; nome: string; tipo: 'pdf' | 'docx'; empresa: 'Ingline' | 'VoiceNet'; bytes: number; url: string };
+export type ArquivoDaProposta = {
+  id: string; nome: string; tipo: 'pdf' | 'docx'; empresa: 'Ingline' | 'VoiceNet'; bytes: number; url: string;
+  /** a pessoa pôs um arquivo dela no lugar deste (2.6.5): quem, quando e o nome que ele tinha; o original fica guardado */
+  troca?: { por: string | null; em: string; enviado: string };
+};
 /** O resumo que o script imprime (as chaves que a tela usa; o resto fica guardado). */
 export type ResumoDoGerador = {
   modelo_contrato?: string; paginas_proposta?: number; paginas_contrato?: number; contrato_layout?: string; contrato_palavras_conferidas?: number;

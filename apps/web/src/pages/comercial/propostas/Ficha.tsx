@@ -20,7 +20,7 @@ import { api, IS_DEMO } from '../../../api/index.js';
 import { ApiError } from '../../../api/types.js';
 import { Pagina } from '../../../components/layout/AppShell.js';
 import { Abas, Carregando, Confirmar, Modal, Spinner, Vazio, useToast } from '../../../components/ui/index.js';
-import { deOndeVeioOCliente, estadoDaConversa, linhasDoResumo, mesclarPreenchimento, textoDaEtapaDoGerar } from './logica.js';
+import { deOndeVeioOCliente, estadoDaConversa, linhasDoResumo, mesclarPreenchimento, textoDaEtapaDoGerar, versaoTrocada } from './logica.js';
 import { NomeDoCliente } from './Cliente.js';
 import { ConversaComIa, chaveDaConversa } from './Conversa.js';
 import { JanelaDeLigar } from './Ligar.js';
@@ -208,6 +208,7 @@ export function Editor({ inicial, podeMexer, naJanela, cliente = null }: { inici
   const titulo = proposta ? `Proposta ${proposta.numero}` : 'Nova proposta';
   const desativado = !podeMexer;
   const proxima = (proposta?.versoes[0]?.n ?? 0) + 1;
+  const trocada = versaoTrocada(proposta);
 
   return (
     <Pagina titulo={titulo} sub={proposta ? (g.cliente.trim() || g.razao.trim() || 'Sem cliente ainda') : 'Escreva o número da proposta: ele é o nome dela, e daí em diante a ficha salva sozinha.'}
@@ -386,6 +387,7 @@ export function Editor({ inicial, podeMexer, naJanela, cliente = null }: { inici
                 <button type="button" className="btn-primary h-11 justify-center" id="proposta-gerar" disabled={!!m.faltas.length || !temNumero || gerar.isPending} onClick={() => gerar.mutate()}>
                   {gerar.isPending ? <><Spinner className="text-white" /> {textoDaEtapaDoGerar(segundos)}</> : proxima > 1 ? `Gerar a v${proxima}` : 'Gerar proposta'}
                 </button>
+                {trocada && <p className="text-[12.5px] text-signal" id="proposta-trocada">A v{trocada} tem um arquivo trocado: a v{proxima} sai da ficha, sem o que foi mudado fora.</p>}
                 {gerar.isError && <p className="text-bad text-[13px]" role="alert" id="proposta-gerar-erro">{erroDasPropostas(gerar.error)}</p>}
                 {!gerar.isError && (
                   <p className="text-[12.5px] text-muted">
@@ -414,7 +416,7 @@ export function Editor({ inicial, podeMexer, naJanela, cliente = null }: { inici
             </section>
           )}
 
-          {!!proposta?.versoes.length && <Versoes versoes={proposta.versoes} ver={setVendo} />}
+          {!!proposta?.versoes.length && <Versoes versoes={proposta.versoes} ver={setVendo} mexer={podeMexer ? { proposta, onMudou: (p) => { setProposta(p); depois(p); if (p.negociacao) void qc.invalidateQueries({ queryKey: ['atendimento'] }); } } : undefined} />}
 
           {proposta && podeMexer && (
             <button type="button" className="btn-ghost btn-sm self-start text-muted" onClick={() => setLixeira(true)}><Trash2 size={14} aria-hidden /> Mandar para a lixeira</button>
@@ -434,7 +436,7 @@ export function Editor({ inicial, podeMexer, naJanela, cliente = null }: { inici
         titulo="Desligar da negociação?" texto={<>A proposta volta para Geradas e sai da parte Propostas do card da {proposta?.negociacao?.codigo ?? 'negociação'}. As anotações do histórico continuam.</>} />
       <Confirmar open={lixeira} onClose={() => setLixeira(false)} onConfirm={() => apagar.mutate()} loading={apagar.isPending} perigoso botao="Mandar para a lixeira"
         titulo={`Mandar a ${proposta?.numero ?? ''} para a lixeira?`} texto="Ela sai do quadro e do card, com as versões. A Administração restaura pela lixeira." />
-      {vendo && <JanelaDoPdf arquivo={vendo} onFechar={() => setVendo(null)} aviso="Na prévia, o PDF é sempre o de exemplo (Padaria Estrela). No servidor, sai o desta ficha." />}
+      {vendo && <JanelaDoPdf arquivo={vendo} onFechar={() => setVendo(null)} aviso={vendo.troca ? undefined : 'Na prévia, o PDF é sempre o de exemplo (Padaria Estrela). No servidor, sai o desta ficha.'} />}
     </Pagina>
   );
 }

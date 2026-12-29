@@ -160,6 +160,30 @@ describe('as Propostas na prévia', () => {
   }, DEMORA);
 });
 
+describe('substituir o arquivo de uma versão, na prévia (2.6.5: como o servidor)', () => {
+  it('o arquivo da pessoa entra na mesma versão, com o nome de sempre e os valores dele; Voltar ao original traz o gerado; quem só lê não troca', async () => {
+    await entrar('camila');
+    const p = await api.gerar((await api.criar(ficha('EXE.070'))).id);
+    const v = p.versoes[0]!, a = v.arquivos[0]!;
+    const meu = `data:application/pdf;base64,${btoa('%PDF-1.7 mudada noutro lugar')}`;
+    const t = await api.substituirArquivo(p.id, v.id, a.id, { arquivo: { nome: 'mudada.pdf', conteudo: meu }, totalMensal: 'R$ 700,00', ativacao: '' });
+    expect(t.totalMensal).toBe('R$ 700,00');
+    expect(t.versoes).toHaveLength(1);
+    expect(t.versoes[0]!.resumo.ativacao).toBe(v.resumo.ativacao);
+    expect(t.versoes[0]!.arquivos).toEqual([expect.objectContaining({ nome: a.nome, url: meu, troca: { por: 'Camila Duarte', em: expect.any(String), enviado: 'mudada.pdf' } })]);
+    expect(t.versoes[0]!.arquivos[0]!.id).not.toBe(a.id);
+    // trocar de novo (por um Word) não perde o original
+    const w = await api.substituirArquivo(p.id, v.id, t.versoes[0]!.arquivos[0]!.id, { arquivo: { nome: 'final.docx', conteudo: `data:application/octet-stream;base64,${btoa('PK\x03\x04 word')}` }, totalMensal: 'R$ 650,00', ativacao: '' });
+    expect(w.versoes[0]!.arquivos[0]).toMatchObject({ nome: 'PropostaContrato_Ingline_EXE.070.docx', tipo: 'docx' });
+    const o = await api.voltarAoOriginal(p.id, v.id, w.versoes[0]!.arquivos[0]!.id);
+    expect(o.versoes[0]).toEqual(v);
+    expect((await erroDe(api.voltarAoOriginal(p.id, v.id, a.id))).message).toBe('Este arquivo já é o original da versão.');
+    expect((await erroDe(api.substituirArquivo(p.id, v.id, a.id, { arquivo: { nome: 'x.pdf', conteudo: btoa('<html>') }, totalMensal: '', ativacao: '' }))).message).toMatch(/não é PDF nem Word/);
+    await entrar('leitor');
+    expect((await erroDe(api.substituirArquivo(p.id, v.id, a.id, { arquivo: { nome: 'x.pdf', conteudo: meu }, totalMensal: '', ativacao: '' }))).status).toBe(403);
+  }, DEMORA);
+});
+
 describe('a IA nas Propostas, na prévia (2.6.1: a IA não roda de verdade, e a tela diz)', () => {
   it('o pedido trabalha, fica pronto com o PDF de exemplo e o Aplicar vira a versão', async () => {
     await entrar('camila');

@@ -55,7 +55,7 @@ export function MiniaturasDoPedido({ imagens, ver }: { imagens: ImagemDoPedido[]
       {imagens.map((i) => (
         <li key={i.id}>
           <button type="button" className="block rounded-md border border-line overflow-hidden bg-surface" onClick={() => ver(i)} title={`Ver ${i.nome}`} aria-label={`Ver a imagem ${i.nome}`}>
-            <img src={logoSrc(i.url) ?? ''} alt="" loading="lazy" className="h-20 max-w-[180px] w-auto object-cover" />
+            <img src={logoSrc(i.url) ?? ''} alt="" loading="lazy" className="h-20 max-w-[220px] w-auto object-contain" />
           </button>
         </li>
       ))}

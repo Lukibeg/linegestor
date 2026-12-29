@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FichaDaPropostaSchema, fichaNova, montarProposta, type FichaDaProposta, type PedidoDaConversa } from '@gestor/shared';
-import { deOndeVeioOCliente, estadoDaConversa, linhasDoResumo, mesclarPreenchimento, passosNaTela, rotuloDoPedido, soltarNaColuna, textoDaEtapaDoGerar } from './logica.js';
+import { deOndeVeioOCliente, estadoDaConversa, linhasDoResumo, mesclarPreenchimento, passosNaTela, rotuloDoPedido, soltarNaColuna, textoDaEtapaDoGerar, versaoTrocada } from './logica.js';
 
 function ficha(mudar: (f: FichaDaProposta) => void): FichaDaProposta {
   const f = FichaDaPropostaSchema.parse({});
@@ -112,6 +112,16 @@ describe('o Gerar, enquanto o servidor trabalha', () => {
     expect(textoDaEtapaDoGerar(1.2)).toBe('Montando o contrato…');
     expect(textoDaEtapaDoGerar(3)).toBe('Conferindo o texto do contrato…');
     expect(textoDaEtapaDoGerar(9)).toBe('Quase lá…');
+  });
+});
+
+describe('a última versão com um arquivo da pessoa (2.6.5)', () => {
+  const v = (n: number, troca: boolean) => ({ n, arquivos: [{ id: `a${n}`, ...(troca ? { troca: { por: 'Luan', em: '2026-12-29T19:00:00.000Z', enviado: 'x.pdf' } } : {}) }] });
+  it('diz qual é (o Gerar e a IA não partem dela); só a última conta', () => {
+    expect(versaoTrocada({ versoes: [v(2, true), v(1, false)] as never })).toBe(2);
+    expect(versaoTrocada({ versoes: [v(2, false), v(1, true)] as never })).toBeNull();
+    expect(versaoTrocada({ versoes: [] })).toBeNull();
+    expect(versaoTrocada(null)).toBeNull();
   });
 });
 

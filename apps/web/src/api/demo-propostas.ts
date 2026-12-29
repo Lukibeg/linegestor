@@ -9,13 +9,13 @@
  * abrem (não pesam na prévia inteira).
  */
 import {
-  AnexarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, NovaVersaoAnexadaSchema, PropostaGravarSchema, brlDaProposta,
+  AnexarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, NovaVersaoAnexadaSchema, PropostaGravarSchema, SubstituirArquivoSchema, brlDaProposta,
   chaveDoNumeroDaProposta, clientesParaEscolher, colunaDaProposta, dadosDoCadastro, dadosDoClienteDaFicha, diaEmBrasilia, juntarDadosDoCliente, montarProposta, paraBusca,
   tipoDoArquivoAnexado, type FonteDoCliente, type OrigemDaProposta, type PropostaDoCard,
   PedidoNaConversaSchema, aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, problemaDaImagemDoPedido, tipoDoRecibo, type PedidoDaConversa, type ResultadoDoPreenchimento,
-  nomeDoArquivoDaProposta, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha,
+  nomeDoArquivoDaProposta, nomeDoSubstituto, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha, trocarValores, voltarValores,
   type ArquivoDaProposta, type EmailDaProposta, type FichaDaProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type Proposta, type PropostaNaLista,
-  type ResumoDoGerador, type VersaoDaProposta, type DadosDaProposta,
+  type ResumoDoGerador, type ValoresDeAntes, type VersaoDaProposta, type DadosDaProposta,
 } from '@gestor/shared';
 import type { Api } from './index.js';
 import { ApiError, type TrashItem } from './types.js';
@@ -31,7 +31,11 @@ export type ContextoPropostasDemo = {
   agora?: () => Date;
 };
 
-type ArquivoRow = Omit<ArquivoDaProposta, 'url'> & { conteudo: string };
+type ArquivoRow = Omit<ArquivoDaProposta, 'url' | 'troca'> & {
+  conteudo: string;
+  /** o arquivo da pessoa no lugar do original (2.6.5) */
+  troca?: { porId: string; em: string; enviado: string; original: ArquivoRow; valores: ValoresDeAntes };
+};
 type VersaoRow = { id: string; n: number; dados: DadosDaProposta; resumo: ResumoDoGerador; gerador: string; arquivos: ArquivoRow[]; criadoPorId: string | null; criadoEm: string };
 /** um pedido da conversa com a IA (2.6.1): na prévia, a IA não roda; o resultado é o exemplo */
 type PedidoRow = Omit<PedidoDaConversa, 'arquivos' | 'por' | 'versao'> & { arquivos: ArquivoRow[]; criadoPorId: string | null; versaoId: string | null };
@@ -102,11 +106,14 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       versao: ultima?.n ?? 0, alteradaEm: r.alteradoEm, criadaPor: nomeDe(r.criadoPorId), negociacao: negociacaoVisivel(r.negociacaoId, a),
     };
   }
+  const arquivoParaTela = ({ conteudo, troca, ...f }: ArquivoRow): ArquivoDaProposta => ({
+    ...f, url: conteudo, ...(troca ? { troca: { por: nomeDe(troca.porId), em: troca.em, enviado: troca.enviado } } : {}),
+  });
   function paraTela(r: PropostaRow, a: AtorDemo): Proposta {
     const versoes: VersaoDaProposta[] = [...r.versoes].reverse().map((v) => ({
       id: v.id, n: v.n, em: v.criadoEm, por: nomeDe(v.criadoPorId), resumo: copia(v.resumo), gerador: v.gerador,
       layoutAntigo: !!v.resumo.contrato_layout && v.resumo.contrato_layout !== 'tema da proposta',
-      arquivos: v.arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })),
+      arquivos: v.arquivos.map(arquivoParaTela),
     }));
     return { ...naLista(r, a), ficha: copia(r.ficha), versoes, email: r.email ? copia(r.email) : null };
   }
@@ -138,7 +145,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     return {
       ia: { ativa: true, modelo: 'prévia (a IA não roda aqui)', provedor: 'Prévia' },
       pedidos: r.pedidos.map(({ arquivos, criadoPorId, versaoId, ...p }): PedidoDaConversa => ({
-        ...copia(p), arquivos: arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })), por: nomeDe(criadoPorId),
+        ...copia(p), arquivos: arquivos.map(arquivoParaTela), por: nomeDe(criadoPorId),
         versao: versaoId ? r.versoes.find((v) => v.id === versaoId)?.n ?? null : null,
       })),
     };
@@ -221,6 +228,17 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     const como = r.origem === 'fora' ? 'feita fora do Gestão e anexada. Os arquivos estão' : 'gerada nas Propostas do Comercial. O PDF está';
     x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}), ${como} na parte Propostas deste card.`);
     return null;
+  }
+  /** o arquivo de uma versão (2.6.5: para trocar), ou 404 */
+  function arquivoOu404(id: string, versaoId: string, arquivoId: string) {
+    const r = linhaOu404(id);
+    const v = r.versoes.find((y) => y.id === versaoId);
+    const i = v ? v.arquivos.findIndex((y) => y.id === arquivoId) : -1;
+    if (!v || i < 0) throw erro(404, 'Arquivo não encontrado');
+    return { r, v, i };
+  }
+  function anotarTroca(r: PropostaRow, v: VersaoRow, a: AtorDemo, oQue: string) {
+    if (r.negociacaoId) x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}): ${oQue}. Está na parte Propostas deste card.`);
   }
   function gerarLinha(r: PropostaRow, a: AtorDemo, quando: string): VersaoRow {
     const m = montarProposta(r.ficha, diaEmBrasilia(agora()));
@@ -337,7 +355,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       return X.propostas.filter((p) => !p.deletedAt && p.negociacaoId === negociacaoId).sort((p, q) => q.alteradoEm.localeCompare(p.alteradoEm))
         .map((p): PropostaDoCard => {
           const ultima = p.versoes[p.versoes.length - 1];
-          return { ...naLista(p, a), arquivos: ultima ? ultima.arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })) : [] };
+          return { ...naLista(p, a), arquivos: ultima ? ultima.arquivos.map(arquivoParaTela) : [] };
         });
     },
     async anexar(d) {
@@ -366,7 +384,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       if (!dados.success) throw bad(dados.error.issues[0]?.message ?? 'Dados inválidos');
       exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
-      if (r.origem !== 'fora') throw bad(`A proposta ${r.numero} foi gerada no Gestão: a versão nova sai do Gerar. Para uma proposta feita fora, use o Anexar com outro número.`);
+      if (r.origem !== 'fora') throw bad(`A proposta ${r.numero} foi gerada no Gestão: a versão nova sai do Gerar. Para pôr um arquivo seu, use o Substituir, na versão.`);
       const a = eu();
       const arquivos = conferirAnexos(dados.data.arquivos);
       const quando = agora().toISOString();
@@ -378,6 +396,39 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       Object.assign(r, { alteradoEm: quando, alteradoPorId: a.id });
       if (r.negociacaoId) levarAoCard(r, v, a);
       ctx.audit('attach', 'proposal', `Anexou a v${v.n} da proposta ${r.numero} (feita fora; ${umOuMais(arquivos.length)})`, id);
+      return paraTela(r, a);
+    },
+    // ---------- o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080) ----------
+    async substituirArquivo(id, versaoId, arquivoId, d) {
+      await ctx.wait(500); exigirTrabalhar(); await preparar();
+      const dados = SubstituirArquivoSchema.parse(d);
+      const { r, v, i } = arquivoOu404(id, versaoId, arquivoId);
+      const [chegou] = conferirAnexos([dados.arquivo]) as [ArquivoRow];
+      const { troca, ...antes } = v.arquivos[i]!;
+      const a = eu();
+      const quando = agora().toISOString();
+      const t = trocarValores(v.resumo, dados, troca?.valores);
+      v.arquivos[i] = {
+        ...chegou, nome: nomeDoSubstituto(r.origem, antes.nome, chegou.nome, chegou.tipo), empresa: antes.empresa,
+        troca: { porId: a.id, em: quando, enviado: chegou.nome, original: troca?.original ?? antes, valores: t.valores },
+      };
+      v.resumo = t.resumo;
+      Object.assign(r, { alteradoEm: quando, alteradoPorId: a.id });
+      anotarTroca(r, v, a, troca ? 'o arquivo trocado mudou de novo' : `o ${antes.tipo === 'pdf' ? 'PDF' : 'Word'} foi trocado por um feito fora do Gestão`);
+      ctx.audit('replace_file', 'proposal', `Substituiu o arquivo da v${v.n} da proposta ${r.numero} (${antes.nome}) por "${chegou.nome}"`, id);
+      return paraTela(r, a);
+    },
+    async voltarAoOriginal(id, versaoId, arquivoId) {
+      await ctx.wait(200); exigirTrabalhar(); await preparar();
+      const { r, v, i } = arquivoOu404(id, versaoId, arquivoId);
+      const { troca } = v.arquivos[i]!;
+      if (!troca) throw bad('Este arquivo já é o original da versão.');
+      const a = eu();
+      v.arquivos[i] = troca.original;
+      v.resumo = voltarValores(v.resumo, troca.valores);
+      Object.assign(r, { alteradoEm: agora().toISOString(), alteradoPorId: a.id });
+      anotarTroca(r, v, a, `voltou o ${troca.original.tipo === 'pdf' ? 'PDF' : 'Word'} original`);
+      ctx.audit('restore_file', 'proposal', `Voltou ao arquivo original da v${v.n} da proposta ${r.numero} (${troca.original.nome})`, id);
       return paraTela(r, a);
     },
     async ler(id) { await ctx.wait(100); exigirVer(); await preparar(); return paraTela(linhaOu404(id), eu()); },

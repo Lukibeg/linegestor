@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AnexarPropostaSchema, CriarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, assinaturaDoEmail, cnpjNaMascara, cnpjDaPropostaValido, colunaDaProposta, chaveDoNumeroDaProposta, dicaDoValor, fichaNova, tipoDoArquivoAnexado,
   clientesParaEscolher, dadosDoCadastro, juntarDadosDoCliente, lerValorDaProposta, limparHtmlDoEmail, montarEmailDaProposta, montarProposta, nomeDoArquivoDaProposta, paginasDaPropostaIngline, pedidoDasObservacoes, semDadosDoCliente,
-  produtosDaFicha, totalMensalDaFicha, type FichaDaProposta,
+  nomeDoSubstituto, produtosDaFicha, totalMensalDaFicha, trocarValores, voltarValores, type FichaDaProposta,
 } from './propostas.js';
 
 type Caso = { ficha: Record<string, unknown>; dados: unknown; faltas: string[]; avisos: string[]; resumo: unknown; email: { html: string; assunto: string } };
@@ -234,5 +234,25 @@ describe('os dados do cliente na Nova proposta (2.6.5)', () => {
     expect(semDadosDoCliente({ ...vazio, cliente: 'Padaria Estrela' })).toBe(true);
     expect(semDadosDoCliente({ ...vazio, cnpj: '00.793.490/0001-20' })).toBe(false);
     expect(semDadosDoCliente({ ...vazio, email_com: 'rosa@estrela.exemplo' })).toBe(false);
+  });
+});
+
+describe('o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080)', () => {
+  it('na gerada, o nome de sempre com a extensão do arquivo novo; na feita fora, o nome do arquivo novo', () => {
+    expect(nomeDoSubstituto('gestao', 'PropostaContrato_Ingline_EXE.001.pdf', 'mudada.pdf', 'pdf')).toBe('PropostaContrato_Ingline_EXE.001.pdf');
+    expect(nomeDoSubstituto('gestao', 'PropostaContrato_Ingline_EXE.001.pdf', 'mudada.docx', 'docx')).toBe('PropostaContrato_Ingline_EXE.001.docx');
+    expect(nomeDoSubstituto('fora', 'proposta v1.pdf', 'corrigida.pdf', 'pdf')).toBe('corrigida.pdf');
+  });
+  it('o total e a ativação do arquivo novo entram; o Voltar desfaz só o que ele mudou, com os valores da primeira troca', () => {
+    const gerado = { paginas_proposta: 7, total_mensal: 'R$ 750,00', ativacao: 'R$ 2.500,00' };
+    const t1 = trocarValores(gerado, { totalMensal: 'R$ 690,00', ativacao: 'R$ 2.500,00' });
+    expect(t1).toEqual({ resumo: { ...gerado, total_mensal: 'R$ 690,00' }, valores: { total_mensal: 'R$ 750,00' } });
+    const t2 = trocarValores(t1.resumo, { totalMensal: 'R$ 600,00', ativacao: 'ISENTO' }, t1.valores);
+    expect(t2.valores).toEqual({ total_mensal: 'R$ 750,00', ativacao: 'R$ 2.500,00' });
+    expect(voltarValores(t2.resumo, t2.valores)).toEqual(gerado);
+    // vazio: ficam os que estavam; o que não existia sai no Voltar
+    expect(trocarValores(gerado, { totalMensal: '', ativacao: '' })).toEqual({ resumo: gerado, valores: {} });
+    const semTotal = trocarValores({}, { totalMensal: 'R$ 100,00', ativacao: '' });
+    expect(voltarValores(semTotal.resumo, semTotal.valores)).toEqual({});
   });
 });

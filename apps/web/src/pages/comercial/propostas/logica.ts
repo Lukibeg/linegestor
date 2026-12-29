@@ -4,7 +4,7 @@
  */
 import {
   CAMPOS_DA_FICHA, aplicarCamposNaFicha, brlDaProposta, contratoDaFicha, nomeDoArquivoDaProposta, paginasDaPropostaIngline, totalMensalDaFicha,
-  type ClienteParaAFicha, type ColunaDaProposta, type FichaDaProposta, type PedidoDaConversa, type PropostaMontada,
+  type ClienteParaAFicha, type ColunaDaProposta, type FichaDaProposta, type PedidoDaConversa, type Proposta, type PropostaMontada,
 } from '@gestor/shared';
 
 export type LinhaDoResumo = { rotulo: string; valor: string; riscado?: string; total?: true };
@@ -90,6 +90,12 @@ export function textoDaEtapaDoGerar(segundos: number): string {
   if (segundos < 2.5) return 'Montando o contrato…';
   if (segundos < 6) return 'Conferindo o texto do contrato…';
   return 'Quase lá…';
+}
+
+/** A última versão tem um arquivo que a pessoa pôs no lugar (2.6.5): qual é. O Gerar e a IA não partem dele, e a tela avisa. */
+export function versaoTrocada(p: Pick<Proposta, 'versoes'> | null | undefined): number | null {
+  const v = p?.versoes[0];
+  return v?.arquivos.some((a) => a.troca) ? v.n : null;
 }
 
 // ---------- a conversa com a IA (2.6.1, decisão 0074) ----------

@@ -1,32 +1,45 @@
 /**
  * Os arquivos das propostas, nas telas que mostram: a lista das versões (a ficha e a feita fora), a linha de um arquivo (ver o
  * PDF na tela e baixar) e a janela que mostra o PDF. Usados na ficha, na conversa com a IA, na feita fora e na parte Propostas
- * do card (2.6.1).
+ * do card (2.6.1). No 2.6.5, quem mexe na proposta troca o arquivo de uma versão pelo dele (`Substituir.tsx`).
  */
-import { lazy, Suspense } from 'react';
-import { AlertTriangle, Download, Eye, FileText } from 'lucide-react';
-import type { ArquivoDaProposta, VersaoDaProposta } from '@gestor/shared';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { AlertTriangle, Download, Eye, FileText, Replace, Undo2 } from 'lucide-react';
+import type { ArquivoDaProposta, Proposta, VersaoDaProposta } from '@gestor/shared';
 import { IS_DEMO, logoSrc } from '../../../api/index.js';
 import { Carregando, Modal } from '../../../components/ui/index.js';
 import { enderecoParaBaixar, quandoDaProposta, tamanhoDoArquivo } from './comum.js';
+import { JanelaDeSubstituir, VoltarAoOriginal, type AlvoDaTroca } from './Substituir.js';
 
 const LeitorDePdf = lazy(() => import('../../../components/LeitorDePdf.js'));
 
-/** Um arquivo: o ícone, o nome, o tamanho, o Ver (o PDF) e o Baixar. */
-export function LinhaDoArquivo({ a, ver }: { a: ArquivoDaProposta; ver: (a: ArquivoDaProposta) => void }) {
+/** Um arquivo: o ícone, o nome, o tamanho, o Ver (o PDF) e o Baixar; embaixo, se a pessoa pôs o dela no lugar, quem e quando. */
+export function LinhaDoArquivo({ a, ver, children }: { a: ArquivoDaProposta; ver: (a: ArquivoDaProposta) => void; children?: ReactNode }) {
   return (
-    <li className="flex items-center gap-2 text-[12.5px] min-w-0">
-      <FileText size={14} className={`shrink-0 ${a.tipo === 'pdf' ? 'text-bad' : 'text-accent'}`} aria-hidden />
-      <span className="min-w-0 flex-1 truncate" title={a.nome}>{a.nome}</span>
-      <span className="text-muted tabular-nums shrink-0">{tamanhoDoArquivo(a.bytes)}</span>
-      {a.tipo === 'pdf' && <button type="button" className="btn-ghost btn-xs px-1.5" onClick={() => ver(a)} title={`Ver ${a.nome}`} aria-label={`Ver ${a.nome}`}><Eye size={14} /></button>}
-      <a className="btn-ghost btn-xs px-1.5" href={enderecoParaBaixar(a)} download={a.nome} title={`Baixar ${a.nome}`} aria-label={`Baixar ${a.nome}`}><Download size={14} /></a>
+    <li className="min-w-0">
+      <div className="flex items-center gap-2 text-[12.5px] min-w-0">
+        <FileText size={14} className={`shrink-0 ${a.tipo === 'pdf' ? 'text-bad' : 'text-accent'}`} aria-hidden />
+        <span className="min-w-0 flex-1 truncate" title={a.nome}>{a.nome}</span>
+        <span className="text-muted tabular-nums shrink-0">{tamanhoDoArquivo(a.bytes)}</span>
+        {a.tipo === 'pdf' && <button type="button" className="btn-ghost btn-xs px-1.5" onClick={() => ver(a)} title={`Ver ${a.nome}`} aria-label={`Ver ${a.nome}`}><Eye size={14} /></button>}
+        <a className="btn-ghost btn-xs px-1.5" href={enderecoParaBaixar(a)} download={a.nome} title={`Baixar ${a.nome}`} aria-label={`Baixar ${a.nome}`}><Download size={14} /></a>
+      </div>
+      {a.troca && (
+        <p className="pl-[22px] text-[11.5px] text-signal" title={`O arquivo enviado se chamava "${a.troca.enviado}"`} data-trocado="">
+          Trocado{a.troca.por ? ` por ${a.troca.por}` : ''} em {quandoDaProposta(a.troca.em)}
+        </p>
+      )}
+      {children}
     </li>
   );
 }
 
-/** As versões, da última para a primeira, com os arquivos de cada uma. */
-export function Versoes({ versoes, ver, feitaFora = false }: { versoes: VersaoDaProposta[]; ver: (a: ArquivoDaProposta) => void; feitaFora?: boolean }) {
+/** As versões, da última para a primeira, com os arquivos de cada uma. `mexer`: quem pode trocar o arquivo de uma versão (2.6.5). */
+export function Versoes({ versoes, ver, feitaFora = false, mexer }: {
+  versoes: VersaoDaProposta[]; ver: (a: ArquivoDaProposta) => void; feitaFora?: boolean; mexer?: { proposta: Proposta; onMudou: (p: Proposta) => void };
+}) {
+  const [trocando, setTrocando] = useState<AlvoDaTroca | null>(null);
+  const [voltando, setVoltando] = useState<AlvoDaTroca | null>(null);
   return (
     <section className="card p-4 flex flex-col gap-3" aria-labelledby="proposta-h-versoes" id="proposta-versoes">
       <h2 id="proposta-h-versoes" className="font-display text-[15px] font-semibold">Versões</h2>
@@ -44,12 +57,24 @@ export function Versoes({ versoes, ver, feitaFora = false }: { versoes: VersaoDa
               <p className="text-[12.5px] text-signal font-semibold mt-1 flex gap-1.5"><AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden /> O contrato saiu no layout do Word (o Chrome falhou no servidor). Gere de novo; se repetir, avise o suporte.</p>
             )}
             <ul className="flex flex-col gap-1 mt-1.5">
-              {v.arquivos.map((a) => <LinhaDoArquivo key={a.id} a={a} ver={ver} />)}
+              {v.arquivos.map((a) => (
+                <LinhaDoArquivo key={a.id} a={a} ver={ver}>
+                  {mexer && (
+                    <div className="flex flex-wrap items-center gap-x-1 pl-[13px]">
+                      <button type="button" className="btn-ghost btn-xs" onClick={() => setTrocando({ versao: v, arquivo: a })} data-substituir={v.n}
+                        title="Pôr no lugar um arquivo seu (o que você mudou noutro lugar)"><Replace size={13} aria-hidden /> {a.troca ? 'Trocar de novo' : 'Substituir'}</button>
+                      {a.troca && <button type="button" className="btn-ghost btn-xs" onClick={() => setVoltando({ versao: v, arquivo: a })} data-voltar={v.n}><Undo2 size={13} aria-hidden /> Voltar ao original</button>}
+                    </div>
+                  )}
+                </LinhaDoArquivo>
+              ))}
             </ul>
             {!feitaFora && <p className="text-[11px] text-muted mt-1 font-mono">gerador {v.gerador}</p>}
           </li>
         ))}
       </ol>
+      {mexer && trocando && <JanelaDeSubstituir proposta={mexer.proposta} alvo={trocando} onMudou={mexer.onMudou} onFechar={() => setTrocando(null)} />}
+      {mexer && voltando && <VoltarAoOriginal proposta={mexer.proposta} alvo={voltando} onMudou={mexer.onMudou} onFechar={() => setVoltando(null)} />}
     </section>
   );
 }

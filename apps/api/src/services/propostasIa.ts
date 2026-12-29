@@ -97,7 +97,7 @@ function paraTela(t: Turno, nomes: Map<string, string>, versoes: Map<string, num
   return {
     id: t.id, n: t.n, texto: t.request, situacao: t.status as SituacaoDoPedido, resposta: t.answer, passos: (t.steps ?? []) as string[],
     imagens: imagensDe(t).map(({ caminho: _c, ...i }) => ({ ...i, url: `comercial/propostas/${t.proposalId}/conversa/${t.id}/imagens/${i.id}` })),
-    arquivos: soOPdf((t.files ?? []) as ArquivoGuardado[]).map(({ caminho: _c, ...a }) => ({ ...a, url: urlDoArquivo(t.proposalId, t.id, a.id) })),
+    arquivos: soOPdf((t.files ?? []) as ArquivoGuardado[]).map(({ caminho: _c, troca: _t, ...a }) => ({ ...a, url: urlDoArquivo(t.proposalId, t.id, a.id) })),
     ajustes: nomesDosAjustes(t.aiFiles), mudouFicha: t.formChanged,
     resumo: resumo ? { total_mensal: resumo.total_mensal, ativacao: resumo.ativacao } : null,
     erro: t.error, versao: t.versionId ? versoes.get(t.versionId) ?? null : null,

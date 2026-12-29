@@ -47,6 +47,18 @@ no contrato, use a **Conversa com a IA**.
 
 Se a versão disser que o contrato saiu no layout do Word, gere de novo; se repetir, avise o suporte.
 
+## Trocar o arquivo de uma versão pelo seu
+
+Baixou a proposta e mudou alguma coisa noutro lugar (outra IA, o Word, um editor de PDF)? Em **Versões**, embaixo do arquivo,
+clique em **Substituir** e escolha o seu (PDF ou Word, até 20 MB). Ele entra no lugar, na mesma versão e com o mesmo nome, e
+aparece também no card.
+
+- Se o **total por mês** ou a **ativação** mudaram no seu arquivo, acerte na mesma janela: são os que aparecem no quadro e no card.
+- O original fica guardado. **Voltar ao original** traz ele de volta, com o total e a ativação de antes.
+- A ficha não muda. O próximo **Gerar** e a **Conversa com a IA** partem dela, sem o que você mudou fora: a tela avisa.
+
+Vale também na proposta feita fora.
+
 ## Preencher com IA
 
 Em cima da ficha, **Preencher com IA**: cole o e-mail, a conversa ou as anotações do cliente e clique em **Preencher**. A
@@ -57,15 +69,23 @@ confira antes de gerar.
 ## Conversa com a IA
 
 Para o que a ficha não tem (um texto diferente, uma cláusula, uma página nova, a ordem das páginas, o jeito do contrato),
-use a aba **Conversa com a IA**, ao lado da Ficha. Escreva o pedido e clique em **Pedir à IA** (ou Ctrl + Enter). A IA lê
-a proposta, muda o gerador desta proposta, gera e confere as páginas; os passos aparecem enquanto ela trabalha.
+use a aba **Conversa com a IA**, ao lado da Ficha. Escreva o pedido e clique em **Pedir à IA** (ou Ctrl + Enter). A IA já
+começa com a proposta e a ficha na mão, muda o gerador desta proposta, gera e confere as páginas; os passos aparecem enquanto
+ela trabalha.
 
+- **Imagens**: cole um print com Ctrl + V, arraste ou clique em **Imagem** (até 6 por pedido). Serve para mostrar o que está
+  errado, dar um exemplo ou mandar uma logo para entrar na proposta. Escreva o que é para fazer com ela.
+- **Parar** encerra o pedido que está em andamento; a proposta fica como estava.
+- Se o provedor da IA estiver cheio, ela espera e continua sozinha. Se não der para terminar tudo, você recebe a última versão
+  que ficou pronta, com o que faltou escrito na resposta.
+- Um desconto no **total** ("1.500 de desconto no total, por 10 meses") não muda o preço dos produtos: ela escreve a condição
+  embaixo do total e no aceite.
 - Quando termina, o resultado traz o PDF para ver e baixar. **Aplicar** faz dele uma **versão nova** (e, se a proposta
   estiver ligada, ela aparece na parte Propostas do card). **Descartar** deixa a proposta como estava.
 - A mudança vale **só para esta proposta**, e continua valendo nos próximos Gerar dela.
 - Um pedido de cada vez. O pedido seguinte continua do último resultado que ainda não foi aplicado, então dá para ir
   ajustando aos poucos e aplicar no fim.
-- Uma pergunta (terminada em ?) só é respondida, sem mudar nada.
+- Uma pergunta ("quantas páginas tem?") é só respondida, sem mudar nada.
 - A IA é a de **Administração › Ajustes › IA da base**. Se a aba disser que a IA está desligada, quem administra liga lá.
 
 ## Ligar a uma negociação
@@ -92,7 +112,8 @@ O campo personalizado de arquivo que você tinha criado para a proposta não é 
 Para a proposta que não saiu do Gestão (feita no Word, por exemplo): **Anexar**, no card ou na tela das Propostas (**Anexar
 feita fora**). Escreva o número (ele é o nome, como nas outras), o total por mês (opcional, como está na proposta) e escolha
 o PDF ou o Word (até 4 arquivos de 20 MB). Ela entra nas Propostas com o selo **feita fora**, liga e desliga como as outras e
-vai para a lixeira. Não tem ficha, Gerar nem IA: para mudar, abra ela e clique em **Anexar a v2**.
+vai para a lixeira. Não tem ficha, Gerar nem IA: para mudar, abra ela e clique em **Anexar a v2**, ou em **Substituir** para
+trocar o arquivo de uma versão.
 
 ## O e-mail de envio
 

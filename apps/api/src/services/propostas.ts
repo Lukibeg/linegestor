@@ -8,6 +8,8 @@
  *   vira o JSON dele (`montarProposta`, as contas da ficha, conferidas antes de mandar), e o que volta vai para o volume
  *   (`PROPOSTAS_DIR`, uma pasta por versão). O banco guarda o JSON, o resumo e a versão do gerador: dá para refazer igual.
  * - **Um arquivo só** (2.6.5): o PDF, com a proposta e o contrato juntos (`soOPdf`).
+ * - **Substituir** (2.6.5, decisão 0080): a pessoa baixa, muda noutro lugar e põe o arquivo dela no lugar do de uma versão (a gerada
+ *   também). O original fica guardado (Voltar ao original), e o próximo Gerar continua saindo da ficha.
  * - **Ligar a uma negociação**: a proposta passa a ser do cliente do card e aparece na parte Propostas dele (2.6.1, decisão
  *   0075: o campo de arquivo do card saiu), com os arquivos da última versão; o histórico do card anota cada versão.
  * - **A feita fora** (2.6.1): anexada (PDF ou Word), com o número e o total por mês como estão nela; cada Anexar é uma versão.
@@ -23,10 +25,10 @@ import { and, asc, desc, eq, inArray, isNull, max, ne, type SQL } from 'drizzle-
 import { clientContacts, clientUnits, clients, newId, proposalVersions, proposals, ticketStages, tickets, users, type Db } from '@gestor/db';
 import {
   FichaDaPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, chaveDoNumeroDaProposta, clientesParaEscolher, colunaDaProposta, dadosDoCadastro,
-  dadosDoClienteDaFicha, diaEmBrasilia, fichaNova, juntarDadosDoCliente, montarProposta, paraBusca, produtosDaFicha, tipoDoArquivoAnexado, totalMensalDaFicha,
+  dadosDoClienteDaFicha, diaEmBrasilia, fichaNova, juntarDadosDoCliente, montarProposta, nomeDoSubstituto, paraBusca, produtosDaFicha, tipoDoArquivoAnexado, totalMensalDaFicha, trocarValores, voltarValores,
   brlDaProposta, type AnexarProposta, type ArquivoDaProposta, type ClienteParaAFicha, type DadosDaProposta, type EmailDaProposta, type FonteDoCliente,
   type FichaDaProposta, type LigarProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type NovaVersaoAnexada, type OrigemDaProposta, type Proposta,
-  type PropostaDoCard, type PropostaNaLista, type ResumoDoGerador, type VersaoDaProposta,
+  type PropostaDoCard, type PropostaNaLista, type ResumoDoGerador, type SubstituirArquivo, type ValoresDeAntes, type VersaoDaProposta,
 } from '@gestor/shared';
 import { AppError, BadRequest, Conflict, Forbidden, NotFound } from '../plugins/errors.js';
 import { carregarPaineis, podeTrabalhar, podeVerPainel, podeVerVendas, type Ator } from './atendimento/contexto.js';
@@ -35,7 +37,9 @@ import { anotar } from './atendimento/chamados.js';
 type App = FastifyInstance;
 type Linha = typeof proposals.$inferSelect;
 type LinhaVersao = typeof proposalVersions.$inferSelect;
-export type ArquivoGuardado = Omit<ArquivoDaProposta, 'url'> & { caminho: string };
+export type ArquivoGuardado = Omit<ArquivoDaProposta, 'url' | 'troca'> & { caminho: string; troca?: Troca };
+/** O arquivo da pessoa no lugar do original (2.6.5): `valores` são os do resumo que mudaram com ele, como eram antes */
+type Troca = { porId: string; em: string; enviado: string; original: Omit<ArquivoGuardado, 'troca'>; valores: ValoresDeAntes };
 
 // ---------- as ferramentas (os testes trocam: sem o contêiner de verdade) ----------
 
@@ -108,9 +112,10 @@ export async function lerAjustes(manifesto: unknown): Promise<AjusteDoGerador[]>
 /**
  * O que a proposta gerada entrega (2.6.5, o Luan, 29/12: "só o contrato proposta… tem 2 arquivos, deveria ter só um"): o PDF, que já
  * traz a proposta e o contrato juntos (com os documentos próprios da VoiceNet, mais um, o dela). O .docx que o gerador deixa do lado é
- * só o contrato, de onde sai o PDF: não é guardado, e o das versões de antes não aparece. A feita fora mostra o que foi anexado.
+ * só o contrato, de onde sai o PDF: não é guardado, e o das versões de antes não aparece. A feita fora mostra o que foi anexado; o
+ * arquivo que a pessoa pôs no lugar aparece como veio, PDF ou Word.
  */
-export const soOPdf = <A extends { tipo: 'pdf' | 'docx' }>(arquivos: A[]): A[] => arquivos.filter((a) => a.tipo === 'pdf');
+export const soOPdf = <A extends { tipo: 'pdf' | 'docx'; troca?: unknown }>(arquivos: A[]): A[] => arquivos.filter((a) => a.tipo === 'pdf' || !!a.troca);
 
 // ---------- permissões ----------
 
@@ -163,7 +168,9 @@ function versaoParaTela(l: LinhaVersao, nomes: Map<string, string>, origem: Orig
   const guardados = (l.files ?? []) as ArquivoGuardado[];
   return {
     id: l.id, n: l.n, em: l.createdAt.toISOString(), por: l.createdById ? nomes.get(l.createdById) ?? null : null, resumo,
-    arquivos: (origem === 'fora' ? guardados : soOPdf(guardados)).map(({ caminho: _c, ...a }) => ({ ...a, url: urlDoArquivo(l.proposalId, l.id, a.id) })),
+    arquivos: (origem === 'fora' ? guardados : soOPdf(guardados)).map(({ caminho: _c, troca, ...a }) => ({
+      ...a, url: urlDoArquivo(l.proposalId, l.id, a.id), ...(troca ? { troca: { por: nomes.get(troca.porId) ?? null, em: troca.em, enviado: troca.enviado } } : {}),
+    })),
     // o sha do pacote (os 12 primeiros) ou o que diz o rótulo ("ajustado pela IA (pedido 4)", "a1b2… + ajustes da IA")
     gerador: /^[0-9a-f]{64}$/.test(String(l.generator)) ? String(l.generator).slice(0, 12) : String(l.generator),
     layoutAntigo: !!resumo.contrato_layout && resumo.contrato_layout !== 'tema da proposta',
@@ -171,6 +178,8 @@ function versaoParaTela(l: LinhaVersao, nomes: Map<string, string>, origem: Orig
 }
 
 const origemDa = (l: Pick<Linha, 'origin'>): OrigemDaProposta => (l.origin === 'fora' ? 'fora' : 'gestao');
+/** Quem aparece numa versão: quem gerou (ou anexou) e quem trocou um arquivo dela */
+const pessoasDaVersao = (v: LinhaVersao | undefined) => [v?.createdById ?? null, ...((v?.files ?? []) as ArquivoGuardado[]).map((a) => a.troca?.porId ?? null)];
 /** A feita fora (2.6.1) não tem ficha nem Gerar: o que só vale para a gerada no Gestão recusa com isto. */
 export function exigirDoGestao(l: Pick<Linha, 'origin' | 'number'>) {
   if (origemDa(l) === 'fora') throw new BadRequest(`A proposta ${l.number} foi feita fora do Gestão e anexada: ela não tem ficha, Gerar nem IA. Para mudar, anexe uma versão nova.`);
@@ -220,7 +229,7 @@ export async function ler(db: Db, ator: Ator, id: string): Promise<Proposta> {
   const vs = (await versoesDe(db, [id])).get(id) ?? [];
   const [negociacoes, nomes] = await Promise.all([
     negociacoesVisiveis(db, ator, [l.ticketId]),
-    nomesDasPessoas(db, [l.createdById, ...vs.map((v) => v.createdById)]),
+    nomesDasPessoas(db, [l.createdById, ...vs.flatMap(pessoasDaVersao)]),
   ]);
   const email = l.email as (EmailDaProposta & { assinatura: string; ia: boolean }) | null;
   return {
@@ -418,7 +427,7 @@ export async function daNegociacao(db: Db, ator: Ator, negociacaoId: string): Pr
   if (!negociacoes.has(negociacaoId)) throw new NotFound('Negociação');
   const linhas = await db.select().from(proposals).where(and(eq(proposals.ticketId, negociacaoId), isNull(proposals.deletedAt))).orderBy(desc(proposals.updatedAt));
   const versoes = await versoesDe(db, linhas.map((l) => l.id));
-  const nomes = await nomesDasPessoas(db, [...linhas.map((l) => l.createdById), ...[...versoes.values()].map((v) => v[0]?.createdById ?? null)]);
+  const nomes = await nomesDasPessoas(db, [...linhas.map((l) => l.createdById), ...[...versoes.values()].flatMap((v) => pessoasDaVersao(v[0]))]);
   return linhas.map((l) => {
     const vs = versoes.get(l.id) ?? [];
     return { ...naLista(l, vs, negociacoes, nomes), arquivos: vs[0] ? versaoParaTela(vs[0], nomes, origemDa(l)).arquivos : [] };
@@ -562,7 +571,7 @@ export async function anexarVersao(app: App, ator: Ator, id: string, d: NovaVers
   exigirTrabalhar(ator);
   const db = app.db;
   const l = await linhaOu404(db, id);
-  if (origemDa(l) !== 'fora') throw new BadRequest(`A proposta ${l.number} foi gerada no Gestão: a versão nova sai do Gerar. Para uma proposta feita fora, use o Anexar com outro número.`);
+  if (origemDa(l) !== 'fora') throw new BadRequest(`A proposta ${l.number} foi gerada no Gestão: a versão nova sai do Gerar. Para pôr um arquivo seu, use o Substituir, na versão.`);
   const arquivos = conferirAnexos(d.arquivos);
   const [{ ultimo } = { ultimo: 0 }] = await db.select({ ultimo: max(proposalVersions.n) }).from(proposalVersions).where(eq(proposalVersions.proposalId, id));
   const n = Number(ultimo ?? 0) + 1;
@@ -579,6 +588,84 @@ export async function anexarVersao(app: App, ator: Ator, id: string, d: NovaVers
   let noCard: string | null = null;
   if (l.ticketId) noCard = await levarAoCard(app, ator, l, n).catch((e: Error) => `A anotação não entrou no card: ${e.message}`);
   return { proposta: await ler(db, ator, id), resumo: `Anexou a v${n} da proposta ${l.number} (feita fora; ${umOuMais(guardados.length)})`, noCard };
+}
+
+// ---------- o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080) ----------
+
+/** Troca um arquivo da versão com a linha travada (`mudar` recebe o de agora e o resumo; devolve os novos) e diz qual versão é. */
+async function trocarNaVersao(app: App, id: string, versaoId: string, arquivoId: string, ator: Ator,
+  mudar: (a: ArquivoGuardado, resumo: ResumoDoGerador) => { arquivo: ArquivoGuardado; resumo: ResumoDoGerador }) {
+  return app.db.transaction(async (tx) => {
+    const [v] = await tx.select().from(proposalVersions).where(and(eq(proposalVersions.id, versaoId), eq(proposalVersions.proposalId, id))).for('update');
+    const arquivos = (v?.files ?? []) as ArquivoGuardado[];
+    const antes = arquivos.find((a) => a.id === arquivoId);
+    if (!v || !antes) throw new NotFound('Arquivo');
+    const depois = mudar(antes, (v.summary ?? {}) as ResumoDoGerador);
+    await tx.update(proposalVersions).set({ files: arquivos.map((a) => (a.id === arquivoId ? depois.arquivo : a)), summary: depois.resumo }).where(eq(proposalVersions.id, versaoId));
+    await tx.update(proposals).set({ updatedAt: new Date(), updatedById: ator.id }).where(eq(proposals.id, id));
+    return { n: v.n, antes, arquivo: depois.arquivo };
+  });
+}
+
+/** A troca no histórico do card, quando a proposta está ligada a um. */
+async function anotarTroca(app: App, ator: Ator, l: Linha, n: number, oQue: string) {
+  if (!l.ticketId) return null;
+  return anotar(app, ator, l.ticketId, { texto: `Proposta ${l.number} (v${n}): ${oQue}. Está na parte Propostas deste card.`, anexos: [] })
+    .then(() => null, (e: Error) => `A anotação não entrou no card: ${e.message}`);
+}
+
+/**
+ * O arquivo da pessoa entra no lugar do de uma versão: a mesma versão, com o nome de sempre e, se ela disser, o total e a ativação
+ * como estão nele. O original continua no volume (só o primeiro: trocar de novo não o perde).
+ */
+export async function substituirArquivo(app: App, ator: Ator, id: string, versaoId: string, arquivoId: string, d: SubstituirArquivo) {
+  exigirTrabalhar(ator);
+  const l = await linhaOu404(app.db, id);
+  const [chegou] = conferirAnexos([d.arquivo]) as [ArquivoQueChegou];
+  const [v] = await app.db.select({ n: proposalVersions.n, files: proposalVersions.files }).from(proposalVersions).where(and(eq(proposalVersions.id, versaoId), eq(proposalVersions.proposalId, id)));
+  const deAntes = ((v?.files ?? []) as ArquivoGuardado[]).find((a) => a.id === arquivoId);
+  if (!v || !deAntes) throw new NotFound('Arquivo');
+  const novoId = newId();
+  const nome = nomeDoSubstituto(origemDa(l), deAntes.nome, chegou.nome, chegou.tipo);
+  // numa pasta só dele: o nome é o mesmo do original, que fica
+  const caminho = join(id, `v${v.n}`, `troca-${novoId}`, nome);
+  const pasta = join(ferramentas.pasta(), id, `v${v.n}`, `troca-${novoId}`);
+  try {
+    await mkdir(pasta, { recursive: true });
+    await writeFile(join(ferramentas.pasta(), caminho), chegou.bytes);
+  } catch (e) {
+    app.log.error({ err: e, pasta }, 'propostas: não deu para guardar o arquivo que entra no lugar');
+    throw new AppError(500, 'O servidor não deixou guardar o arquivo na pasta das propostas. Quem cuida do servidor resolve com o comando do servicos/propostas/LEIA-ME.md (a permissão da pasta /propostas). Depois, é só trocar de novo.');
+  }
+  const r = await trocarNaVersao(app, id, versaoId, arquivoId, ator, ({ troca, ...antes }, resumo) => {
+    const v2 = trocarValores(resumo, d, troca?.valores);
+    return {
+      arquivo: {
+        id: novoId, nome, tipo: chegou.tipo, empresa: antes.empresa, bytes: chegou.bytes.length, caminho,
+        troca: { porId: ator.id, em: new Date().toISOString(), enviado: chegou.nome, original: troca?.original ?? antes, valores: v2.valores },
+      },
+      resumo: v2.resumo,
+    };
+  }).catch(async (e) => { await rm(pasta, { recursive: true, force: true }).catch(() => undefined); throw e; });
+  const oQue = r.antes.troca ? 'o arquivo trocado mudou de novo' : `o ${r.antes.tipo === 'pdf' ? 'PDF' : 'Word'} foi trocado por um feito fora do Gestão`;
+  return {
+    proposta: await ler(app.db, ator, id), noCard: await anotarTroca(app, ator, l, r.n, oQue),
+    resumo: `Substituiu o arquivo da v${r.n} da proposta ${l.number} (${r.antes.nome}) por "${chegou.nome}"`,
+  };
+}
+
+/** Voltar ao original: o arquivo que a pessoa tinha trocado volta para a versão, com o total e a ativação de antes. */
+export async function voltarAoOriginal(app: App, ator: Ator, id: string, versaoId: string, arquivoId: string) {
+  exigirTrabalhar(ator);
+  const l = await linhaOu404(app.db, id);
+  const r = await trocarNaVersao(app, id, versaoId, arquivoId, ator, ({ troca }, resumo) => {
+    if (!troca) throw new BadRequest('Este arquivo já é o original da versão.');
+    return { arquivo: troca.original, resumo: voltarValores(resumo, troca.valores) };
+  });
+  return {
+    proposta: await ler(app.db, ator, id), noCard: await anotarTroca(app, ator, l, r.n, `voltou o ${r.arquivo.tipo === 'pdf' ? 'PDF' : 'Word'} original`),
+    resumo: `Voltou ao arquivo original da v${r.n} da proposta ${l.number} (${r.arquivo.nome})`,
+  };
 }
 
 // ---------- a lixeira ----------

@@ -13,6 +13,19 @@ faz, o Gestão guarda só o PDF, com a proposta e o contrato juntos (2.6.5); o .
 - **Uma geração por vez** (duas conversões do LibreOffice ao mesmo tempo falham) e **sem internet** (a rede `propostas` é
   interna; o Chrome tenta falar com o Google em segundo plano e não faz falta).
 
+## A pasta de trabalho da IA (`sessoes.py`, decisões 0074 e 0080)
+
+Cada pedido da Conversa com a IA abre uma pasta com a cópia do gerador daquela proposta. O laço com a IA e a chave ficam no Gestão
+(`apps/api/src/services/propostasIa.ts`); aqui ficam as ferramentas que ela usa. Desde o 2.6.5:
+
+- `panorama`: o que o Gestão manda junto com o pedido (a proposta de agora, o que já foi mudado nela e o gerador com as linhas);
+- `buscar` olha também dentro dos `.docx` e do `proposta_base.pdf`; `trocar_texto` troca também dentro do `.docx`;
+- `gerar_proposta` devolve as imagens das páginas que mudaram; `_bom/` guarda a última vez que gerou sem erro;
+- `imagens/`: as que a pessoa mandou.
+
+Os testes rodam o gerador de verdade: `python3 -m unittest teste_sessoes` (uns 50 segundos). No servidor, dentro do contêiner:
+`docker compose -f docker-compose.prod.yml exec propostas python3 -m unittest teste_sessoes`.
+
 ## Se o Gerar disser que o servidor não deixou guardar os arquivos
 
 O sistema guarda os arquivos das propostas no volume `propostas` (a pasta `/propostas` do contêiner `app`), e precisa ser o dono

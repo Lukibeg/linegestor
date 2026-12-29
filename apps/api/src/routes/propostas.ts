@@ -7,7 +7,7 @@
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { AnexarPropostaSchema, CriarPropostaSchema, EmailComIaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, PedidoNaConversaSchema, PreencherComIaSchema, PropostaGravarSchema } from '@gestor/shared';
+import { AnexarPropostaSchema, CriarPropostaSchema, EmailComIaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, PedidoNaConversaSchema, PreencherComIaSchema, PropostaGravarSchema, SubstituirArquivoSchema } from '@gestor/shared';
 import { atorDaPessoa } from '../services/atendimento/contexto.js';
 import * as svc from '../services/propostas.js';
 import * as ia from '../services/propostasIa.js';
@@ -142,8 +142,25 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       return r.proposta;
     });
 
+  // ---------- o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080): 20 MB em base64 ----------
+
+  const IdDoArquivo = Id.extend({ versaoId: z.string().min(1), arquivoId: z.string().min(1) });
+  app.post('/:id/versoes/:versaoId/arquivos/:arquivoId/substituir', { ...trabalhar, bodyLimit: 30 * 1024 * 1024, schema: { tags, summary: 'Substituir o arquivo de uma versão por um seu (PDF ou Word), com o total e a ativação dele; o original fica guardado', params: IdDoArquivo, body: SubstituirArquivoSchema } },
+    async (req) => {
+      const r = await svc.substituirArquivo(app, ator(req), req.params.id, req.params.versaoId, req.params.arquivoId, req.body);
+      await auditar(req, 'replace_file', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
+    });
+
+  app.post('/:id/versoes/:versaoId/arquivos/:arquivoId/voltar', { ...trabalhar, schema: { tags, summary: 'Voltar ao arquivo original da versão (com o total e a ativação de antes)', params: IdDoArquivo } },
+    async (req) => {
+      const r = await svc.voltarAoOriginal(app, ator(req), req.params.id, req.params.versaoId, req.params.arquivoId);
+      await auditar(req, 'restore_file', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
+    });
+
   app.get('/:id/versoes/:versaoId/arquivos/:arquivoId', {
-    ...ver, schema: { tags, summary: 'Um arquivo de uma versão (o PDF abre; com ?baixar=1, baixa)', params: Id.extend({ versaoId: z.string().min(1), arquivoId: z.string().min(1) }), querystring: z.object({ baixar: z.string().optional() }) },
+    ...ver, schema: { tags, summary: 'Um arquivo de uma versão (o PDF abre; com ?baixar=1, baixa)', params: IdDoArquivo, querystring: z.object({ baixar: z.string().optional() }) },
   }, async (req, reply) => {
     const a = await svc.arquivo(app.db, ator(req), req.params.id, req.params.versaoId, req.params.arquivoId);
     const baixar = !!req.query.baixar || a.mime !== 'application/pdf';

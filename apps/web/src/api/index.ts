@@ -573,6 +573,9 @@ export type Api = {
     anexar(d: T.AnexarProposta): Promise<T.Proposta>;
     /** a versão nova de uma feita fora */
     anexarVersao(id: string, d: T.NovaVersaoAnexada): Promise<T.Proposta>;
+    /** o arquivo da pessoa no lugar do de uma versão (2.6.5); o original fica guardado */
+    substituirArquivo(id: string, versaoId: string, arquivoId: string, d: T.SubstituirArquivo): Promise<T.Proposta>;
+    voltarAoOriginal(id: string, versaoId: string, arquivoId: string): Promise<T.Proposta>;
     ler(id: string): Promise<T.Proposta>;
     gravar(id: string, ficha: T.FichaDaProposta): Promise<T.Proposta>;
     /** gera a versão nova (o gerar_proposta.py, no servidor; na prévia, os arquivos de exemplo) */

@@ -409,7 +409,7 @@ describe('a proposta feita fora, anexada (2.6.1, decisão 0075)', () => {
     expect((await camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'Troque o prazo.' })).json().error).toMatch(/feita fora/);
     // e uma gerada no Gestão não recebe arquivo de fora
     const gestao = (await criar(ficha('EXE.040'))).json().id;
-    expect((await camila.post(`/comercial/propostas/${gestao}/anexar`, { arquivos: [arq('x.pdf', PDF)] })).json().error).toMatch(/gerada no Gestão/);
+    expect((await camila.post(`/comercial/propostas/${gestao}/anexar`, { arquivos: [arq('x.pdf', PDF)] })).json().error).toMatch(/gerada no Gestão.*Substituir/);
   });
 
   it('confere: o número livre, só PDF ou Word, até 20 MB; quem só lê não anexa', async () => {
@@ -425,6 +425,108 @@ describe('a proposta feita fora, anexada (2.6.1, decisão 0075)', () => {
     expect((await lia.post('/comercial/propostas/anexar', { numero: 'ATK.003', arquivos: [arq('a.pdf', PDF)] })).statusCode).toBe(403);
     // nada ficou pela metade
     expect((await camila.get('/comercial/propostas')).json().filter((p: any) => /^ATK/.test(p.numero)).map((p: any) => p.numero)).toEqual(['ATK.001']);
+  });
+});
+
+/**
+ * O Luan, 29/12: "peguei ela, alterei ela em um outro IA e eu quero substituir ela… mesmo que o gestão tenha gerado HDB.003, aí eu vou,
+ * baixo ela, eu faço em outro lugar uma alteração e eu quero poder alterar dentro do sistema".
+ */
+describe('substituir o arquivo de uma versão por um da pessoa (2.6.5, decisão 0080)', () => {
+  const MEU = Buffer.from('%PDF-1.7 a proposta que o Luan mudou noutro lugar');
+  const OUTRO = Buffer.from('%PDF-1.7 e a segunda mudança dele');
+  const WORD = Buffer.from('PK\x03\x04 a proposta dele em Word');
+  const arq = (nome: string, b: Buffer) => ({ nome, conteudo: `data:application/octet-stream;base64,${b.toString('base64')}` });
+  const versao = async (id: string, n = 1) => (await camila.get(`/comercial/propostas/${id}`)).json().versoes.find((v: any) => v.n === n);
+  const rota = (id: string, v: any, i = 0) => `/comercial/propostas/${id}/versoes/${v.id}/arquivos/${v.arquivos[i].id}`;
+  const baixar = async (a: any) => (await lia.get(`/${a.url}`)).rawPayload.toString();
+  let id = '';
+  let card = { id: '', codigo: '' };
+  beforeAll(async () => {
+    card = (await camila.post('/atendimento/chamados', { painelId: com.id, titulo: 'LinePBX do hospital', empresa: 'Hospital Exemplo' })).json();
+    id = (await camila.post('/comercial/propostas', { ficha: ficha('EXE.060'), negociacaoId: card.id })).json().id;
+    expect((await camila.post(`/comercial/propostas/${id}/gerar`, {})).statusCode).toBe(200);
+  });
+
+  it('o arquivo dele entra no lugar do gerado, na mesma versão e com o mesmo nome; o total e a ativação, como estão no dele', async () => {
+    const antes = await versao(id);
+    const r = await camila.post(`${rota(id, antes)}/substituir`, { arquivo: arq('hospital alterada pela outra IA.pdf', MEU), totalMensal: 'R$ 690,00', ativacao: 'ISENTO' });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({ versao: 1, totalMensal: 'R$ 690,00' });
+    const v = r.json().versoes[0];
+    expect(r.json().versoes).toHaveLength(1);
+    expect(v.resumo).toMatchObject({ total_mensal: 'R$ 690,00', ativacao: 'ISENTO', paginas_proposta: 7 });
+    expect(v.arquivos).toEqual([expect.objectContaining({
+      nome: 'PropostaContrato_Ingline_EXE.060.pdf', tipo: 'pdf', bytes: MEU.length, troca: { por: 'Camila Souza', em: expect.any(String), enviado: 'hospital alterada pela outra IA.pdf' },
+    })]);
+    expect(JSON.stringify(v)).not.toMatch(/caminho|original/);
+    // o endereço é outro (o navegador guarda o do antigo por uma hora), e o que baixa é o dele
+    expect(v.arquivos[0].id).not.toBe(antes.arquivos[0].id);
+    expect(await baixar(v.arquivos[0])).toBe(MEU.toString());
+    expect((await camila.get('/comercial/propostas')).json().find((p: any) => p.id === id).totalMensal).toBe('R$ 690,00');
+    // no card também, e o histórico anota
+    expect((await camila.get(`/comercial/propostas/da-negociacao/${card.id}`)).json()[0].arquivos[0]).toMatchObject({ id: v.arquivos[0].id, troca: { por: 'Camila Souza' } });
+    const doCard = (await camila.get(`/atendimento/chamados/${card.codigo}`)).json();
+    expect((doCard.anotacoesLista as any[]).map((a) => a.texto)).toContain('Proposta EXE.060 (v1): o PDF foi trocado por um feito fora do Gestão. Está na parte Propostas deste card.');
+    expect(await auditoria()).toEqual(expect.arrayContaining(['Substituiu o arquivo da v1 da proposta EXE.060 (PropostaContrato_Ingline_EXE.060.pdf) por "hospital alterada pela outra IA.pdf"']));
+  });
+
+  it('dá para trocar de novo (até por um Word, que aparece), e Voltar ao original traz o que o Gestão gerou, com os valores de antes', async () => {
+    const r = await camila.post(`${rota(id, await versao(id))}/substituir`, { arquivo: arq('proposta final.docx', WORD) });
+    expect(r.statusCode, r.body).toBe(200);
+    const v = r.json().versoes[0];
+    // sem os valores, ficam os que estavam
+    expect(v.resumo).toMatchObject({ total_mensal: 'R$ 690,00', ativacao: 'ISENTO' });
+    expect(v.arquivos).toEqual([expect.objectContaining({ nome: 'PropostaContrato_Ingline_EXE.060.docx', tipo: 'docx', troca: expect.objectContaining({ enviado: 'proposta final.docx' }) })]);
+    expect(await baixar(v.arquivos[0])).toBe(WORD.toString());
+    const o = await camila.post(`${rota(id, v)}/voltar`, {});
+    expect(o.statusCode, o.body).toBe(200);
+    const original = o.json().versoes[0];
+    expect(original.resumo).toMatchObject({ total_mensal: 'R$ 750,00', ativacao: 'R$ 2.500,00' });
+    expect(original.arquivos[0]).toMatchObject({ nome: 'PropostaContrato_Ingline_EXE.060.pdf', tipo: 'pdf' });
+    expect(original.arquivos[0].troca).toBeUndefined();
+    expect(await baixar(original.arquivos[0])).toBe('%PDF-1.4 proposta EXE.060');
+    expect((await camila.post(`${rota(id, original)}/voltar`, {})).json().error).toMatch(/já é o original/);
+    expect(await auditoria()).toEqual(expect.arrayContaining(['Voltou ao arquivo original da v1 da proposta EXE.060 (PropostaContrato_Ingline_EXE.060.pdf)']));
+  });
+
+  it('o próximo Gerar faz a v2 pela ficha; a v1 continua com o arquivo dele', async () => {
+    await camila.post(`${rota(id, await versao(id))}/substituir`, { arquivo: arq('minha.pdf', OUTRO) });
+    expect((await camila.post(`/comercial/propostas/${id}/gerar`, {})).json().versoes.map((v: any) => [v.n, !!v.arquivos[0].troca])).toEqual([[2, false], [1, true]]);
+    expect(await baixar((await versao(id, 1)).arquivos[0])).toBe(OUTRO.toString());
+  });
+
+  it('com os documentos da VoiceNet, troca só o PDF escolhido; na feita fora, fica o nome do arquivo novo', async () => {
+    const vn = (await criar(ficha('EXE.061', (f) => { f.prod.vn = true; Object.assign(f.vn, { canais: '10', cheio: '300,00', docs: true, numero: 'BA-EXE.061', operadora: 'Vivo', ddr: '10', ativ_cheio: '100,00' }); }))).json().id;
+    const padrao = respostaDoGerador;
+    respostaDoGerador = (d) => {
+      const r = padrao(d) as Extract<RespostaDoGerador, { ok: true }>;
+      return { ...r, arquivos: [...r.arquivos, { nome: 'PropostaContrato_VoiceNet_BA-EXE.061.pdf', tipo: 'pdf', empresa: 'VoiceNet', base64: Buffer.from('%PDF voicenet').toString('base64') }] };
+    };
+    const g = await camila.post(`/comercial/propostas/${vn}/gerar`, {});
+    respostaDoGerador = padrao;
+    expect(g.statusCode, g.body).toBe(200);
+    const r = await camila.post(`${rota(vn, g.json().versoes[0], 1)}/substituir`, { arquivo: arq('vn.pdf', MEU) });
+    expect(r.json().versoes[0].arquivos.map((a: any) => [a.nome, a.empresa, !!a.troca])).toEqual([
+      ['PropostaContrato_Ingline_EXE.061.pdf', 'Ingline', false], ['PropostaContrato_VoiceNet_BA-EXE.061.pdf', 'VoiceNet', true],
+    ]);
+    const fora = (await camila.post('/comercial/propostas/anexar', { numero: 'EXE.062', arquivos: [arq('proposta v1.pdf', MEU)] })).json();
+    const f = await camila.post(`${rota(fora.id, fora.versoes[0])}/substituir`, { arquivo: arq('proposta corrigida.pdf', OUTRO), totalMensal: 'R$ 100,00' });
+    expect(f.json()).toMatchObject({ versao: 1, totalMensal: 'R$ 100,00' });
+    expect(f.json().versoes[0].arquivos[0]).toMatchObject({ nome: 'proposta corrigida.pdf', troca: { enviado: 'proposta corrigida.pdf' } });
+  });
+
+  it('confere: só PDF ou Word, até 20 MB; quem só lê não troca; o arquivo que não é da versão é 404', async () => {
+    const v = await versao(id);
+    const html = await camila.post(`${rota(id, v)}/substituir`, { arquivo: arq('x.pdf', Buffer.from('<html>')) });
+    expect(html.statusCode).toBe(400);
+    expect(html.json().error).toMatch(/não é PDF nem Word/);
+    const grande = await camila.post(`${rota(id, v)}/substituir`, { arquivo: arq('g.pdf', Buffer.concat([Buffer.from('%PDF-1.7 '), Buffer.alloc(20 * 1024 * 1024)])) });
+    expect(grande.json().error).toBe('"g.pdf" passa de 20 MB.');
+    expect((await lia.post(`${rota(id, v)}/substituir`, { arquivo: arq('x.pdf', MEU) })).statusCode).toBe(403);
+    expect((await lia.post(`${rota(id, v)}/voltar`, {})).statusCode).toBe(403);
+    expect((await camila.post(`/comercial/propostas/${id}/versoes/${v.id}/arquivos/nada/substituir`, { arquivo: arq('x.pdf', MEU) })).statusCode).toBe(404);
+    expect((await versao(id)).arquivos[0].id).toBe(v.arquivos[0].id);
   });
 });
 
