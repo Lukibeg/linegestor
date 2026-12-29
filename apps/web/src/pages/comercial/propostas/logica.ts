@@ -109,10 +109,18 @@ export function rotuloDoPedido(p: PedidoDaConversa): { texto: string; tom: TomDo
     case 'pronto': return { texto: 'Pronto para aplicar', tom: 'ok' };
     case 'respondido': return { texto: 'Respondido', tom: 'neutro' };
     case 'erro': return { texto: 'Não deu certo', tom: 'bad' };
+    case 'parado': return { texto: 'Parado', tom: 'neutro' };
     case 'aplicado': return { texto: p.versao ? `Virou a v${p.versao}` : 'Aplicado', tom: 'neutro' };
     case 'descartado': return { texto: 'Descartado', tom: 'neutro' };
     case 'substituido': return { texto: 'Veio um pedido depois', tom: 'neutro' };
   }
+}
+
+/** Os passos de um pedido na tela (2.6.5): enquanto trabalha, os últimos 5; depois, recolhidos (`antes`: quantos ficam de fora). */
+export function passosNaTela(p: PedidoDaConversa, aberto: boolean): { antes: number; mostra: string[] } {
+  if (aberto) return { antes: 0, mostra: p.passos };
+  const mostra = p.situacao === 'trabalhando' ? p.passos.slice(-5) : [];
+  return { antes: p.passos.length - mostra.length, mostra };
 }
 
 /** Os nomes dos campos como estão na tela (o aviso do Preencher com IA diz quais mudaram). */

@@ -137,7 +137,7 @@ describe('as Propostas na prévia', () => {
     expect(v2.versoes.map((v) => v.n)).toEqual([2, 1]);
     expect((await erroDe(api.gerar(p.id))).message).toMatch(/feita fora/);
     expect((await erroDe(api.gravar(p.id, ficha('HMA.001')))).message).toMatch(/feita fora/);
-    expect((await erroDe(api.pedirIa(p.id, 'Troque o prazo.'))).message).toMatch(/feita fora/);
+    expect((await erroDe(api.pedirIa(p.id, { texto: 'Troque o prazo.' }))).message).toMatch(/feita fora/);
     expect((await erroDe(api.anexar({ numero: 'hma.001', cliente: '', totalMensal: '', negociacaoId: null, arquivos: [{ nome: 'a.pdf', conteudo: pdf }] }))).status).toBe(409);
     const html = await erroDe(api.anexar({ numero: 'HMA.002', cliente: '', totalMensal: '', negociacaoId: null, arquivos: [{ nome: 'proposta.pdf', conteudo: `data:application/pdf;base64,${btoa('<html>')}` }] }));
     expect(html.message).toBe('"proposta.pdf" não é PDF nem Word (.docx). Anexe a proposta em PDF ou em Word.');
@@ -164,13 +164,13 @@ describe('a IA nas Propostas, na prévia (2.6.1: a IA não roda de verdade, e a 
   it('o pedido trabalha, fica pronto com o PDF de exemplo e o Aplicar vira a versão', async () => {
     await entrar('camila');
     const p = await api.criar(ficha('EXE.050'));
-    const c = await api.pedirIa(p.id, 'Coloque "válida até o Natal" no rodapé.');
+    const c = await api.pedirIa(p.id, { texto: 'Coloque "válida até o Natal" no rodapé.' });
     expect(c.ia).toMatchObject({ ativa: true });
     expect(c.pedidos).toEqual([expect.objectContaining({ n: 1, situacao: 'trabalhando' })]);
-    expect((await erroDe(api.pedirIa(p.id, 'Outra coisa.'))).status).toBe(409);
+    expect((await erroDe(api.pedirIa(p.id, { texto: 'Outra coisa.' }))).status).toBe(409);
     await esperarConversasDemo();
     const pronto = (await api.conversa(p.id)).pedidos[0]!;
-    expect(pronto).toMatchObject({ situacao: 'pronto', ajustes: ['gerar_proposta.py'], passos: ['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'] });
+    expect(pronto).toMatchObject({ situacao: 'pronto', ajustes: ['gerar_proposta.py'], passos: ['Lendo a proposta e o gerador', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'] });
     expect(pronto.resposta).toMatch(/Na prévia, a IA não roda de verdade/);
     expect(pronto.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.050.pdf']);
     const v = await api.aplicarIa(p.id, pronto.id);
@@ -182,15 +182,35 @@ describe('a IA nas Propostas, na prévia (2.6.1: a IA não roda de verdade, e a 
   it('a pergunta é só respondida; o Descartar volta ao que estava; quem só lê não pede', async () => {
     await entrar('camila');
     const p = await api.criar(ficha('EXE.051'));
-    await api.pedirIa(p.id, 'Quantas páginas tem a proposta?');
+    await api.pedirIa(p.id, { texto: 'Quantas páginas tem a proposta?' });
     await esperarConversasDemo();
     expect((await api.conversa(p.id)).pedidos[0]).toMatchObject({ situacao: 'respondido', arquivos: [] });
-    await api.pedirIa(p.id, 'Tire a página do call center.');
+    await api.pedirIa(p.id, { texto: 'Tire a página do call center.' });
     await esperarConversasDemo();
     const segundo = (await api.conversa(p.id)).pedidos[1]!;
     expect((await api.descartarIa(p.id, segundo.id)).pedidos[1]!.situacao).toBe('descartado');
     await entrar('leitor');
-    expect((await erroDe(api.pedirIa(p.id, 'Mude a capa.'))).status).toBe(403);
+    expect((await erroDe(api.pedirIa(p.id, { texto: 'Mude a capa.' }))).status).toBe(403);
+  }, DEMORA);
+
+  it('as imagens vão com o pedido e aparecem na conversa; o que não é imagem é recusado (2.6.5)', async () => {
+    await entrar('camila');
+    const p = await api.criar(ficha('EXE.052'));
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const c = await api.pedirIa(p.id, { texto: 'Ponha esta logo na capa.', imagens: [{ nome: 'logo.png', conteudo: png }] });
+    expect(c.pedidos[0]!.imagens).toEqual([expect.objectContaining({ nome: 'logo.png', bytes: 70, url: png })]);
+    await esperarConversasDemo();
+    expect((await erroDe(api.pedirIa(p.id, { texto: 'E esta.', imagens: [{ nome: 'foto.png', conteudo: `data:image/png;base64,${btoa('%PDF-1.7')}` }] }))).message).toMatch(/não é uma imagem que a IA lê/);
+  }, DEMORA);
+
+  it('Parar encerra o pedido na hora, sem resultado; o que já terminou não se para (2.6.5)', async () => {
+    await entrar('camila');
+    const p = await api.criar(ficha('EXE.053'));
+    const pedido = (await api.pedirIa(p.id, { texto: 'Mude a capa.' })).pedidos[0]!;
+    expect((await api.pararIa(p.id, pedido.id)).pedidos[0]).toMatchObject({ situacao: 'parado', arquivos: [] });
+    await esperarConversasDemo();
+    expect((await api.conversa(p.id)).pedidos[0]).toMatchObject({ situacao: 'parado', arquivos: [], resposta: null });
+    expect((await erroDe(api.pararIa(p.id, pedido.id))).message).toBe('Esse pedido já terminou.');
   }, DEMORA);
 
   it('o e-mail com observações ganha o parágrafo marcado, e o Preencher com IA lê o CNPJ, a razão social e as quantidades', async () => {

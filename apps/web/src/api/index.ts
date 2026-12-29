@@ -583,8 +583,10 @@ export type Api = {
     // a IA (2.6.1, decisão 0074)
     /** a conversa com a IA da proposta: a IA (ligada ou não) e os pedidos */
     conversa(id: string): Promise<T.ConversaDaProposta>;
-    /** pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos) */
-    pedirIa(id: string, texto: string): Promise<T.ConversaDaProposta>;
+    /** pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos); com imagens (2.6.5), em base64 ou "data:…" */
+    pedirIa(id: string, pedido: { texto: string; imagens?: Array<{ nome: string; conteudo: string }> }): Promise<T.ConversaDaProposta>;
+    /** parar o pedido em andamento (2.6.5): sem resultado, a proposta fica como estava */
+    pararIa(id: string, pedidoId: string): Promise<T.ConversaDaProposta>;
     aplicarIa(id: string, pedidoId: string): Promise<T.Proposta>;
     descartarIa(id: string, pedidoId: string): Promise<T.ConversaDaProposta>;
     /** o e-mail com as "Outras observações", pela IA */

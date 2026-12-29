@@ -12,7 +12,7 @@ import {
   AnexarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, NovaVersaoAnexadaSchema, PropostaGravarSchema, brlDaProposta,
   chaveDoNumeroDaProposta, clientesParaEscolher, colunaDaProposta, dadosDoCadastro, dadosDoClienteDaFicha, diaEmBrasilia, juntarDadosDoCliente, montarProposta, paraBusca,
   tipoDoArquivoAnexado, type FonteDoCliente, type OrigemDaProposta, type PropostaDoCard,
-  aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, type PedidoDaConversa, type ResultadoDoPreenchimento,
+  PedidoNaConversaSchema, aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, problemaDaImagemDoPedido, tipoDoRecibo, type PedidoDaConversa, type ResultadoDoPreenchimento,
   nomeDoArquivoDaProposta, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha,
   type ArquivoDaProposta, type EmailDaProposta, type FichaDaProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type Proposta, type PropostaNaLista,
   type ResumoDoGerador, type VersaoDaProposta, type DadosDaProposta,
@@ -55,8 +55,16 @@ const GERADOR_DA_ANEXADA = 'anexada (feita fora)';
 /** as conversas da prévia em andamento (os testes esperam) */
 const conversas = new Set<Promise<void>>();
 export async function esperarConversasDemo() { while (conversas.size) await Promise.allSettled([...conversas]); }
-const PASSOS_DA_PREVIA = ['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'];
+const PASSOS_DA_PREVIA = ['Lendo a proposta e o gerador', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'];
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** o arquivo que chegou em base64 (com ou sem o "data:…"): o tamanho e os primeiros bytes (o tipo de verdade) */
+function lerBase64(conteudo: string) {
+  const base64 = conteudo.startsWith('data:') ? conteudo.slice(conteudo.indexOf(',') + 1) : conteudo;
+  return {
+    base64, bytes: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0),
+    inicio: Uint8Array.from(atob(base64.slice(0, 16)), (c) => c.charCodeAt(0)),
+  };
+}
 
 export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   const { S } = ctx;
@@ -115,10 +123,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   function conferirAnexos(arquivos: Array<{ nome: string; conteudo: string }>): ArquivoRow[] {
     return arquivos.map((f) => {
       const nome = f.nome.replace(/[\\/]+/g, '-').trim().slice(0, 200);
-      const base64 = f.conteudo.startsWith('data:') ? f.conteudo.slice(f.conteudo.indexOf(',') + 1) : f.conteudo;
-      const binario = atob(base64.slice(0, 16));
-      const inicio = Uint8Array.from(binario, (c) => c.charCodeAt(0));
-      const bytes = Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+      const { base64, bytes, inicio } = lerBase64(f.conteudo);
       if (bytes > MAX_BYTES_DO_ANEXO_DA_PROPOSTA) throw bad(`"${nome}" passa de 20 MB.`);
       const tipo = tipoDoArquivoAnexado(nome, inicio);
       if (!tipo) throw bad(`"${nome}" não é PDF nem Word (.docx). Anexe a proposta em PDF ou em Word.`);
@@ -430,24 +435,37 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     },
     // ---------- a IA (2.6.1): na prévia ela não roda; o resultado é o exemplo, e a resposta diz ----------
     async conversa(id) { await ctx.wait(80); exigirVer(); await preparar(); return conversaDe(linhaOu404(id)); },
-    async pedirIa(id, texto) {
+    async pedirIa(id, pedido) {
       await ctx.wait(150); exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
       exigirDoGestao(r);
-      const t = texto.trim();
-      if (t.length < 3) throw bad('Escreva o que a IA deve fazer.');
+      const lido = PedidoNaConversaSchema.safeParse(pedido);
+      if (!lido.success) throw bad(lido.error.issues[0]!.message);
+      const t = lido.data.texto;
+      const imagens = lido.data.imagens.map(({ nome, conteudo }) => {
+        const { base64, bytes, inicio } = lerBase64(conteudo);
+        const problema = problemaDaImagemDoPedido({ nome, bytes, inicio });
+        if (problema) throw bad(problema);
+        return { id: ctx.id(), nome, bytes, url: `data:${tipoDoRecibo(inicio)};base64,${base64}` };
+      });
       if (r.pedidos.some((p) => p.situacao === 'trabalhando')) throw erro(409, 'A IA ainda está trabalhando no pedido anterior desta proposta. Espere ela terminar.');
       const a = eu();
       const p: PedidoRow = {
-        id: ctx.id(), n: r.pedidos.length + 1, texto: t, situacao: 'trabalhando', resposta: null, passos: [], arquivos: [], ajustes: ajustesDe(r), mudouFicha: false,
+        id: ctx.id(), n: r.pedidos.length + 1, texto: t, imagens, situacao: 'trabalhando', resposta: null, passos: [], arquivos: [], ajustes: ajustesDe(r), mudouFicha: false,
         resumo: null, erro: null, criadoPorId: a.id, versaoId: null, em: agora().toISOString(), fim: null,
       };
       r.pedidos.push(p);
-      ctx.audit('ai_request', 'proposal', `Pediu à IA na proposta ${r.numero}: ${t.slice(0, 160)}`, id);
+      const comImagens = imagens.length ? `, com ${imagens.length} ${imagens.length === 1 ? 'imagem' : 'imagens'}` : '';
+      ctx.audit('ai_request', 'proposal', `Pediu à IA na proposta ${r.numero}${comImagens}: ${t.slice(0, 160)}`, id);
       const pergunta = /\?\s*$/.test(t);
       const job = (async () => {
-        for (const passo of pergunta ? ['Olhando os arquivos'] : PASSOS_DA_PREVIA) { await ctx.wait(450); p.passos = [...p.passos, passo]; }
+        for (const passo of pergunta ? PASSOS_DA_PREVIA.slice(0, 1) : PASSOS_DA_PREVIA) {
+          await ctx.wait(450);
+          if (p.situacao === 'parado') return;
+          p.passos = [...p.passos, passo];
+        }
         await ctx.wait(400);
+        if (p.situacao === 'parado') return;
         p.fim = agora().toISOString();
         if (pergunta) {
           p.situacao = 'respondido';
@@ -458,11 +476,21 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
         p.ajustes = ['gerar_proposta.py'];
         p.arquivos = arquivosNaPrevia(r.ficha, r.numero);
         p.resumo = { total_mensal: resumoNaPrevia(r.ficha).total_mensal, ativacao: resumoNaPrevia(r.ficha).ativacao };
-        p.resposta = `Na prévia, a IA não roda de verdade: este é um exemplo do resultado. No servidor, ela faz o que você pediu ("${t.slice(0, 120)}"), gera a proposta e confere as páginas antes de devolver.`;
+        p.resposta = `Na prévia, a IA não roda de verdade: este é um exemplo do resultado. No servidor, ela ${imagens.length ? `vê ${imagens.length === 1 ? 'a imagem' : 'as imagens'}, ` : ''}faz o que você pediu ("${t.slice(0, 120)}"), gera a proposta e confere as páginas antes de devolver.`;
         for (const o of r.pedidos) if (o !== p && o.situacao === 'pronto') o.situacao = 'substituido';
       })();
       conversas.add(job);
       void job.finally(() => conversas.delete(job));
+      return conversaDe(r);
+    },
+    async pararIa(id, pedidoId) {
+      await ctx.wait(80); exigirTrabalhar(); await preparar();
+      const r = linhaOu404(id);
+      const p = r.pedidos.find((x) => x.id === pedidoId);
+      if (!p) throw erro(404, 'Pedido não encontrado');
+      if (p.situacao !== 'trabalhando') throw bad('Esse pedido já terminou.');
+      Object.assign(p, { situacao: 'parado', fim: agora().toISOString() });
+      ctx.audit('ai_stop', 'proposal', `Parou o pedido ${p.n} da IA na proposta ${r.numero}`, id);
       return conversaDe(r);
     },
     async aplicarIa(id, pedidoId) {

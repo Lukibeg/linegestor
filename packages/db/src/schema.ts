@@ -2606,7 +2606,9 @@ export const proposalAiTurns = pgTable(
     n: integer('n').notNull(),
     /** O que a pessoa pediu */
     request: text('request').notNull(),
-    /** trabalhando, pronto, respondido, erro, aplicado, descartado, substituido (`SITUACOES_DO_PEDIDO`) */
+    /** As imagens que foram com o pedido (2.6.5): [{id, nome, bytes, caminho}], no volume das propostas */
+    images: jsonb('images').notNull().default([]),
+    /** trabalhando, pronto, respondido, erro, parado, aplicado, descartado, substituido (`SITUACOES_DO_PEDIDO`) */
     status: text('status').notNull().default('trabalhando'),
     /** O que a IA respondeu */
     answer: text('answer'),

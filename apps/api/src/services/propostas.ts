@@ -48,12 +48,18 @@ export type AjusteDoGerador = { nome: string; base64: string };
 export type ResultadoDaFerramenta = { ok: boolean; texto: string; imagens?: string[]; arquivos?: string[] };
 /** A pasta de trabalho da IA no contêiner (2.6.1): abrir, usar as ferramentas, trocar os dados, fechar */
 export type PastaDeTrabalho = {
-  abrir: (dados: DadosDaProposta, ajustes: AjusteDoGerador[]) => Promise<{ ok: true; sessao: string } | { ok: false; erro: string }>;
+  /** `imagens` (2.6.5): as que a pessoa mandou no pedido, para a pasta imagens/ */
+  abrir: (dados: DadosDaProposta, ajustes: AjusteDoGerador[], imagens?: Array<{ nome: string; base64: string }>) => Promise<{ ok: true; sessao: string } | { ok: false; erro: string }>;
   ferramenta: (sessao: string, nome: string, args: Record<string, unknown>) => Promise<ResultadoDaFerramenta>;
   dados: (sessao: string, dados: DadosDaProposta) => Promise<{ ok: true } | { ok: false; erro: string }>;
-  fim: (sessao: string) => Promise<{ ok: true; ajustes: AjusteDoGerador[]; arquivos: ArquivoGerado[]; resumo: (ResumoDoGerador & Record<string, unknown>) | null } | { ok: false; erro: string }>;
+  /** `voltar` (2.6.5): a última mudança quebrou o gerador, e vale a última vez que gerou direito */
+  fim: (sessao: string, voltar?: boolean) => Promise<{ ok: true; ajustes: AjusteDoGerador[]; arquivos: ArquivoGerado[]; resumo: (ResumoDoGerador & Record<string, unknown>) | null } | { ok: false; erro: string }>;
 };
-type Ferramentas = { gerar: (dados: DadosDaProposta, ajustes?: AjusteDoGerador[]) => Promise<RespostaDoGerador>; pasta: () => string; sessao: PastaDeTrabalho };
+type Ferramentas = {
+  gerar: (dados: DadosDaProposta, ajustes?: AjusteDoGerador[]) => Promise<RespostaDoGerador>; pasta: () => string; sessao: PastaDeTrabalho;
+  /** o relógio e a espera da conversa com a IA (os testes não esperam de verdade) */
+  agora: () => number; esperar: (ms: number) => Promise<void>;
+};
 
 const PRAZO_DO_GERADOR = 240_000;
 const SEM_GERADOR = 'O gerador de propostas não respondeu. Confira se o contêiner "propostas" está no ar (o publicar.sh sobe ele) e tente de novo.';
@@ -72,14 +78,16 @@ const ferramentasPadrao: Ferramentas = {
   gerar: (dados, ajustes = []) => chamarGerador<RespostaDoGerador>('/gerar', { dados, ajustes }, PRAZO_DO_GERADOR),
   pasta: () => process.env.PROPOSTAS_DIR || '/propostas',
   sessao: {
-    abrir: (dados, ajustes) => chamarGerador('/sessao', { dados, ajustes }, 60_000),
+    abrir: (dados, ajustes, imagens = []) => chamarGerador('/sessao', { dados, ajustes, ...(imagens.length ? { imagens } : {}) }, 60_000),
     ferramenta: async (sessao, nome, args) => {
       const r = await chamarGerador<ResultadoDaFerramenta>(`/sessao/${encodeURIComponent(sessao)}/ferramenta`, { nome, args }, PRAZO_DO_GERADOR);
       return 'texto' in r ? r : { ok: false, texto: (r as { erro: string }).erro };
     },
     dados: (sessao, dados) => chamarGerador(`/sessao/${encodeURIComponent(sessao)}/dados`, { dados }, 30_000),
-    fim: (sessao) => chamarGerador(`/sessao/${encodeURIComponent(sessao)}/fim`, {}, 120_000),
+    fim: (sessao, voltar = false) => chamarGerador(`/sessao/${encodeURIComponent(sessao)}/fim`, { voltar }, 120_000),
   },
+  agora: () => Date.now(),
+  esperar: (ms) => new Promise((ok) => { setTimeout(ok, ms); }),
 };
 let ferramentas: Ferramentas = { ...ferramentasPadrao };
 /** Os testes trocam o gerador e a pasta (e voltam ao normal com `null`). */

@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { cnpjNaMascara, FichaDaPropostaSchema, type ArquivoDaProposta, type FichaDaProposta } from './propostas.js';
+import { tipoDoRecibo } from './recibo.js';
 
 // =====================================================================
 //  OS CAMPOS DA FICHA (para o Preencher com IA e o mudar_ficha)
@@ -81,9 +82,10 @@ export type CamposAplicados = { ficha: FichaDaProposta; preenchidos: string[]; i
 
 /**
  * Os campos que a IA devolveu, na ficha: aceita `{"geral": {"cnpj": …}}` ou `{"geral.cnpj": …}`. Só campo que existe e do tipo
- * certo (número vira texto); vazio e nulo não mudam nada; o número da proposta nunca muda por aqui. O CNPJ ganha a máscara.
+ * certo (número vira texto); vazio e nulo não mudam nada — a não ser na conversa (`limpar`), em que limpam o campo de texto (tirar
+ * um desconto); o número da proposta nunca muda por aqui. O CNPJ ganha a máscara.
  */
-export function aplicarCamposNaFicha(ficha: FichaDaProposta, campos: unknown): CamposAplicados {
+export function aplicarCamposNaFicha(ficha: FichaDaProposta, campos: unknown, { limpar = false }: { limpar?: boolean } = {}): CamposAplicados {
   const nova = FichaDaPropostaSchema.parse(JSON.parse(JSON.stringify(ficha)));
   const preenchidos: string[] = [], ignorados: string[] = [];
   const pares: Array<[string, unknown]> = [];
@@ -95,11 +97,16 @@ export function aplicarCamposNaFicha(ficha: FichaDaProposta, campos: unknown): C
     }
   }
   for (const [nome, v] of pares) {
-    if (v === null || v === undefined || v === '') continue;
+    const vazio = v === null || v === undefined || v === '';
+    if (vazio && !limpar) continue;
     const c = POR_NOME.get(nome);
     if (!c) { ignorados.push(nome); continue; }
     const [secao, chave] = nome.split('.') as [Secao, string];
     const alvo = nova[secao] as Record<string, unknown>;
+    if (vazio) {
+      if (c.tipo === 'texto') { alvo[chave] = ''; preenchidos.push(nome); }
+      continue;
+    }
     if (c.tipo === 'marcado') {
       if (typeof v !== 'boolean') { ignorados.push(nome); continue; }
       alvo[chave] = v;
@@ -114,6 +121,26 @@ export function aplicarCamposNaFicha(ficha: FichaDaProposta, campos: unknown): C
   return { ficha: FichaDaPropostaSchema.parse(nova), preenchidos, ignorados };
 }
 
+const valorDoCampo = (f: FichaDaProposta, campo: string) => {
+  const [secao, chave] = campo.split('.') as [Secao, string];
+  return (f[secao] as Record<string, string | boolean>)[chave]!;
+};
+
+/** A ficha no pedido da conversa (2.6.5): cada campo com o nome que o mudar_ficha usa, o valor e o que é; os vazios, só os nomes. */
+export function fichaParaAIa(ficha: FichaDaProposta): string {
+  const cheios = CAMPOS_DA_FICHA.filter((c) => valorDoCampo(ficha, c.campo) !== '');
+  const vazios = CAMPOS_DA_FICHA.filter((c) => valorDoCampo(ficha, c.campo) === '');
+  return [
+    ...cheios.map((c) => `${c.campo} = ${JSON.stringify(valorDoCampo(ficha, c.campo))} (${c.descricao})`),
+    ...(vazios.length ? [`Vazios: ${vazios.map((c) => c.campo).join(', ')}`] : []),
+  ].join('\n');
+}
+
+/** O que muda de uma ficha para a outra, campo a campo (2.6.5): o que um resultado ainda não aplicado mexeu na ficha salva. */
+export function mudancasDaFicha(antes: FichaDaProposta, depois: FichaDaProposta): Array<{ campo: string; antes: string | boolean; depois: string | boolean }> {
+  return CAMPOS_DA_FICHA.map((c) => ({ campo: c.campo, antes: valorDoCampo(antes, c.campo), depois: valorDoCampo(depois, c.campo) })).filter((m) => m.antes !== m.depois);
+}
+
 export const PreencherComIaSchema = z.object({ texto: z.string().trim().min(10, 'Cole o texto do cliente (o CNPJ, a razão social, o que ele pediu).').max(8000) });
 export type PreencherComIa = z.infer<typeof PreencherComIaSchema>;
 export type ResultadoDoPreenchimento = { campos: Record<string, string | boolean>; preenchidos: string[]; ignorados: string[] };
@@ -124,16 +151,34 @@ export const EmailComIaSchema = z.object({ html: z.string().min(1).max(60000), o
 //  A CONVERSA COM A IA
 // =====================================================================
 
-export const PedidoNaConversaSchema = z.object({ texto: z.string().trim().min(3, 'Escreva o que a IA deve fazer.').max(6000, 'Longo demais (máximo 6.000 letras).') });
+/** As imagens de um pedido (2.6.5): um print do que está errado, um exemplo, uma logo para pôr na proposta */
+export const MAX_IMAGENS_DO_PEDIDO = 6;
+export const MAX_BYTES_DA_IMAGEM_DO_PEDIDO = 5 * 1024 * 1024;
+export const PedidoNaConversaSchema = z.object({
+  texto: z.string().trim().min(3, 'Escreva o que a IA deve fazer.').max(6000, 'Longo demais (máximo 6.000 letras).'),
+  /** PNG, JPG ou WEBP, em base64 */
+  imagens: z.array(z.object({ nome: z.string().trim().min(1).max(200), conteudo: z.string().min(1).max(7_200_000) }))
+    .max(MAX_IMAGENS_DO_PEDIDO, `Até ${MAX_IMAGENS_DO_PEDIDO} imagens por pedido.`).default([]),
+});
+export type PedidoNaConversa = z.infer<typeof PedidoNaConversaSchema>;
+export type ImagemDoPedido = { id: string; nome: string; bytes: number; url: string };
+/** O que impede a imagem de ir com o pedido, nas palavras para a pessoa; nulo, se pode ir. `inicio`: os primeiros bytes (o tipo de verdade). */
+export function problemaDaImagemDoPedido(im: { nome: string; bytes: number; inicio: Uint8Array }): string | null {
+  if (!tipoDoRecibo(im.inicio)?.startsWith('image/')) return `"${im.nome}" não é uma imagem que a IA lê (PNG, JPG ou WEBP).`;
+  if (im.bytes > MAX_BYTES_DA_IMAGEM_DO_PEDIDO) return `"${im.nome}" passa de 5 MB. Mande uma menor.`;
+  return null;
+}
 
-/** O que cada pedido da conversa pode estar fazendo. */
-export const SITUACOES_DO_PEDIDO = ['trabalhando', 'pronto', 'respondido', 'erro', 'aplicado', 'descartado', 'substituido'] as const;
+/** O que cada pedido da conversa pode estar fazendo (parado: a pessoa clicou em Parar). */
+export const SITUACOES_DO_PEDIDO = ['trabalhando', 'pronto', 'respondido', 'erro', 'parado', 'aplicado', 'descartado', 'substituido'] as const;
 export type SituacaoDoPedido = (typeof SITUACOES_DO_PEDIDO)[number];
 
 export type PedidoDaConversa = {
   id: string;
   n: number;
   texto: string;
+  /** as imagens que foram com o pedido (2.6.5) */
+  imagens: ImagemDoPedido[];
   situacao: SituacaoDoPedido;
   /** o que a IA respondeu (o que fez, ou a resposta da pergunta) */
   resposta: string | null;
@@ -155,6 +200,6 @@ export type PedidoDaConversa = {
 };
 
 export const NOME_DA_SITUACAO_DO_PEDIDO: Record<SituacaoDoPedido, string> = {
-  trabalhando: 'trabalhando', pronto: 'pronto para aplicar', respondido: 'respondido', erro: 'não deu certo',
+  trabalhando: 'trabalhando', pronto: 'pronto para aplicar', respondido: 'respondido', erro: 'não deu certo', parado: 'parado',
   aplicado: 'aplicado', descartado: 'descartado', substituido: 'continuado no pedido seguinte',
 };

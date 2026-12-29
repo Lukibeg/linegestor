@@ -79,14 +79,29 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/:id/conversa', { ...ver, schema: { tags, summary: 'A conversa com a IA da proposta: a IA (ligada ou não) e os pedidos, com os passos, a resposta e o resultado', params: Id } },
     async (req) => ia.conversa(app.db, ator(req), req.params.id));
 
-  app.post('/:id/conversa', { ...trabalhar, schema: { tags, summary: 'Pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos até ficar pronta)', params: Id, body: PedidoNaConversaSchema } },
+  // com as imagens (2.6.5): até 6 de 5 MB, em base64
+  app.post('/:id/conversa', { ...trabalhar, bodyLimit: 45 * 1024 * 1024, schema: { tags, summary: 'Pedir à IA, com ou sem imagens (ela trabalha em segundo plano: a conversa mostra os passos até ficar pronta)', params: Id, body: PedidoNaConversaSchema } },
     async (req, reply) => {
-      const r = await ia.pedir(app, ator(req), req.params.id, req.body.texto);
+      const r = await ia.pedir(app, ator(req), req.params.id, req.body);
       await auditar(req, 'ai_request', req.params.id, r.resumo);
       return reply.status(202).send(r.conversa);
     });
 
   const IdDoPedido = Id.extend({ pedidoId: z.string().min(1) });
+  app.post('/:id/conversa/:pedidoId/parar', { ...trabalhar, schema: { tags, summary: 'Parar o pedido em andamento (2.6.5): sem resultado, a proposta fica como estava', params: IdDoPedido } },
+    async (req) => {
+      const r = await ia.parar(app, ator(req), req.params.id, req.params.pedidoId);
+      await auditar(req, 'ai_stop', req.params.id, r.resumo);
+      return r.conversa;
+    });
+
+  app.get('/:id/conversa/:pedidoId/imagens/:imagemId', { ...ver, schema: { tags, summary: 'Uma imagem que foi com um pedido (2.6.5)', params: IdDoPedido.extend({ imagemId: z.string().min(1) }) } },
+    async (req, reply) => {
+      const a = await ia.imagemDoPedido(app.db, ator(req), req.params.id, req.params.pedidoId, req.params.imagemId);
+      return reply.header('Content-Type', a.mime).header('Content-Disposition', contentDisposition('inline', a.nome))
+        .header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=3600').send(a.bytes);
+    });
+
   app.post('/:id/conversa/:pedidoId/aplicar', { ...trabalhar, schema: { tags, summary: 'Aplicar o resultado da IA: vira a versão nova, e a proposta passa a guardar o gerador ajustado', params: IdDoPedido } },
     async (req) => {
       const r = await ia.aplicar(app, ator(req), req.params.id, req.params.pedidoId);

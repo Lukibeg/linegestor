@@ -30,7 +30,7 @@ import { linechatCardMoves, linechatFields, linechatSteps, linechatTags, setting
 import {
   buscarArtigos, codigoDoArtigo, cortarTexto, custoEstimado, diaEmBrasilia, enderecoValido, hostDoEndereco, INFO_PROVEDORES, INSTRUCOES_IA_CHAMADO, INSTRUCOES_PERGUNTA, INSTRUCOES_RASCUNHO,
   INSTRUCOES_TERMOS, jsonDaResposta, juntarAchados, lerRespostaComCitacoes, limparResposta, modeloDeConversa, montarPerguntaParaIa,
-  normalizarEndereco, rascunhoDaIa, termosDaResposta, textoDoCard, type AjustesIaGravar, type ProvedorIa, type TrechoIa,
+  normalizarEndereco, rascunhoDaIa, termosDaResposta, textoDoCard, tipoDoRecibo, type AjustesIaGravar, type ProvedorIa, type TrechoIa,
 } from '@gestor/shared';
 import { AppError, BadRequest } from '../plugins/errors.js';
 import * as integ from './integracoes.js';
@@ -219,10 +219,37 @@ function cabecalhos(cfg: Pick<ConfigIa, 'provedor' | 'chave'>): Record<string, s
   return { authorization: `Bearer ${cfg.chave}` };
 }
 
+/**
+ * O erro de uma conversa com o provedor. `passageiro`: esperar e tentar de novo costuma resolver (o limite por minuto, fora do ar, a
+ * demora, uma resposta que não veio) — a conversa das Propostas espera sozinha (2.6.5); `esperarMs`: quanto o provedor pediu.
+ */
+export class ErroDaIa extends BadRequest {
+  constructor(mensagem: string, public passageiro = false, public esperarMs: number | null = null) { super(mensagem); }
+}
+
 /** Nada de chave na mensagem de erro (alguns provedores repetem um pedaço dela). */
 function semChave(t: string, chave: string) {
   return (chave ? t.split(chave).join('…') : t).replace(/\b(sk-(?:ant-|proj-|or-)?|gsk_|xai-|AIza)[\w*.-]{6,}/g, '$1…');
 }
+
+const SEM_CREDITO = /insufficient_quota|insufficient[ _](balance|credits?|funds)|credit balance|payment required/i;
+const DO_DIA = /per[ _-]?day|\bRPD\b/i;
+const GRANDE_DEMAIS = /request too large|context[ _]length|prompt is too long|maximum number of tokens|input token count/i;
+
+/** Quanto o provedor pediu para esperar: o cabeçalho (segundos), o RetryInfo do Google ("36s") ou a frase ("try again in 1m2.5s"). */
+function quantoEsperar(h: Headers, bruto: string): number | null {
+  const s = Number(h.get('retry-after') ?? NaN);
+  if (Number.isFinite(s) && s >= 0) return Math.round(s * 1000);
+  const g = /"retryDelay":\s*"([\d.]+)s"/.exec(bruto);
+  if (g) return Math.round(Number(g[1]) * 1000);
+  const f = /(?:try again|retry) in (?:(\d+)m(?!s))?(?:([\d.]+)(ms|s))?/i.exec(bruto);
+  if (!f || (!f[1] && !f[2])) return null;
+  return Math.round(Number(f[1] ?? 0) * 60_000 + Number(f[2] ?? 0) * (f[3]?.toLowerCase() === 'ms' ? 1 : 1000));
+}
+
+/** Esperar resolve? O limite por minuto e o provedor fora do ar, sim; a chave, o crédito, o limite do dia e o pedido grande demais, não. */
+const passageiro = (status: number, tudo: string) =>
+  status >= 500 || status === 408 || status === 409 || (status === 429 && !SEM_CREDITO.test(tudo) && !DO_DIA.test(tudo) && !GRANDE_DEMAIS.test(tudo));
 
 /** O erro do provedor, em português, sem jargão. */
 function mensagemDoErro(cfg: Pick<ConfigIa, 'provedor' | 'modelo' | 'chave'>, status: number, j: unknown, bruto: string): string {
@@ -235,8 +262,9 @@ function mensagemDoErro(cfg: Pick<ConfigIa, 'provedor' | 'modelo' | 'chave'>, st
     return `A chave da IA foi recusada (${info.nome}). Confira em ${ONDE}.`;
   }
   if (status >= 500) return `A IA ${info.de} está sobrecarregada ou fora do ar agora. Tente de novo em instantes.`;
+  if (GRANDE_DEMAIS.test(tudo)) return `O pedido ficou grande demais para o modelo "${cfg.modelo}" (ou para o limite por minuto da conta ${info.de}). Escolha outro modelo em ${ONDE}.`;
   // sem crédito é o que o provedor diz com todas as letras; o "passou da cota" do Google no plano grátis é limite por minuto
-  if (status === 402 || /insufficient_quota|insufficient[ _](balance|credits?|funds)|credit balance|payment required/i.test(tudo)) {
+  if (status === 402 || SEM_CREDITO.test(tudo)) {
     return `A conta ${info.de} está sem crédito: quem administra a conta confere o plano e o crédito.`;
   }
   if (status === 404) {
@@ -244,6 +272,7 @@ function mensagemDoErro(cfg: Pick<ConfigIa, 'provedor' | 'modelo' | 'chave'>, st
       ? `A IA ${info.de} não reconheceu o modelo "${cfg.modelo}"${cfg.provedor === 'compativel' ? ' (ou o endereço da API)' : ''}. Troque em ${ONDE}.`
       : 'O serviço não mostrou a lista de modelos (ou o endereço está errado). Confira o endereço, ou escreva o nome do modelo.';
   }
+  if (status === 429 && DO_DIA.test(tudo)) return `A conta ${info.de} chegou ao limite de hoje do plano dela. Amanhã ela volta; para usar agora, troque o plano da conta no provedor ou o modelo em ${ONDE}.`;
   if (status === 429) return `A conta ${info.de} chegou ao limite de pedidos agora. Tente de novo em um minuto; se continuar, confira o plano da conta no provedor.`;
   return `A IA recusou o pedido (${status})${msg ? `: ${semChave(msg, cfg.chave).slice(0, 220)}` : ''}.`;
 }
@@ -288,17 +317,17 @@ async function pedir(cfg: Pick<ConfigIa, 'provedor' | 'modelo' | 'chave'>, url: 
     });
   } catch (e) {
     const nome = e instanceof Error ? e.name : '';
-    if (nome === 'TimeoutError' || nome === 'AbortError') throw new BadRequest(`A IA ${info.de} demorou demais para responder. Tente de novo.`);
+    if (nome === 'TimeoutError' || nome === 'AbortError') throw new ErroDaIa(`A IA ${info.de} demorou demais para responder. Tente de novo.`, true);
     const causa = (e as { cause?: { code?: string; message?: string } })?.cause;
     if (causa?.code === 'ENOTFOUND') throw new BadRequest(`Não achei o endereço da IA ${info.de}. Confira em ${ONDE}.`);
     if (/redirect/i.test(String(causa?.message ?? ''))) throw new BadRequest(`O endereço da IA ${info.de} mandou o pedido para outro lugar (redirecionou), e o Gestor não segue. Confira o endereço em ${ONDE}.`);
-    throw new BadRequest(`Não deu para falar com a IA ${info.de}: ${semChave(e instanceof Error ? e.message : 'sem resposta', cfg.chave)}.`);
+    throw new ErroDaIa(`Não deu para falar com a IA ${info.de}: ${semChave(e instanceof Error ? e.message : 'sem resposta', cfg.chave)}.`, true);
   }
   const bruto = await r.text().catch(() => '');
   let j: unknown = null;
   try { j = bruto ? JSON.parse(bruto) : null; } catch { j = null; }
-  if (!r.ok) throw new BadRequest(mensagemDoErro(cfg, r.status, j, bruto));
-  if (!j || typeof j !== 'object') throw new BadRequest(`A IA ${info.de} respondeu num formato que o Gestor não entendeu.`);
+  if (!r.ok) throw new ErroDaIa(mensagemDoErro(cfg, r.status, j, bruto), passageiro(r.status, bruto), quantoEsperar(r.headers, bruto));
+  if (!j || typeof j !== 'object') throw new ErroDaIa(`A IA ${info.de} respondeu num formato que o Gestor não entendeu.`, true);
   return j as Record<string, any>;
 }
 
@@ -368,7 +397,9 @@ export type PedidoDoAgente = { sistema: string; mensagens: MensagemDoAgente[]; f
 export type RespostaDoAgente = { texto: string; chamadas: ChamadaDoAgente[]; bruto: unknown; uso: { entrada: number; saida: number }; cortada: boolean };
 export type ConfigDaIa = ConfigIa;
 
-const png = (b: string) => `data:image/png;base64,${b}`;
+/** O tipo de uma imagem, pelo começo dela: as páginas da proposta vêm em PNG; as que a pessoa manda, também em JPG e WEBP (2.6.5) */
+const tipoDaImagem = (b: string) => tipoDoRecibo(Buffer.from(b.slice(0, 32), 'base64')) ?? 'image/png';
+const dataUrl = (b: string) => `data:${tipoDaImagem(b)};base64,${b}`;
 function argsDe(bruto: unknown): Record<string, unknown> {
   if (bruto && typeof bruto === 'object' && !Array.isArray(bruto)) return bruto as Record<string, unknown>;
   if (typeof bruto !== 'string' || !bruto.trim()) return {};
@@ -387,7 +418,7 @@ function argsDe(bruto: unknown): Record<string, unknown> {
 export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente): Promise<RespostaDoAgente> {
   const tempo = 180_000;
   if (cfg.provedor === 'anthropic') {
-    const imagem = (b: string) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: b } });
+    const imagem = (b: string) => ({ type: 'image', source: { type: 'base64', media_type: tipoDaImagem(b), data: b } });
     const messages = p.mensagens.map((m) => {
       if (m.papel === 'user') return { role: 'user', content: [{ type: 'text', text: m.texto }, ...(m.imagens ?? []).map(imagem)] };
       if (m.papel === 'assistant') {
@@ -398,6 +429,11 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
       }
       return { role: 'user', content: m.resultados.map((r) => ({ type: 'tool_result', tool_use_id: r.id, content: [{ type: 'text', text: r.texto }, ...(r.imagens ?? []).map(imagem)] })) };
     });
+    // a conversa vai inteira em cada volta: o começo (com a proposta e o gerador) e o que já foi ficam no cache, a um décimo do preço
+    for (const m of new Set([messages[0], messages.at(-1)])) {
+      const ultimo = (m?.content as any[] | undefined)?.at(-1);
+      if (m?.role === 'user' && ultimo) m.content = [...(m.content as any[]).slice(0, -1), { ...ultimo, cache_control: { type: 'ephemeral' } }] as typeof m.content;
+    }
     const j = await pedir(cfg, `${ANTHROPIC}/messages`, {
       model: cfg.modelo, max_tokens: p.maxTokens, system: p.sistema, messages,
       tools: p.ferramentas.map((f) => ({ name: f.nome, description: f.descricao, input_schema: f.parametros })),
@@ -414,7 +450,9 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
     };
   }
   if (cfg.provedor === 'google') {
-    const imagem = (b: string) => ({ inlineData: { mimeType: 'image/png', data: b } });
+    // o Gemini 3 manda um id em cada chamada e pede o mesmo no resultado; os de antes não mandam (e nada é inventado para eles)
+    const comId = new Set(p.mensagens.flatMap((m) => (m.papel === 'assistant' && Array.isArray(m.bruto) ? m.bruto : []) as any[]).map((x) => x?.functionCall?.id).filter(Boolean));
+    const imagem = (b: string) => ({ inlineData: { mimeType: tipoDaImagem(b), data: b } });
     const contents = p.mensagens.map((m) => {
       if (m.papel === 'user') return { role: 'user', parts: [{ text: m.texto }, ...(m.imagens ?? []).map(imagem)] };
       if (m.papel === 'assistant') {
@@ -424,7 +462,7 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
         ] };
       }
       return { role: 'user', parts: [
-        ...m.resultados.map((r) => ({ functionResponse: { name: r.nome, response: { resultado: r.texto } } })),
+        ...m.resultados.map((r) => ({ functionResponse: { ...(comId.has(r.id) ? { id: r.id } : {}), name: r.nome, response: { resultado: r.texto } } })),
         ...m.resultados.flatMap((r) => (r.imagens ?? []).map(imagem)),
       ] };
     });
@@ -435,7 +473,7 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
     }, tempo);
     if (j.promptFeedback?.blockReason) throw new BadRequest(`O Google bloqueou o pedido (${String(j.promptFeedback.blockReason)}). Tente com outras palavras.`);
     const c = Array.isArray(j.candidates) ? j.candidates[0] : null;
-    if (!c) throw new BadRequest('A IA do Google não devolveu resposta. Tente de novo.');
+    if (!c) throw new ErroDaIa('A IA do Google não devolveu resposta. Tente de novo.', true);
     const partes: any[] = Array.isArray(c.content?.parts) ? c.content.parts : [];
     const u = j.usageMetadata ?? {};
     return {
@@ -443,7 +481,8 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
       chamadas: partes.filter((x) => x?.functionCall).map((x, i) => ({ id: String(x.functionCall.id ?? `g${i}`), nome: String(x.functionCall.name), args: argsDe(x.functionCall.args) })),
       bruto: partes,
       uso: { entrada: num(u.promptTokenCount), saida: num(u.candidatesTokenCount) + num(u.thoughtsTokenCount) },
-      cortada: c.finishReason === 'MAX_TOKENS',
+      // a chamada que ele não conseguiu montar (acontece com texto grande dentro dela) vem vazia, com este motivo: também não é o fim
+      cortada: c.finishReason === 'MAX_TOKENS' || /MALFORMED|UNEXPECTED_TOOL_CALL|TOO_MANY_TOOL_CALLS/.test(String(c.finishReason ?? '')),
     };
   }
   // a OpenAI e os compatíveis (chat/completions): o resultado de uma ferramenta é texto; as imagens vão numa fala da pessoa logo depois
@@ -451,7 +490,7 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
   const messages: any[] = [{ role: 'system', content: p.sistema }];
   for (const m of p.mensagens) {
     if (m.papel === 'user') {
-      messages.push({ role: 'user', content: m.imagens?.length ? [{ type: 'text', text: m.texto }, ...m.imagens.map((b) => ({ type: 'image_url', image_url: { url: png(b) } }))] : m.texto });
+      messages.push({ role: 'user', content: m.imagens?.length ? [{ type: 'text', text: m.texto }, ...m.imagens.map((b) => ({ type: 'image_url', image_url: { url: dataUrl(b) } }))] : m.texto });
     } else if (m.papel === 'assistant') {
       messages.push({
         role: 'assistant', content: m.texto || null,
@@ -460,7 +499,7 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
     } else {
       for (const r of m.resultados) messages.push({ role: 'tool', tool_call_id: r.id, content: r.texto });
       const imagens = m.resultados.flatMap((r) => r.imagens ?? []);
-      if (imagens.length) messages.push({ role: 'user', content: [{ type: 'text', text: 'As imagens das páginas pedidas, em ordem:' }, ...imagens.map((b) => ({ type: 'image_url', image_url: { url: png(b) } }))] });
+      if (imagens.length) messages.push({ role: 'user', content: [{ type: 'text', text: 'As imagens das páginas pedidas, em ordem:' }, ...imagens.map((b) => ({ type: 'image_url', image_url: { url: dataUrl(b) } }))] });
     }
   }
   const j = await pedir(cfg, `${baseDaOpenAi(cfg)}/chat/completions`, {
@@ -469,7 +508,7 @@ export async function conversarComFerramentas(cfg: ConfigIa, p: PedidoDoAgente):
     ...(openai ? { max_completion_tokens: p.maxTokens } : { max_tokens: Math.min(p.maxTokens, 8192) }),
   }, tempo);
   const c = Array.isArray(j.choices) ? j.choices[0] : null;
-  if (!c) throw new BadRequest(`A IA ${INFO_PROVEDORES[cfg.provedor].de} não devolveu resposta. Tente de novo.`);
+  if (!c) throw new ErroDaIa(`A IA ${INFO_PROVEDORES[cfg.provedor].de} não devolveu resposta. Tente de novo.`, true);
   if (c.message?.refusal) throw new BadRequest('A IA se recusou a fazer esse pedido. Tente com outras palavras.');
   const u = j.usage ?? {};
   const conteudo = c.message?.content;
