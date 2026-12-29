@@ -123,8 +123,8 @@ export function cnpjNaMascara(s: string): string {
 
 /** O número no nome do arquivo, como o gerar_proposta.py: PropostaContrato_Ingline_PDS.004.pdf */
 export const numeroNoArquivo = (numero: string) => String(numero || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '').replace(/^[ .-]+|[ .-]+$/g, '');
-export const nomeDoArquivoDaProposta = (numero: string, empresa: 'Ingline' | 'VoiceNet', extensao: 'pdf' | 'docx' = 'pdf') =>
-  `PropostaContrato_${empresa}_${numeroNoArquivo(numero) || '…'}.${extensao}`;
+export const nomeDoArquivoDaProposta = (numero: string, empresa: 'Ingline' | 'VoiceNet') =>
+  `PropostaContrato_${empresa}_${numeroNoArquivo(numero) || '…'}.pdf`;
 
 export type ProdutosDaFicha = FichaDaProposta['prod'];
 /** As páginas da proposta Ingline, sem o contrato (a tabela do GUIA_DA_PROPOSTA.md). */
@@ -571,7 +571,7 @@ export function tipoDoArquivoAnexado(nome: string, inicio: Uint8Array): 'pdf' | 
   return null;
 }
 
-/** Um arquivo de uma versão (o PDF ou o .docx, da Ingline ou da VoiceNet). */
+/** Um arquivo de uma versão: na gerada, o PDF com a proposta e o contrato (um da Ingline e, com os documentos dela, um da VoiceNet); na feita fora, o PDF ou o .docx anexado. */
 export type ArquivoDaProposta = { id: string; nome: string; tipo: 'pdf' | 'docx'; empresa: 'Ingline' | 'VoiceNet'; bytes: number; url: string };
 /** O resumo que o script imprime (as chaves que a tela usa; o resto fica guardado). */
 export type ResumoDoGerador = {

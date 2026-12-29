@@ -91,7 +91,7 @@ describe('os detalhes da ficha', () => {
 
   it('o nome dos arquivos e as páginas, como o script', () => {
     expect(nomeDoArquivoDaProposta('PDS.004', 'Ingline')).toBe('PropostaContrato_Ingline_PDS.004.pdf');
-    expect(nomeDoArquivoDaProposta('BA/PDS 1', 'VoiceNet', 'docx')).toBe('PropostaContrato_VoiceNet_BA-PDS1.docx');
+    expect(nomeDoArquivoDaProposta('BA/PDS 1', 'VoiceNet')).toBe('PropostaContrato_VoiceNet_BA-PDS1.pdf');
     expect(nomeDoArquivoDaProposta('', 'Ingline')).toBe('PropostaContrato_Ingline_….pdf');
     const R = (agentes: number) => ({ pbx: { valor: 1, cheio: 1, ramais: 1, agentes, servidores: 1, comodato: true, eq: null } });
     expect(paginasDaPropostaIngline({ pbx: true, chat: true, vn: true }, R(12))).toBe(10);

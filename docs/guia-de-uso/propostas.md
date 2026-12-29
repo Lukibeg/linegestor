@@ -1,4 +1,4 @@
-# As Propostas do Comercial (Patch 2.6; a IA e as Propostas no card no 2.6.1)
+# As Propostas do Comercial (Patch 2.6; a IA e as Propostas no card no 2.6.1; um arquivo só no 2.6.5)
 
 A proposta e o contrato da Ingline (e, quando precisa, os da VoiceNet) saem da ficha de proposta, em PDF, dentro do
 Gestão. Fica no menu, em **Comercial › Propostas**. Quem tem o Comercial vê todas as propostas; para criar, gerar e
@@ -37,8 +37,12 @@ valores de cada caixa (Ingline e VoiceNet) e o nome dos arquivos.
 ## Gerar
 
 **Gerar proposta** (depois, **Gerar a v2**, **Gerar a v3**…) manda a ficha para o gerador no servidor: em poucos
-segundos saem a proposta e o contrato em PDF e o contrato em .docx. O PDF abre na hora. Cada Gerar é uma **versão**
-nova, guardada embaixo, em **Versões**: ver o PDF, baixar o PDF e o .docx.
+segundos sai **um arquivo só**, o PDF com a proposta e o contrato juntos, pronto para mandar ao cliente. Ele abre na hora.
+Cada Gerar é uma **versão** nova, guardada embaixo, em **Versões**, para ver e baixar. Com os documentos próprios da
+VoiceNet marcados, sai também o PDF dela.
+
+Até o 2.6.4 saía junto um Word só com o contrato. Ele não sai mais, e o das versões de antes não aparece. Para mudar algo
+no contrato, use a **Conversa com a IA**.
 
 Se a versão disser que o contrato saiu no layout do Word, gere de novo; se repetir, avise o suporte.
 
@@ -55,7 +59,7 @@ Para o que a ficha não tem (um texto diferente, uma cláusula, uma página nova
 use a aba **Conversa com a IA**, ao lado da Ficha. Escreva o pedido e clique em **Pedir à IA** (ou Ctrl + Enter). A IA lê
 a proposta, muda o gerador desta proposta, gera e confere as páginas; os passos aparecem enquanto ela trabalha.
 
-- Quando termina, o resultado traz os PDFs para ver e baixar. **Aplicar** faz dele uma **versão nova** (e, se a proposta
+- Quando termina, o resultado traz o PDF para ver e baixar. **Aplicar** faz dele uma **versão nova** (e, se a proposta
   estiver ligada, ela aparece na parte Propostas do card). **Descartar** deixa a proposta como estava.
 - A mudança vale **só para esta proposta**, e continua valendo nos próximos Gerar dela.
 - Um pedido de cada vez. O pedido seguinte continua do último resultado que ainda não foi aplicado, então dá para ir
@@ -66,7 +70,7 @@ a proposta, muda o gerador desta proposta, gera e confere as páginas; os passos
 ## Ligar a uma negociação
 
 **Ligar a uma negociação** (ou arrastar para **No Comercial**): procure pelo código (COM-12) ou pela empresa e escolha a
-negociação. A proposta aparece na parte **Propostas** do card, com os arquivos da última versão, e o histórico do card anota
+negociação. A proposta aparece na parte **Propostas** do card, com o PDF da última versão, e o histórico do card anota
 cada versão nova. **Desligar** devolve a proposta para Geradas e tira ela do card (as anotações do histórico ficam).
 
 ## As Propostas no card

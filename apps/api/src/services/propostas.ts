@@ -7,6 +7,7 @@
  * - **Quem faz o documento é o `gerar_proposta.py`**, no contêiner `propostas` (`PROPOSTAS_URL`), sem mudança: aqui a ficha
  *   vira o JSON dele (`montarProposta`, as contas da ficha, conferidas antes de mandar), e o que volta vai para o volume
  *   (`PROPOSTAS_DIR`, uma pasta por versão). O banco guarda o JSON, o resumo e a versão do gerador: dá para refazer igual.
+ * - **Um arquivo só** (2.6.5): o PDF, com a proposta e o contrato juntos (`soOPdf`).
  * - **Ligar a uma negociação**: a proposta passa a ser do cliente do card e aparece na parte Propostas dele (2.6.1, decisão
  *   0075: o campo de arquivo do card saiu), com os arquivos da última versão; o histórico do card anota cada versão.
  * - **A feita fora** (2.6.1): anexada (PDF ou Word), com o número e o total por mês como estão nela; cada Anexar é uma versão.
@@ -95,6 +96,13 @@ export async function lerAjustes(manifesto: unknown): Promise<AjusteDoGerador[]>
   return Promise.all(lista.map(async (a) => ({ nome: a.nome, base64: (await readFile(join(ferramentas.pasta(), a.caminho))).toString('base64') })));
 }
 
+/**
+ * O que a proposta gerada entrega (2.6.5, o Luan, 29/12: "só o contrato proposta… tem 2 arquivos, deveria ter só um"): o PDF, que já
+ * traz a proposta e o contrato juntos (com os documentos próprios da VoiceNet, mais um, o dela). O .docx que o gerador deixa do lado é
+ * só o contrato, de onde sai o PDF: não é guardado, e o das versões de antes não aparece. A feita fora mostra o que foi anexado.
+ */
+export const soOPdf = <A extends { tipo: 'pdf' | 'docx' }>(arquivos: A[]): A[] => arquivos.filter((a) => a.tipo === 'pdf');
+
 // ---------- permissões ----------
 
 export function exigirVer(ator: Ator) {
@@ -141,11 +149,12 @@ async function negociacoesVisiveis(db: Db, ator: Ator, ids: Array<string | null>
 export const fichaDaLinha = (l: Linha): FichaDaProposta => FichaDaPropostaSchema.parse(l.form ?? {});
 const urlDoArquivo = (propostaId: string, versaoId: string, arquivoId: string) => `comercial/propostas/${propostaId}/versoes/${versaoId}/arquivos/${arquivoId}`;
 
-function versaoParaTela(l: LinhaVersao, nomes: Map<string, string>): VersaoDaProposta {
+function versaoParaTela(l: LinhaVersao, nomes: Map<string, string>, origem: OrigemDaProposta): VersaoDaProposta {
   const resumo = (l.summary ?? {}) as ResumoDoGerador;
+  const guardados = (l.files ?? []) as ArquivoGuardado[];
   return {
     id: l.id, n: l.n, em: l.createdAt.toISOString(), por: l.createdById ? nomes.get(l.createdById) ?? null : null, resumo,
-    arquivos: ((l.files ?? []) as ArquivoGuardado[]).map(({ caminho: _c, ...a }) => ({ ...a, url: urlDoArquivo(l.proposalId, l.id, a.id) })),
+    arquivos: (origem === 'fora' ? guardados : soOPdf(guardados)).map(({ caminho: _c, ...a }) => ({ ...a, url: urlDoArquivo(l.proposalId, l.id, a.id) })),
     // o sha do pacote (os 12 primeiros) ou o que diz o rótulo ("ajustado pela IA (pedido 4)", "a1b2… + ajustes da IA")
     gerador: /^[0-9a-f]{64}$/.test(String(l.generator)) ? String(l.generator).slice(0, 12) : String(l.generator),
     layoutAntigo: !!resumo.contrato_layout && resumo.contrato_layout !== 'tema da proposta',
@@ -207,7 +216,7 @@ export async function ler(db: Db, ator: Ator, id: string): Promise<Proposta> {
   const email = l.email as (EmailDaProposta & { assinatura: string; ia: boolean }) | null;
   return {
     ...naLista(l, vs, negociacoes, nomes),
-    ficha: fichaDaLinha(l), versoes: vs.map((v) => versaoParaTela(v, nomes)), email: email ?? null,
+    ficha: fichaDaLinha(l), versoes: vs.map((v) => versaoParaTela(v, nomes, origemDa(l))), email: email ?? null,
   };
 }
 
@@ -284,7 +293,7 @@ export async function gerar(app: App, ator: Ator, id: string) {
   const arquivos: ArquivoGuardado[] = [];
   try {
     await mkdir(pasta, { recursive: true });
-    for (const a of r.arquivos) {
+    for (const a of soOPdf(r.arquivos)) {
       const nome = a.nome.replace(/[\\/]+/g, '-').slice(0, 200);
       const bytes = Buffer.from(a.base64, 'base64');
       await writeFile(join(pasta, nome), bytes);
@@ -319,8 +328,8 @@ export async function gerar(app: App, ator: Ator, id: string) {
  */
 export async function levarAoCard(app: App, ator: Ator, l: Pick<Linha, 'ticketId' | 'number' | 'origin'>, n: number): Promise<null> {
   if (!l.ticketId) return null;
-  const como = origemDa(l) === 'fora' ? 'feita fora do Gestão e anexada' : 'gerada nas Propostas do Comercial';
-  await anotar(app, ator, l.ticketId, { texto: `Proposta ${l.number} (v${n}), ${como}. Os arquivos estão na parte Propostas deste card.`, anexos: [] });
+  const como = origemDa(l) === 'fora' ? 'feita fora do Gestão e anexada. Os arquivos estão' : 'gerada nas Propostas do Comercial. O PDF está';
+  await anotar(app, ator, l.ticketId, { texto: `Proposta ${l.number} (v${n}), ${como} na parte Propostas deste card.`, anexos: [] });
   return null;
 }
 
@@ -403,7 +412,7 @@ export async function daNegociacao(db: Db, ator: Ator, negociacaoId: string): Pr
   const nomes = await nomesDasPessoas(db, [...linhas.map((l) => l.createdById), ...[...versoes.values()].map((v) => v[0]?.createdById ?? null)]);
   return linhas.map((l) => {
     const vs = versoes.get(l.id) ?? [];
-    return { ...naLista(l, vs, negociacoes, nomes), arquivos: vs[0] ? versaoParaTela(vs[0], nomes).arquivos : [] };
+    return { ...naLista(l, vs, negociacoes, nomes), arquivos: vs[0] ? versaoParaTela(vs[0], nomes, origemDa(l)).arquivos : [] };
   });
 }
 

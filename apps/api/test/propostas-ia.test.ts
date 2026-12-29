@@ -6,10 +6,12 @@
  * é conferida pelo `servicos/propostas/teste_sessoes.py`): o que se testa é o Gestão em volta — o laço, as ferramentas, o que fica
  * guardado, o Aplicar e o Descartar, a ficha, o uso e quem pode o quê.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { proposalAiTurns } from '@gestor/db';
 import { fichaNova, type DadosDaProposta, type FichaDaProposta } from '@gestor/shared';
 import { makeApp, Session, type App } from './helpers.js';
 import { usarFerramentasDasPropostas, type RespostaDoGerador } from '../src/services/propostas.js';
@@ -180,13 +182,15 @@ describe('a conversa com a IA na proposta', () => {
       ajustes: ['gerar_proposta.py'], mudouFicha: false, erro: null, versao: null, por: 'Camila Souza', resumo: { total_mensal: 'R$ 750,00' },
     });
     expect(p.passos).toEqual(['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas']);
-    expect(p.arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf', 'PropostaContrato_Ingline_IA.002.docx']);
+    // um arquivo só (2.6.5): o PDF, com a proposta e o contrato
+    expect(p.arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
     const pdf = await camila.get(p.arquivos[0].url.replace(/^comercial/, '/comercial'));
     expect(pdf.statusCode).toBe(200);
     expect(pdf.body).toBe('%PDF da IA Escritório Exemplo');
     // a 1ª volta leva as instruções, o pedido e as ferramentas; o resultado de ver_paginas leva a imagem
     expect(corpos[0].model).toBe('gpt-teste');
     expect(corpos[0].messages[0].content).toMatch(/qualquer coisa/);
+    expect(corpos[0].messages[0].content).toMatch(/O vendedor recebe só o PDF/);
     expect(corpos[0].messages[1].content).toContain('válida até o Natal');
     expect(corpos[0].tools.map((t: any) => t.function.name)).toEqual(['listar_arquivos', 'ler_arquivo', 'buscar', 'trocar_texto', 'escrever_arquivo', 'rodar_python', 'mudar_ficha', 'gerar_proposta', 'ler_texto_pdf', 'ver_paginas', 'concluir']);
     expect(corpos[3].messages.at(-1).content[1]).toEqual({ type: 'image_url', image_url: { url: `data:image/png;base64,${PNG}` } });
@@ -242,11 +246,17 @@ describe('a conversa com a IA na proposta', () => {
 
   it('Aplicar: vira a versão, a proposta guarda o gerador ajustado e o Gerar da ficha usa os ajustes', async () => {
     const p = (await conversa(id)).pedidos.at(-1);
+    // o resultado que ficou pronto antes do 2.6.5 ainda tem o .docx guardado: não aparece e não vai para a versão
+    const [turno] = await app.db.select().from(proposalAiTurns).where(eq(proposalAiTurns.id, p.id));
+    const pdf = (turno!.files as any[])[0];
+    await app.db.update(proposalAiTurns).set({ files: [{ ...pdf, id: 'docx-de-antes', nome: 'PropostaContrato_Ingline_IA.002.docx', tipo: 'docx' }, pdf] }).where(eq(proposalAiTurns.id, p.id));
+    expect((await conversa(id)).pedidos.at(-1).arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
     const r = await camila.post(`/comercial/propostas/${id}/conversa/${p.id}/aplicar`, {});
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json()).toMatchObject({ versao: 1, coluna: 'gerada' });
     expect(r.json().versoes[0]).toMatchObject({ n: 1, gerador: 'ajustado pela IA (pedido 4)', resumo: { total_mensal: 'R$ 750,00' } });
-    expect(r.json().versoes[0].arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf', 'PropostaContrato_Ingline_IA.002.docx']);
+    expect(r.json().versoes[0].arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
+    expect(await readdir(join(pasta, id, 'v1'))).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
     expect((await conversa(id)).pedidos.at(-1)).toMatchObject({ situacao: 'aplicado', versao: 1 });
     // aplicar de novo não vale
     expect((await camila.post(`/comercial/propostas/${id}/conversa/${p.id}/aplicar`, {})).statusCode).toBe(400);

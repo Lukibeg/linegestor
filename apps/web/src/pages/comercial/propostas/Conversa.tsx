@@ -52,7 +52,7 @@ export function ConversaComIa({ proposta, podeMexer, salvarAntes, onAplicada, ve
     const agora = trabalhando?.id ?? null;
     if (antes.current && !agora) {
       const p = pedidos.find((x) => x.id === antes.current);
-      if (p?.situacao === 'pronto') toast.push('ok', `O pedido ${p.n} está pronto: confira os arquivos e clique em Aplicar.`);
+      if (p?.situacao === 'pronto') toast.push('ok', `O pedido ${p.n} está pronto: confira o PDF e clique em Aplicar.`);
       else if (p?.situacao === 'respondido') toast.push('ok', `A IA respondeu o pedido ${p.n}.`);
       else if (p?.situacao === 'erro') toast.push('erro', `O pedido ${p.n} não deu certo: ${p.erro ?? 'veja na conversa.'}`);
     }

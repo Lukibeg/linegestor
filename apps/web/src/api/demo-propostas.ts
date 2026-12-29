@@ -183,12 +183,12 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       ...(vnDocs ? { voicenet: { total_mensal: brlDaProposta(R.vn!.mens), ativacao: R.vn!.isento ? 'ISENTO' : brlDaProposta(R.vn!.ativFinal ?? 0) } } : {}),
     };
   }
+  /** um arquivo só (2.6.5): o PDF com a proposta e o contrato e, com os documentos próprios da VoiceNet, o dela */
   function arquivosNaPrevia(f: FichaDaProposta, numero: string): ArquivoRow[] {
     const m = X.midia!;
     const vnNumero = f.vn.numero.trim() || numero;
     return [
       { id: ctx.id(), nome: nomeDoArquivoDaProposta(numero, 'Ingline'), tipo: 'pdf', empresa: 'Ingline', bytes: m.BYTES_DOS_ARQUIVOS_DEMO.ingline, conteudo: m.PROPOSTA_INGLINE_DEMO },
-      { id: ctx.id(), nome: nomeDoArquivoDaProposta(numero, 'Ingline', 'docx'), tipo: 'docx', empresa: 'Ingline', bytes: m.BYTES_DOS_ARQUIVOS_DEMO.docx, conteudo: m.CONTRATO_DOCX_DEMO },
       ...(f.prod.vn && f.vn.docs ? [
         { id: ctx.id(), nome: nomeDoArquivoDaProposta(vnNumero, 'VoiceNet'), tipo: 'pdf' as const, empresa: 'VoiceNet' as const, bytes: m.BYTES_DOS_ARQUIVOS_DEMO.voicenet, conteudo: m.PROPOSTA_VOICENET_DEMO },
       ] : []),
@@ -197,8 +197,8 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   /** a versão no card (2.6.1): os arquivos ficam na parte Propostas; o histórico ganha só a anotação (sem o PDF) */
   function levarAoCard(r: PropostaRow, v: VersaoRow, a: AtorDemo): null {
     if (!r.negociacaoId) return null;
-    const como = r.origem === 'fora' ? 'feita fora do Gestão e anexada' : 'gerada nas Propostas do Comercial';
-    x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}), ${como}. Os arquivos estão na parte Propostas deste card.`);
+    const como = r.origem === 'fora' ? 'feita fora do Gestão e anexada. Os arquivos estão' : 'gerada nas Propostas do Comercial. O PDF está';
+    x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}), ${como} na parte Propostas deste card.`);
     return null;
   }
   function gerarLinha(r: PropostaRow, a: AtorDemo, quando: string): VersaoRow {

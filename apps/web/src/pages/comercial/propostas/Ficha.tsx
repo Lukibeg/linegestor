@@ -352,7 +352,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
             </div>
             {!!m.faltas.length && <Lista itens={m.faltas} cor="text-bad" id="proposta-faltas" />}
             {!!m.avisos.length && <Lista itens={m.avisos} cor="text-signal" id="proposta-avisos" />}
-            {!caixas.length ? <p className="text-[13px] text-muted">Marque um produto para ver os valores e os arquivos.</p> : caixas.map((c) => (
+            {!caixas.length ? <p className="text-[13px] text-muted">Marque um produto para ver os valores e o nome do arquivo.</p> : caixas.map((c) => (
               <div key={c.titulo} className="border-t border-line pt-3" data-caixa={c.titulo}>
                 <h3 className="font-display font-semibold text-[14.5px] mb-1.5">{c.titulo}</h3>
                 <dl className="flex flex-col gap-1">
@@ -389,7 +389,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
               {proposta.negociacao ? (
                 <>
                   <div className="min-w-0"><ChipDaNegociacaoDaProposta n={proposta.negociacao} /></div>
-                  <p className="text-[12.5px] text-muted">{proposta.negociacao.titulo}. Ela fica na parte Propostas do card, com os arquivos de cada versão.</p>
+                  <p className="text-[12.5px] text-muted">{proposta.negociacao.titulo}. Ela fica na parte Propostas do card, com o PDF de cada versão.</p>
                   {podeMexer && <button type="button" className="btn-ghost btn-sm self-start -ml-2" onClick={() => setDesligar(true)}><Unlink size={14} aria-hidden /> Desligar</button>}
                 </>
               ) : (

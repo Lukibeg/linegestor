@@ -32,7 +32,7 @@ import {
 import { BadRequest, Conflict, NotFound } from '../plugins/errors.js';
 import { iaDasPropostas, situacaoIa, type FerramentaDoAgente, type IaDasPropostas, type MensagemDoAgente } from './baseIa.js';
 import {
-  exigirDoGestao, exigirTrabalhar, exigirVer, ferramentasDeAgora, fichaDaLinha, gerar as gerarPelaFicha, ler, lerAjustes, levarAoCard, linhaOu404, nomesDasPessoas,
+  exigirDoGestao, exigirTrabalhar, exigirVer, ferramentasDeAgora, fichaDaLinha, gerar as gerarPelaFicha, ler, lerAjustes, levarAoCard, linhaOu404, nomesDasPessoas, soOPdf,
   type AjusteDoGerador, type ArquivoDoAjuste, type ArquivoGerado, type ArquivoGuardado,
 } from './propostas.js';
 import type { Ator } from './atendimento/contexto.js';
@@ -73,7 +73,7 @@ function paraTela(t: Turno, nomes: Map<string, string>, versoes: Map<string, num
   const resumo = (t.summary ?? null) as { total_mensal?: string; ativacao?: string } | null;
   return {
     id: t.id, n: t.n, texto: t.request, situacao: t.status as SituacaoDoPedido, resposta: t.answer, passos: (t.steps ?? []) as string[],
-    arquivos: ((t.files ?? []) as ArquivoGuardado[]).map(({ caminho: _c, ...a }) => ({ ...a, url: urlDoArquivo(t.proposalId, t.id, a.id) })),
+    arquivos: soOPdf((t.files ?? []) as ArquivoGuardado[]).map(({ caminho: _c, ...a }) => ({ ...a, url: urlDoArquivo(t.proposalId, t.id, a.id) })),
     ajustes: nomesDosAjustes(t.aiFiles), mudouFicha: t.formChanged,
     resumo: resumo ? { total_mensal: resumo.total_mensal, ativacao: resumo.ativacao } : null,
     erro: t.error, versao: t.versionId ? versoes.get(t.versionId) ?? null : null,
@@ -162,7 +162,7 @@ function instrucoes(l: Linha, ficha: FichaDaProposta, anteriores: Turno[]): stri
     '- gerador/: a cópia do gerador desta proposta (gerar_proposta.py, o proposta_base.pdf com as páginas fixas e o layout anexado, os modelos contrato_*.docx e os da VoiceNet). É aqui que você muda. As mudanças ficam só nesta proposta.',
     '- referencia/GUIA_DA_PROPOSTA.md: o que o gerador faz, página por página. Leia quando precisar.',
     '- dados.json: os dados da ficha. Para mudar valores, quantidades, produtos ou o cliente, use mudar_ficha (a ficha e o PDF não podem se desencontrar).',
-    '- saida/: o resultado do último gerar_proposta.',
+    '- saida/: o resultado do último gerar_proposta. O vendedor recebe só o PDF (a proposta e o contrato juntos); o .docx do contrato fica na pasta.',
     '- A proposta é desenhada pelo gerar_proposta.py (reportlab) por cima do proposta_base.pdf. O contrato sai do modelo .docx: o PDF do contrato é desenhado a partir do .docx preenchido, e o script confere que o texto do PDF é o do .docx — mudando o contrato, mude no .docx (ou no que o script põe nele).',
     '',
     'Regras:',
@@ -293,13 +293,14 @@ async function rodar(app: App, turnoId: string, ia: IaDasPropostas) {
     const mudouGerador = JSON.stringify(ajustes.map((a) => `${a.nome}:${a.sha256}`).sort()) !== JSON.stringify(((t.aiFiles ?? []) as ArquivoDoAjuste[]).map((a) => `${a.nome}:${a.sha256}`).sort());
     // há o que aplicar quando saíram arquivos e algo mudou (o gerador ou a ficha) ou a IA gerou porque foi pedido
     const mudouFichaAgora = JSON.stringify(ficha) !== fichaDePartida;
-    const temResultado = gerou && fim.arquivos.length > 0 && (mudouGerador || mudouFichaAgora || gerouPelaIa);
+    const pdfs = soOPdf(fim.arquivos);
+    const temResultado = gerou && pdfs.length > 0 && (mudouGerador || mudouFichaAgora || gerouPelaIa);
     const texto = (resposta || '').trim() || 'Pronto.';
     if (!temResultado) {
       await terminar({ status: 'respondido', answer: texto, aiFiles: t.aiFiles });
       return;
     }
-    const arquivos = await guardarArquivos(l.id, turnoId, fim.arquivos);
+    const arquivos = await guardarArquivos(l.id, turnoId, pdfs);
     await terminar({
       status: 'pronto', answer: texto, files: arquivos, aiFiles: ajustes, form: ficha, formChanged: mudouFicha, summary: fim.resumo,
       data: montarProposta(ficha, diaEmBrasilia(new Date())).dados,
@@ -377,7 +378,7 @@ export async function aplicar(app: App, ator: Ator, id: string, turnoId: string)
   const n = Number(ultimo ?? 0) + 1;
   const base = ferramentasDeAgora().pasta();
   const arquivos: ArquivoGuardado[] = [];
-  for (const a of (t.files ?? []) as ArquivoGuardado[]) {
+  for (const a of soOPdf((t.files ?? []) as ArquivoGuardado[])) {
     const caminho = join(id, `v${n}`, a.nome);
     await mkdir(dirname(join(base, caminho)), { recursive: true });
     await copyFile(join(base, a.caminho), join(base, caminho));

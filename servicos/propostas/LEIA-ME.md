@@ -1,7 +1,8 @@
 # O gerador de propostas (Patch 2.6, decisão 0072)
 
 O `gerador/` é o pacote do projeto "Luan - Propostas", **sem mudança nenhuma** (o `VERSAO.txt` traz o sha256 de cada arquivo).
-O `servidor.py` só recebe o JSON do Gestão, roda o `gerar_proposta.py` e devolve o resumo e os arquivos.
+O `servidor.py` só recebe o JSON do Gestão, roda o `gerar_proposta.py` e devolve o resumo e os arquivos. Do que o script
+faz, o Gestão guarda só o PDF, com a proposta e o contrato juntos (2.6.5); o .docx do contrato, de onde ele sai, fica de fora.
 
 - **Versão nova do gerador:** chega num patch, como qualquer atualização. Troque os arquivos de `gerador/` pelos do pacote
   novo (o `VERSAO.txt` junto) e rode os exemplos. O `publicar.sh` refaz o contêiner quando os arquivos mudam.
@@ -14,7 +15,7 @@ O `servidor.py` só recebe o JSON do Gestão, roda o `gerar_proposta.py` e devol
 
 ## Se o Gerar disser que o servidor não deixou guardar os arquivos
 
-O sistema guarda os PDFs e os .docx no volume `propostas` (a pasta `/propostas` do contêiner `app`), e precisa ser o dono
+O sistema guarda os arquivos das propostas no volume `propostas` (a pasta `/propostas` do contêiner `app`), e precisa ser o dono
 dela. No 2.6 o volume nasceu do `root` (o caso de 14/12: o Gerar dava "Erro interno"). Do 2.6.1 em diante, a imagem já cria
 a pasta certa, mas num volume que já existia o dono fica como estava. Para acertar, uma vez, na pasta do projeto, no servidor:
 

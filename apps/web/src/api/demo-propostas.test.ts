@@ -38,18 +38,19 @@ describe('as Propostas na prévia', () => {
     const pes = lista.find((p) => p.numero === 'PES.002')!;
     expect(pes).toMatchObject({ cliente: 'Padaria Estrela', produtos: ['LinePBX', 'SIP Trunk'], totalMensal: 'R$ 1.250,00', versao: 1, negociacao: { titulo: 'PABX em nuvem — 40 ramais', empresa: 'Padaria Estrela' } });
     const p = await api.ler(pes.id);
+    // um PDF de cada empresa, com a proposta e o contrato juntos (2.6.5): o .docx do contrato saiu
     expect(p.versoes[0]!.arquivos.map((a) => `${a.empresa} ${a.tipo} ${a.nome}`)).toEqual([
-      'Ingline pdf PropostaContrato_Ingline_PES.002.pdf', 'Ingline docx PropostaContrato_Ingline_PES.002.docx', 'VoiceNet pdf PropostaContrato_VoiceNet_BA-PES.002.pdf',
+      'Ingline pdf PropostaContrato_Ingline_PES.002.pdf', 'VoiceNet pdf PropostaContrato_VoiceNet_BA-PES.002.pdf',
     ]);
     expect(p.versoes[0]!.arquivos[0]!.url).toMatch(/^data:application\/pdf;base64,JVBER/);
     expect(p.versoes[0]!.resumo).toMatchObject({ modelo_contrato: 'contrato_linepbx.docx', paginas_proposta: 8, total_mensal: 'R$ 1.250,00', ativacao: 'R$ 1.710,00', voicenet: { total_mensal: 'R$ 270,00', ativacao: 'ISENTO' } });
     const doCard = await api.daNegociacao(p.negociacao!.id);
     expect(doCard.map((x) => `${x.numero} v${x.versao}`)).toEqual(['PES.002 v1']);
-    expect(doCard[0]!.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_PES.002.pdf', 'PropostaContrato_Ingline_PES.002.docx', 'PropostaContrato_VoiceNet_BA-PES.002.pdf']);
-    // o histórico do card anota a versão, sem o PDF (os arquivos estão na parte Propostas)
+    expect(doCard[0]!.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_PES.002.pdf', 'PropostaContrato_VoiceNet_BA-PES.002.pdf']);
+    // o histórico do card anota a versão, sem o PDF (ele está na parte Propostas)
     const card = await demoApi.atendimento.chamado(p.negociacao!.codigo);
     const nota = card.anotacoesLista.find((a) => /^Proposta PES\.002/.test(a.texto))!;
-    expect([nota.texto, nota.anexos.length]).toEqual(['Proposta PES.002 (v1), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card.', 0]);
+    expect([nota.texto, nota.anexos.length]).toEqual(['Proposta PES.002 (v1), gerada nas Propostas do Comercial. O PDF está na parte Propostas deste card.', 0]);
     expect(card.anexosDosCampos).toEqual([]);
     // a feita fora do exemplo: a Clínica Vida, com o PDF anexado
     const clv = await api.ler(lista.find((x) => x.numero === 'CLV.001')!.id);
@@ -84,7 +85,7 @@ describe('as Propostas na prévia', () => {
     const v1 = await api.gerar(p.id);
     expect(v1).toMatchObject({ coluna: 'gerada', versao: 1, totalMensal: 'R$ 750,00' });
     expect(v1.versoes[0]).toMatchObject({ n: 1, por: 'Camila Duarte', layoutAntigo: false, resumo: { modelo_contrato: 'contrato_linepbx.docx', paginas_proposta: 7, ativacao: 'R$ 2.500,00' } });
-    expect(v1.versoes[0]!.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.010.pdf', 'PropostaContrato_Ingline_EXE.010.docx']);
+    expect(v1.versoes[0]!.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.010.pdf']);
     const negs = await api.negociacoes('estrela');
     expect(negs).toEqual([expect.objectContaining({ titulo: 'PABX em nuvem — 40 ramais', empresa: 'Padaria Estrela', painel: 'Comercial' })]);
     expect(negs[0]).not.toHaveProperty('campos');
@@ -94,7 +95,7 @@ describe('as Propostas na prévia', () => {
     expect((await api.gerar(p.id)).versoes.map((v) => v.n)).toEqual([2, 1]);
     expect((await api.daNegociacao(n.id)).find((x) => x.id === p.id)).toMatchObject({ versao: 2 });
     const notas = (await demoApi.atendimento.chamado(n.codigo)).anotacoesLista.filter((a) => /^Proposta EXE\.010/.test(a.texto)).map((a) => a.texto);
-    expect(notas).toEqual(expect.arrayContaining(['Proposta EXE.010 (v1), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card.', 'Proposta EXE.010 (v2), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card.']));
+    expect(notas).toEqual(expect.arrayContaining(['Proposta EXE.010 (v1), gerada nas Propostas do Comercial. O PDF está na parte Propostas deste card.', 'Proposta EXE.010 (v2), gerada nas Propostas do Comercial. O PDF está na parte Propostas deste card.']));
     expect(await api.desligar(p.id)).toMatchObject({ coluna: 'gerada', negociacao: null });
     expect((await api.daNegociacao(n.id)).some((x) => x.id === p.id)).toBe(false);
     // a Nova proposta do card: nasce ligada
@@ -142,7 +143,7 @@ describe('as Propostas na prévia', () => {
 });
 
 describe('a IA nas Propostas, na prévia (2.6.1: a IA não roda de verdade, e a tela diz)', () => {
-  it('o pedido trabalha, fica pronto com os PDFs de exemplo e o Aplicar vira a versão', async () => {
+  it('o pedido trabalha, fica pronto com o PDF de exemplo e o Aplicar vira a versão', async () => {
     await entrar('camila');
     const p = await api.criar(ficha('EXE.050'));
     const c = await api.pedirIa(p.id, 'Coloque "válida até o Natal" no rodapé.');
@@ -153,7 +154,7 @@ describe('a IA nas Propostas, na prévia (2.6.1: a IA não roda de verdade, e a 
     const pronto = (await api.conversa(p.id)).pedidos[0]!;
     expect(pronto).toMatchObject({ situacao: 'pronto', ajustes: ['gerar_proposta.py'], passos: ['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'] });
     expect(pronto.resposta).toMatch(/Na prévia, a IA não roda de verdade/);
-    expect(pronto.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.050.pdf', 'PropostaContrato_Ingline_EXE.050.docx']);
+    expect(pronto.arquivos.map((a) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.050.pdf']);
     const v = await api.aplicarIa(p.id, pronto.id);
     expect(v.versoes[0]).toMatchObject({ n: 1, gerador: 'ajustado pela IA (pedido 1)' });
     expect((await api.conversa(p.id)).pedidos[0]).toMatchObject({ situacao: 'aplicado', versao: 1 });

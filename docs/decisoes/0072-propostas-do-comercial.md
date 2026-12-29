@@ -1,6 +1,6 @@
 # 0072 — As Propostas do Comercial: a ficha de proposta dentro do Gestão, o gerador no servidor e o PDF no card
 
-**Data:** 11/12/2026 · **Patch:** 2.6 · **Situação:** aceita
+**Data:** 11/12/2026 · **Patch:** 2.6 · **Situação:** aceita · **Revista** no 2.6.1 (0075, o PDF no card) e no 2.6.5 (o item 4, um arquivo só)
 
 ## O pedido
 
@@ -35,6 +35,11 @@ gestao"*. E, respondendo às dúvidas:
    guardados em `PROPOSTAS_DIR/<proposta>/v<n>/`. As versões não se apagam; a proposta inteira vai para a lixeira (Administração ›
    Lixeira restaura; com o número já usado por outra, 409). Quando o Chrome falha no servidor, o contrato sai no layout do Word e
    a versão mostra o aviso.
+   **Revista no 2.6.5** (29/12, com o print das Versões de uma proposta: *"você deveria gerar para mim só o contrato proposta… tem 2
+   arquivos, deveria ter só um"*): cada versão tem **um arquivo só, o PDF**, que já traz a proposta e o contrato juntos; com os
+   documentos próprios da VoiceNet, mais um, o dela. O .docx, que o pacote pedia para ajustes no Word, é só o contrato: o gerador
+   continua fazendo (é dele que sai o PDF), mas o Gestão não guarda nem mostra, e o das versões de antes não aparece (o arquivo
+   fica no volume). Mudar o contrato é pela Conversa com a IA (0074). A feita fora (0075) continua com o que foi anexado.
 5. **O quadro tem três colunas**, que saem do que a proposta tem: **Rascunhos** (sem versão), **Geradas** (com versão, em espera)
    e **No Comercial** (ligada a uma negociação). Arrastar para No Comercial abre a janela de ligar; de lá para Geradas, desliga.
    O resto não muda pelo quadro (a gerada não volta a rascunho).

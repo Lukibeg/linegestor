@@ -114,7 +114,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       return r.proposta;
     });
 
-  app.post('/:id/gerar', { ...trabalhar, schema: { tags, summary: 'Gerar a versão nova (o gerar_proposta.py): o PDF e o .docx, e, ligada a uma negociação, o PDF no card', params: Id } },
+  app.post('/:id/gerar', { ...trabalhar, schema: { tags, summary: 'Gerar a versão nova (o gerar_proposta.py): um PDF só, com a proposta e o contrato; ligada a uma negociação, o histórico do card anota', params: Id } },
     async (req) => {
       const r = await svc.gerar(app, ator(req), req.params.id);
       await auditar(req, 'generate', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));

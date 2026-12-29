@@ -5,10 +5,12 @@
  * nome, o JSON que vai, as versões, os arquivos, a ligação com a negociação (a parte Propostas do card, 2.6.1), a proposta feita
  * fora e anexada, e quem pode o quê.
  */
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { proposalVersions } from '@gestor/db';
 import { fichaNova, type DadosDaProposta, type FichaDaProposta, type Painel } from '@gestor/shared';
 import { makeApp, Session, type App } from './helpers.js';
 import { usarFerramentasDasPropostas, type RespostaDoGerador } from '../src/services/propostas.js';
@@ -158,19 +160,33 @@ describe('gerar: o JSON da ficha vai ao gerador, sem mudar o que foi escrito', (
     const p = v1.json();
     expect(p).toMatchObject({ coluna: 'gerada', versao: 1, totalMensal: 'R$ 750,00' });
     expect(p.versoes[0]).toMatchObject({ n: 1, por: 'Camila Souza', gerador: 'aaaaaaaaaaaa', layoutAntigo: false, resumo: { paginas_proposta: 7, modelo_contrato: 'contrato_linepbx.docx' } });
-    expect(p.versoes[0].arquivos.map((a: any) => `${a.empresa} ${a.tipo} ${a.nome}`)).toEqual(['Ingline pdf PropostaContrato_Ingline_EXE.010.pdf', 'Ingline docx PropostaContrato_Ingline_EXE.010.docx']);
+    // um arquivo só (2.6.5, o Luan: "tem 2 arquivos, deveria ter só um"): o PDF, com a proposta e o contrato; o .docx do gerador não é guardado
+    expect(p.versoes[0].arquivos.map((a: any) => `${a.empresa} ${a.tipo} ${a.nome}`)).toEqual(['Ingline pdf PropostaContrato_Ingline_EXE.010.pdf']);
+    expect(await readdir(join(pasta, id, 'v1'))).toEqual(['PropostaContrato_Ingline_EXE.010.pdf']);
     const pdf = await lia.get(`/api/${p.versoes[0].arquivos[0].url}`.replace('/api/', '/'));
     expect(pdf.statusCode).toBe(200);
     expect(pdf.headers['content-type']).toBe('application/pdf');
     expect(String(pdf.headers['content-disposition'])).toMatch(/^inline;.*PropostaContrato_Ingline_EXE\.010\.pdf/);
     expect(pdf.body).toContain('proposta EXE.010');
-    const baixar = await lia.get(`/${p.versoes[0].arquivos[1].url}?baixar=1`);
+    const baixar = await lia.get(`/${p.versoes[0].arquivos[0].url}?baixar=1`);
     expect(String(baixar.headers['content-disposition'])).toMatch(/^attachment;/);
     expect((await marina.get(`/${p.versoes[0].arquivos[0].url}`)).statusCode).toBe(403);
     const v2 = (await camila.post(`/comercial/propostas/${id}/gerar`, {})).json();
     expect(v2.versoes.map((v: any) => v.n)).toEqual([2, 1]);
     expect(v2.versao).toBe(2);
     expect(await auditoria()).toEqual(expect.arrayContaining([expect.stringContaining('Gerou a v2 da proposta EXE.010 (R$ 750,00 por mês; gerador aaaaaaaaaaaa)')]));
+  });
+
+  it('com os documentos próprios da VoiceNet, um PDF de cada empresa (e nenhum .docx)', async () => {
+    const antes = respostaDoGerador;
+    respostaDoGerador = (d) => {
+      const r = antes(d) as Extract<RespostaDoGerador, { ok: true }>;
+      return { ...r, arquivos: [...r.arquivos, ...r.arquivos.map((a) => ({ ...a, nome: a.nome.replace('_Ingline_', '_VoiceNet_'), empresa: 'VoiceNet' as const }))] };
+    };
+    const outra = (await criar(ficha('EXE.011'))).json().id;
+    const v = (await camila.post(`/comercial/propostas/${outra}/gerar`, {})).json();
+    respostaDoGerador = antes;
+    expect(v.versoes[0].arquivos.map((a: any) => `${a.empresa} ${a.nome}`)).toEqual(['Ingline PropostaContrato_Ingline_EXE.011.pdf', 'VoiceNet PropostaContrato_VoiceNet_EXE.011.pdf']);
   });
 
   it('o contrato no layout do Word (o Chrome falhou no servidor) é marcado', async () => {
@@ -216,7 +232,7 @@ describe('ligar a uma negociação: a proposta entra na parte Propostas do card 
     expect(r.json()).not.toHaveProperty('campoId');
     const lista = await doCard(lia);
     expect(lista).toEqual([expect.objectContaining({ id, numero: 'EXE.020', origem: 'gestao', versao: 1, totalMensal: 'R$ 750,00' })]);
-    expect(lista[0].arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.020.pdf', 'PropostaContrato_Ingline_EXE.020.docx']);
+    expect(lista[0].arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_EXE.020.pdf']);
     expect((await lia.get(`/${lista[0].arquivos[0].url}`)).body).toContain('proposta EXE.020');
     // a v2: o card mostra a v2; o histórico anota cada versão, só com o texto
     await camila.post(`/comercial/propostas/${id}/gerar`, {});
@@ -224,10 +240,21 @@ describe('ligar a uma negociação: a proposta entra na parte Propostas do card 
     const card = (await camila.get(`/atendimento/chamados/${negociacao.codigo}`)).json();
     expect(card.anexosDosCampos.filter((a: any) => a.campoId === campo)).toEqual([]);
     expect((await notas()).map((a) => `${a.texto} | ${a.anexos.length}`)).toEqual(expect.arrayContaining([
-      'Proposta EXE.020 (v1), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card. | 0',
-      'Proposta EXE.020 (v2), gerada nas Propostas do Comercial. Os arquivos estão na parte Propostas deste card. | 0',
+      'Proposta EXE.020 (v1), gerada nas Propostas do Comercial. O PDF está na parte Propostas deste card. | 0',
+      'Proposta EXE.020 (v2), gerada nas Propostas do Comercial. O PDF está na parte Propostas deste card. | 0',
     ]));
     expect(await auditoria()).toEqual(expect.arrayContaining([expect.stringContaining(`Ligou a proposta EXE.020 à ${negociacao.codigo}`)]));
+  });
+
+  it('a versão gerada antes do 2.6.5, com o .docx guardado, mostra só o PDF: na proposta e no card', async () => {
+    const [v2] = (await camila.get(`/comercial/propostas/${id}`)).json().versoes;
+    const [linha] = await app.db.select().from(proposalVersions).where(eq(proposalVersions.id, v2.id));
+    const pdf = (linha!.files as any[])[0];
+    const docx = { ...pdf, id: 'docx-de-antes', nome: 'PropostaContrato_Ingline_EXE.020.docx', tipo: 'docx', caminho: pdf.caminho.replace(/pdf$/, 'docx') };
+    await app.db.update(proposalVersions).set({ files: [docx, pdf] }).where(eq(proposalVersions.id, v2.id));
+    const so = ['PropostaContrato_Ingline_EXE.020.pdf'];
+    expect((await camila.get(`/comercial/propostas/${id}`)).json().versoes[0].arquivos.map((a: any) => a.nome)).toEqual(so);
+    expect((await doCard())[0].arquivos.map((a: any) => a.nome)).toEqual(so);
   });
 
   it('a Nova proposta do card nasce ligada a ele (o rascunho já aparece no card)', async () => {
