@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FichaDaPropostaSchema, fichaNova, montarProposta, type FichaDaProposta, type PedidoDaConversa } from '@gestor/shared';
-import { estadoDaConversa, linhasDoResumo, mesclarPreenchimento, rotuloDoPedido, soltarNaColuna, textoDaEtapaDoGerar } from './logica.js';
+import { deOndeVeioOCliente, estadoDaConversa, linhasDoResumo, mesclarPreenchimento, rotuloDoPedido, soltarNaColuna, textoDaEtapaDoGerar } from './logica.js';
 
 function ficha(mudar: (f: FichaDaProposta) => void): FichaDaProposta {
   const f = FichaDaPropostaSchema.parse({});
@@ -77,6 +77,16 @@ describe('o resumo do lado (as linhas da ficha)', () => {
     });
     f.vn.isento = true;
     expect(resumo(f)[0]!.linhas.slice(3)).toEqual([{ rotulo: 'Ativação', valor: 'ISENTO', riscado: 'R$ 600,00' }]);
+  });
+});
+
+describe('os dados do cliente que já vieram (2.6.5)', () => {
+  const dados = { cliente: 'Padaria Estrela', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' };
+  it('a tela diz de onde vieram: a proposta anterior ou o cadastro; só o nome da negociação, nada', () => {
+    expect(deOndeVeioOCliente({ dados, origem: 'proposta', numero: 'PES.002' })).toBe('Os dados do cliente vieram da PES.002: troque o que precisar.');
+    expect(deOndeVeioOCliente({ dados, origem: 'cadastro', numero: null })).toBe('Os dados do cliente vieram do cadastro dele: confira e troque o que precisar.');
+    expect(deOndeVeioOCliente({ dados, origem: 'negociacao', numero: null })).toBeNull();
+    expect(deOndeVeioOCliente(null)).toBeNull();
   });
 });
 

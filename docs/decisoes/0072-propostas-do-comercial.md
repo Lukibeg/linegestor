@@ -64,7 +64,7 @@ gerador de verdade, `scripts/midia-das-propostas-demo.py`), com o resumo contado
 ## O que fica para depois
 
 - Preencher a ficha com a IA a partir de um texto (só preenche; quem gera é a pessoa).
-- Puxar o cliente do cadastro para a ficha.
+- Puxar o cliente do cadastro para a ficha. (Entrou no 2.6.5, decisão 0079.)
 
 ## Na publicação
 

@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { proposalVersions } from '@gestor/db';
-import { fichaNova, type DadosDaProposta, type FichaDaProposta, type Painel } from '@gestor/shared';
+import { clientContacts, clientUnits, clients, newId, proposalVersions } from '@gestor/db';
+import { fichaNova, type DadosDaProposta, type DadosDoCliente, type FichaDaProposta, type Painel } from '@gestor/shared';
 import { makeApp, Session, type App } from './helpers.js';
 import { usarFerramentasDasPropostas, type RespostaDoGerador } from '../src/services/propostas.js';
 import { esperarSegundoPlano } from '../src/services/atendimento/avisos.js';
@@ -282,6 +282,89 @@ describe('ligar a uma negociação: a proposta entra na parte Propostas do card 
     const d = await camila.post(`/comercial/propostas/${id}/desligar`, {});
     expect(d.json()).toMatchObject({ coluna: 'gerada', negociacao: null });
     expect((await doCard()).map((p: any) => p.numero)).toEqual(['EXE.022']);
+  });
+});
+
+describe('a Nova proposta já vem com os dados do cliente (2.6.5, decisão 0079)', () => {
+  const boaVista: DadosDoCliente = {
+    cliente: 'Clínica Boa Vista', razao: 'CLÍNICA BOA VISTA LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua da Paz, 10, Centro, Salvador - BA, CEP 40000-000',
+    email_com: 'contato@boavista.exemplo', email_fin: 'financeiro@boavista.exemplo',
+  };
+  const vazio: DadosDoCliente = { cliente: '', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' };
+  let card = { id: '', codigo: '' };
+  const negociacao = async (d: object) => {
+    const r = await camila.post('/atendimento/chamados', { painelId: com.id, titulo: 'PABX em nuvem', ...d });
+    expect(r.statusCode, r.body).toBe(201);
+    return r.json() as { id: string; codigo: string };
+  };
+  const doCliente = async (id: string, quem = camila) => (await quem.get(`/comercial/propostas/cliente-da-negociacao/${id}`)).json();
+  const com6 = (numero: string, d: Partial<DadosDoCliente>, negociacaoId: string | null = card.id) => camila.post('/comercial/propostas', { ficha: ficha(numero, (f) => { Object.assign(f.geral, vazio, d); }), negociacaoId });
+  beforeAll(async () => { card = await negociacao({ empresa: 'Clínica Boa Vista' }); });
+
+  it('na primeira proposta da negociação, só o nome da empresa dela', async () => {
+    expect(await doCliente(card.id)).toEqual({ dados: { ...vazio, cliente: 'Clínica Boa Vista' }, origem: 'negociacao', numero: null });
+  });
+
+  it('na segunda, os seis campos da anterior; o que ele trocou na mais nova vale para a próxima', async () => {
+    expect((await com6('CBV.001', boaVista)).statusCode).toBe(201);
+    expect(await doCliente(card.id)).toEqual({ dados: boaVista, origem: 'proposta', numero: 'CBV.001' });
+    // a mais nova trocou o endereço e ficou sem os e-mails: eles vêm da anterior
+    expect((await com6('CBV.002', { ...boaVista, endereco: 'Av. Nova, 99', email_com: '', email_fin: '' })).statusCode).toBe(201);
+    expect(await doCliente(card.id)).toEqual({ dados: { ...boaVista, endereco: 'Av. Nova, 99' }, origem: 'proposta', numero: 'CBV.002' });
+  });
+
+  it('noutra negociação do mesmo cliente também; a proposta na lixeira não conta', async () => {
+    const outra = await negociacao({ empresa: 'clinica boa vista', titulo: 'LineChat' });
+    expect(await doCliente(outra.id)).toMatchObject({ numero: 'CBV.002', dados: { cnpj: boaVista.cnpj, endereco: 'Av. Nova, 99' } });
+    const cbv2 = (await camila.get('/comercial/propostas')).json().find((p: any) => p.numero === 'CBV.002');
+    expect((await camila.del(`/comercial/propostas/${cbv2.id}`)).statusCode).toBe(204);
+    expect(await doCliente(outra.id)).toEqual({ dados: boaVista, origem: 'proposta', numero: 'CBV.001' });
+    // outra empresa não puxa nada
+    expect(await doCliente((await negociacao({ empresa: 'Clínica Boa Vista Sul' })).id)).toMatchObject({ origem: 'negociacao', dados: { cliente: 'Clínica Boa Vista Sul', cnpj: '' } });
+  });
+
+  it('o cliente do cadastro, sem proposta ainda: a razão social, o CNPJ, o endereço da matriz e o e-mail do Financeiro', async () => {
+    const porto = newId();
+    await app.db.insert(clients).values({ id: porto, tradeName: 'Porto Seguro Peças', legalName: 'PORTO COMÉRCIO DE PEÇAS LTDA', cnpj: '11444777000161' });
+    await app.db.insert(clientUnits).values([
+      { id: newId(), clientId: porto, name: 'Loja 2', address: 'Rua da Loja 2' }, { id: newId(), clientId: porto, name: 'Matriz', isMain: true, address: 'Av. do Porto, 500, Salvador - BA' },
+    ]);
+    await app.db.insert(clientContacts).values([
+      { id: newId(), clientId: porto, name: 'Rita', role: 'TI', email: 'ti@porto.exemplo' }, { id: newId(), clientId: porto, name: 'Saiu', role: 'Financeiro', email: 'antigo@porto.exemplo', active: false },
+      { id: newId(), clientId: porto, name: 'Ana', role: 'Financeiro', email: 'contas@porto.exemplo' },
+    ]);
+    const n = await negociacao({ clienteId: porto });
+    const cadastro = { cliente: 'Porto Seguro Peças', razao: 'PORTO COMÉRCIO DE PEÇAS LTDA', cnpj: '11.444.777/0001-61', endereco: 'Av. do Porto, 500, Salvador - BA', email_com: '', email_fin: 'contas@porto.exemplo' };
+    expect(await doCliente(n.id)).toEqual({ dados: cadastro, origem: 'cadastro', numero: null });
+    // com uma proposta, valem os dados dela, e o cadastro completa o que ficou vazio
+    expect((await com6('PSP.001', { ...cadastro, cliente: 'Porto Peças', endereco: '', email_com: 'oi@porto.exemplo' }, n.id)).statusCode).toBe(201);
+    expect(await doCliente(n.id)).toEqual({ dados: { ...cadastro, cliente: 'Porto Peças', email_com: 'oi@porto.exemplo' }, origem: 'proposta', numero: 'PSP.001' });
+    // quem não consulta os clientes não recebe o cadastro por aqui
+    const papel = await s.post('/admin/roles', { name: 'Só vendas', description: 'sem os clientes', permissions: ['sales.read', 'tickets.work'] });
+    expect(papel.statusCode, papel.body).toBe(201);
+    const { id: brunoId, sessao: bruno } = await pessoa('Bruno Lima', 'bruno@gestor.local', 'Só vendas');
+    expect((await s.put(`/atendimento/paineis/${com.id}`, { nome: 'Comercial', sigla: 'com', descricao: 'As negociações', cor: 'ok', tipo: 'vendas', acesso: 'escolhidos', pessoas: [ids.camila, ids.lia, brunoId], ajustes: {} })).statusCode).toBe(200);
+    const n2 = await negociacao({ clienteId: porto, titulo: 'Só o cadastro' });
+    const psp = (await camila.get('/comercial/propostas')).json().find((p: any) => p.numero === 'PSP.001');
+    expect((await camila.del(`/comercial/propostas/${psp.id}`)).statusCode).toBe(204);
+    expect(await doCliente(n2.id)).toMatchObject({ origem: 'cadastro' });
+    expect(await doCliente(n2.id, bruno)).toEqual({ dados: { ...vazio, cliente: 'Porto Seguro Peças' }, origem: 'negociacao', numero: null });
+    expect((await bruno.get('/comercial/propostas/clientes?busca=porto')).json()).toEqual([]);
+  });
+
+  it('na tela das Propostas, os clientes para escolher pelo começo do nome, da razão social ou do CNPJ', async () => {
+    const busca = async (q: string, quem = camila) => (await quem.get(`/comercial/propostas/clientes?busca=${encodeURIComponent(q)}`)).json();
+    expect(await busca('boa vista')).toEqual([{ dados: boaVista, origem: 'proposta', numero: 'CBV.001' }]);
+    expect((await busca('porto')).map((c: any) => `${c.dados.cliente} ${c.origem} ${c.dados.endereco}`)).toEqual(['Porto Seguro Peças cadastro Av. do Porto, 500, Salvador - BA']);
+    expect((await busca('11.444')).map((c: any) => c.dados.cnpj)).toEqual(['11.444.777/0001-61']);
+    expect(await busca('ninguém assim')).toEqual([]);
+  });
+
+  it('quem não tem o Comercial não vê; um card de outro painel é 404', async () => {
+    expect((await marina.get(`/comercial/propostas/cliente-da-negociacao/${card.id}`)).statusCode).toBe(403);
+    expect((await marina.get('/comercial/propostas/clientes?busca=boa')).statusCode).toBe(403);
+    const sup = await s.post('/atendimento/chamados', { painelId: 'painel-suporte', titulo: 'Mais um ramal mudo' });
+    expect((await camila.get(`/comercial/propostas/cliente-da-negociacao/${sup.json().id}`)).statusCode).toBe(404);
   });
 });
 

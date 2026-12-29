@@ -31,6 +31,12 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/da-negociacao/:negociacaoId', { ...ver, schema: { tags, summary: 'A parte Propostas do card (2.6.1): as propostas ligadas a ele, com os arquivos da última versão', params: z.object({ negociacaoId: z.string().min(1) }) } },
     async (req) => svc.daNegociacao(app.db, ator(req), req.params.negociacaoId));
 
+  app.get('/cliente-da-negociacao/:negociacaoId', { ...ver, schema: { tags, summary: 'Os dados do cliente para a Nova proposta do card (2.6.5): os da proposta mais nova dele, completados pelo cadastro', params: z.object({ negociacaoId: z.string().min(1) }) } },
+    async (req) => svc.clienteDaNegociacao(app.db, ator(req), req.params.negociacaoId));
+
+  app.get('/clientes', { ...ver, schema: { tags, summary: 'Os clientes para escolher na ficha (2.6.5), pelo nome, pela razão social ou pelo CNPJ, com os dados prontos', querystring: z.object({ busca: z.string().max(120).default('') }) } },
+    async (req) => svc.clientesParaAFicha(app.db, ator(req), req.query.busca));
+
   app.post('/', { ...trabalhar, schema: { tags, summary: 'Criar uma proposta (o número é o nome: o mesmo número é a mesma proposta); pela Nova proposta do card, já ligada a ele', body: CriarPropostaSchema } },
     async (req, reply) => {
       const r = await svc.criar(app.db, ator(req), req.body);

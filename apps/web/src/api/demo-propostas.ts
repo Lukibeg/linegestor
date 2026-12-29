@@ -10,7 +10,8 @@
  */
 import {
   AnexarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, NovaVersaoAnexadaSchema, PropostaGravarSchema, brlDaProposta,
-  chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, montarProposta, tipoDoArquivoAnexado, type OrigemDaProposta, type PropostaDoCard,
+  chaveDoNumeroDaProposta, clientesParaEscolher, colunaDaProposta, dadosDoCadastro, dadosDoClienteDaFicha, diaEmBrasilia, juntarDadosDoCliente, montarProposta, paraBusca,
+  tipoDoArquivoAnexado, type FonteDoCliente, type OrigemDaProposta, type PropostaDoCard,
   aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, type PedidoDaConversa, type ResultadoDoPreenchimento,
   nomeDoArquivoDaProposta, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha,
   type ArquivoDaProposta, type EmailDaProposta, type FichaDaProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type Proposta, type PropostaNaLista,
@@ -143,6 +144,21 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     return r;
   }
 
+  // ---------- os dados do cliente na Nova proposta (2.6.5, decisão 0079) ----------
+
+  /** as propostas com ficha, da mexida por último para a mais antiga */
+  const propostasComoFontes = () => X.propostas.filter((p) => !p.deletedAt && p.origem === 'gestao').sort((p, q) => q.alteradoEm.localeCompare(p.alteradoEm))
+    .map((p) => ({ numero: p.numero, negociacaoId: p.negociacaoId, clienteId: p.clienteId, dados: dadosDoClienteDaFicha(p.ficha.geral) }));
+  /** o cadastro, com o endereço da matriz e os contatos ativos */
+  const cadastroComoFontes = (quais: (c: EstadoDaPrevia['clients'][number]) => boolean): FonteDoCliente[] => S.clients.filter((c) => !c.deletedAt && quais(c))
+    .sort((a, b) => a.tradeName.localeCompare(b.tradeName, 'pt-BR')).map((c) => ({
+      numero: null, cadastro: true,
+      dados: dadosDoCadastro({
+        nome: c.tradeName, razao: c.legalName ?? '', cnpj: c.cnpj ?? '', endereco: S.units.find((u) => u.clientId === c.id && u.isMain && !u.deletedAt)?.address ?? null,
+        contatos: S.contatos.filter((x) => x.clientId === c.id && x.ativo),
+      }),
+    }));
+
   // ---------- criar e gravar ----------
 
   function conferirNumero(numero: string, menos: string | null): string {
@@ -225,7 +241,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       return f;
     };
     // a Padaria Estrela: a proposta revisada, ligada à negociação (o PDF no campo Proposta do card)
-    const estrela = base('PES.002', { cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua das Flores, 120, Pituba, Salvador - BA, CEP 41810-000', email_com: 'rosa@padariaestrela.exemplo.com.br' });
+    const estrela = base('PES.002', { cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua das Flores, 120, Pituba, Salvador - BA, CEP 41810-000', email_com: 'rosa@padariaestrela.exemplo.com.br', email_fin: 'contas@padariaestrela.exemplo.com.br' });
     Object.assign(estrela.prod, { pbx: true, vn: true });
     Object.assign(estrela.pbx, { ramais: '40', agentes: '0', eq_tel: '32', eq_head: '8', cheio: '980,00' });
     Object.assign(estrela.vn, { canais: '10', ddr: '40', cheio: '270,00', docs: true, numero: 'BA-PES.002', operadora: 'Vivo', ativ_cheio: '600,00', isento: true });
@@ -280,6 +296,23 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
         .sort((p, q2) => Number(!!p.resultado) - Number(!!q2.resultado) || q2.atualizadoEm.localeCompare(p.atualizadoEm))
         .slice(0, 40)
         .map((t): NegociacaoParaLigar => ({ id: t.id, codigo: t.codigo, titulo: t.titulo, empresa: t.empresa, etapa: t.etapa, resultado: t.resultado, painel: t.painel }));
+    },
+    async clienteDaNegociacao(negociacaoId) {
+      await ctx.wait(90); exigirVer(); await preparar();
+      const n = x().negociacoesParaAsPropostas(eu()).find((t) => t.id === negociacaoId);
+      if (!n) throw erro(404, 'Negociação não encontrado');
+      const propostas = propostasComoFontes();
+      const doMesmo = (p: (typeof propostas)[number]) => (p.clienteId && n.clienteId ? p.clienteId === n.clienteId : !!n.empresa && paraBusca(p.dados.cliente) === paraBusca(n.empresa));
+      return juntarDadosDoCliente([
+        ...propostas.filter((p) => p.negociacaoId === n.id), ...propostas.filter((p) => p.negociacaoId !== n.id && doMesmo(p)),
+        ...(n.clienteId ? cadastroComoFontes((c) => c.id === n.clienteId) : []),
+        { numero: null, dados: { cliente: n.empresa ?? '', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' } },
+      ])!;
+    },
+    async clientes(busca) {
+      await ctx.wait(120); exigirVer(); await preparar();
+      if (busca.trim().length < 2) return [];
+      return clientesParaEscolher([...propostasComoFontes(), ...cadastroComoFontes((c) => !c.archived && !c.isInternal)], busca);
     },
     async criar(ficha, negociacaoId = null) {
       await ctx.wait(150); const f = lerFicha({ ficha }); exigirTrabalhar(); await preparar();

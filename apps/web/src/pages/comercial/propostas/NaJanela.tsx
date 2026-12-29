@@ -1,7 +1,8 @@
 /**
  * A proposta numa janela por cima do card do Comercial (Patch 2.6.1, decisão 0075). O pedido do Luan (21/12): "a opção de eu já
  * gerar uma proposta dentro do card do comercial… vai abrir em pop up ainda na tela do comercial o nosso gerador de proposta".
- * A nova abre a ficha já com a empresa do card e nasce ligada a ele; a que já existe abre a ficha (ou a tela da feita fora).
+ * A nova abre a ficha já com os dados do cliente (2.6.5, os da proposta anterior dele) e nasce ligada ao card; a que já existe abre
+ * a ficha (ou a tela da feita fora).
  * Fechar volta para o card, com a parte Propostas já atualizada.
  */
 import { useState } from 'react';
@@ -32,10 +33,13 @@ export function PropostaEmJanela({ id, negociacao, onFechar }: { id: string | nu
 function AbrirNaJanela({ id, negociacao, fechar }: { id: string | null; negociacao: NegociacaoDaJanela; fechar: () => void }) {
   const pode = usePermissoesDasPropostas();
   const q = useQuery({ queryKey: [...CHAVE_DAS_PROPOSTAS, 'proposta', id], queryFn: () => api.propostas.ler(id!), enabled: pode.ver && !!id });
+  // a nova espera os dados do cliente para abrir já preenchida (2.6.5); se não der para ler, abre só com o nome da empresa
+  const cliente = useQuery({ queryKey: [...CHAVE_DAS_PROPOSTAS, 'cliente-da-negociacao', negociacao.id], queryFn: () => api.propostas.clienteDaNegociacao(negociacao.id), enabled: pode.trabalhar && !id, gcTime: 0, retry: false });
   if (!pode.ver) return <SemOComercialNasPropostas />;
   if (!id) {
     if (!pode.trabalhar) return <Vazio titulo="Só lendo" texto="Para criar propostas, a pessoa precisa do Comercial e de trabalhar os chamados." />;
-    return <Editor inicial={null} podeMexer naJanela={{ negociacao, fechar }} />;
+    if (!cliente.isFetched) return <Carregando />;
+    return <Editor inicial={null} podeMexer naJanela={{ negociacao, fechar }} cliente={cliente.data ?? null} />;
   }
   if (q.isLoading) return <Carregando />;
   if (q.isError || !q.data) {

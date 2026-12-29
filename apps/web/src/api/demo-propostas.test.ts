@@ -59,9 +59,27 @@ describe('as Propostas na prévia', () => {
     expect(clv.versoes[0]!.arquivos.map((a) => `${a.tipo} ${a.nome}`)).toEqual(['pdf Proposta LineChat - Clinica Vida.pdf']);
   }, DEMORA);
 
+  it('a Nova proposta com os dados do cliente (2.6.5): os da proposta anterior do card; sem ela, o cadastro ou só o nome; e a busca', async () => {
+    await entrar('camila');
+    const estrela = (await api.negociacoes('estrela'))[0]!;
+    const daEstrela = { cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua das Flores, 120, Pituba, Salvador - BA, CEP 41810-000', email_com: 'rosa@padariaestrela.exemplo.com.br', email_fin: 'contas@padariaestrela.exemplo.com.br' };
+    expect(await api.clienteDaNegociacao(estrela.id)).toEqual({ dados: daEstrela, origem: 'proposta', numero: 'PES.002' });
+    // sem proposta: o Hospital Vale Verde é cliente do cadastro; o Hotel Mar Azul ainda não é, e só tem o nome
+    const hospital = (await api.negociacoes('60 canais'))[0]!;
+    expect(await api.clienteDaNegociacao(hospital.id)).toMatchObject({ origem: 'cadastro', numero: null, dados: { cliente: 'Hospital Vale Verde', razao: 'Associação Hospitalar Vale Verde', endereco: 'Rua das Hortênsias, 45 — Salvador/BA' } });
+    const hotel = (await api.negociacoes('mar azul'))[0]!;
+    expect(await api.clienteDaNegociacao(hotel.id)).toEqual({ dados: { cliente: 'Hotel Mar Azul', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' }, origem: 'negociacao', numero: null });
+    // fora do card: os clientes para escolher
+    expect(await api.clientes('estrel')).toEqual([{ dados: daEstrela, origem: 'proposta', numero: 'PES.002' }]);
+    expect((await api.clientes('vale verde')).map((c) => `${c.dados.cliente} ${c.origem}`)).toEqual(['Hospital Vale Verde cadastro']);
+    expect(await api.clientes('e')).toEqual([]);
+    expect((await erroDe(api.clienteDaNegociacao('nao-existe'))).status).toBe(404);
+  }, DEMORA);
+
   it('quem não tem o Comercial não vê; quem só lê não muda', async () => {
     await entrar('operador');
     expect((await erroDe(api.listar())).status).toBe(403);
+    expect((await erroDe(api.clientes('estrela'))).status).toBe(403);
     await entrar('leitor');
     expect((await erroDe(api.criar(ficha('EXE.900')))).status).toBe(403);
   }, DEMORA);

@@ -450,6 +450,8 @@ export const realApi: Api = {
   propostas: {
     listar: () => http('GET', '/comercial/propostas'),
     negociacoes: (busca = '') => http('GET', `/comercial/propostas/negociacoes?busca=${encodeURIComponent(busca)}`),
+    clienteDaNegociacao: (negociacaoId) => http('GET', `/comercial/propostas/cliente-da-negociacao/${encodeURIComponent(negociacaoId)}`),
+    clientes: (busca) => http('GET', `/comercial/propostas/clientes?busca=${encodeURIComponent(busca)}`),
     criar: (ficha, negociacaoId = null) => http('POST', '/comercial/propostas', { ficha, negociacaoId }),
     daNegociacao: (negociacaoId) => http('GET', `/comercial/propostas/da-negociacao/${encodeURIComponent(negociacaoId)}`),
     anexar: (d) => http('POST', '/comercial/propostas/anexar', d),

@@ -24,7 +24,8 @@ celular, o menu **…** de cada cartão faz o mesmo.
    arquivo. Assim que ele é escrito, a proposta nasce e **salva sozinha** (no alto: Salvando…, Salvo às 10:17). O
    mesmo número de outra proposta é recusado: abra a outra para gerar uma versão nova, ou use outro número.
 2. Preencha o **Cliente** (o CNPJ pode ser colado só com os números: a máscara entra ao sair do campo) e marque os
-   **Produtos**: LinePBX, LineChat e SIP Trunk.
+   **Produtos**: LinePBX, LineChat e SIP Trunk. Se o cliente já tem proposta ou cadastro, comece a escrever o nome dele e
+   escolha na lista: a razão social, o CNPJ, o endereço e os e-mails entram sozinhos.
 3. Preencha os valores de cada produto e a **Ativação do Sistema**. Embaixo de cada valor, a ficha diz como ele vai ser
    lido: **"1.673"** vira **R$ 1,67** (o campo avisa em laranja); para mil seiscentos e setenta e três, escreva
    **1.673,00**. Nenhum valor é arredondado nem reescrito.
@@ -78,8 +79,10 @@ cada versão nova. **Desligar** devolve a proposta para Geradas e tira ela do ca
 No card de uma negociação, logo depois das Simulações, a parte **Propostas** mostra as propostas dele: o número, a versão,
 o total por mês e os PDFs para ver e baixar. Clicar numa proposta abre ela numa janela, por cima do card.
 
-- **Nova proposta**: o gerador abre numa janela, ainda no card, já com a empresa da negociação. Escreva o número: a proposta
-  nasce ligada ao card e salva sozinha. Fechar a janela volta para o card.
+- **Nova proposta**: o gerador abre numa janela, ainda no card, já com os dados do cliente: nome curto, razão social, CNPJ,
+  endereço, e-mail de comunicações e e-mail financeiro. Eles vêm da última proposta dele (ou do cadastro, se ainda não tem
+  nenhuma), e a ficha diz de onde. Troque o que precisar: a próxima já vem com o que você trocou. Escreva o número: a
+  proposta nasce ligada ao card e salva sozinha. Fechar a janela volta para o card.
 - No menu **⋯** ao lado: **Ligar uma proposta** (uma que está em espera nas Propostas) ou **Anexar uma feita fora**.
 
 O campo personalizado de arquivo que você tinha criado para a proposta não é mais usado: pode apagar em Ajustes › Campos.

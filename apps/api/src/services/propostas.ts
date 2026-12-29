@@ -19,11 +19,12 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, inArray, isNull, max, ne } from 'drizzle-orm';
-import { clients, newId, proposalVersions, proposals, ticketStages, tickets, users, type Db } from '@gestor/db';
+import { and, asc, desc, eq, inArray, isNull, max, ne, type SQL } from 'drizzle-orm';
+import { clientContacts, clientUnits, clients, newId, proposalVersions, proposals, ticketStages, tickets, users, type Db } from '@gestor/db';
 import {
-  FichaDaPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, fichaNova, montarProposta, produtosDaFicha,
-  tipoDoArquivoAnexado, totalMensalDaFicha, brlDaProposta, type AnexarProposta, type ArquivoDaProposta, type DadosDaProposta, type EmailDaProposta,
+  FichaDaPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, chaveDoNumeroDaProposta, clientesParaEscolher, colunaDaProposta, dadosDoCadastro,
+  dadosDoClienteDaFicha, diaEmBrasilia, fichaNova, juntarDadosDoCliente, montarProposta, paraBusca, produtosDaFicha, tipoDoArquivoAnexado, totalMensalDaFicha,
+  brlDaProposta, type AnexarProposta, type ArquivoDaProposta, type ClienteParaAFicha, type DadosDaProposta, type EmailDaProposta, type FonteDoCliente,
   type FichaDaProposta, type LigarProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type NovaVersaoAnexada, type OrigemDaProposta, type Proposta,
   type PropostaDoCard, type PropostaNaLista, type ResumoDoGerador, type VersaoDaProposta,
 } from '@gestor/shared';
@@ -414,6 +415,65 @@ export async function daNegociacao(db: Db, ator: Ator, negociacaoId: string): Pr
     const vs = versoes.get(l.id) ?? [];
     return { ...naLista(l, vs, negociacoes, nomes), arquivos: vs[0] ? versaoParaTela(vs[0], nomes, origemDa(l)).arquivos : [] };
   });
+}
+
+// ---------- os dados do cliente na Nova proposta (2.6.5, decisão 0079) ----------
+
+/** As propostas com ficha, da mexida por último para a mais antiga: de onde vêm os dados do cliente (a feita fora só tem o nome). */
+async function propostasComoFontes(db: Db) {
+  const linhas = await db.select({ numero: proposals.number, form: proposals.form, ticketId: proposals.ticketId, clientId: proposals.clientId }).from(proposals)
+    .where(and(isNull(proposals.deletedAt), eq(proposals.origin, 'gestao'))).orderBy(desc(proposals.updatedAt));
+  return linhas.map(({ form, ...l }) => ({ ...l, dados: dadosDoClienteDaFicha(FichaDaPropostaSchema.parse(form ?? {}).geral) }));
+}
+
+/** O cadastro como fonte (só para quem consulta os clientes), com o endereço da matriz e os contatos ativos. */
+async function cadastroComoFontes(db: Db, ator: Ator, quais: SQL | undefined): Promise<FonteDoCliente[]> {
+  if (ator.tipo === 'pessoa' && !ator.permissoes.includes('records.read')) return [];
+  const cs = await db.select({ id: clients.id, nome: clients.tradeName, razao: clients.legalName, cnpj: clients.cnpj }).from(clients)
+    .where(and(isNull(clients.deletedAt), quais)).orderBy(asc(clients.tradeName));
+  if (!cs.length) return [];
+  const ids = cs.map((c) => c.id);
+  const [matrizes, contatos] = await Promise.all([
+    db.select({ clientId: clientUnits.clientId, endereco: clientUnits.address }).from(clientUnits)
+      .where(and(inArray(clientUnits.clientId, ids), eq(clientUnits.isMain, true), isNull(clientUnits.deletedAt))),
+    db.select({ clientId: clientContacts.clientId, email: clientContacts.email, cargo: clientContacts.role }).from(clientContacts)
+      .where(and(inArray(clientContacts.clientId, ids), eq(clientContacts.active, true))).orderBy(asc(clientContacts.createdAt)),
+  ]);
+  return cs.map((c) => ({
+    numero: null, cadastro: true,
+    dados: dadosDoCadastro({ ...c, endereco: matrizes.find((u) => u.clientId === c.id)?.endereco ?? null, contatos: contatos.filter((x) => x.clientId === c.id) }),
+  }));
+}
+
+/**
+ * Os dados do cliente para a Nova proposta do card: os da proposta mais nova dele (as do card primeiro, depois as das outras
+ * negociações do mesmo cliente), completados pelo cadastro. Sem proposta nem cadastro, só o nome da empresa da negociação.
+ */
+export async function clienteDaNegociacao(db: Db, ator: Ator, negociacaoId: string): Promise<ClienteParaAFicha> {
+  exigirVer(ator);
+  const n = (await negociacoesVisiveis(db, ator, [negociacaoId])).get(negociacaoId);
+  if (!n) throw new NotFound('Negociação');
+  const [t] = await db.select({ clienteId: tickets.clientId }).from(tickets).where(eq(tickets.id, negociacaoId));
+  const clienteId = t?.clienteId ?? null;
+  const propostas = await propostasComoFontes(db);
+  // a empresa que ainda não é cliente se acha pelo nome; dois clientes do cadastro com o mesmo nome não se misturam
+  const doMesmo = (p: (typeof propostas)[number]) => (p.clientId && clienteId ? p.clientId === clienteId : !!n.empresa && paraBusca(p.dados.cliente) === paraBusca(n.empresa));
+  return juntarDadosDoCliente([
+    ...propostas.filter((p) => p.ticketId === negociacaoId),
+    ...propostas.filter((p) => p.ticketId !== negociacaoId && doMesmo(p)),
+    ...(clienteId ? await cadastroComoFontes(db, ator, eq(clients.id, clienteId)) : []),
+    { numero: null, dados: { cliente: n.empresa ?? '', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' } },
+  ])!;
+}
+
+/** Os clientes para escolher na ficha (a Nova proposta fora do card): os das propostas e os do cadastro, com os dados prontos. */
+export async function clientesParaAFicha(db: Db, ator: Ator, busca: string): Promise<ClienteParaAFicha[]> {
+  exigirVer(ator);
+  if (busca.trim().length < 2) return [];
+  const [propostas, cadastro] = await Promise.all([
+    propostasComoFontes(db), cadastroComoFontes(db, ator, and(eq(clients.archived, false), eq(clients.isInternal, false))),
+  ]);
+  return clientesParaEscolher([...propostas, ...cadastro], busca);
 }
 
 // ---------- a proposta feita fora, anexada (2.6.1, decisão 0075) ----------

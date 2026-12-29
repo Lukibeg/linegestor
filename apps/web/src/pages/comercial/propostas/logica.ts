@@ -4,7 +4,7 @@
  */
 import {
   CAMPOS_DA_FICHA, aplicarCamposNaFicha, brlDaProposta, contratoDaFicha, nomeDoArquivoDaProposta, paginasDaPropostaIngline, totalMensalDaFicha,
-  type ColunaDaProposta, type FichaDaProposta, type PedidoDaConversa, type PropostaMontada,
+  type ClienteParaAFicha, type ColunaDaProposta, type FichaDaProposta, type PedidoDaConversa, type PropostaMontada,
 } from '@gestor/shared';
 
 export type LinhaDoResumo = { rotulo: string; valor: string; riscado?: string; total?: true };
@@ -63,6 +63,13 @@ export function linhasDoResumo(S: FichaDaProposta, B: Pick<PropostaMontada, 'dad
     caixas.push({ titulo: 'VoiceNet', linhas: l, arquivo: nomeDoArquivoDaProposta(v.numero, 'VoiceNet') });
   }
   return caixas;
+}
+
+/** De onde vieram os dados do cliente que a ficha já trouxe (2.6.5); só com o nome da negociação, nada a dizer. */
+export function deOndeVeioOCliente(c: ClienteParaAFicha | null): string | null {
+  if (c?.origem === 'proposta') return `Os dados do cliente vieram da ${c.numero}: troque o que precisar.`;
+  if (c?.origem === 'cadastro') return 'Os dados do cliente vieram do cadastro dele: confira e troque o que precisar.';
+  return null;
 }
 
 export type Soltar = { acao: 'ligar' } | { acao: 'desligar' } | { acao: 'nada' } | { acao: 'recusa'; texto: string };

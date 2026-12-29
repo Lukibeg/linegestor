@@ -561,6 +561,10 @@ export type Api = {
     listar(): Promise<T.PropostaNaLista[]>;
     /** as negociações que dá para ligar (os painéis de Vendas que a pessoa vê) */
     negociacoes(busca?: string): Promise<T.NegociacaoParaLigar[]>;
+    /** os dados do cliente para a Nova proposta do card (2.6.5): os da proposta mais nova dele, completados pelo cadastro */
+    clienteDaNegociacao(negociacaoId: string): Promise<T.ClienteParaAFicha>;
+    /** os clientes para escolher na ficha (2.6.5), pelo nome, pela razão social ou pelo CNPJ, com os dados prontos */
+    clientes(busca: string): Promise<T.ClienteParaAFicha[]>;
     /** criar; pela Nova proposta do card (2.6.1), já ligada à negociação */
     criar(ficha: T.FichaDaProposta, negociacaoId?: string | null): Promise<T.Proposta>;
     /** a parte Propostas do card (2.6.1): as ligadas a ele, com os arquivos da última versão */
