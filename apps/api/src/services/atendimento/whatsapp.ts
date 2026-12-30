@@ -13,12 +13,15 @@
  *  - o da **equipe** é um número não oficial: os avisos de quem recebeu um chamado, do prazo vencendo,
  *    do Crítico que chegou. A sessão vai escondida, para não virar conversa no LineChat.
  *
+ * O aviso do portal do cliente (2.6.6) não usa esses dois: quem publica escolhe o número oficial e o modelo, lidos do LineChat
+ * (`numerosOficiais` e `mandarModelo`, no fim).
+ *
  * A chave é a do LineChat (a mesma da leitura dos chamados), ou uma própria, no cofre.
  */
 import type { Db } from '@gestor/db';
 import {
   AVISOS_CHAMADOS_PADRAO, TIPOS_ARQUIVO_DO_MODELO, faltaNoModeloAprovado, conversaEmTexto, lerMensagemDoLineChat, modelosParaGuardar, numeroWhatsApp, parametrosDoModelo,
-  mensagemAoCliente, preencherModelo, telefoneLegivel, type AvisosChamadosTela, type OpcoesAtendimento, type ModeloAprovado, type ModeloDoLineChat, type ModelosDoLineChat, type TipoArquivoDoModelo,
+  mensagemAoCliente, preencherModelo, telefoneLegivel, type AvisosChamadosTela, type OpcoesAtendimento, type ModeloAprovado, type ModeloDoLineChat, type ModeloNaoAprovado, type ModelosDoLineChat, type NumeroDoLineChat, type TipoArquivoDoModelo,
   type ValoresDaMensagem,
 } from '@gestor/shared';
 import { BadRequest } from '../../plugins/errors.js';
@@ -94,6 +97,7 @@ const mensagemDoErro = (r: { status: number; texto: string }) =>
     : r.status === 0 ? `${r.texto[0]!.toUpperCase()}${r.texto.slice(1)}. Confira o endereço da API.`
       : `O LineChat respondeu ${r.status}${r.texto ? `: ${r.texto}` : ''}`;
 
+const CONFIRMOU: Record<string, string> = { SENT: 'o envio', DELIVERED: 'a entrega', READ: 'a leitura' };
 /** O que o envio respondeu, em português: o `send-sync` diz se o WhatsApp mandou ou recusou. */
 function resultadoDoEnvio(r: Resposta, modelo: boolean): ResultadoWhatsApp {
   if (!r.ok) return { ok: false, mensagem: mensagemDoErro(r) };
@@ -104,7 +108,7 @@ function resultadoDoEnvio(r: Resposta, modelo: boolean): ResultadoWhatsApp {
   const com = modelo ? ' com o modelo aprovado' : '';
   return {
     ok: true, modelo,
-    mensagem: ['SENT', 'DELIVERED', 'READ'].includes(situacao) ? `Mandado${com} (o WhatsApp confirmou: ${situacao}).`
+    mensagem: CONFIRMOU[situacao] ? `Mandado${com} (o WhatsApp confirmou ${CONFIRMOU[situacao]}).`
       : situacao ? `Aceito pelo LineChat${com}; o WhatsApp ainda não confirmou (${situacao}).` : `Aceito pelo LineChat${com} (${r.status}).`,
   };
 }
@@ -129,11 +133,7 @@ const faltaNoModelo = (v: Pick<AvisosGuardados, 'template'>) => faltaNoModeloApr
  */
 export async function mandarWhatsApp(
   db: Db, vault: SecretsVault,
-  p: {
-    de: 'cliente' | 'equipe'; para: string; texto: string; valores?: ValoresDaMensagem; quem?: { email: string | null } | null;
-    /** ao cliente, no texto livre: o `texto` vai como está, e não dentro da mensagem dos chamados (2.5, o aviso do portal) */
-    cru?: boolean;
-  },
+  p: { de: 'cliente' | 'equipe'; para: string; texto: string; valores?: ValoresDaMensagem; quem?: { email: string | null } | null },
 ): Promise<ResultadoWhatsApp> {
   const { valor: v } = await lerAvisos(db);
   if (!v.ativo) return { ok: false, mensagem: 'O WhatsApp dos chamados está desligado (Painéis › Ajustes › Avisos).' };
@@ -159,7 +159,7 @@ export async function mandarWhatsApp(
     ...(v.atribuirAQuemManda && p.quem?.email ? { user: { email: p.quem.email } } : {}),
   };
   if (v.envioCliente === 'modelo') return resultadoDoEnvio(await postar(url, token, { from: de, to: para, body: corpoDoModelo(v.template!, valores), ...quemFica }), true);
-  const texto = await postar(url, token, { from: de, to: para, body: { text: p.cru ? p.texto : preencherModelo(v.modeloCliente, valores) }, ...quemFica });
+  const texto = await postar(url, token, { from: de, to: para, body: { text: preencherModelo(v.modeloCliente, valores) }, ...quemFica });
   const livre = resultadoDoEnvio(texto, false);
   if (livre.ok) return livre;
   // o texto livre foi recusado: a conversa com o cliente pode ter passado de 24 h — com o modelo aprovado, tenta de novo
@@ -181,54 +181,151 @@ export async function whatsAppPronto(db: Db): Promise<OpcoesAtendimento['whatsap
 }
 
 // =====================================================================
-//  OS MODELOS APROVADOS DO LINECHAT (para escolher nos Ajustes)
+//  OS NÚMEROS E OS MODELOS APROVADOS DO LINECHAT (para escolher)
 // =====================================================================
 
 type CanalDaApi = { id?: string; active?: boolean; type?: string; number?: string | null };
+/** Um modelo como a API responde hoje (`GET /chat/v2/template`, conferida em 30/12); alguns campos são da resposta de antes. */
 type ModeloDaApi = {
-  id?: string; name?: string | null; text?: string | null; footerText?: string | null; status?: string; active?: boolean; archived?: boolean;
-  params?: Array<{ name?: string | null }> | null; fileType?: string | null; categoryName?: string | null;
+  id?: string; name?: string | null; types?: string[] | null; status?: string | null; active?: boolean; archived?: boolean;
+  text?: string | null; headerText?: string | null; footerText?: string | null; fileType?: string | null; category?: string | null; categoryName?: string | null;
+  params?: Array<{ name?: string | null }> | null; interactives?: Array<{ order?: number | null; type?: string | null; text?: string | null; url?: string | null }> | null;
 };
 
+const ehOficial = (c: CanalDaApi) => /cloudapi|dialog360|gupshup/i.test(c.type ?? '');
+const emMaiusculas = (x: string | null | undefined) => (x ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+/** Por que um modelo que existe ainda não dá para usar (a situação que o LineChat responde). */
+const SITUACAO_DO_MODELO: Record<string, string> = {
+  DRAFT: 'rascunho, falta mandar para aprovação', INREVISION: 'em análise no WhatsApp', DISAPPROVED: 'recusado pelo WhatsApp', PAUSED: 'pausado pelo WhatsApp', DISABLED: 'desligado pelo WhatsApp',
+};
+const CATEGORIA_DO_MODELO: Record<string, string> = { UTILITY: 'Utilidade', MARKETING: 'Marketing' };
+/** "[Nome]" (como o LineChat escreve) e "{{1}}" (como a Meta) viram o nome da variável. */
+const semColchetes = (nome: string) => nome.trim().replace(/^(\[|\{\{)\s*|\s*(\]|\}\})$/g, '');
+
+/** Lê um modelo da resposta: o que dá para usar, o que ainda não dá (com o motivo) ou nada (apagado, arquivado, de outro uso). */
+function lerModelo(m: ModeloDaApi): { modelo: ModeloDoLineChat } | { naoAprovado: ModeloNaoAprovado } | null {
+  if (!m.id || m.archived || m.active === false) return null;
+  // a resposta rápida do atendente e o código de acesso não são mensagens para mandar daqui
+  const usos = (m.types ?? []).map(emMaiusculas).filter(Boolean);
+  if (usos.length && usos.every((u) => u === 'QUICKREPLY' || u === 'AUTHENTICATION')) return null;
+  const nome = m.name?.trim() || m.id;
+  const situacao = emMaiusculas(m.status);
+  if (situacao === 'DELETED') return null;
+  if (situacao && situacao !== 'APPROVED') return { naoAprovado: { nome, situacao: SITUACAO_DO_MODELO[situacao] ?? 'sem a aprovação do WhatsApp' } };
+
+  const botoes = [...(m.interactives ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .filter((b) => !!b.text?.trim()).map((b) => ({ texto: b.text!.trim(), url: emMaiusculas(b.type) === 'URL' ? b.url?.trim() || null : null }));
+  // sem a lista de variáveis na resposta, valem as que estão escritas no modelo
+  const nomes = m.params ? m.params.map((x) => x.name ?? '') : [m.headerText, m.text, ...botoes.map((b) => b.url)].flatMap((t) => (t ?? '').match(/\[[^[\]]+\]|\{\{[^{}]+\}\}/g) ?? []);
+  const arquivo = emMaiusculas(m.fileType);
+  return {
+    modelo: {
+      id: m.id, nome, texto: m.text ?? '', cabecalho: m.headerText?.trim() || null, rodape: m.footerText?.trim() || null,
+      variaveis: [...new Set(nomes.map(semColchetes).filter(Boolean))], botoes,
+      tipoArquivo: (TIPOS_ARQUIVO_DO_MODELO as readonly string[]).includes(arquivo) ? (arquivo as TipoArquivoDoModelo) : 'UNDEFINED',
+      categoria: CATEGORIA_DO_MODELO[emMaiusculas(m.category)] ?? (m.categoryName?.trim() || null),
+    },
+  };
+}
+
+/** Os canais de WhatsApp ligados no LineChat (cada número é um canal). */
+async function lerCanais(base: string, token: string): Promise<CanalDaApi[]> {
+  const r = await chamar(`${base}/chat/v1/channel?ChannelType=Whatsapp`, token, 'GET');
+  if (!r.ok) throw new BadRequest(`Não consegui ler os canais do LineChat: ${mensagemDoErro(r)}`);
+  try { const j = JSON.parse(r.corpo) as unknown; return Array.isArray(j) ? (j as CanalDaApi[]) : []; } catch { return []; }
+}
+
 /**
- * Os modelos aprovados do número oficial, lidos do LineChat com a chave guardada: o canal do número
- * (`GET /chat/v1/channel`) e os modelos dele (`GET /chat/v1/template?ChannelId=…&ApprovedOnly=true`).
+ * Os modelos de um canal: os aprovados, em ordem de nome, e os que ainda não dá para usar. A API é a de hoje (`/chat/v2/template`):
+ * a situação vem em maiúsculas (`APPROVED`) e a variável entre colchetes. Com a leitura do formato de antes, a busca voltava vazia
+ * com os modelos lá (2.6.6).
+ */
+async function lerModelos(base: string, token: string, canalId: string): Promise<{ modelos: ModeloDoLineChat[]; naoAprovados: ModeloNaoAprovado[] }> {
+  const modelos: ModeloDoLineChat[] = [];
+  const naoAprovados: ModeloNaoAprovado[] = [];
+  const pedir = (versao: 'v1' | 'v2', pagina: number) =>
+    chamar(`${base}/chat/${versao}/template?${new URLSearchParams({ ChannelId: canalId, IncludeDetails: versao === 'v2' ? 'ALL' : 'Params', PageSize: '100', PageNumber: String(pagina) }).toString()}`, token, 'GET');
+  let versao: 'v1' | 'v2' = 'v2';
+  for (let pagina = 1; pagina <= 5; pagina++) {
+    let r = await pedir(versao, pagina);
+    // o LineChat que ainda não tem o endereço novo
+    if (r.status === 404 && versao === 'v2') { versao = 'v1'; r = await pedir(versao, pagina); }
+    if (!r.ok) throw new BadRequest(`Não consegui ler os modelos do LineChat: ${mensagemDoErro(r)}`);
+    const j = lerJson(r) as { items?: ModeloDaApi[]; hasMorePages?: boolean };
+    for (const m of j.items ?? []) {
+      const lido = lerModelo(m);
+      if (!lido) continue;
+      if ('modelo' in lido) modelos.push(lido.modelo); else naoAprovados.push(lido.naoAprovado);
+    }
+    if (!j.hasMorePages) break;
+  }
+  const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
+  return { modelos: modelos.sort(porNome), naoAprovados: naoAprovados.sort(porNome) };
+}
+
+function enderecoDaApi(v: AvisosGuardados): string {
+  try { return new URL(v.url).origin; } catch { throw new BadRequest('O endereço da API de mensagens está inválido.'); }
+}
+
+/**
+ * Os modelos do número para o cliente (Painéis › Ajustes › Avisos e WhatsApp), lidos do LineChat com a chave guardada: o canal do
+ * número (`GET /chat/v1/channel`) e os modelos dele.
  */
 export async function modelosDoLineChat(db: Db, vault: SecretsVault): Promise<ModelosDoLineChat> {
   const { valor: v } = await lerAvisos(db);
   if (!v.numeroCliente) throw new BadRequest('Falta o número para o cliente (o oficial): salve o número antes de buscar os modelos.');
   const token = await chaveDoEnvio(db, vault, v);
   if (!token) throw new BadRequest(v.usarChaveDoLineChat ? 'Falta a chave do LineChat (Administração › Ajustes › Chamados do LineChat).' : 'Falta a chave da API: salve a chave antes de buscar os modelos.');
-  let base: string;
-  try { base = new URL(v.url).origin; } catch { throw new BadRequest('O endereço da API de mensagens está inválido.'); }
-
-  const canais = await chamar(`${base}/chat/v1/channel?ChannelType=Whatsapp`, token, 'GET');
-  if (!canais.ok) throw new BadRequest(`Não consegui ler os canais do LineChat: ${mensagemDoErro(canais)}`);
-  let lista: CanalDaApi[] = [];
-  try { const j = JSON.parse(canais.corpo) as unknown; lista = Array.isArray(j) ? (j as CanalDaApi[]) : []; } catch { /* fica vazia */ }
-  const canal = lista.find((c) => c.id && numeroWhatsApp(c.number ?? '') === v.numeroCliente);
+  const base = enderecoDaApi(v);
+  const canal = (await lerCanais(base, token)).find((c) => c.id && numeroWhatsApp(c.number ?? '') === v.numeroCliente);
   if (!canal?.id) throw new BadRequest(`O número ${telefoneLegivel(v.numeroCliente)} não está entre os canais de WhatsApp do LineChat. Confira o número para o cliente.`);
+  return { canal: { id: canal.id, numero: v.numeroCliente, oficial: ehOficial(canal) }, ...(await lerModelos(base, token, canal.id)) };
+}
 
-  const modelos: ModeloDoLineChat[] = [];
-  for (let pagina = 1; pagina <= 5; pagina++) {
-    const q = new URLSearchParams({ ChannelId: canal.id, ApprovedOnly: 'true', PageSize: '100', PageNumber: String(pagina) });
-    q.append('IncludeDetails', 'Params');
-    const r = await chamar(`${base}/chat/v1/template?${q.toString()}`, token, 'GET');
-    if (!r.ok) throw new BadRequest(`Não consegui ler os modelos do LineChat: ${mensagemDoErro(r)}`);
-    const j = lerJson(r) as { items?: ModeloDaApi[]; hasMorePages?: boolean };
-    for (const m of j.items ?? []) {
-      if (!m.id || m.archived || m.active === false || (m.status && m.status !== 'Approved')) continue;
-      const tipo = (TIPOS_ARQUIVO_DO_MODELO as readonly string[]).includes(String(m.fileType ?? '').toUpperCase()) ? (String(m.fileType).toUpperCase() as TipoArquivoDoModelo) : 'UNDEFINED';
-      modelos.push({
-        id: m.id, nome: m.name?.trim() || m.id, texto: m.text ?? '', rodape: m.footerText?.trim() || null,
-        variaveis: [...new Set((m.params ?? []).map((x) => x.name?.trim()).filter((x): x is string => !!x))],
-        tipoArquivo: tipo, categoria: m.categoryName?.trim() || null,
-      });
-    }
-    if (!j.hasMorePages) break;
-  }
-  modelos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  return { canal: { id: canal.id, numero: v.numeroCliente, oficial: /cloudapi|dialog360|gupshup/i.test(canal.type ?? '') }, modelos };
+// =====================================================================
+//  O AVISO DO PORTAL (2.6.6): o número e o modelo escolhidos no próprio aviso
+// =====================================================================
+
+const SEM_ELE = 'o aviso não vai pelo WhatsApp.';
+/** Por que o aviso do portal ainda não sai pelo WhatsApp (nulo: pronto). O modelo dos chamados, dos Ajustes, não conta: o aviso escolhe o dele. */
+export async function faltaNoWhatsApp(db: Db): Promise<string | null> {
+  const { valor: v, temChavePropria } = await lerAvisos(db);
+  if (!v.ativo) return `O WhatsApp está desligado (Painéis › Ajustes › Avisos e WhatsApp): sem ele, ${SEM_ELE}`;
+  if (v.usarChaveDoLineChat && !(await integ.ler(db, 'linechat')).temSegredo) return `Falta a chave do LineChat (Administração › Ajustes › Chamados do LineChat): sem ela, ${SEM_ELE}`;
+  if (!v.usarChaveDoLineChat && !temChavePropria) return `Falta a chave da API (Painéis › Ajustes › Avisos e WhatsApp): sem ela, ${SEM_ELE}`;
+  return null;
+}
+
+/** A chave e o endereço do LineChat para os avisos (o que falta vira erro, com o motivo). */
+async function acessoAoLineChat(db: Db, vault: SecretsVault): Promise<{ v: AvisosGuardados; base: string; token: string }> {
+  const falta = await faltaNoWhatsApp(db);
+  if (falta) throw new BadRequest(falta);
+  const { valor: v } = await lerAvisos(db);
+  return { v, base: enderecoDaApi(v), token: (await chaveDoEnvio(db, vault, v))! };
+}
+
+/** Os números oficiais ligados no LineChat, cada um com os modelos dele: o que dá para escolher no Novo aviso. */
+export async function numerosOficiais(db: Db, vault: SecretsVault): Promise<NumeroDoLineChat[]> {
+  const { base, token } = await acessoAoLineChat(db, vault);
+  const canais = (await lerCanais(base, token)).flatMap((c) => {
+    const numero = numeroWhatsApp(c.number ?? '');
+    return c.id && numero && c.active !== false && ehOficial(c) ? [{ id: c.id, numero }] : [];
+  });
+  return Promise.all(canais.map(async (c) => ({ numero: c.numero, ...(await lerModelos(base, token, c.id)) })));
+}
+
+/**
+ * Manda um modelo aprovado por um número oficial. A conversa vai escondida: ela só aparece no LineChat se a pessoa responder — um
+ * aviso para a base inteira não enche a fila do atendimento.
+ */
+export async function mandarModelo(db: Db, vault: SecretsVault, p: { de: string; para: string; modeloId: string; parametros: Record<string, string> }): Promise<ResultadoWhatsApp> {
+  let acesso: Awaited<ReturnType<typeof acessoAoLineChat>>;
+  try { acesso = await acessoAoLineChat(db, vault); } catch (e) { return { ok: false, mensagem: e instanceof Error ? e.message : String(e) }; }
+  const { v, token } = acesso;
+  return resultadoDoEnvio(await postar(enderecoSincrono(v.url), token, {
+    from: p.de, to: p.para, body: { templateId: p.modeloId, ...(Object.keys(p.parametros).length ? { parameters: p.parametros } : {}) },
+    ...(v.equipeLineChat ? { department: { name: v.equipeLineChat } } : {}), options: { hiddenSession: true },
+  }), true);
 }
 
 /**

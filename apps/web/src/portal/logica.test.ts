@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortal, CampoNoPortal, ChamadoDoPortal, FaseDaImplantacao, FaseNoPortal, MostraDoPortal, ResumoDoPortal } from '@gestor/shared';
 import {
-  andamentoDasFases, avisosAVista, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
+  andamentoDasFases, avisosAVista, avisosNoInicio, comoAbrirChamado, destaquesDosTutoriais, diaDaNoticia, destinoAtual, destinosDoMenu, dispensar, erroDaImagem, fraseDosChamados, gravarDispensados,
   lerDispensados, fraseDoErro, mensagemParaAbrirChamado, oQueMudou, quando, separarChamados, temRespostaNova, valoresIniciais,
   gruposDosTutoriais, destinosDaBarra, assuntoDoAparelho, datasDaFase, faseAberta, gruposDosItensDaFase,
   camposSemFase, podeVerNaTela,
@@ -65,6 +65,9 @@ describe('o menu do portal', () => {
     // as notícias (08/12) moram no Início
     expect(destinoAtual('/portal/noticias')).toBe('inicio');
     expect(destinoAtual('/portal/noticias/14-o-relatorio-chegou')).toBe('inicio');
+    // e os avisos (2.6.6), ao lado delas
+    expect(destinoAtual('/portal/avisos')).toBe('inicio');
+    expect(destinoAtual('/portal/aviso/k3mf8wq2tzan')).toBe('inicio');
     expect(destinoAtual('/portal/implantacao')).toBe('implantacao');
     expect(destinoAtual('/portal/empresa')).toBe('empresa');
     expect(destinoAtual('/portal/equipamentos')).toBe('equipamentos');
@@ -73,10 +76,24 @@ describe('o menu do portal', () => {
 });
 
 describe('os avisos que a pessoa dispensou', () => {
-  const aviso = (id: string): AvisoDoPortal => ({ id, titulo: `Aviso ${id}`, texto: null, tom: 'info', desde: '2026-12-06T12:00:00.000Z', fim: null });
+  const aviso = (id: string): AvisoDoPortal => ({ id, titulo: `Aviso ${id}`, texto: null, tom: 'info', desde: '2026-12-06T12:00:00.000Z', fim: null, caminho: `/portal/aviso/${id}`, artigo: null });
   it('o dispensado não aparece de novo; os outros, sim', () => {
     expect(avisosAVista([aviso('a'), aviso('b')], ['a']).map((a) => a.id)).toEqual(['b']);
     expect(avisosAVista([aviso('a')], []).map((a) => a.id)).toEqual(['a']);
+  });
+  it('na página do aviso (ou na da notícia que ele leva), a faixa não repete o mesmo aviso em cima; na lista, não aparece', () => {
+    const comNoticia: AvisoDoPortal = { ...aviso('c'), artigo: { tipo: 'noticia', titulo: 'Fim de ano', caminho: '/portal/noticias/10-fim-de-ano' } };
+    const aVista = (aqui: string) => avisosAVista([aviso('a'), aviso('b'), comNoticia], [], aqui).map((a) => a.id);
+    expect(aVista('/portal')).toEqual(['a', 'b', 'c']);
+    expect(aVista('/portal/aviso/a')).toEqual(['b', 'c']);
+    expect(aVista('/portal/noticias/10-fim-de-ano')).toEqual(['a', 'b']);
+    expect(aVista('/portal/avisos')).toEqual([]);
+  });
+  it('no Início, os últimos que a faixa não mostra: os encerrados e os que a pessoa fechou, até três', () => {
+    const p = (id: string, situacao: 'no_ar' | 'encerrado') => ({ ...aviso(id), situacao, teste: false });
+    const todos = [p('a', 'no_ar'), p('b', 'no_ar'), p('c', 'encerrado'), p('d', 'encerrado'), p('e', 'encerrado')];
+    expect(avisosNoInicio(todos, ['b']).map((a) => a.id)).toEqual(['b', 'c', 'd']);
+    expect(avisosNoInicio([p('a', 'no_ar')], [])).toEqual([]);
   });
   it('dispensar guarda o id sem repetir e esquece os avisos que já saíram do ar (a lista não cresce para sempre)', () => {
     expect(dispensar(['velho'], 'a', ['a', 'b'])).toEqual(['a']);

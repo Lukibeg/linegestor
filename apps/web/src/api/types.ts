@@ -493,7 +493,7 @@ export type ModeloIa = { id: string; nome: string };
 
 // ---------- Portal do cliente (Patch 1.8) ----------
 
-export type { TutorialGravar, PortalAjustes, SituacaoAcesso, TipoArquivoPortal } from '@gestor/shared';
+export type { TutorialGravar, PortalAjustes, SituacaoAcesso, TipoArquivoPortal, ArquivoDoPortal } from '@gestor/shared';
 // 2.5: os chamados, a implantação, a empresa, os avisos e o uso (os formatos moram no @gestor/shared)
 export type {
   MostraDoPortal, SecaoDoPortal, SituacaoNoPortal, ChamadoDoPortal, ChamadoDoPortalInteiro, ComentarioDoPortal, PortalNaFicha, FaseNoPortal, CampoNoPortal, ImplantacaoNoPortal,
@@ -501,11 +501,12 @@ export type {
   FichaDaProposta, PropostaNaLista, Proposta, VersaoDaProposta, ArquivoDaProposta, NegociacaoParaLigar, NegociacaoDaProposta, LigarProposta, ColunaDaProposta, ResumoDoGerador, PropostaDoCard, AnexarProposta, NovaVersaoAnexada, SubstituirArquivo, OrigemDaProposta, ClienteParaAFicha,
   EmpresaNoPortal, EquipamentosNoPortal, ModeloNoPortal, AparelhoNoPortal, ReciboNoPortal, ModalidadeNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
+  OpcoesDoWhatsAppNoAviso, WhatsAppDoAviso, TestarAvisoEntrada, PaginaDoAviso, NumeroDoLineChat, ModeloNaoAprovado,
   UsoDoPortal, TutorialNoUso, BuscaNoUso, QuemNoTutorial, RespostaNoUso, VisitaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
 } from '@gestor/shared';
 import type { TipoDeArtigoDoPortal, TopicoNoCartao } from '@gestor/shared';
 export type { TopicoDoPortal, TopicoNoCartao, TopicoCriar, ProdutoComIcone } from '@gestor/shared';
-import type { SituacaoAcesso as _SitAcesso, TipoArquivoPortal as _TipoArq, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
+import type { ArquivoDoPortal, SituacaoAcesso as _SitAcesso, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
 
 export type ProdutoDoPortal = { id: string; nome: string; cor: string };
 /** O cartão do tutorial: a lista da equipe e as do cliente. `caminho` é o link (/portal/a/12-…). */
@@ -522,8 +523,6 @@ export type CartaoTutorial = {
 };
 /** `trecho`: onde a busca bateu (só com busca) */
 export type TutorialNaLista = CartaoTutorial & { situacao: 'rascunho' | 'publicado'; visualizacoes: number; autor: string | null; atualizadoPor: string | null; trecho?: Array<{ texto: string; achado: boolean }> | null };
-/** `url` é relativa à API (como a logo do cliente); na prévia, o próprio arquivo embutido */
-export type ArquivoDoPortal = { id: string; tipo: _TipoArq; nome: string; mimeType: string; tamanho: number; url: string };
 export type Tutorial = TutorialNaLista & { texto: string | null; versao: number; criadoEm: string; publicadoEm: string | null; arquivos: ArquivoDoPortal[]; videoPrincipal: ArquivoDoPortal | null };
 export type GravadoTutorial = { numero: number; versao: number; situacao: 'rascunho' | 'publicado'; caminho: string };
 export type OpcoesPortal = { produtos: Array<ProdutoDoPortal & { modulos: Array<{ id: string; nome: string }> }> };

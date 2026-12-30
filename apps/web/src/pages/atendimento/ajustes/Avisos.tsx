@@ -800,7 +800,8 @@ function CartaoMensagemAoCliente({ f, mudar }: { f: Form; mudar: (m: Partial<For
       situacao={peloModelo ? (t.id ? <Chip tone="ok">pelo modelo {t.nome || 'aprovado'}</Chip> : <Chip tone="signal">falta escolher o modelo</Chip>) : <Chip tone="muted">texto livre</Chip>}>
       <Explicacao>
         <p>
-          O que chegava ao cliente quando o atendente mandava, pelo "Avisar o cliente" da ficha e do Abrir chamado. <b>Desde o 2.2, esses dois botões saíram</b> (a pedido do Luan): o ajuste fica guardado, para se um dia voltar. O WhatsApp oficial só começa uma conversa com um <b>modelo aprovado</b> pela Meta — o template, que fica no
+          O que chegava ao cliente quando o atendente mandava, pelo "Avisar o cliente" da ficha e do Abrir chamado. <b>Desde o 2.2, esses dois botões saíram</b> (a pedido do Luan): o ajuste fica guardado, para se um dia voltar. Os avisos do portal
+          não usam este modelo: cada um escolhe o número e o modelo dele, em Base dos clientes › Avisos. O WhatsApp oficial só começa uma conversa com um <b>modelo aprovado</b> pela Meta — o template, que fica no
           LineChat (Ajustes › Modelos de mensagem). Cada variável do modelo recebe um valor do chamado; a do <i>o que o atendente escreveu</i> leva a mensagem dele.
         </p>
       </Explicacao>
@@ -910,7 +911,7 @@ function VariaveisDoModelo({ variaveis, onMudar, onIncluir, onTirar }: {
     <div className="mt-3 min-w-0" id="avisos-variaveis">
       <div className="label">As variáveis do modelo</div>
       {!variaveis.length ? (
-        <p className="text-[12.5px] text-muted">Nenhuma: o modelo vai como foi aprovado. Se ele tiver variáveis ({'{{1}}'}, {'{{nome}}'}…), inclua uma para cada.</p>
+        <p className="text-[12.5px] text-muted">Nenhuma: o modelo vai como foi aprovado. Se ele tiver variáveis ([nome], [chamado]…), inclua uma para cada, sem os colchetes.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {variaveis.map((v, i) => {
@@ -950,6 +951,7 @@ function ListaDeModelos({ lista, escolhido, onUsar, onFechar }: { lista: Modelos
         </span>
         <button type="button" className="btn-ghost btn-sm px-1.5 ml-auto shrink-0" onClick={onFechar} aria-label="Fechar a lista de modelos"><X size={14} /></button>
       </div>
+      {lista.naoAprovados.length > 0 && <p className="text-[12.5px] text-muted px-1 pb-1.5">Ainda não dá para usar: {lista.naoAprovados.map((m) => `${m.nome} (${m.situacao})`).join(', ')}.</p>}
       {!lista.modelos.length ? (
         <p className="text-[12.5px] text-muted px-1 pb-1">Nenhum modelo aprovado neste número. Crie no LineChat (Ajustes › Modelos de mensagem) e espere a aprovação da Meta.</p>
       ) : (

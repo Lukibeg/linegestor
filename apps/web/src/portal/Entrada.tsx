@@ -3,8 +3,9 @@
  *
  * Cada pessoa do cliente entra com o login e a senha que o suporte criou (1.9, decisão 0045: o
  * login é o e-mail dela ou um nome, como "maria.souza"). Esqueceu a senha? O suporte vê ou troca.
- * Chegou por um link de tutorial sem estar logado? Depois de entrar, cai direto no tutorial
- * (`?volta=`). O link de convite do 1.8 saiu: quem abrir um antigo é mandado falar com o suporte.
+ * Chegou por um link de tutorial ou de aviso sem estar logado? Depois de entrar, cai direto nele
+ * (`?volta=`). Quem veio pelo link de um aviso (2.6.6) lê que é para isso, e tem ali o pedido de acesso: ele foi para todos os
+ * contatos da empresa, e muita gente ainda não tem login. O link de convite do 1.8 saiu: quem abrir um antigo é mandado falar com o suporte.
  *
  * A equipe entra aqui com o e-mail e a senha do Gestor (1.9, decisão 0044); quem usa o código de 6
  * dígitos lá digita o código aqui também (a segunda etapa, como no Gestor).
@@ -63,6 +64,7 @@ export function Entrar() {
   const eu = useEu();
   const destino = destinoSeguro(sp.get('volta'));
   const suspenso = sp.get('suspenso') === '1';
+  const peloAviso = destino.startsWith('/portal/aviso/');
   const [login, setLogin] = useState('');
   const [senha, setSenha] = useState('');
   const [esqueci, setEsqueci] = useState(false);
@@ -132,8 +134,8 @@ export function Entrar() {
       )}
       <form onSubmit={enviar} className="p-superficie p-5 sm:p-7 flex flex-col gap-4" id="portal-entrar">
         <div>
-          <h1 className="p-subtitulo">Entrar</h1>
-          <p className="p-miudo mt-1">Com o login e a senha que o suporte da Ingline criou para você.</p>
+          <h1 className="p-subtitulo">{peloAviso ? 'Entre para ver o aviso' : 'Entrar'}</h1>
+          <p className="p-miudo mt-1">Com o login e a senha que o suporte da Ingline criou para você.{peloAviso ? ' O aviso abre em seguida.' : ''}</p>
         </div>
         <div>
           <label className="label" htmlFor="portal-login">Login</label>
@@ -149,7 +151,13 @@ export function Entrar() {
           </div>
         )}
         <button className="btn-primary w-full py-2.5 text-[15px]" disabled={entrar.isPending}>{entrar.isPending ? <Spinner className="text-white" /> : <>Entrar <ArrowRight size={16} /></>}</button>
-        <button type="button" className="link text-[14px] font-semibold self-center min-h-[44px]" onClick={() => setEsqueci((v) => !v)} aria-expanded={esqueci}>Esqueci a senha ou não tenho acesso</button>
+        {peloAviso && !esqueci && (
+          <div className="rounded-2xl bg-surface-2 p-4 text-[14px] text-ink-2 flex flex-col gap-2.5" id="portal-pedir-acesso">
+            <p><b className="text-ink">Ainda não tem login?</b> Peça ao suporte: ele cria o seu, e este mesmo link passa a abrir o aviso.</p>
+            <BotaoSuporte sobre={sobre.data} mensagem="Olá! Recebi um aviso da Ingline e ainda não tenho acesso ao portal do cliente. Pode criar o meu login?" className="btn-secondary btn-sm self-start">Pedir o meu acesso</BotaoSuporte>
+          </div>
+        )}
+        <button type="button" className="link text-[14px] font-semibold self-center min-h-[44px]" onClick={() => setEsqueci((v) => !v)} aria-expanded={esqueci}>{peloAviso ? 'Esqueci a senha' : 'Esqueci a senha ou não tenho acesso'}</button>
         {esqueci && (
           <div className="rounded-2xl bg-surface-2 p-4 text-[14px] text-ink-2 flex flex-col gap-2.5">
             <p>Fale com o suporte: ele vê a sua senha ou cria uma nova para você. Para ganhar acesso é o mesmo caminho: o suporte cria o seu login e a sua senha.</p>

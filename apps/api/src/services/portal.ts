@@ -789,6 +789,13 @@ export async function arquivoParaCliente(db: Db, _s: SessaoPortal, id: string): 
   return paraMandar(row.f);
 }
 
+/** As notícias e os tutoriais ligados aos avisos (2.6.6), pelo id. `noAr`: publicado e fora da lixeira. */
+export async function artigosDosAvisos(db: Db, ids: Array<string | null>) {
+  const unicos = [...new Set(ids.filter((x): x is string => !!x))];
+  const linhas = unicos.length ? await db.select().from(portalArticles).where(inArray(portalArticles.id, unicos)) : [];
+  return new Map(linhas.map((t) => [t.id, { id: t.id, tipo: tipoDe(t), titulo: t.title, caminho: caminhoDoArtigo(tipoDe(t), t.number, t.title), noAr: !t.deletedAt && t.status === 'publicado' }]));
+}
+
 /** A logo do cliente (o topo do portal fica com a cara dele). */
 export async function logoDoCliente(db: Db, clientId: string) {
   const [l] = await db.select().from(clientLogos).where(eq(clientLogos.clientId, clientId)).limit(1);

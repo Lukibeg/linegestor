@@ -1108,7 +1108,7 @@ Um arquivo do portal: `imagem` (print no texto), `video` ou `arquivo` (para baix
 
 ## portal_notices
 
-Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada. Vale para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do envio fica em `deliveries`.
+Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada. Vale para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do envio fica em `deliveries`. Desde o 2.6.6, cada aviso tem uma página no portal (`link_code`), que é o link da mensagem, e o WhatsApp sai pelo número e pelo modelo aprovado que quem publica escolheu.
 
 | Coluna | Tipo | O que guarda | Regras |
 |---|---|---|---|
@@ -1125,6 +1125,10 @@ Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a oper
 | `send_email` | sim/não | Quem publicou pediu para mandar também por e-mail e pelo WhatsApp | obrigatório · padrão: false |
 | `send_whatsapp` | sim/não | — | obrigatório · padrão: false |
 | `deliveries` | JSON | Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) | — |
+| `link_code` | texto | O código da página do aviso no portal (2.6.6): /portal/aviso/<codigo>, com login. Sorteado, e único | obrigatório |
+| `article_id` | texto | O que o link abre (2.6.6): uma notícia ou um tutorial do portal. Nulo: o próprio aviso | liga com **portalArticles** |
+| `whatsapp` | JSON | Por onde o WhatsApp saiu (2.6.6): {numero, modelo: {id, nome, texto, variaveis, botoes…}, variaveis: {nome: valor}}. O próximo aviso já abre com isto | — |
+| `test` | sim/não | O "Mandar um teste" (2.6.6): existe só para o link abrir; não aparece no portal nem na lista | obrigatório · padrão: false |
 | `created_by_id` | texto | — | liga com **users** |
 | `updated_by_id` | texto | — | liga com **users** |
 | `created_at` | data e hora | Quando a linha foi criada | — |

@@ -11,8 +11,8 @@ import multipart from '@fastify/multipart';
 import { z } from 'zod';
 import {
   AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoArtigo, EmailAjustesSchema, EmailTestarSchema, IconeGravarSchema, LIMITES_PORTAL, PortalAjustesSchema,
-  PortalUsoSchema, PublicoDoAvisoSchema, TIPOS_ARQUIVO_PORTAL, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, TutorialGravarSchema,
-  TutoriaisListarSchema,
+  PortalUsoSchema, PublicoDoAvisoSchema, TestarAvisoSchema, TIPOS_ARQUIVO_PORTAL, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, TutorialGravarSchema,
+  TutoriaisListarSchema, type AvisoDoPortalNaEquipe,
 } from '@gestor/shared';
 import { BadRequest } from '../plugins/errors.js';
 import * as email from '../services/email.js';
@@ -190,14 +190,26 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     async () => svc.paineisParaOPortal(app.db));
 
   // ---------- os avisos (2.5) ----------
+  const paraAAuditoria = (a: AvisoDoPortalNaEquipe) => ({ titulo: a.titulo, texto: a.texto, tom: a.tom, publico: a.publico, fim: a.fim, novidade: a.artigo?.titulo ?? null });
   // A faixa no alto do portal, e o envio por e-mail e pelo WhatsApp. Ver é de todo mundo da equipe; publicar, corrigir e
   // encerrar é de quem escreve no portal (`portal.write`). Tudo vai para a auditoria.
 
   app.get('/avisos', { ...ver, schema: { ...tag, summary: 'Os avisos do portal (os que estão no ar primeiro), com o resultado do envio e o que falta em cada canal' } },
-    async () => avisos.listar(app.db));
+    async () => avisos.listar(app));
 
   app.post('/avisos/destinatarios', { ...ver, schema: { ...tag, summary: 'A conta de a quem o aviso vai por e-mail e pelo WhatsApp (antes de publicar)', body: PublicoDoAvisoSchema } },
     async (req) => avisos.destinatarios(app.db, req.body));
+
+  // o WhatsApp do aviso (2.6.6): o número oficial e o modelo, lidos do LineChat na hora, e o teste para um número só
+  app.get('/avisos/whatsapp', { ...escrever, schema: { ...tag, summary: 'O que dá para escolher para o WhatsApp do aviso: os números oficiais do LineChat, os modelos aprovados de cada um e a escolha do último aviso' } },
+    async () => avisos.opcoesDoWhatsApp(app));
+
+  app.post('/avisos/testar', { ...escrever, config: { rateLimit: { max: app.config.NODE_ENV === 'test' ? 1000 : 10, timeWindow: '1 minute' } }, schema: { ...tag, summary: 'Mandar um teste do aviso pelo WhatsApp para um número só, antes de publicar (o link abre só para a equipe; não aparece no portal nem na lista)', body: TestarAvisoSchema } },
+    async (req) => {
+      const r = await avisos.testar(app, req.body, quem(req));
+      await app.audit(req, { action: 'create', entityType: 'portal', entityId: r.id, summary: r.resumo });
+      return { ok: r.resultado.ok, mensagem: r.resultado.mensagem, link: r.link };
+    });
 
   app.post('/avisos', { ...escrever, schema: { ...tag, summary: 'Publicar um aviso no portal (e, se marcado, mandar por e-mail e pelo WhatsApp aos contatos dos clientes)', body: AvisoDoPortalGravarSchema } },
     async (req, reply) => {
@@ -208,17 +220,17 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.put('/avisos/:id', { ...escrever, schema: { ...tag, summary: 'Corrigir um aviso (não manda de novo o e-mail nem o WhatsApp)', params: Id, body: AvisoDoPortalGravarSchema } },
     async (req) => {
-      const r = await avisos.atualizar(app.db, req.params.id, req.body, quem(req));
+      const r = await avisos.atualizar(app, req.params.id, req.body, quem(req));
       await app.audit(req, {
         action: 'update', entityType: 'portal', entityId: r.aviso.id, summary: r.resumo,
-        before: { titulo: r.antes.titulo, texto: r.antes.texto, tom: r.antes.tom, publico: r.antes.publico, fim: r.antes.fim }, after: { titulo: r.aviso.titulo, texto: r.aviso.texto, tom: r.aviso.tom, publico: r.aviso.publico, fim: r.aviso.fim },
+        before: paraAAuditoria(r.antes), after: paraAAuditoria(r.aviso),
       });
       return r.aviso;
     });
 
   app.post('/avisos/:id/encerrar', { ...escrever, schema: { ...tag, summary: 'Encerrar um aviso (sai do portal na hora)', params: Id } },
     async (req) => {
-      const r = await avisos.encerrar(app.db, req.params.id, quem(req));
+      const r = await avisos.encerrar(app, req.params.id, quem(req));
       await app.audit(req, { action: 'update', entityType: 'portal', entityId: r.aviso.id, summary: r.resumo });
       return r.aviso;
     });

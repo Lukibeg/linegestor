@@ -4,7 +4,7 @@
  */
 import {
   chamadoEmAbertoNoPortal, MAX_BYTES_DA_IMAGEM_DO_PORTAL, MAX_IMAGENS_DO_CHAMADO_DO_PORTAL, numeroWhatsApp, paraBusca, pendentesDoCliente, textoDoValor, valorPreenchido,
-  type AvisoDoPortal, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ResumoDoPortal,
+  type AvisoDoPortal, type PaginaDoAviso, type CampoNoPortal, type ChamadoDoPortal, type FaseNoPortal, type MostraDoPortal, type ResumoDoPortal,
   NOME_SEM_TOPICO, type TopicoNoCartao, type AparelhoNoPortal, type FaseDaImplantacao, type ItemDaFase,
 } from '@gestor/shared';
 import { data as dataCurta } from '../lib/format.js';
@@ -129,8 +129,8 @@ export function destinosDaBarra(destinos: readonly Destino[]): { naBarra: Destin
 /** O destino que a página de agora marca no menu (a busca e o tutorial são dos Tutoriais; a conta, de nenhum). */
 export function destinoAtual(pathname: string): IdDoDestino | null {
   const resto = pathname.replace(/^\/portal\/?/, '').split('/')[0] ?? '';
-  // as notícias (08/12) moram no Início: o feed é dele
-  if (!resto || resto === 'noticias') return 'inicio';
+  // as notícias (08/12) e os avisos (2.6.6) moram no Início: o feed é dele
+  if (!resto || resto === 'noticias' || resto === 'avisos' || resto === 'aviso') return 'inicio';
   if (resto === 'tutoriais' || resto === 'produto' || resto === 'busca' || resto === 'a') return 'tutoriais';
   if (resto === 'chamados' || resto === 'implantacao' || resto === 'equipamentos' || resto === 'empresa') return resto;
   return null;
@@ -141,8 +141,16 @@ export function destinoAtual(pathname: string): IdDoDestino | null {
 const CHAVE_DOS_DISPENSADOS = 'portal.avisos.dispensados';
 type Guardador = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 
-/** Os avisos que esta pessoa ainda não fechou. */
-export const avisosAVista = (avisos: readonly AvisoDoPortal[], dispensados: readonly string[]): AvisoDoPortal[] => avisos.filter((a) => !dispensados.includes(a.id));
+/**
+ * Os avisos da faixa: os que esta pessoa ainda não fechou. `aqui` (2.6.6): na página do aviso, ou na da notícia que ele leva, a faixa
+ * não o repete; na lista dos avisos, ela não aparece.
+ */
+export const avisosAVista = (avisos: readonly AvisoDoPortal[], dispensados: readonly string[], aqui = ''): AvisoDoPortal[] =>
+  aqui === '/portal/avisos' ? [] : avisos.filter((a) => !dispensados.includes(a.id) && a.caminho !== aqui && a.artigo?.caminho !== aqui);
+
+/** Os últimos avisos no Início (2.6.6), sem repetir os da faixa: os encerrados e os que a pessoa fechou, até três. */
+export const avisosNoInicio = (todos: readonly PaginaDoAviso[], dispensados: readonly string[]): PaginaDoAviso[] =>
+  todos.filter((a) => a.situacao === 'encerrado' || dispensados.includes(a.id)).slice(0, 3);
 
 /** A lista depois de fechar um aviso: sem repetir, e só com os que ainda estão no ar (a lista não cresce para sempre). */
 export function dispensar(dispensados: readonly string[], id: string, noAr: readonly string[]): string[] {

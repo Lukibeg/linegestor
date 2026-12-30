@@ -162,7 +162,8 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   andando, a barra de baixo fica com cinco destinos e a Empresa passa para o menu da logo.
 - **Minha empresa**: o cadastro da empresa na Ingline (produtos, números, aparelhos e contatos); a parte dos aparelhos tem o
   link **Ver os equipamentos**.
-- **Avisos**: a faixa no alto de todas as páginas, quando a equipe publica um.
+- **Avisos**: a faixa no alto de todas as páginas, quando a equipe publica um. Desde o 2.6.6, cada aviso tem a página dele, como num
+  blog, e a lista guarda também os encerrados: chega-se a ela pelo Início e pelas Notícias.
 - **A busca** não liga para acento e acha pedaço de palavra ("gravacao" acha "gravação").
 - **O tutorial**: o **vídeo principal** no topo (se tiver), o passo a passo com número grande, o print
   que abre na tela inteira, o vídeo que toca ali mesmo e o botão de baixar o arquivo. Na lista, o
@@ -219,14 +220,64 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 
 - **Notícias** (Base dos clientes › Notícias): atualizações e matérias para os clientes, no mesmo editor dos tutoriais. A capa
   é a primeira imagem do texto; o Início do portal mostra as três mais recentes.
-- **Avisos** (Base dos clientes › Avisos): a faixa do alto do portal (uma manutenção, uma instabilidade), para todos, por
-  produto ou para clientes escolhidos, com começo e fim. Marcando e-mail ou WhatsApp, vai também para os contatos ativos dos
-  clientes do público; o aviso não é publicado se o canal não estiver pronto (a tela diz o que falta).
+- **Avisos** (Base dos clientes › Avisos): a faixa do alto do portal (uma manutenção, uma instabilidade) e a página do aviso, para
+  todos, por produto ou para clientes escolhidos, com começo e fim. Marcando e-mail ou WhatsApp, vai também para os contatos ativos dos
+  clientes do público; o aviso não é publicado se o canal não estiver pronto (a tela diz o que falta). O passo a passo do
+  WhatsApp e do link está em 7.2.
 - **Uso** (Base dos clientes › Uso): quem entrou, os chamados pelo portal, o "Isso resolveu?" e as buscas sem resultado. Na
   tabela dos tutoriais, clicar num número (Não resolveu, Resolveu, Quem viu) abre quem está nele, com a empresa e quando.
 - **Na ficha do chamado**, a seção **Portal do cliente** mostra como o chamado aparece para o cliente, as mensagens dele e o
   **Responder**. A mensagem do cliente avisa a equipe no sininho e tira a marca "aguardando o cliente". O card da implantação não tem
   essa seção (2.6.4): só aparece no que já tinha mensagem, para ler.
+
+## 7.2 O aviso pelo WhatsApp oficial, com o link do portal (2.6.6)
+
+**Antes, uma vez só: o modelo no LineChat.** O WhatsApp oficial só começa uma conversa com um modelo aprovado. Em Ajustes ›
+Modelos de mensagem, no número oficial, crie um só para os avisos. Este texto está pronto para copiar no Novo aviso (**Ainda não tem um
+modelo para os avisos?**):
+
+> Olá, [NOME]! Tudo bem? 😊
+>
+> Aqui é a equipe da Ingline. Passando para te deixar por dentro de algo importante:
+>
+> 📢 \*[TITULO]\*
+>
+> Preparamos uma página no portal do cliente contando tudo direitinho. É só tocar no link:
+> [LINK]
+>
+> Se ainda não tem acesso ao portal, ou se ficou alguma dúvida, responda por aqui mesmo. Vai ser um prazer te ajudar!
+>
+> Um abraço,
+> Equipe Ingline 💙
+
+- O que está entre colchetes é variável: o Gestão preenche em cada aviso (o primeiro nome da pessoa, o título e o link).
+- O texto não pode **começar nem terminar** numa variável: o WhatsApp recusa.
+- Peça a categoria **Utilidade**, que custa menos que a **Marketing**. Quem decide é o WhatsApp, pelo texto: falar em "novidade" ou
+  "promoção" costuma virar Marketing.
+- O modelo também pode ter um **botão** no lugar do link no texto. O endereço do botão é o do Gestão, com `/portal/aviso/` e a variável no fim.
+- Enquanto ele está em análise, o Novo aviso mostra o nome dele e diz que ainda não dá para usar.
+
+**Para mandar:**
+
+1. Escreva a **notícia** (Base dos clientes › Notícias), publique e clique em **Avisar os clientes**. Ou, para um aviso curto, vá
+   direto em Avisos › **Novo aviso**.
+2. Em **O que o link abre**, fica a notícia (ou escolha um tutorial). Sem escolher, o link abre a página do aviso, com o título e o texto.
+3. Veja se algum cliente do público **ainda não tem ninguém com acesso ao portal**: a tela diz quais. Quem é de lá recebe a mensagem,
+   mas não consegue entrar. O acesso se cria na aba **Acessos** (item 3).
+4. Marque **WhatsApp**: a tela lê do LineChat os números oficiais e os modelos aprovados. Escolha os dois (no próximo aviso eles já
+   vêm escolhidos) e confira **A mensagem como ela chega**.
+5. Em **Mandar um teste para**, ponha o seu WhatsApp: a mensagem chega só para você, e nada aparece no portal. Para abrir o link do
+   teste, entre com o seu e-mail e a sua senha do Gestão.
+6. **Publicar e mandar**. A lista mostra até onde foi, quantos receberam e quem não recebeu, com o motivo.
+
+**O link abre dentro do portal.** Quem já está logado cai direto no aviso. Quem não está vê a tela de entrar e, depois de entrar, cai
+nele (o login fica guardado no aparelho por 30 dias, e cada visita renova). Quem ainda não tem login encontra ali o **Pedir o meu
+acesso**, que chama o suporte no WhatsApp; com o acesso criado, o mesmo link funciona. O aviso só abre para as empresas do público dele.
+
+O link fica na lista de avisos da equipe (**Copiar o link**): dá para mandar à mão para quem faltou. O aviso encerrado continua abrindo, e
+diz que foi encerrado; na lixeira, não abre.
+
+**Quem responde** a mensagem cai no atendimento do LineChat, como qualquer conversa. Quem não responde não aparece lá.
 
 ## 8. Os vídeos e o backup
 
@@ -246,5 +297,7 @@ que sobe de novo.
 - **Dá para ver o portal como o cliente?** O **Celular** e o **Computador** do tutorial mostram
   exatamente o que ele vê. Para ver o portal inteiro, entre em `/portal` com o seu e-mail e a sua
   senha do Gestor (item 6) — você vê todos os tutoriais, não só os de um cliente.
+- **O cliente recebeu o aviso e não consegue entrar.** Ele ainda não tem acesso (ou esqueceu a senha): crie ou troque em Base dos
+  clientes › **Acessos** e mande. O link do aviso que ele recebeu passa a abrir.
 - **Preciso dar acesso a alguém da equipe?** Não: a equipe entra com o login do Gestor (item 6). Os
   acessos são das pessoas dos clientes.

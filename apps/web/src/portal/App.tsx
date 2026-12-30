@@ -17,12 +17,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, BookOpen, Building2, CheckCircle2, Home, Info, LogOut, MessageCircle, MessagesSquare, Moon, Phone, Rocket, Sun, UserRound, Wrench, X } from 'lucide-react';
-import type { TomDoAviso } from '@gestor/shared';
+import { BookOpen, Building2, Home, LogOut, MessageCircle, MessagesSquare, Moon, Phone, Rocket, Sun, UserRound, X } from 'lucide-react';
 import { api, logoSrc } from '../api/index.js';
 import { ApiError, type EuPortal } from '../api/types.js';
 import { LogoCliente, mensagemErro } from '../components/ui/index.js';
 import { Simbolo } from '../components/Marca.js';
+import { AvisoPagina, Avisos, ICONE_DO_TOM } from './Avisos.js';
 import { ContatoDoSuporte, linkDoSuporte, useEu, useResumo, useSobre } from './comum.js';
 import { Abrir, Chamado, Chamados } from './Chamados.js';
 import { Conta } from './Conta.js';
@@ -66,6 +66,9 @@ export function PortalApp() {
       <Route path="a/:caminho" element={<Logado pagina={(eu) => <TutorialPagina eu={eu} />} />} />
       <Route path="noticias" element={<Logado pagina={(eu) => <Noticias eu={eu} />} />} />
       <Route path="noticias/:caminho" element={<Logado pagina={(eu) => <NoticiaPagina eu={eu} />} />} />
+      {/* os avisos (2.6.6), como um blog: a lista, e a página de cada um — o link que vai no WhatsApp e no e-mail */}
+      <Route path="avisos" element={<Logado pagina={(eu) => <Avisos eu={eu} />} />} />
+      <Route path="aviso/:codigo" element={<Logado pagina={(eu) => <AvisoPagina eu={eu} />} />} />
       <Route path="chamados" element={<Logado pagina={se((eu) => eu.mostra.chamados, (eu) => <Chamados eu={eu} />)} />} />
       <Route path="chamados/novo" element={<Logado pagina={se((eu) => eu.mostra.abrirChamado, (eu) => <Abrir eu={eu} />)} />} />
       <Route path="chamados/relatorio" element={<Logado pagina={se((eu) => eu.mostra.chamados, (eu) => <RelatorioDosChamados eu={eu} />)} />} />
@@ -190,8 +193,6 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
   );
 }
 
-const ICONE_DO_TOM: Record<TomDoAviso, typeof Info> = { info: Info, atencao: AlertTriangle, manutencao: Wrench, resolvido: CheckCircle2 };
-
 /**
  * Os avisos da equipe no alto do portal (uma instabilidade de operadora, uma manutenção marcada), para a pessoa ver antes de
  * chamar o suporte. Cada pessoa fecha o que já leu, no aparelho dela; o aviso novo aparece de novo.
@@ -201,7 +202,8 @@ function FaixaDeAvisos() {
   const guardador = () => { try { return window.localStorage; } catch { return null; } };
   const [dispensados, setDispensados] = useState<string[]>(() => lerDispensados(guardador()));
   const noAr = avisos.data?.items ?? [];
-  const aVista = avisosAVista(noAr, dispensados);
+  const { pathname } = useLocation();
+  const aVista = avisosAVista(noAr, dispensados, pathname);
   if (!aVista.length) return null;
   const fechar = (id: string) => {
     const novos = dispensar(dispensados, id, noAr.map((a) => a.id));
@@ -216,7 +218,10 @@ function FaixaDeAvisos() {
           return (
             <li key={a.id} className="p-aviso" data-tom={a.tom} role={a.tom === 'atencao' ? 'alert' : 'status'}>
               <Icone size={19} aria-hidden className="shrink-0 mt-[1px]" />
-              <p className="min-w-0 flex-1"><b>{a.titulo}</b>{a.texto ? <span className="p-aviso-texto block whitespace-pre-line">{a.texto}</span> : null}</p>
+              <p className="min-w-0 flex-1"><b>{a.titulo}</b>{a.texto ? <span className="p-aviso-texto block whitespace-pre-line">{a.texto}</span> : null}
+                {/* a página do aviso (2.6.6) ou, quando ele leva a uma, a notícia ou o tutorial inteiro */}
+                <Link to={a.artigo?.caminho ?? a.caminho} className="block w-fit font-semibold underline underline-offset-2 mt-0.5">{!a.artigo ? 'Ver o aviso' : a.artigo.tipo === 'noticia' ? 'Ver a notícia' : 'Ver o tutorial'}</Link>
+              </p>
               <button type="button" className="p-aviso-fechar" onClick={() => fechar(a.id)} aria-label={`Fechar o aviso: ${a.titulo}`} title="Fechar"><X size={17} /></button>
             </li>
           );

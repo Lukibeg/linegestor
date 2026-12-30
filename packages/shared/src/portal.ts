@@ -13,7 +13,7 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
-import { modoDoCampo, TIPOS_DE_MARCAR, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo } from './atendimento.js';
+import { modoDoCampo, TIPOS_DE_MARCAR, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo, type NumeroDoLineChat } from './atendimento.js';
 import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
@@ -33,6 +33,8 @@ export const TIPOS_IMAGEM_PORTAL = ['image/png', 'image/jpeg', 'image/webp', 'im
 export const TIPOS_VIDEO_PORTAL = ['video/mp4', 'video/webm', 'video/quicktime'] as const;
 export const TIPOS_ARQUIVO_PORTAL = ['imagem', 'video', 'arquivo'] as const;
 export type TipoArquivoPortal = (typeof TIPOS_ARQUIVO_PORTAL)[number];
+/** Um arquivo de um tutorial ou de uma notícia. `url` é relativa à API; na prévia, é o próprio arquivo embutido. */
+export type ArquivoDoPortal = { id: string; tipo: TipoArquivoPortal; nome: string; mimeType: string; tamanho: number; url: string };
 
 /** O que está errado com o arquivo (null = pode subir). */
 export function problemaDoArquivo(tipo: TipoArquivoPortal, mime: string, bytes: number): string | null {
@@ -831,14 +833,29 @@ export const NOME_PUBLICO_DO_AVISO: Record<PublicoDoAviso, string> = { todos: 'T
 
 const semRepetir = (v: string[]) => [...new Set(v)];
 /**
+ * O aviso pelo WhatsApp oficial (2.6.6): o número que manda, o modelo aprovado (os dois lidos do LineChat) e o que vai em cada
+ * variável dele — um texto com {link}, {nome}, {contato}, {cliente}, {titulo} e {texto}. As contas estão em `avisos-whatsapp.ts`.
+ */
+export const WhatsAppDoAvisoSchema = z.object({
+  numero: z.string().trim().max(30).transform((v) => numeroWhatsApp(v) ?? '').refine((v) => !!v, 'Escolha o número que manda o aviso.'),
+  modeloId: z.string().trim().min(1, 'Escolha o modelo da mensagem.').max(120),
+  variaveis: z.record(z.string().min(1).max(60), z.string().trim().max(1000)).default({}),
+});
+export type WhatsAppDoAviso = z.infer<typeof WhatsAppDoAvisoSchema>;
+const doAviso = {
+  titulo: z.string().trim().min(3, 'Escreva o título do aviso').max(120, 'O título vai até 120 letras'),
+  texto: z.string().max(2000, 'O texto vai até 2.000 letras').nullish().transform((v) => (v && v.trim() ? textoLimpo(v) : null)),
+  tom: z.enum(TONS_DO_AVISO).default('info'),
+  /** a notícia ou o tutorial que o link do aviso abre (2.6.6); nulo: o link abre o próprio aviso */
+  artigoId: z.string().max(60).nullish().transform((v) => v || null),
+};
+/**
  * Publicar (ou corrigir) um aviso. Vale do momento em que é publicado até o `fim` — ou até alguém encerrar. `mandarEmail`
  * e `mandarWhatsapp` (o pedido do Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por
  * WhatsApp também"): só valem ao publicar; corrigir o aviso não manda de novo.
  */
 export const AvisoDoPortalGravarSchema = z.object({
-  titulo: z.string().trim().min(3, 'Escreva o título do aviso').max(120, 'O título vai até 120 letras'),
-  texto: z.string().max(2000, 'O texto vai até 2.000 letras').nullish().transform((v) => (v && v.trim() ? textoLimpo(v) : null)),
-  tom: z.enum(TONS_DO_AVISO).default('info'),
+  ...doAviso,
   publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
   produtos: z.array(z.string().min(1).max(60)).max(50).default([]).transform(semRepetir),
   clientes: z.array(z.string().min(1).max(60)).max(500).default([]).transform(semRepetir),
@@ -846,12 +863,22 @@ export const AvisoDoPortalGravarSchema = z.object({
   fim: z.string().datetime({ offset: true, message: 'Escreva o dia e a hora em que o aviso sai do ar.' }).nullish().transform((v) => v ?? null),
   mandarEmail: z.boolean().default(false),
   mandarWhatsapp: z.boolean().default(false),
+  /** com `mandarWhatsapp`: o número, o modelo e as variáveis (2.6.6) */
+  whatsapp: WhatsAppDoAvisoSchema.nullish().transform((v) => v ?? null),
 }).superRefine((a, ctx) => {
   if (a.publico === 'produtos' && !a.produtos.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtos'], message: 'Escolha pelo menos um produto.' });
   if (a.publico === 'clientes' && !a.clientes.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['clientes'], message: 'Escolha pelo menos um cliente.' });
 });
 export type AvisoDoPortalGravar = z.infer<typeof AvisoDoPortalGravarSchema>;
 export type AvisoDoPortalGravarEntrada = z.input<typeof AvisoDoPortalGravarSchema>;
+/** Mandar um teste do aviso pelo WhatsApp, para um número só, antes de publicar (2.6.6). */
+export const TestarAvisoSchema = z.object({
+  ...doAviso, whatsapp: WhatsAppDoAvisoSchema,
+  para: z.string().max(30).transform((v) => numeroWhatsApp(v) ?? '').refine((v) => !!v, 'Digite um WhatsApp válido: DDD + número, como (71) 99999-0000.'),
+});
+export type TestarAviso = z.infer<typeof TestarAvisoSchema>;
+export type TestarAvisoEntrada = z.input<typeof TestarAvisoSchema>;
+
 /** Só o público (a conta de a quem o aviso vai, antes de publicar). */
 export const PublicoDoAvisoSchema = z.object({
   publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
@@ -879,15 +906,9 @@ export function situacaoDoAviso(a: { ativo: boolean; fim: string | Date | null }
 }
 
 const PREFIXO_DO_TOM: Record<TomDoAviso, string> = { info: '', atencao: 'Atenção: ', manutencao: 'Manutenção programada: ', resolvido: 'Resolvido: ' };
-/**
- * O aviso em mensagem (o e-mail e o WhatsApp): o assunto do e-mail e o texto — o título em destaque, o texto e o endereço
- * do portal no fim.
- */
-export function mensagemDoAvisoDoPortal(a: { titulo: string; texto: string | null; tom: TomDoAviso }, o: { portal: string; link: string }): { assunto: string; texto: string } {
-  return {
-    assunto: `${PREFIXO_DO_TOM[a.tom]}${a.titulo}`,
-    texto: `*${a.titulo}*${a.texto ? `\n${a.texto}` : ''}\n\n${o.portal}: ${o.link}`,
-  };
+/** O aviso por e-mail (texto puro): o título, o texto, o link da página dele no portal (2.6.6) e o nome do portal. */
+export function emailDoAviso(a: { titulo: string; texto: string | null; tom: TomDoAviso }, o: { portal: string; link: string }): { assunto: string; texto: string } {
+  return { assunto: `${PREFIXO_DO_TOM[a.tom]}${a.titulo}`, texto: [a.titulo, a.texto, `Veja no portal: ${o.link}`, o.portal].filter(Boolean).join('\n\n') };
 }
 
 /** Um contato de um cliente do público do aviso (da aba Contatos, ou um login do portal que é e-mail). */
@@ -910,18 +931,44 @@ export function destinatariosDoAviso(contatos: readonly ContatoParaAviso[]): { e
 }
 
 /** O aviso como o cliente vê (a faixa no alto do portal). */
-export type AvisoDoPortal = { id: string; titulo: string; texto: string | null; tom: TomDoAviso; desde: string; fim: string | null };
+export type AvisoDoPortal = {
+  id: string; titulo: string; texto: string | null; tom: TomDoAviso; desde: string; fim: string | null;
+  /** a página do aviso no portal (2.6.6): /portal/aviso/<código> */
+  caminho: string;
+  /** a notícia (ou o tutorial) do aviso, no ar (2.6.6): a faixa e a página levam a ela */
+  artigo: { tipo: TipoDeArtigoDoPortal; titulo: string; caminho: string } | null;
+};
+/** O aviso na página dele e na lista dos avisos (2.6.6). `teste`: o "Mandar um teste", que só a equipe abre. */
+export type PaginaDoAviso = AvisoDoPortal & { situacao: SituacaoDoAviso; teste: boolean };
 /** Como foi o envio de um canal: quantos eram, quantos foram e os que falharam (com o motivo). */
 export type EnvioDoCanal = { total: number; enviados: number; falhas: Array<{ para: string; erro: string }> };
 export type EnvioDoAviso = { email: EnvioDoCanal | null; whatsapp: EnvioDoCanal | null; comecouEm: string; terminouEm: string | null };
 /** O aviso como a equipe vê (Base dos clientes › Avisos). */
-export type AvisoDoPortalNaEquipe = AvisoDoPortal & {
+export type AvisoDoPortalNaEquipe = Omit<AvisoDoPortal, 'artigo' | 'caminho'> & {
+  /** o endereço que vai na mensagem (2.6.6): a página do aviso no portal, com login */
+  link: string;
+  /** o que o link abre; `noAr` falso: a novidade saiu do ar depois, e o link mostra só o aviso */
+  artigo: { id: string; tipo: TipoDeArtigoDoPortal; titulo: string; caminho: string; noAr: boolean } | null;
+  /** por onde o WhatsApp saiu: o número e o nome do modelo */
+  whatsapp: { numero: string; modelo: string } | null;
   publico: PublicoDoAviso; produtos: Array<{ id: string; nome: string }>; clientes: Array<{ id: string; nome: string }>;
   situacao: SituacaoDoAviso; mandarEmail: boolean; mandarWhatsapp: boolean; envio: EnvioDoAviso | null;
   criadoPor: string | null; criadoEm: string;
 };
-/** A conta de a quem o aviso vai, antes de publicar. `semContato`: os clientes do público sem e-mail e sem WhatsApp cadastrados. */
-export type DestinatariosDoAviso = { clientes: number; emails: number; whatsapps: number; semContato: string[] };
+/** O que dá para escolher no Novo aviso para o WhatsApp (2.6.6): os números oficiais do LineChat, com os modelos de cada um. */
+export type OpcoesDoWhatsAppNoAviso = {
+  /** por que o aviso ainda não sai pelo WhatsApp (nulo: pronto) */
+  falta: string | null;
+  numeros: NumeroDoLineChat[];
+  /** a escolha do último aviso (ou teste): a tela já abre com ela */
+  escolha: WhatsAppDoAviso | null;
+  linkDeExemplo: string;
+};
+/**
+ * A conta de a quem o aviso vai, antes de publicar. `semContato`: os clientes do público sem e-mail e sem WhatsApp cadastrados;
+ * `semAcesso` (2.6.6): os que não têm ninguém com acesso ao portal — quem recebe o link de lá não consegue entrar.
+ */
+export type DestinatariosDoAviso = { clientes: number; emails: number; whatsapps: number; semContato: string[]; semAcesso: string[] };
 
 // =====================================================================
 //  O USO DO PORTAL (2.5): o "Isso resolveu?" e as buscas

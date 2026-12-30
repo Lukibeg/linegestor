@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { AprovarRespostaSchema, CampoGravarSchema, modoDoCampo, MODOS_NO_PORTAL, TIPOS_QUE_O_CLIENTE_PREENCHE, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVISOS_PADRAO, NOME_ORIGEM, TIPOS_AVISO, TIPOS_DE_CAMPO_NO_PORTAL, textoDoEvento, variaveisDoAviso, variaveisDesconhecidas, type CampoPersonalizado } from './atendimento.js';
 import {
   AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
-  EmailAjustesSchema, faltaNoEmail, fasesDaImplantacao, fasesNoPortal, itensDasPartesNoPortal, mensagemDoAvisoDoPortal, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
+  EmailAjustesSchema, faltaNoEmail, fasesDaImplantacao, fasesNoPortal, itensDasPartesNoPortal, emailDoAviso, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
   PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, caminhoDoAssuntoNoPortal, chamadosDoFiltro, periodoDoRelatorioDoPortal,
   relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca, tituloDoFiltro,
   caminhoDaNoticia, caminhoDoArtigo, capaDoTexto, faltaParaPublicarTutorial, TutoriaisListarSchema, TutorialGravarSchema,
@@ -177,12 +177,14 @@ describe('os avisos do portal', () => {
     expect(situacaoDoAviso({ ativo: false, fim: null }, agora)).toBe('encerrado');
     expect(situacaoDoAviso({ ativo: true, fim: new Date('2026-12-07T14:00:00Z') }, agora)).toBe('encerrado');
   });
-  it('a mensagem do e-mail e do WhatsApp leva o título, o texto e o endereço do portal', () => {
-    const m = mensagemDoAvisoDoPortal({ ...aviso, tom: 'manutencao' }, { portal: 'Central de ajuda Ingline', link: 'https://gestao.exemplo.com.br/portal' });
-    expect(m.assunto).toBe('Manutenção programada: Manutenção no sábado');
-    expect(m.texto).toBe('*Manutenção no sábado*\nDas 22h às 23h o LinePBX fica fora do ar.\n\nCentral de ajuda Ingline: https://gestao.exemplo.com.br/portal');
-    expect(mensagemDoAvisoDoPortal({ titulo: 'Novo tutorial no ar', texto: null, tom: 'info' }, { portal: 'Central', link: 'https://x/portal' }))
-      .toEqual({ assunto: 'Novo tutorial no ar', texto: '*Novo tutorial no ar*\n\nCentral: https://x/portal' });
+  it('o e-mail do aviso leva o título, o texto e o link da página dele no portal (2.6.6: antes era o do Início)', () => {
+    const link = 'https://gestao.exemplo.com.br/portal/aviso/k3mf8wq2tzan';
+    expect(emailDoAviso({ ...aviso, tom: 'manutencao' }, { portal: 'Central de ajuda Ingline', link })).toEqual({
+      assunto: 'Manutenção programada: Manutenção no sábado',
+      texto: `Manutenção no sábado\n\nDas 22h às 23h o LinePBX fica fora do ar.\n\nVeja no portal: ${link}\n\nCentral de ajuda Ingline`,
+    });
+    expect(emailDoAviso({ titulo: 'Novo tutorial no ar', texto: null, tom: 'info' }, { portal: 'Central', link }))
+      .toEqual({ assunto: 'Novo tutorial no ar', texto: `Novo tutorial no ar\n\nVeja no portal: ${link}\n\nCentral` });
   });
   it('a quem vai: os contatos com e-mail e com WhatsApp, sem repetir endereço nem número', () => {
     const r = destinatariosDoAviso([

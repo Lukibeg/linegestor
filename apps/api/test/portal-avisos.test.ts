@@ -4,14 +4,15 @@
  *
  * As contas (para quem o aviso vale, a quem vai, a mensagem) estão em `packages/shared/src/portal-novo.test.ts`. Aqui: quem
  * publica, o que cada cliente vê, o e-mail de envio (a senha no cofre, nunca de volta) e o envio de verdade — com o
- * transporte de e-mail e o fetch do WhatsApp trocados (nada sai do servidor nos testes).
+ * transporte de e-mail e o fetch do WhatsApp trocados (nada sai do servidor nos testes). Desde o 2.6.6, o WhatsApp sai pelo
+ * número e pelo modelo escolhidos no aviso, com o link dele: o resto disso está em `portal-avisos-link.test.ts`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { clientContacts, clients, newId, portalNotices, secrets, settings, subscriptions } from '@gestor/db';
+import { clientContacts, clients, newId, portalNotices, portalUsers, secrets, settings, subscriptions } from '@gestor/db';
 import { AVISOS_CHAMADOS_PADRAO, EVENTOS_AVISO_PADRAO } from '@gestor/shared';
 import { makeApp, type App } from './helpers.js';
-import { montarCenario, type Cenario, type Cliente } from './portal-apoio.js';
+import { linechatDeMentira, montarCenario, type Cenario, type Cliente } from './portal-apoio.js';
 import { esperarSegundoPlano } from '../src/services/atendimento/avisos.js';
 import { trocarFerramentasWhatsApp } from '../src/services/atendimento/whatsapp.js';
 import { trocarFerramentasDoEmail } from '../src/services/email.js';
@@ -22,10 +23,12 @@ let arquivada = '';
 
 const SENHA_DO_SMTP = `senha-falsa-do-smtp-${Math.random()}`;
 const CHAVE_DO_WHATSAPP = `chave-falsa-${Math.random()}`;
-/** o que "saiu": os e-mails e as mensagens do WhatsApp (nada sai de verdade) */
+/** o que "saiu": os e-mails e as mensagens do WhatsApp (nada sai de verdade: o LineChat é de mentira) */
 const emails: Array<{ from: string; to: string; subject: string; text: string }> = [];
 const conexoes: Array<{ host: string; port: number; secure: boolean; requireTLS: boolean; auth?: { user: string; pass: string } }> = [];
-const whatsapps: Array<{ url: string; corpo: any }> = [];
+const linechat = linechatDeMentira();
+const whatsapps = linechat.enviadas;
+const PELO_WHATSAPP = { mandarWhatsapp: true, whatsapp: { numero: '(71) 3034-8350', modeloId: 'modelo-aviso', variaveis: { LINK: '{link}' } } };
 let emailQueFalha: string | null = null;
 const recusar = (async () => { throw new Error('os testes não saem do servidor'); }) as unknown as typeof fetch;
 
@@ -64,12 +67,7 @@ beforeAll(async () => {
       };
     },
   });
-  trocarFerramentasWhatsApp({
-    fetchFn: (async (url: string, init: RequestInit) => {
-      whatsapps.push({ url, corpo: JSON.parse(String(init.body)) });
-      return new Response('{"status":"SENT"}', { status: 200 });
-    }) as unknown as typeof fetch,
-  });
+  trocarFerramentasWhatsApp({ fetchFn: linechat.fetchFn });
 });
 afterAll(async () => {
   await esperarSegundoPlano();
@@ -145,7 +143,7 @@ describe('os avisos no portal', () => {
     // a equipe, olhando o portal, vê todos os que estão no ar
     expect(await vistos(c.equipe)).toHaveLength(3);
     const visto = (await c.maria.get('/portal/avisos')).json().items[0];
-    expect(Object.keys(visto).sort()).toEqual(['desde', 'fim', 'id', 'texto', 'titulo', 'tom']);
+    expect(Object.keys(visto).sort()).toEqual(['artigo', 'caminho', 'desde', 'fim', 'id', 'texto', 'titulo', 'tom']);
     // a lista da equipe: os no ar primeiro, com para quem é
     const lista = (await daEquipe()).items;
     expect(lista.map((a: any) => [a.titulo, a.situacao])).toEqual([
@@ -184,26 +182,31 @@ describe('os avisos no portal', () => {
 describe('o aviso por e-mail e pelo WhatsApp', () => {
   const ligarWhatsApp = () => c.s.put('/atendimento/ajustes/avisos', {
     ativo: true, url: 'https://api.exemplo.com.br/chat/v1/message/send', usarChaveDoLineChat: false, chave: CHAVE_DO_WHATSAPP,
-    numeroCliente: '(71) 3034-8350', numeroEquipe: '71 99999-0000', envioCliente: 'texto', modeloCliente: AVISOS_CHAMADOS_PADRAO.modeloCliente, template: null, eventos: EVENTOS_AVISO_PADRAO,
+    numeroCliente: '(71) 3034-8350', numeroEquipe: '71 99999-0000', envioCliente: 'modelo', modeloCliente: AVISOS_CHAMADOS_PADRAO.modeloCliente, template: null, eventos: EVENTOS_AVISO_PADRAO,
   });
 
   it('antes de publicar, a conta de a quem vai: os contatos ativos dos clientes da base, sem repetir', async () => {
     const conta = (o: Record<string, unknown>) => c.operador.post('/portal-admin/avisos/destinatarios', o).then((r) => r.json());
     // a Maria (contato e login com o mesmo e-mail) e o Financeiro; o WhatsApp da Maria e o da Joana
-    expect(await conta({ publico: 'todos' })).toEqual({ clientes: 2, emails: 2, whatsapps: 2, semContato: [] });
-    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 1, emails: 0, whatsapps: 1, semContato: [] });
-    expect(await conta({ publico: 'clientes', clientes: [c.aurora, arquivada] })).toEqual({ clientes: 1, emails: 2, whatsapps: 1, semContato: [] });
-    // o cliente sem e-mail e sem WhatsApp aparece pelo nome (para alguém cadastrar o contato)
+    expect(await conta({ publico: 'todos' })).toEqual({ clientes: 2, emails: 2, whatsapps: 2, semContato: [], semAcesso: [] });
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 1, emails: 0, whatsapps: 1, semContato: [], semAcesso: [] });
+    expect(await conta({ publico: 'clientes', clientes: [c.aurora, arquivada] })).toEqual({ clientes: 1, emails: 2, whatsapps: 1, semContato: [], semAcesso: [] });
+    // o cliente sem e-mail e sem WhatsApp aparece pelo nome (para alguém cadastrar o contato); e o que não tem ninguém com acesso ao
+    // portal também (2.6.6): o link do aviso pede login
     const semNada = (await c.s.post('/clients', { tradeName: 'Padaria Sol', legalName: 'Sol LTDA', cnpj: '44.555.666/0001-81' })).json().id;
     await app.db.insert(subscriptions).values({ id: newId(), clientId: semNada, productId: c.ids.linechat, activatedAt: new Date('2025-01-01') });
-    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 2, emails: 0, whatsapps: 1, semContato: ['Padaria Sol'] });
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 2, emails: 0, whatsapps: 1, semContato: ['Padaria Sol'], semAcesso: ['Padaria Sol'] });
+    // o acesso bloqueado não conta
+    await app.db.update(portalUsers).set({ active: false }).where(eq(portalUsers.id, c.joanaId));
+    expect((await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).semAcesso).toEqual(['Distribuidora Norte', 'Padaria Sol']);
+    await app.db.update(portalUsers).set({ active: true }).where(eq(portalUsers.id, c.joanaId));
     expect((await c.leitor.post('/portal-admin/avisos/destinatarios', { publico: 'todos' })).statusCode).toBe(200);
   });
 
   it('sem o canal pronto, o aviso não é publicado pela metade', async () => {
-    const semWhats = await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Não sai', mandarWhatsapp: true }));
+    const semWhats = await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Não sai', ...PELO_WHATSAPP }));
     expect(semWhats.statusCode).toBe(400);
-    expect(semWhats.json().error).toMatch(/WhatsApp/);
+    expect(semWhats.json().error).toMatch(/O WhatsApp está desligado/);
     await c.s.put('/portal-admin/email', smtp({ ativo: false }));
     const semEmail = await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Não sai', mandarEmail: true }));
     expect(semEmail.statusCode).toBe(400);
@@ -218,17 +221,18 @@ describe('o aviso por e-mail e pelo WhatsApp', () => {
   it('publicar com e-mail e WhatsApp manda a cada contato, uma vez, e guarda como foi', async () => {
     emails.length = 0; whatsapps.length = 0;
     emailQueFalha = 'financeiro@aurora.com.br';
-    const r = await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Operadora X instável', texto: 'As ligações de fora podem falhar.\nJá estamos em contato.', tom: 'atencao', mandarEmail: true, mandarWhatsapp: true }));
+    const r = await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Operadora X instável', texto: 'As ligações de fora podem falhar.\nJá estamos em contato.', tom: 'atencao', mandarEmail: true, ...PELO_WHATSAPP }));
     expect(r.statusCode, r.body).toBe(201);
+    const { link } = r.json();
     expect(r.json()).toMatchObject({ mandarEmail: true, mandarWhatsapp: true });
     await esperarSegundoPlano();
-    // o e-mail: da conta configurada, com o assunto do tom, o texto e o endereço do portal
+    // o e-mail: da conta configurada, com o assunto do tom, o texto e o link da página do aviso no portal (o mesmo do WhatsApp)
     expect(emails.map((e) => e.to)).toEqual(['maria@aurora.com.br']);
     expect(emails[0]).toMatchObject({ from: '"Suporte Ingline" <avisos@exemplo.com.br>', subject: 'Atenção: Operadora X instável' });
-    expect(emails[0]!.text).toBe('Operadora X instável\n\nAs ligações de fora podem falhar.\nJá estamos em contato.\n\nCentral de ajuda Ingline: http://localhost:5173/portal');
-    // o WhatsApp: pelo número oficial, o texto do aviso como ele é (e não a mensagem dos chamados)
+    expect(emails[0]!.text).toBe(`Operadora X instável\n\nAs ligações de fora podem falhar.\nJá estamos em contato.\n\nVeja no portal: ${link}\n\nCentral de ajuda Ingline`);
+    // o WhatsApp: pelo número oficial e pelo modelo escolhidos no aviso, com o link
     expect(whatsapps.map((w) => w.corpo.to).sort()).toEqual(['5571988887777', '5571999990000']);
-    expect(whatsapps[0]!.corpo).toMatchObject({ from: '557130348350', body: { text: '*Operadora X instável*\nAs ligações de fora podem falhar.\nJá estamos em contato.\n\nCentral de ajuda Ingline: http://localhost:5173/portal' } });
+    expect(whatsapps[0]!.corpo).toMatchObject({ from: '557130348350', body: { templateId: 'modelo-aviso', parameters: { LINK: link } } });
     // o contato inativo e o cliente fora da base não receberam nada
     expect(JSON.stringify([emails, whatsapps])).not.toMatch(/saiu@aurora|5571977770000|pedro@central|5571966660000/);
     // a falha de um não derruba os outros, e fica na conta
@@ -244,13 +248,13 @@ describe('o aviso por e-mail e pelo WhatsApp', () => {
   it('corrigir o aviso não manda de novo; só o WhatsApp manda só o WhatsApp', async () => {
     emails.length = 0; whatsapps.length = 0;
     const guardado = (await daEquipe()).items.find((a: any) => a.titulo === 'Operadora X instável');
-    await c.operador.put(`/portal-admin/avisos/${guardado.id}`, aviso({ titulo: 'Operadora X normalizada', tom: 'resolvido', mandarEmail: true, mandarWhatsapp: true }));
+    await c.operador.put(`/portal-admin/avisos/${guardado.id}`, aviso({ titulo: 'Operadora X normalizada', tom: 'resolvido', mandarEmail: true, ...PELO_WHATSAPP }));
     await esperarSegundoPlano();
     expect([emails.length, whatsapps.length]).toEqual([0, 0]);
     const depois = (await daEquipe()).items.find((a: any) => a.id === guardado.id);
     expect(depois).toMatchObject({ titulo: 'Operadora X normalizada', tom: 'resolvido' });
     expect(depois.envio.whatsapp.enviados).toBe(2);
-    await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Só para o LineChat', publico: 'produtos', produtos: [c.ids.linechat], mandarWhatsapp: true }));
+    await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Só para o LineChat', publico: 'produtos', produtos: [c.ids.linechat], ...PELO_WHATSAPP }));
     await esperarSegundoPlano();
     expect(emails).toHaveLength(0);
     expect(whatsapps.map((w) => w.corpo.to)).toEqual(['5571988887777']);

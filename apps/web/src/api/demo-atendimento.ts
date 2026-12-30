@@ -21,7 +21,7 @@
  */
 import {
   AgendadoGravarSchema, AJUSTES_PAINEL_PADRAO, AJUSTES_DO_PAINEL_PESSOAL, ETAPAS_DO_PAINEL_PESSOAL, nomeDoPainelPessoal, siglasDoPainelPessoal, AJUSTES_PRAZOS_PADRAO, AjustesPrazosSchema, AnotacaoSchema, AssuntoGravarSchema,
-  AssuntosColarSchema, AvisarClienteSchema, AVISOS_CHAMADOS_PADRAO, AvisosChamadosSchema, AnexosDoCampoSchema, DICA_DO_CAMPO_DO_HELENA, PARTE_DOS_CAMPOS_DO_HELENA, CaixinhasGravarSchema, CampoGravarSchema, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO, CamposDoSistemaSchema, mudancasDasCaixinhas, opcaoDoModelo, type OpcaoDoModelo, CAMPOS_DO_SISTEMA,
+  AssuntosColarSchema, AvisarClienteSchema, AVISOS_CHAMADOS_PADRAO, AvisosChamadosSchema, AnexosDoCampoSchema, DICA_DO_CAMPO_DO_HELENA, PARTE_DOS_CAMPOS_DO_HELENA, CaixinhasGravarSchema, CampoGravarSchema, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO, CamposDoSistemaSchema, mudancasDasCaixinhas, opcaoDoModelo, type OpcaoDoModelo, type NumeroDoLineChat, CAMPOS_DO_SISTEMA,
   ChamadoAlterarSchema, ChamadoCriarSchema, SugestoesDeChamadoSchema, sugestoesDeChamado, ChaveCriarSchema, MAX_CAMPOS_DO_PAINEL, NOME_CAMPO_DO_SISTEMA, NOME_TIPO_CAMPO, OrdemDosCamposSchema,
   ChecklistSchema, ETAPAS_DO_PAINEL_NOVO, EsperarSchema, EtapasGravarSchema, INFO_PROVEDORES, LigarChamadoSchema, LinkConversaSchema, ListarChamadosSchema, MAX_NIVEL_ASSUNTO,
   MoverSchema, NOME_ALCANCE, NOME_CAMPO, NOME_ESPERA, NOME_GRAVIDADE, NOME_LIGACAO, ObservarSchema, OperadoraAndamentoSchema,
@@ -90,7 +90,7 @@ import {
   type CampoDeTextoDaNia, type NiaAcoesTela, type OpcoesComIds, type OpcoesParaANia, type PedidoParaANia, type PropostaDaNia,
 } from '@gestor/shared';
 import {
-  AGENDADOS_DE_EXEMPLO, CAMPOS_DE_EXEMPLO, CAMPOS_DO_HELENA_NO_COMERCIAL, ETAPA_QUE_ABRE_A_IMPLANTACAO, IMPLANTACOES_DE_EXEMPLO, META_DO_COMERCIAL, NEGOCIACOES_DE_EXEMPLO, CORES_DAS_ETIQUETAS, CORES_DAS_ETIQUETAS_DO_COMERCIAL, DESLIGADOS_NO_DESENVOLVIMENTO, MODELO_ESCOLHIDO, MODELOS_DO_LINECHAT, DESLIGADOS_NO_SUPORTE, DETALHES_DOS_ASSUNTOS, EMAIL_DA_PESSOA, EQUIPE_NOVA, EXEMPLOS, LISTA_DE_ASSUNTOS_DO_SUPORTE,
+  AGENDADOS_DE_EXEMPLO, CAMPOS_DE_EXEMPLO, CAMPOS_DO_HELENA_NO_COMERCIAL, ETAPA_QUE_ABRE_A_IMPLANTACAO, IMPLANTACOES_DE_EXEMPLO, META_DO_COMERCIAL, NEGOCIACOES_DE_EXEMPLO, CORES_DAS_ETIQUETAS, CORES_DAS_ETIQUETAS_DO_COMERCIAL, DESLIGADOS_NO_DESENVOLVIMENTO, MODELO_ESCOLHIDO, MODELOS_DO_LINECHAT, MODELOS_SEM_APROVACAO, DESLIGADOS_NO_SUPORTE, DETALHES_DOS_ASSUNTOS, EMAIL_DA_PESSOA, EQUIPE_NOVA, EXEMPLOS, LISTA_DE_ASSUNTOS_DO_SUPORTE,
   NUMERO_DA_EQUIPE, WHATSAPP_DA_EQUIPE, CAMPOS_DO_PORTAL_NA_IMPLANTACAO, CAMPOS_QUE_O_CLIENTE_VE, IMPLANTACAO_DO_PORTAL, LOGIN_DO_PORTAL_DE_EXEMPLO,
   type DadosAlterarExemplo, type Exemplo, type IaDoExemplo, type Passo, type Pessoa,
 } from './demo-atendimento-exemplos.js';
@@ -423,8 +423,11 @@ export type AcessoDoPortalDemo = {
   paineis: () => Array<{ id: string; nome: string; sigla: string; implantacao: boolean }>;
   /** o relatório de Uso: os chamados que nasceram pelo portal e as mensagens dos clientes, desde `desde` */
   uso: (desde: Date) => { chamadosPeloPortal: number; mensagensDoCliente: number };
-  /** o WhatsApp para o cliente (o dos avisos dos chamados): se está pronto, e o envio — que na prévia confere tudo e para aí */
-  whatsapp: { pronto: () => boolean; mandar: (para: string) => { ok: boolean; mensagem: string } };
+  /**
+   * o WhatsApp dos avisos do portal (2.6.6): o que falta para ele sair (nulo: pronto), os números oficiais do LineChat com os
+   * modelos de cada um, e o envio — que na prévia confere tudo e para aí
+   */
+  whatsapp: { falta: () => string | null; numeros: () => NumeroDoLineChat[]; mandar: (para: string) => { ok: boolean; mensagem: string } };
 };
 /** O portal do cliente da prévia lê e grava os chamados por aqui. */
 export function acessoDoPortalDemo(): AcessoDoPortalDemo {
@@ -913,6 +916,20 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       mensagemCliente: cliente ? mensagemAoCliente(v) : null,
     };
   };
+
+  /** Por que o aviso do portal ainda não sai pelo WhatsApp (nulo: pronto), como o `faltaNoWhatsApp` do servidor. */
+  function faltaNoWhatsApp(): string | null {
+    const v = A.whats;
+    if (!v.ativo) return 'O WhatsApp está desligado (Painéis › Ajustes › Avisos e WhatsApp): sem ele, o aviso não vai pelo WhatsApp.';
+    if (temChaveDoEnvio()) return null;
+    return v.usarChaveDoLineChat ? 'Falta a chave do LineChat (Administração › Ajustes › Chamados do LineChat): sem ela, o aviso não vai pelo WhatsApp.'
+      : 'Falta a chave da API (Painéis › Ajustes › Avisos e WhatsApp): sem ela, o aviso não vai pelo WhatsApp.';
+  }
+  /** Os modelos do número oficial, pelo nome, como o servidor devolve; e os que ainda não estão aprovados. */
+  const modelosDoNumeroOficial = () => ({
+    modelos: MODELOS_DO_LINECHAT.map((m) => ({ ...m, variaveis: [...m.variaveis], botoes: m.botoes.map((b) => ({ ...b })) })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    naoAprovados: MODELOS_SEM_APROVACAO.map((m) => ({ ...m })),
+  });
 
   /** Avisa a equipe: o sininho e o WhatsApp, conforme os Ajustes. Quem fez a ação (`menos`) não recebe. */
   function avisarEquipe(
@@ -5965,9 +5982,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       if (!temChaveDoEnvio()) throw bad(v.usarChaveDoLineChat ? 'Falta a chave do LineChat (Administração › Ajustes › Chamados do LineChat).' : 'Falta a chave da API: salve a chave antes de buscar os modelos.');
       // na prévia, o número oficial do exemplo é o canal do LineChat; outro número não está lá (como o servidor diria)
       if (v.numeroCliente !== AVISOS_CHAMADOS_PADRAO.numeroCliente) throw bad(`O número ${telefoneLegivel(v.numeroCliente)} não está entre os canais de WhatsApp do LineChat. Confira o número para o cliente.`);
-      // pelo nome, como o servidor devolve
-      const modelos = MODELOS_DO_LINECHAT.map((m) => ({ ...m, variaveis: [...m.variaveis] })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-      return { canal: { id: 'canal-oficial-da-previa', numero: v.numeroCliente, oficial: true }, modelos };
+      return { canal: { id: 'canal-oficial-da-previa', numero: v.numeroCliente, oficial: true }, ...modelosDoNumeroOficial() };
     },
     async testarAvisos(d) {
       await ctx.wait(400);
@@ -6522,8 +6537,9 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         };
       },
       whatsapp: {
-        pronto: () => { preparar(); return whatsAppPronto().cliente; },
-        mandar: (para) => { const r = mandarWhatsApp({ de: 'cliente', para }); return { ok: r.ok, mensagem: r.mensagem }; },
+        falta: () => { preparar(); return faltaNoWhatsApp(); },
+        numeros: () => [{ numero: AVISOS_CHAMADOS_PADRAO.numeroCliente, ...modelosDoNumeroOficial() }],
+        mandar: (para) => (numeroWhatsApp(para) ? { ok: true, mensagem: PREVIA } : { ok: false, mensagem: `O número ${para} não é um WhatsApp válido.` }),
       },
     },
     helena: {

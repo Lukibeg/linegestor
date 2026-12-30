@@ -2,7 +2,10 @@
  * As contas das telas da Base dos clientes › Avisos e Uso (Patch 2.5), separadas das telas para terem teste: o que a tela diz
  * do envio de um aviso, a frase de cada canal, a conta de a quem vai e para quem é o aviso.
  */
-import type { AvisoDoPortalNaEquipe, DestinatariosDoAviso, EnvioDoCanal, QuemNoTutorial, RespostaNoUso, VisitaNoUso } from '@gestor/shared';
+import {
+  paraBusca, valoresSugeridosNoAviso,
+  type AvisoDoPortalNaEquipe, type DestinatariosDoAviso, type EnvioDoCanal, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
+} from '@gestor/shared';
 
 /**
  * O envio de um aviso por e-mail e pelo WhatsApp sai em segundo plano no servidor: a lista mostra "enviando" até o fim ficar
@@ -21,11 +24,11 @@ export function estadoDoEnvio(a: Pick<AvisoDoPortalNaEquipe, 'mandarEmail' | 'ma
 const NOME_DO_CANAL = { email: ['e-mail', 'e-mails'], whatsapp: ['WhatsApp', 'WhatsApps'] } as const;
 const quantos = (n: number, canal: keyof typeof NOME_DO_CANAL) => (n === 0 ? `nenhum ${NOME_DO_CANAL[canal][0]}` : `${n} ${NOME_DO_CANAL[canal][n === 1 ? 0 : 1]}`);
 
-/** "18 de 18 e-mails", "14 de 15 WhatsApps (1 não foi)"; nulo quando o canal não foi marcado. */
-export function resumoDoCanal(canal: keyof typeof NOME_DO_CANAL, c: EnvioDoCanal | null | undefined): string | null {
+/** "18 de 18 e-mails", "14 de 15 WhatsApps (1 não foi)"; nulo quando o canal não foi marcado. `ainda`: o envio não terminou, e o que falta não é "não foi". */
+export function resumoDoCanal(canal: keyof typeof NOME_DO_CANAL, c: EnvioDoCanal | null | undefined, ainda = false): string | null {
   if (!c) return null;
   if (!c.total) return `nenhum ${NOME_DO_CANAL[canal][0]} cadastrado para mandar`;
-  const faltou = c.total - c.enviados;
+  const faltou = ainda ? 0 : c.total - c.enviados;
   return `${c.enviados} de ${c.total} ${NOME_DO_CANAL[canal][c.total === 1 ? 0 : 1]}${faltou > 0 ? ` (${faltou} ${faltou === 1 ? 'não foi' : 'não foram'})` : ''}`;
 }
 
@@ -33,6 +36,18 @@ export function resumoDoCanal(canal: keyof typeof NOME_DO_CANAL, c: EnvioDoCanal
 export function contaDosDestinatarios(d: DestinatariosDoAviso): string {
   if (!d.clientes) return 'Nenhum cliente da base entra neste público.';
   return `Neste público hoje: ${d.clientes} ${d.clientes === 1 ? 'cliente' : 'clientes'}, com ${quantos(d.emails, 'email')} e ${quantos(d.whatsapps, 'whatsapp')} cadastrados.`;
+}
+
+/**
+ * Quem recebe o link do aviso e não consegue entrar (2.6.6: a página do aviso pede login): os clientes do público que não têm ninguém
+ * com acesso ao portal. Nulo: todos têm.
+ */
+export function semAcessoAoPortal(d: DestinatariosDoAviso): string | null {
+  const n = d.semAcesso.length;
+  if (!n) return null;
+  if (n === d.clientes) return n === 1 ? 'Este cliente ainda não tem ninguém com acesso ao portal.' : 'Nenhum destes clientes tem alguém com acesso ao portal.';
+  const nomes = d.semAcesso.slice(0, 5).join(', ');
+  return `${n} destes clientes ainda não ${n === 1 ? 'tem' : 'têm'} ninguém com acesso ao portal: ${nomes}${n > 5 ? ` e mais ${n - 5}` : ''}.`;
 }
 
 /** Para quem é o aviso, numa frase curta (a linha da lista). */
@@ -53,6 +68,25 @@ export function quandoDoAviso(a: Pick<AvisoDoPortalNaEquipe, 'desde' | 'fim' | '
   if (a.fim && Date.parse(a.fim) <= agora.getTime()) return `Ficou no ar de ${dataHora(a.desde)} até ${dataHora(a.fim)}.${quem}`;
   return `Publicado em ${dataHora(a.desde)}${a.criadoPor ? ` por ${a.criadoPor}` : ''}. Encerrado pela equipe.`;
 }
+
+/**
+ * Com o que o WhatsApp do Novo aviso abre (2.6.6): a escolha do último aviso, se o número e o modelo ainda estão no LineChat; senão,
+ * o único número oficial e o único modelo com cara de aviso. O que não dá para saber fica vazio, para a pessoa escolher.
+ */
+export function escolhaInicial(o: OpcoesDoWhatsAppNoAviso): WhatsAppDoAviso {
+  const n = o.numeros.find((x) => x.numero === o.escolha?.numero) ?? (o.numeros.length === 1 ? o.numeros[0] : undefined);
+  if (!n) return { numero: '', modeloId: '', variaveis: {} };
+  const deAviso = n.modelos.filter((m) => /(aviso|novidade|comunicado)/.test(paraBusca(m.nome)));
+  const m = (o.escolha && n.modelos.find((x) => x.id === o.escolha!.modeloId)) || (deAviso.length === 1 ? deAviso[0] : undefined);
+  return { numero: n.numero, modeloId: m?.id ?? '', variaveis: m ? valoresSugeridosNoAviso(m, m.id === o.escolha?.modeloId ? o.escolha.variaveis : {}) : {} };
+}
+
+/** O que o link do aviso pode abrir (2.6.6): as notícias e, depois, os tutoriais, cada um dizendo o que é. */
+export function novidadesParaEscolher(noticias: ReadonlyArray<NovidadeDaLista>, tutoriais: ReadonlyArray<NovidadeDaLista>): Array<{ id: string; nome: string; dica: string }> {
+  const opcao = (tipo: string) => (t: NovidadeDaLista) => ({ id: t.id, nome: t.titulo, dica: [tipo, t.produto?.nome].filter(Boolean).join(' · ') });
+  return [...noticias.map(opcao('notícia')), ...tutoriais.map(opcao('tutorial'))];
+}
+type NovidadeDaLista = { id: string; titulo: string; produto: { nome: string } | null };
 
 /** De cada cem respostas do "Isso resolveu?", quantas disseram que não (0 sem resposta). */
 export function naoResolveuEmCem(t: { sim: number; nao: number }): number {

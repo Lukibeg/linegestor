@@ -1566,7 +1566,8 @@ export const portalFiles = pgTable(
  * para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até
  * alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do
  * Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do
- * envio fica em `deliveries`.
+ * envio fica em `deliveries`. Desde o 2.6.6, cada aviso tem uma página no portal (`link_code`), que é o link da mensagem, e o
+ * WhatsApp sai pelo número e pelo modelo aprovado que quem publica escolheu.
  */
 export const portalNotices = pgTable(
   'portal_notices',
@@ -1592,13 +1593,21 @@ export const portalNotices = pgTable(
     sendWhatsapp: boolean('send_whatsapp').notNull().default(false),
     /** Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) */
     deliveries: jsonb('deliveries'),
+    /** O código da página do aviso no portal (2.6.6): /portal/aviso/<codigo>, com login. Sorteado, e único */
+    linkCode: text('link_code').notNull(),
+    /** O que o link abre (2.6.6): uma notícia ou um tutorial do portal. Nulo: o próprio aviso */
+    articleId: text('article_id').references(() => portalArticles.id),
+    /** Por onde o WhatsApp saiu (2.6.6): {numero, modelo: {id, nome, texto, variaveis, botoes…}, variaveis: {nome: valor}}. O próximo aviso já abre com isto */
+    whatsapp: jsonb('whatsapp'),
+    /** O "Mandar um teste" (2.6.6): existe só para o link abrir; não aparece no portal nem na lista */
+    test: boolean('test').notNull().default(false),
     createdById: text('created_by_id').references(() => users.id),
     updatedById: text('updated_by_id').references(() => users.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
   },
-  (t) => [index('portal_notices_ativos_idx').on(t.active, t.startsAt)],
+  (t) => [index('portal_notices_ativos_idx').on(t.active, t.startsAt), uniqueIndex('portal_notices_link_uq').on(t.linkCode)],
 );
 
 /**

@@ -4,7 +4,8 @@
  * A faixa azul-marinho com a saudação e a busca é o único lugar ousado do portal. Logo abaixo, o que está acontecendo com a
  * empresa da pessoa: os chamados em aberto (e se algum espera a resposta dela), a implantação que está andando (e quantas
  * respostas faltam) e o cadastro. Depois, as notícias (08/12: o feed que a equipe publica, no lugar dos tutoriais em
- * destaque) e os tutoriais novos. Os produtos ficam na página Tutoriais (2.6.4, o Luan: "n precisa dessa parte de os produtos aqui").
+ * destaque), os últimos avisos que não estão na faixa do alto (2.6.6) e os tutoriais novos. Os produtos ficam na página Tutoriais
+ * (2.6.4, o Luan: "n precisa dessa parte de os produtos aqui").
  *
  * A equipe (o login do Gestor) vê só os tutoriais: os chamados, a implantação e a empresa são de um cliente.
  */
@@ -19,6 +20,7 @@ import { andamentoDasFases, fraseDosChamados } from './logica.js';
 import {
   BotaoAbrirChamado, CaixaDeBusca, Carregando, CartaoSuporte, Erro, LinhaDeTutorial, Petala, Secao, Situacao, useComoAbrirChamado, Vazio,
 } from './pecas.js';
+import { UltimosAvisos } from './Avisos.js';
 import { FeedDeNoticias } from './Noticias.js';
 
 export const useInicio = () => useQuery({ queryKey: ['portal', 'inicio'], queryFn: () => api.portal.inicio(), staleTime: 60_000 });
@@ -47,7 +49,7 @@ export function Inicio({ eu }: { eu: EuPortal }) {
 
       {!eu.equipe && (resumo.data ? <Acontecendo eu={eu} r={resumo.data} /> : resumo.isError ? null : (eu.mostra.chamados || eu.mostra.empresa) && <div className="mt-5 p-superficie min-h-[150px] grid place-items-center"><Carregando /></div>)}
 
-      {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : <><FeedDeNoticias itens={q.data!.noticias} /><Tutoriais d={q.data!} /></>}
+      {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : <><FeedDeNoticias itens={q.data!.noticias} /><UltimosAvisos /><Tutoriais d={q.data!} /></>}
 
       <CartaoSuporte mensagem={`Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso de ajuda com…`} abrir={{ eu }} />
     </>

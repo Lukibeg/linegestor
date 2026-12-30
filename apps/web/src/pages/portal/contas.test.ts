@@ -3,13 +3,15 @@
  * parou no meio), a frase de cada canal, a conta de a quem vai e para quem é o aviso.
  */
 import { describe, expect, it } from 'vitest';
-import type { AvisoDoPortalNaEquipe, EnvioDoAviso, QuemNoTutorial } from '@gestor/shared';
-import { contaDosDestinatarios, estadoDoEnvio, listaDoUso, naoResolveuEmCem, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal, trocarDeLugar } from './contas.js';
+import type { AvisoDoPortalNaEquipe, EnvioDoAviso, ModeloDoLineChat, OpcoesDoWhatsAppNoAviso, QuemNoTutorial } from '@gestor/shared';
+import {
+  contaDosDestinatarios, escolhaInicial, semAcessoAoPortal, estadoDoEnvio, listaDoUso, naoResolveuEmCem, novidadesParaEscolher, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal, trocarDeLugar,
+} from './contas.js';
 
 const AGORA = new Date('2026-12-07T15:00:00.000Z');
 const haMinutos = (n: number) => new Date(AGORA.getTime() - n * 60_000).toISOString();
 const aviso = (o: Partial<AvisoDoPortalNaEquipe> = {}): AvisoDoPortalNaEquipe => ({
-  id: 'a1', titulo: 'Manutenção', texto: null, tom: 'manutencao', desde: haMinutos(5), fim: null, publico: 'todos', produtos: [], clientes: [], situacao: 'no_ar',
+  id: 'a1', titulo: 'Manutenção', texto: null, tom: 'manutencao', desde: haMinutos(5), fim: null, link: 'https://gestao.exemplo.com.br/portal/aviso/abc', artigo: null, whatsapp: null, publico: 'todos', produtos: [], clientes: [], situacao: 'no_ar',
   mandarEmail: false, mandarWhatsapp: false, envio: null, criadoPor: 'Marina Costa', criadoEm: haMinutos(5), ...o,
 });
 const envio = (o: Partial<EnvioDoAviso> = {}): EnvioDoAviso => ({ email: null, whatsapp: null, comecouEm: haMinutos(5), terminouEm: null, ...o });
@@ -40,6 +42,9 @@ describe('a frase de cada canal', () => {
     expect(resumoDoCanal('whatsapp', { total: 9, enviados: 6, falhas: [] })).toBe('6 de 9 WhatsApps (3 não foram)');
     expect(resumoDoCanal('email', { total: 1, enviados: 1, falhas: [] })).toBe('1 de 1 e-mail');
   });
+  it('enquanto manda, só até onde foi: o que falta ainda não é "não foi"', () => {
+    expect(resumoDoCanal('whatsapp', { total: 76, enviados: 20, falhas: [] }, true)).toBe('20 de 76 WhatsApps');
+  });
   it('sem ninguém para receber, diz; canal não marcado, nada', () => {
     expect(resumoDoCanal('email', { total: 0, enviados: 0, falhas: [] })).toBe('nenhum e-mail cadastrado para mandar');
     expect(resumoDoCanal('whatsapp', { total: 0, enviados: 0, falhas: [] })).toBe('nenhum WhatsApp cadastrado para mandar');
@@ -47,14 +52,58 @@ describe('a frase de cada canal', () => {
   });
 });
 
+describe('o número e o modelo do WhatsApp do aviso (2.6.6)', () => {
+  const modelo = (o: Partial<ModeloDoLineChat> = {}): ModeloDoLineChat => ({
+    id: 'm1', nome: 'Aviso Ingline', texto: 'Veja:\n[LINK]\nIngline', cabecalho: null, rodape: null, variaveis: ['LINK'], botoes: [], tipoArquivo: 'UNDEFINED', categoria: 'Utilidade', ...o,
+  });
+  const boleto = modelo({ id: 'm2', nome: 'boleto_do_mes', texto: 'Olá, [nome]! Seu boleto.', variaveis: ['nome'] });
+  const opcoes = (o: Partial<OpcoesDoWhatsAppNoAviso> = {}): OpcoesDoWhatsAppNoAviso => ({
+    falta: null, numeros: [{ numero: '557130348350', modelos: [modelo(), boleto], naoAprovados: [] }], escolha: null, linkDeExemplo: 'https://gestao.exemplo.com.br/portal/aviso/exemplo', ...o,
+  });
+
+  it('na primeira vez: o único número, e o modelo que tem cara de aviso, com o link já no lugar', () => {
+    expect(escolhaInicial(opcoes())).toEqual({ numero: '557130348350', modeloId: 'm1', variaveis: { LINK: '{link}' } });
+    // dois com cara de aviso, ou nenhum: a pessoa escolhe
+    expect(escolhaInicial(opcoes({ numeros: [{ numero: '557130348350', modelos: [modelo(), modelo({ id: 'm3', nome: 'Novidades do mês' })], naoAprovados: [] }] }))).toEqual({ numero: '557130348350', modeloId: '', variaveis: {} });
+    expect(escolhaInicial(opcoes({ numeros: [{ numero: '557130348350', modelos: [boleto], naoAprovados: [] }] })).modeloId).toBe('');
+    // mais de um número oficial: idem
+    expect(escolhaInicial(opcoes({ numeros: [{ numero: '1', modelos: [modelo()], naoAprovados: [] }, { numero: '2', modelos: [], naoAprovados: [] }] }))).toEqual({ numero: '', modeloId: '', variaveis: {} });
+    expect(escolhaInicial(opcoes({ numeros: [] }))).toEqual({ numero: '', modeloId: '', variaveis: {} });
+  });
+  it('depois, abre com a escolha do último aviso — se o número e o modelo ainda estão lá', () => {
+    const escolha = { numero: '557130348350', modeloId: 'm2', variaveis: { nome: 'cliente' } };
+    expect(escolhaInicial(opcoes({ escolha }))).toEqual({ numero: '557130348350', modeloId: 'm2', variaveis: { nome: 'cliente' } });
+    // o modelo saiu do LineChat (ou perdeu a aprovação): vale como na primeira vez
+    expect(escolhaInicial(opcoes({ escolha: { ...escolha, modeloId: 'saiu' } }))).toEqual({ numero: '557130348350', modeloId: 'm1', variaveis: { LINK: '{link}' } });
+  });
+});
+
+describe('o que o link do aviso abre', () => {
+  it('as notícias primeiro, depois os tutoriais, cada um dizendo o que é', () => {
+    const t = (id: string, titulo: string, produto: string | null = null) => ({ id, titulo, produto: produto ? { id: 'p', nome: produto, cor: '#000' } : null });
+    expect(novidadesParaEscolher([t('n1', 'A URA ficou mais rápida', 'LinePBX'), t('n2', 'Fim de ano')], [t('t1', 'Como transferir', 'LinePBX')])).toEqual([
+      { id: 'n1', nome: 'A URA ficou mais rápida', dica: 'notícia · LinePBX' }, { id: 'n2', nome: 'Fim de ano', dica: 'notícia' }, { id: 't1', nome: 'Como transferir', dica: 'tutorial · LinePBX' },
+    ]);
+  });
+});
+
 describe('a conta de a quem o aviso vai', () => {
   it('a frase inteira, com o singular certo (a tela não emenda nada na frente: "Hoje são 1 cliente" não se diz)', () => {
-    expect(contaDosDestinatarios({ clientes: 12, emails: 18, whatsapps: 15, semContato: [] })).toBe('Neste público hoje: 12 clientes, com 18 e-mails e 15 WhatsApps cadastrados.');
-    expect(contaDosDestinatarios({ clientes: 1, emails: 1, whatsapps: 1, semContato: [] })).toBe('Neste público hoje: 1 cliente, com 1 e-mail e 1 WhatsApp cadastrados.');
-    expect(contaDosDestinatarios({ clientes: 3, emails: 0, whatsapps: 2, semContato: ['Padaria'] })).toBe('Neste público hoje: 3 clientes, com nenhum e-mail e 2 WhatsApps cadastrados.');
+    expect(contaDosDestinatarios({ clientes: 12, emails: 18, whatsapps: 15, semContato: [], semAcesso: [] })).toBe('Neste público hoje: 12 clientes, com 18 e-mails e 15 WhatsApps cadastrados.');
+    expect(contaDosDestinatarios({ clientes: 1, emails: 1, whatsapps: 1, semContato: [], semAcesso: [] })).toBe('Neste público hoje: 1 cliente, com 1 e-mail e 1 WhatsApp cadastrados.');
+    expect(contaDosDestinatarios({ clientes: 3, emails: 0, whatsapps: 2, semContato: ['Padaria'], semAcesso: [] })).toBe('Neste público hoje: 3 clientes, com nenhum e-mail e 2 WhatsApps cadastrados.');
   });
   it('sem cliente no público, diz', () => {
-    expect(contaDosDestinatarios({ clientes: 0, emails: 0, whatsapps: 0, semContato: [] })).toBe('Nenhum cliente da base entra neste público.');
+    expect(contaDosDestinatarios({ clientes: 0, emails: 0, whatsapps: 0, semContato: [], semAcesso: [] })).toBe('Nenhum cliente da base entra neste público.');
+  });
+  it('quem não tem acesso ao portal recebe o link e não consegue entrar: a tela diz quantos são e quais (2.6.6)', () => {
+    const conta = (clientes: number, semAcesso: string[]) => semAcessoAoPortal({ clientes, emails: 0, whatsapps: 9, semContato: [], semAcesso });
+    expect(conta(12, [])).toBeNull();
+    expect(conta(12, ['Clínica Aurora'])).toBe('1 destes clientes ainda não tem ninguém com acesso ao portal: Clínica Aurora.');
+    expect(conta(12, ['A', 'B', 'C'])).toBe('3 destes clientes ainda não têm ninguém com acesso ao portal: A, B, C.');
+    expect(conta(12, ['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('7 destes clientes ainda não têm ninguém com acesso ao portal: A, B, C, D, E e mais 2.');
+    expect(conta(2, ['A', 'B'])).toBe('Nenhum destes clientes tem alguém com acesso ao portal.');
+    expect(conta(1, ['A'])).toBe('Este cliente ainda não tem ninguém com acesso ao portal.');
   });
 });
 

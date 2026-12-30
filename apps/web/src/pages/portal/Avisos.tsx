@@ -8,24 +8,28 @@
  *  - O envio sai uma vez, ao publicar, para os contatos ativos de cada cliente (a aba Contatos) e para os logins do portal
  *    que são um e-mail. O resultado fica na linha do aviso: quantos foram e quem não recebeu.
  *  - Corrigir muda o que aparece no portal e não manda de novo. Encerrar tira do portal na hora; a lixeira tira da lista.
+ *  - Cada aviso tem uma página no portal (2.6.6), como a de um blog: é o link que vai no e-mail e no WhatsApp, e dá para copiar daqui.
+ *    Quem não está logado entra e cai nela. O link pode abrir uma notícia (ou um tutorial) no lugar. O WhatsApp sai pelo número e pelo
+ *    modelo escolhidos na janela (`WhatsAppDoAviso.tsx`). Da notícia publicada, "Avisar os clientes" abre a janela já com ela
+ *    (`?novidade=`).
  *
  * Publica quem escreve no portal (`portal.write`); todo mundo da equipe vê.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Info, Mail, MessageCircle, Megaphone, Pencil, Plus, Power, Trash2, Wrench, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Info, Link2, Mail, MessageCircle, Megaphone, Pencil, Plus, Power, Trash2, Wrench, X } from 'lucide-react';
 import {
-  AvisoDoPortalGravarSchema, mensagemDoAvisoDoPortal, NOME_PUBLICO_DO_AVISO, NOME_TOM_DO_AVISO, PUBLICOS_DO_AVISO, TONS_DO_AVISO,
-  type AvisoDoPortalNaEquipe, type EnvioDoCanal, type PublicoDoAviso, type TomDoAviso,
+  AvisoDoPortalGravarSchema, emailDoAviso, NOME_PUBLICO_DO_AVISO, NOME_TOM_DO_AVISO, problemaDoAvisoPeloModelo, PUBLICOS_DO_AVISO, SEM_LIMITE, telefoneLegivel, TestarAvisoSchema, TONS_DO_AVISO,
+  type AvisoDoPortalNaEquipe, type EnvioDoCanal, type PublicoDoAviso, type TomDoAviso, type WhatsAppDoAviso as EscolhaDoWhatsApp,
 } from '@gestor/shared';
 import { api, IS_DEMO } from '../../api/index.js';
 import type { AvisoDoPortalGravarEntrada } from '../../api/types.js';
 import { Campo, Carregando, Chip, Confirmar, EscolherComBusca, mensagemErro, Modal, Spinner, Vazio, useToast, type TomChip } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
 import { data } from '../../lib/format.js';
-import { linkDoPortal } from '../../portal/Corpo.js';
-import { contaDosDestinatarios, estadoDoEnvio, paraQuemE, quandoDoAviso, resumoDoCanal } from './contas.js';
+import { contaDosDestinatarios, escolhaInicial, estadoDoEnvio, novidadesParaEscolher, paraQuemE, quandoDoAviso, resumoDoCanal, semAcessoAoPortal } from './contas.js';
+import { paraAbrir, WhatsAppDoAviso } from './WhatsAppDoAviso.js';
 
 const CHAVE = ['portal-admin', 'avisos'] as const;
 export const TOM_DO_AVISO: Record<TomDoAviso, { chip: TomChip; icone: typeof Info }> = {
@@ -36,6 +40,10 @@ export function AvisosDoPortal() {
   const { can } = useAuth();
   const pode = can('portal.write');
   const [editando, setEditando] = useState<AvisoDoPortalNaEquipe | 'novo' | null>(null);
+  // "Avisar os clientes", da notícia: a janela já abre com ela
+  const [sp, setSp] = useSearchParams();
+  const novidade = pode ? sp.get('novidade') : null;
+  const fechar = () => { setEditando(null); if (novidade) { const n = new URLSearchParams(sp); n.delete('novidade'); setSp(n, { replace: true }); } };
   const lista = useQuery({
     queryKey: CHAVE, queryFn: () => api.portalAdmin.avisos(),
     // enquanto um envio está saindo (o servidor manda em segundo plano), a lista relê sozinha
@@ -50,7 +58,7 @@ export function AvisosDoPortal() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <p className="text-[13.5px] text-ink-2 max-w-[70ch] min-w-0 flex-1 basis-[320px]">
-          O aviso aparece numa faixa no alto do portal, para o cliente ver antes de chamar o suporte. Se você marcar, ele também vai por e-mail e pelo WhatsApp, uma vez, na hora de publicar.
+          O aviso aparece numa faixa no alto do portal, para o cliente ver antes de chamar o suporte. Se você marcar, ele também vai por e-mail e pelo WhatsApp, uma vez, na hora de publicar, com o link que abre ele no portal.
         </p>
         {pode && <button type="button" className="btn-primary" id="aviso-novo" onClick={() => setEditando('novo')}><Plus size={15} /> Novo aviso</button>}
       </div>
@@ -73,7 +81,7 @@ export function AvisosDoPortal() {
         </>
       )}
 
-      {editando && <JanelaDoAviso aviso={editando === 'novo' ? null : editando} canais={canais} onFechar={() => setEditando(null)} />}
+      {(editando || novidade) && <JanelaDoAviso key={novidade ?? 'janela'} aviso={!editando || editando === 'novo' ? null : editando} novidade={novidade} canais={canais} onFechar={fechar} />}
     </div>
   );
 }
@@ -103,7 +111,9 @@ function Linha({ a, pode, onEditar }: { a: AvisoDoPortalNaEquipe; pode: boolean;
   const Icone = tom.icone;
   const noAr = a.situacao === 'no_ar';
   const envio = estadoDoEnvio(a, new Date());
-  const canaisDoEnvio = [resumoDoCanal('email', a.envio?.email), resumoDoCanal('whatsapp', a.envio?.whatsapp)].filter((x): x is string => !!x);
+  const ainda = envio !== 'terminou';
+  const canaisDoEnvio = [resumoDoCanal('email', a.envio?.email, ainda), resumoDoCanal('whatsapp', a.envio?.whatsapp, ainda)].filter((x): x is string => !!x);
+  const copiar = async () => { try { await navigator.clipboard.writeText(paraAbrir(a.link)); toast.push('ok', 'Link do aviso copiado'); } catch { toast.push('erro', 'Não deu para copiar.'); } };
   const quemFalhou = [...(a.envio?.email?.falhas ?? []), ...(a.envio?.whatsapp?.falhas ?? [])];
   return (
     <li className={`p-3.5 sm:p-4 flex flex-col gap-1.5 ${noAr ? '' : 'opacity-80'}`} data-aviso={a.situacao}>
@@ -121,11 +131,20 @@ function Linha({ a, pode, onEditar }: { a: AvisoDoPortalNaEquipe; pode: boolean;
       <h3 className="font-display font-semibold text-[15.5px]">{a.titulo}</h3>
       {a.texto && <p className="text-[13.5px] text-ink-2 whitespace-pre-wrap max-w-[80ch]">{a.texto}</p>}
       <p className="text-[12px] text-muted">{quandoDoAviso(a, (iso) => data(iso, true))}</p>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-[12.5px] text-ink-2" data-link-do-aviso>
+        <span className="mr-1">
+          <Link2 size={13} className="text-muted inline -mt-0.5 mr-1" aria-hidden />
+          {!a.artigo ? 'O link abre a página deste aviso no portal.' : a.artigo.noAr ? <>O link abre {a.artigo.tipo === 'noticia' ? 'a notícia' : 'o tutorial'} <b className="font-semibold">{a.artigo.titulo}</b> no portal.</>
+            : <>{a.artigo.tipo === 'noticia' ? 'A notícia' : 'O tutorial'} <b className="font-semibold">{a.artigo.titulo}</b> saiu do ar: o link mostra só o aviso.</>}
+        </span>
+        <button type="button" className="btn-ghost btn-sm" onClick={copiar} title={a.link}><Copy size={13} /> Copiar o link</button>
+        <a className="btn-ghost btn-sm" href={paraAbrir(a.link)} target={IS_DEMO ? undefined : '_blank'} rel="noreferrer" title="Entre com o seu e-mail e a sua senha do Gestão"><ExternalLink size={13} /> Abrir</a>
+      </div>
       {envio !== 'sem_envio' && (
         <p className="text-[12.5px] flex flex-wrap items-center gap-x-2 gap-y-1" data-envio={envio}>
           {envio === 'enviando' && <span className="inline-flex items-center gap-1.5 text-ink-2"><Spinner className="!w-3.5 !h-3.5" /> Enviando{canaisDoEnvio.length ? `: ${canaisDoEnvio.join(' e ')}` : '…'}</span>}
           {envio === 'parou' && <span className="inline-flex items-center gap-1.5 text-signal"><AlertTriangle size={13} aria-hidden /> O envio parou no meio (o servidor reiniciou durante ele){canaisDoEnvio.length ? `: saíram ${canaisDoEnvio.join(' e ')}` : ''}. O aviso está no portal; por fora, mande de novo para quem faltou.</span>}
-          {envio === 'terminou' && <span className="text-ink-2">Mandado por fora: {canaisDoEnvio.join(' e ') || 'nada'}.</span>}
+          {envio === 'terminou' && <span className="text-ink-2">Mandado por fora: {canaisDoEnvio.join(' e ') || 'nada'}{a.whatsapp ? `, pelo ${telefoneLegivel(a.whatsapp.numero)} (modelo ${a.whatsapp.modelo})` : ''}.</span>}
           {IS_DEMO && envio === 'terminou' && <span className="text-muted">(Na prévia nada sai de verdade.)</span>}
           {quemFalhou.length > 0 && <button type="button" className="link" onClick={() => setFalhas(true)}>Ver quem não recebeu</button>}
         </p>
@@ -160,7 +179,7 @@ function FalhasDoCanal({ nome, canal }: { nome: string; canal: EnvioDoCanal | nu
 
 // ---------- a janela de publicar e de corrigir ----------
 
-type Rascunho = { titulo: string; texto: string; tom: TomDoAviso; publico: PublicoDoAviso; produtos: string[]; clientes: string[]; fim: string; mandarEmail: boolean; mandarWhatsapp: boolean };
+type Rascunho = { titulo: string; texto: string; artigoId: string; tom: TomDoAviso; publico: PublicoDoAviso; produtos: string[]; clientes: string[]; fim: string; mandarEmail: boolean; mandarWhatsapp: boolean };
 /** O instante guardado, no formato do campo de data e hora (a hora local de quem está na tela). */
 const paraOCampo = (iso: string | null) => {
   if (!iso) return '';
@@ -169,12 +188,17 @@ const paraOCampo = (iso: string | null) => {
   return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T${dois(d.getHours())}:${dois(d.getMinutes())}`;
 };
 
-function JanelaDoAviso({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEquipe | null; canais: { email: string | null; whatsapp: string | null }; onFechar: () => void }) {
+const SEM_ESCOLHA: EscolhaDoWhatsApp = { numero: '', modeloId: '', variaveis: {} };
+
+/** `novidade`: a notícia que a pessoa quer avisar (o "Avisar os clientes"): a janela abre com ela e com o título dela. */
+function JanelaDoAviso({ aviso, novidade, canais, onFechar }: {
+  aviso: AvisoDoPortalNaEquipe | null; novidade: string | null; canais: { email: string | null; whatsapp: string | null }; onFechar: () => void;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const novo = !aviso;
   const [f, setF] = useState<Rascunho>(() => ({
-    titulo: aviso?.titulo ?? '', texto: aviso?.texto ?? '', tom: aviso?.tom ?? 'info', publico: aviso?.publico ?? 'todos',
+    titulo: aviso?.titulo ?? '', texto: aviso?.texto ?? '', artigoId: aviso?.artigo?.id ?? novidade ?? '', tom: aviso?.tom ?? 'info', publico: aviso?.publico ?? 'todos',
     produtos: aviso?.produtos.map((p) => p.id) ?? [], clientes: aviso?.clientes.map((c) => c.id) ?? [], fim: paraOCampo(aviso?.fim ?? null),
     mandarEmail: false, mandarWhatsapp: false,
   }));
@@ -193,8 +217,37 @@ function JanelaDoAviso({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEqui
     queryFn: () => api.portalAdmin.destinatariosDoAviso({ publico: f.publico, produtos: f.produtos, clientes: f.clientes }),
     enabled: publicoPronto, placeholderData: (a) => a,
   });
-  const titulo = useQuery({ queryKey: ['portal-admin', 'ajustes'], queryFn: () => api.portalAdmin.ajustes(), staleTime: 5 * 60_000 }).data?.titulo ?? 'Central de ajuda Ingline';
-  const mensagem = useMemo(() => mensagemDoAvisoDoPortal({ titulo: f.titulo.trim() || 'O título do aviso', texto: f.texto.trim() || null, tom: f.tom }, { portal: titulo, link: linkDoPortal('/portal') }), [f.titulo, f.texto, f.tom, titulo]);
+  const portal = useQuery({ queryKey: ['portal-admin', 'ajustes'], queryFn: () => api.portalAdmin.ajustes(), staleTime: 5 * 60_000 }).data?.titulo ?? 'Central de ajuda Ingline';
+
+  // o que o link pode abrir: as notícias e os tutoriais publicados
+  const noticias = useQuery({ queryKey: ['portal-admin', 'tutoriais', 'noticia', 'para-aviso'], queryFn: () => api.portalAdmin.tutoriais({ tipo: 'noticia', situacao: 'publicados', pageSize: SEM_LIMITE }) });
+  const tutoriais = useQuery({ queryKey: ['portal-admin', 'tutoriais', 'tutorial', 'para-aviso'], queryFn: () => api.portalAdmin.tutoriais({ tipo: 'tutorial', situacao: 'publicados', pageSize: SEM_LIMITE }) });
+  const novidades = useMemo(() => {
+    const lista = novidadesParaEscolher(noticias.data?.items ?? [], tutoriais.data?.items ?? []);
+    // a do aviso que saiu do ar depois continua na lista, para a correção não trocar sem querer
+    const dele = aviso?.artigo;
+    return dele && !dele.noAr ? [{ id: dele.id, nome: dele.titulo, dica: 'saiu do ar' }, ...lista] : lista;
+  }, [noticias.data, tutoriais.data, aviso]);
+  /** A novidade escolhida dá o título, se a pessoa ainda não escreveu um. */
+  const escolherNovidade = (id: string) => mudar({ artigoId: id, ...(f.titulo.trim() ? {} : { titulo: novidades.find((n) => n.id === id)?.nome.slice(0, 120) ?? '' }) });
+  const daNovidade = novidade ? novidades.find((n) => n.id === novidade)?.nome : undefined;
+  useEffect(() => { if (daNovidade) escolherNovidade(novidade!); }, [daNovidade]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // o WhatsApp: os números e os modelos vêm do LineChat quando a pessoa marca, e a janela abre com a última escolha
+  const querWhatsapp = novo && f.mandarWhatsapp && !canais.whatsapp;
+  const whats = useQuery({ queryKey: ['portal-admin', 'avisos', 'whatsapp'], queryFn: () => api.portalAdmin.whatsappDoAviso(), enabled: querWhatsapp, staleTime: 60_000 });
+  const [escolha, setEscolha] = useState<EscolhaDoWhatsApp>(SEM_ESCOLHA);
+  useEffect(() => { if (whats.data && !escolha.modeloId) setEscolha((x) => { const i = escolhaInicial(whats.data!); return !x.numero || i.numero === x.numero ? i : x; }); }, [whats.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const modelo = whats.data?.numeros.find((n) => n.numero === escolha.numero)?.modelos.find((m) => m.id === escolha.modeloId);
+  const link = whats.data?.linkDeExemplo ?? 'https://…/portal/aviso/…';
+  const email = useMemo(() => emailDoAviso({ titulo: f.titulo.trim() || 'O título do aviso', texto: f.texto.trim() || null, tom: f.tom }, { portal, link }), [f.titulo, f.texto, f.tom, portal, link]);
+  const testar = async (para: string) => {
+    const p = TestarAvisoSchema.safeParse({ titulo: f.titulo, texto: f.texto, tom: f.tom, artigoId: f.artigoId, whatsapp: escolha, para });
+    if (!p.success) throw new Error(p.error.issues[0]?.message ?? 'Confira os campos');
+    const problema = modelo ? problemaDoAvisoPeloModelo(modelo, escolha.variaveis, link) : null;
+    if (problema) throw new Error(problema);
+    return api.portalAdmin.testarAviso(p.data);
+  };
 
   const gravar = useMutation({
     mutationFn: (d: AvisoDoPortalGravarEntrada) => (aviso ? api.portalAdmin.atualizarAviso(aviso.id, d) : api.portalAdmin.criarAviso(d)),
@@ -209,17 +262,22 @@ function JanelaDoAviso({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEqui
 
   const enviar = () => {
     const p = AvisoDoPortalGravarSchema.safeParse({
-      titulo: f.titulo, texto: f.texto, tom: f.tom, publico: f.publico, produtos: f.produtos, clientes: f.clientes,
-      fim: f.fim ? new Date(f.fim).toISOString() : null, mandarEmail: novo && f.mandarEmail, mandarWhatsapp: novo && f.mandarWhatsapp,
+      titulo: f.titulo, texto: f.texto, tom: f.tom, artigoId: f.artigoId, publico: f.publico, produtos: f.produtos, clientes: f.clientes,
+      fim: f.fim ? new Date(f.fim).toISOString() : null, mandarEmail: novo && f.mandarEmail, mandarWhatsapp: novo && f.mandarWhatsapp, whatsapp: querWhatsapp ? escolha : null,
     });
     if (!p.success) { setErro(p.error.issues[0]?.message ?? 'Confira os campos'); return; }
     if (f.fim && new Date(f.fim).getTime() <= Date.now()) { setErro('O dia e a hora em que o aviso sai do ar já passaram.'); return; }
+    if (querWhatsapp) {
+      const problema = whats.data?.falta ?? (modelo ? problemaDoAvisoPeloModelo(modelo, escolha.variaveis, link) : 'Escolha o modelo da mensagem.');
+      if (problema) { setErro(problema); return; }
+    }
     // mandar para os clientes não tem volta: pede a confirmação, com a conta
     if (p.data.mandarEmail || p.data.mandarWhatsapp) setConfirmar(p.data);
     else gravar.mutate(p.data);
   };
 
   const porFora = f.mandarEmail || f.mandarWhatsapp;
+  const semAcesso = conta.data ? semAcessoAoPortal(conta.data) : null;
   return (
     <>
     <Modal open onClose={onFechar} titulo={novo ? 'Novo aviso' : 'Corrigir o aviso'} largura="max-w-2xl"
@@ -235,6 +293,10 @@ function JanelaDoAviso({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEqui
         </Campo>
         <Campo label="Texto (opcional)" dica="O que muda para o cliente e se ele precisa fazer alguma coisa.">
           <textarea className="input" id="aviso-texto" rows={3} value={f.texto} maxLength={2000} onChange={(e) => mudar({ texto: e.target.value })} />
+        </Campo>
+        <Campo label="O que o link abre" dica="O link vai no e-mail e no WhatsApp e abre no portal: quem não está logado entra e cai direto nele. Para um texto com imagens e vídeo, escreva uma notícia e escolha aqui.">
+          <EscolherComBusca id="aviso-novidade" className="input w-full" largura="w-[420px]" valor={f.artigoId} onChange={escolherNovidade} opcoes={novidades}
+            vazio="Este aviso (o título e o texto daqui)" placeholder={noticias.isLoading || tutoriais.isLoading ? 'Lendo as notícias…' : 'Escolha…'} procurar="Procurar a notícia ou o tutorial…" rotulo="O que o link abre" />
         </Campo>
 
         <div>
@@ -296,6 +358,11 @@ function JanelaDoAviso({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEqui
               {conta.data && conta.data.semContato.length > 0 && (
                 <span className="block text-muted">Sem e-mail e sem WhatsApp no cadastro: {conta.data.semContato.slice(0, 8).join(', ')}{conta.data.semContato.length > 8 ? ` e mais ${conta.data.semContato.length - 8}` : ''}. Eles veem o aviso só no portal.</span>
               )}
+              {semAcesso && (
+                <span className={`block mt-1 ${porFora ? 'text-signal' : 'text-muted'}`} id="aviso-sem-acesso">
+                  {semAcesso} Quem é de lá recebe o link, mas não consegue entrar. <Link className="link" to="/portal-do-cliente?aba=acessos" target={IS_DEMO ? undefined : '_blank'}>Criar os acessos</Link>
+                </span>
+              )}
             </p>
           )}
         </div>
@@ -305,23 +372,32 @@ function JanelaDoAviso({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEqui
         </Campo>
 
         {novo ? (
-          <fieldset className="rounded-lg border border-line p-3 flex flex-col gap-2.5">
+          <fieldset className="rounded-lg border border-line p-3 flex flex-col gap-2.5 min-w-0">
             <legend className="label px-1 mb-0">Mandar também por fora do portal</legend>
             <Canal id="aviso-email" icone={<Mail size={15} aria-hidden />} nome="E-mail" marcado={f.mandarEmail} falta={canais.email} onChange={(v) => mudar({ mandarEmail: v })}
               conta={conta.data ? `${conta.data.emails} ${conta.data.emails === 1 ? 'e-mail' : 'e-mails'}` : null} />
             <Canal id="aviso-whatsapp" icone={<MessageCircle size={15} aria-hidden />} nome="WhatsApp" marcado={f.mandarWhatsapp} falta={canais.whatsapp} onChange={(v) => mudar({ mandarWhatsapp: v })}
               conta={conta.data ? `${conta.data.whatsapps} ${conta.data.whatsapps === 1 ? 'número' : 'números'}` : null} />
-            {porFora && (
-              <div className="rounded-lg bg-surface-2 px-3 py-2.5" id="aviso-mensagem">
-                <div className="text-[12px] text-muted mb-1">A mensagem como ela chega{f.mandarEmail ? <> (no e-mail, o assunto é <b className="text-ink-2 font-semibold">{mensagem.assunto}</b>)</> : ''}:</div>
-                <p className="text-[13px] text-ink whitespace-pre-wrap break-words">{mensagem.texto.replace(/\*/g, '')}</p>
+            {querWhatsapp && (
+              <div className="rounded-lg border border-line p-3 sm:ml-6 min-w-0">
+                {whats.isLoading ? <p className="text-[13px] text-muted flex items-center gap-2" role="status"><Spinner /> Lendo os números e os modelos do LineChat…</p>
+                  : whats.isError || !whats.data ? <p className="text-[13px] text-bad" role="alert">{mensagemErro(whats.error)}</p>
+                    : whats.data.falta ? <p className="text-[13px] text-signal" role="alert">{whats.data.falta} <button type="button" className="link" onClick={() => void whats.refetch()}>Tentar de novo</button></p>
+                      : <WhatsAppDoAviso opcoes={whats.data} atualizando={whats.isFetching} onAtualizar={() => void whats.refetch()} escolha={escolha} onChange={(e) => { setEscolha(e); setErro(''); }}
+                          titulo={f.titulo.trim() || 'O título do aviso'} texto={f.texto.trim() || null} onTestar={testar} />}
+              </div>
+            )}
+            {f.mandarEmail && !canais.email && (
+              <div className="rounded-lg bg-surface-2 px-3 py-2.5 sm:ml-6" id="aviso-mensagem">
+                <div className="text-[12px] text-muted mb-1">O e-mail como ele chega, com o assunto <b className="text-ink-2 font-semibold">{email.assunto}</b>:</div>
+                <p className="text-[13px] text-ink whitespace-pre-wrap break-words">{email.texto}</p>
               </div>
             )}
             <p className="text-[12px] text-muted">Vai uma vez, agora, para os contatos ativos de cada cliente (a aba Contatos) e para os logins do portal que são um e-mail. Corrigir o aviso depois não manda de novo.</p>
           </fieldset>
         ) : (
           <p className="text-[12.5px] text-muted rounded-lg bg-surface-2 px-3 py-2">
-            A correção muda o que aparece no portal na hora. {aviso?.mandarEmail || aviso?.mandarWhatsapp ? 'O e-mail e o WhatsApp que já saíram não são mandados de novo.' : 'Para mandar por e-mail ou WhatsApp, publique um aviso novo.'}
+            A correção muda na hora o que aparece no portal e o que o link abre. {aviso?.mandarEmail || aviso?.mandarWhatsapp ? 'O e-mail e o WhatsApp que já saíram não são mandados de novo.' : 'Para mandar por e-mail ou WhatsApp, publique um aviso novo.'}
           </p>
         )}
         {erro && <p className="text-bad text-[13.5px]" role="alert">{erro}</p>}
@@ -333,7 +409,9 @@ function JanelaDoAviso({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEqui
         texto={<>
           O aviso <b>{confirmar.titulo}</b> aparece no portal e é mandado agora
           {conta.data ? <> para {[confirmar.mandarEmail ? `${conta.data.emails} ${conta.data.emails === 1 ? 'e-mail' : 'e-mails'}` : null, confirmar.mandarWhatsapp ? `${conta.data.whatsapps} ${conta.data.whatsapps === 1 ? 'WhatsApp' : 'WhatsApps'}` : null].filter(Boolean).join(' e ')}</> : null}
+          {confirmar.mandarWhatsapp && modelo ? <>, pelo número <b>{telefoneLegivel(escolha.numero)}</b>, com o modelo <b>{modelo.nome}</b></> : null}
           . O que for mandado não tem como desfazer.
+          {semAcesso && <span className="block mt-2 text-signal">{semAcesso} Quem é de lá recebe o link, mas não consegue entrar.</span>}
         </>} />}
     </>
   );

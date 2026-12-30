@@ -90,3 +90,35 @@ export async function montarCenario(app: App): Promise<Cenario> {
   const [j] = await app.db.select({ id: portalUsers.id }).from(portalUsers).where(eq(portalUsers.login, 'joana.prado'));
   return { s, operador, leitor, adminId: admin!.id, marinaId: marina!.id, aurora, norte, ids, maria, joana, equipe, mariaId: m!.id, joanaId: j!.id, numeros };
 }
+
+/**
+ * O LineChat de mentira dos avisos (2.6.6): os números ligados, os modelos do número oficial e o envio. `enviadas`: o que "saiu";
+ * `lidas`: os endereços que foram lidos; `recusa`: o número em que o WhatsApp não entrega; `foraDoAr`: a leitura responde 503.
+ */
+export const MODELO_DO_AVISO = {
+  id: 'modelo-aviso', name: 'Aviso Ingline', types: ['CAMPAIGN'], status: 'APPROVED', archived: false, category: 'UTILITY', fileType: 'UNDEFINED', headerText: null, footerText: null,
+  text: 'Prezado cliente, temos um aviso para você.\n\nAcesse o link abaixo:\n[LINK]\n\nEquipe Ingline', params: [{ name: '[LINK]', location: 'BODY', order: 1 }], interactives: [],
+};
+export function linechatDeMentira() {
+  const l = {
+    canais: [
+      { id: 'canal-equipe', active: true, type: 'ZAPI_WHATSAPP', number: '5571999990000' },
+      { id: 'canal-oficial', active: true, type: 'CLOUDAPI_WHATSAPP', number: '557130348350' },
+      { id: 'canal-desligado', active: false, type: 'CLOUDAPI_WHATSAPP', number: '557130340000' },
+    ] as Array<{ id: string; active: boolean; type: string; number: string }>,
+    modelos: { 'canal-oficial': [MODELO_DO_AVISO, { ...MODELO_DO_AVISO, id: 'modelo-novo', name: 'Aviso novo', status: 'INREVISION' }] } as Record<string, unknown[]>,
+    enviadas: [] as Array<{ url: string; corpo: any }>, lidas: [] as string[], recusa: null as string | null, foraDoAr: false,
+  };
+  const fetchFn = (async (url: string, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') === 'GET') {
+      l.lidas.push(url);
+      if (l.foraDoAr) return new Response('manutenção', { status: 503 });
+      if (url.includes('/chat/v1/channel')) return new Response(JSON.stringify(l.canais), { status: 200 });
+      return new Response(JSON.stringify({ hasMorePages: false, items: l.modelos[new URL(url).searchParams.get('ChannelId') ?? ''] ?? [] }), { status: 200 });
+    }
+    const corpo = JSON.parse(String(init!.body));
+    l.enviadas.push({ url, corpo });
+    return new Response(JSON.stringify(corpo.to === l.recusa ? { status: 'FAILED', failedReason: 'Message undeliverable' } : { status: 'SENT' }), { status: 200 });
+  }) as unknown as typeof fetch;
+  return Object.assign(l, { fetchFn });
+}

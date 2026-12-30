@@ -849,20 +849,34 @@ describe('os avisos do portal na prévia', () => {
   const DOS_TESTES = /\(teste\)$/;
   const vistos = async () => (await portal.avisos()).items.map((a) => a.titulo).filter((t) => DOS_TESTES.test(t)).sort();
 
-  it('os exemplos: um aviso de manutenção no ar para quem tem LinePBX, e um que já foi encerrado', async () => {
+  /** O número e o modelo do exemplo (2.6.6): o que a tela manda quando o WhatsApp está marcado. */
+  const peloWhatsApp = async () => {
+    const { numeros } = await admin.whatsappDoAviso();
+    const m = numeros[0]!.modelos.find((x) => x.nome === 'Aviso do portal')!;
+    return { mandarWhatsapp: true, whatsapp: { numero: numeros[0]!.numero, modeloId: m.id, variaveis: { NOME: '{nome}', TITULO: '{titulo}', LINK: '{link}' } } };
+  };
+
+  it('os exemplos: a manutenção no ar para quem tem LinePBX, o fim de ano com a notícia ligada, e um que já foi encerrado', async () => {
     await equipe('leitor');
     const { items, canais } = await admin.avisos();
-    expect(items.map((a) => [a.titulo, a.situacao, a.tom])).toEqual([
-      ['Manutenção programada no sábado, das 22h às 23h', 'no_ar', 'manutencao'],
-      ['Operadora com instabilidade nas ligações para celular', 'encerrado', 'atencao'],
+    expect(items.map((a) => [a.titulo, a.situacao, a.tom, a.artigo?.titulo ?? null])).toEqual([
+      ['Manutenção programada no sábado, das 22h às 23h', 'no_ar', 'manutencao', null],
+      ['Como atendemos no fim de ano', 'no_ar', 'info', 'Atendimento no fim de ano'],
+      ['Operadora com instabilidade nas ligações para celular', 'encerrado', 'atencao', null],
     ]);
+    // por onde saiu, e o link de cada um
+    expect(items[0]!.whatsapp).toEqual({ numero: '557130348350', modelo: 'Aviso do portal' });
+    expect(items[0]!.link).toMatch(/^https:\/\/gestao\.inglinesystems\.com\.br\/portal\/aviso\/[a-z2-9]{12}$/);
+    expect(new Set(items.map((a) => a.link)).size).toBe(3);
     expect(items[0]).toMatchObject({ publico: 'produtos', produtos: [{ nome: 'LinePBX' }], mandarEmail: true, mandarWhatsapp: true, criadoPor: 'Marina Costa' });
     expect(items[0]!.envio!.email!.enviados).toBe(items[0]!.envio!.email!.total);
     expect(items[0]!.envio!.whatsapp!.total).toBeGreaterThan(0);
     // na prévia os dois canais já vêm prontos (nada sai de verdade)
     expect(canais).toEqual({ email: null, whatsapp: null });
     await noPortal(MARIA);
-    expect((await portal.avisos()).items.map((a) => a.titulo)).toEqual(['Manutenção programada no sábado, das 22h às 23h']);
+    expect((await portal.avisos()).items.map((a) => [a.titulo, a.artigo?.caminho ?? null])).toEqual([
+      ['Manutenção programada no sábado, das 22h às 23h', null], ['Como atendemos no fim de ano', items[1]!.artigo!.caminho],
+    ]);
   }, DEMORA);
 
   it('quem escreve no portal publica; cada cliente vê os que valem para ele', async () => {
@@ -890,7 +904,7 @@ describe('os avisos do portal na prévia', () => {
     await noPortal(JOANA);
     expect(await vistos()).toEqual(['LineChat instável (teste)', 'Manutenção no sábado (teste)']);
     const visto = (await portal.avisos()).items[0]!;
-    expect(Object.keys(visto).sort()).toEqual(['desde', 'fim', 'id', 'texto', 'titulo', 'tom']);
+    expect(Object.keys(visto).sort()).toEqual(['artigo', 'caminho', 'desde', 'fim', 'id', 'texto', 'titulo', 'tom']);
     // a equipe, olhando o portal, vê todos os que estão no ar
     await noPortal('operador@gestor.local');
     expect(await vistos()).toHaveLength(3);
@@ -952,9 +966,9 @@ describe('os avisos do portal na prévia', () => {
     const emails = new Set([...contatos.map((c) => c.email?.toLowerCase()).filter(Boolean), ...logins]);
     const whatsapps = new Set(contatos.map((c) => numeroWhatsApp(c.whatsapp)).filter(Boolean));
     expect(emails.has(MARIA)).toBe(true);
-    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [aurora.id] })).toEqual({ clientes: 1, emails: emails.size, whatsapps: whatsapps.size, semContato: [] });
+    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [aurora.id] })).toEqual({ clientes: 1, emails: emails.size, whatsapps: whatsapps.size, semContato: [], semAcesso: [] });
     // o arquivado não recebe
-    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [arquivada.id] })).toEqual({ clientes: 0, emails: 0, whatsapps: 0, semContato: [] });
+    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [arquivada.id] })).toEqual({ clientes: 0, emails: 0, whatsapps: 0, semContato: [], semAcesso: [] });
     // todos: os da base (o interno e o arquivado não entram); quem não tem contato aparece pelo nome
     const todos = await admin.destinatariosDoAviso({ publico: 'todos' });
     const naBase = (await demoApi.clients.options()).length;
@@ -964,6 +978,9 @@ describe('os avisos do portal na prévia', () => {
     expect(todos.semContato).toEqual([...todos.semContato].sort((a, b) => a.localeCompare(b, 'pt-BR')));
     expect(todos.semContato).not.toContain('Clínica Aurora');
     expect(todos.semContato).not.toContain('Ingline Systems');
+    // quem não tem ninguém com acesso ao portal (2.6.6: o link do aviso pede login); a Joana, da Distribuidora Norte, está bloqueada
+    expect(todos.semAcesso).toContain('Distribuidora Norte');
+    expect(todos.semAcesso).not.toContain('Clínica Aurora');
     // ver a conta é de todo mundo da equipe
     await equipe('leitor');
     expect((await admin.destinatariosDoAviso({ publico: 'todos' })).clientes).toBe(todos.clientes);
@@ -986,7 +1003,13 @@ describe('os avisos do portal na prévia', () => {
     await api.salvarAvisos({ ...whats, ativo: false });
     const semWhats = await erroDe(admin.criarAviso(aviso({ titulo: 'Não sai (teste)', mandarWhatsapp: true })));
     expect(semWhats.status).toBe(400);
-    expect(semWhats.message).toMatch(/WhatsApp para o cliente não está pronto/);
+    expect(semWhats.message).toMatch(/O WhatsApp está desligado/);
+    expect(await admin.whatsappDoAviso()).toMatchObject({ falta: semWhats.message, numeros: [] });
+    // ligado, sem o modelo dos chamados: o aviso escolhe o dele, e continua pronto
+    await api.salvarAvisos({ ...whats, ativo: true, template: null });
+    expect((await admin.avisos()).canais.whatsapp).toBeNull();
+    const semEscolha = await erroDe(admin.criarAviso(aviso({ titulo: 'Não sai (teste)', mandarWhatsapp: true })));
+    expect(semEscolha.message).toBe('Escolha o número e o modelo da mensagem do WhatsApp.');
     await api.salvarAvisos({ ...whats, ativo: true });
     expect((await admin.avisos()).canais).toEqual({ email: null, whatsapp: null });
     expect((await admin.avisos()).items.some((a) => a.titulo === 'Não sai (teste)')).toBe(false);
@@ -996,8 +1019,8 @@ describe('os avisos do portal na prévia', () => {
     await equipe('operador');
     const aurora = await clientePeloNome('Clínica Aurora');
     const conta = await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [aurora.id] });
-    const r = await admin.criarAviso(aviso({ titulo: 'Operadora X instável (teste)', texto: 'As ligações de fora podem falhar.\nJá estamos em contato.', tom: 'atencao', publico: 'clientes', clientes: [aurora.id], mandarEmail: true, mandarWhatsapp: true }));
-    expect(r).toMatchObject({ mandarEmail: true, mandarWhatsapp: true });
+    const r = await admin.criarAviso(aviso({ titulo: 'Operadora X instável (teste)', texto: 'As ligações de fora podem falhar.\nJá estamos em contato.', tom: 'atencao', publico: 'clientes', clientes: [aurora.id], mandarEmail: true, ...(await peloWhatsApp()) }));
+    expect(r).toMatchObject({ mandarEmail: true, mandarWhatsapp: true, whatsapp: { numero: '557130348350', modelo: 'Aviso do portal' } });
     const guardado = (await admin.avisos()).items.find((a) => a.id === r.id)!;
     expect(guardado.envio!.email).toEqual({ total: conta.emails, enviados: conta.emails, falhas: [] });
     expect(guardado.envio!.whatsapp).toEqual({ total: conta.whatsapps, enviados: conta.whatsapps, falhas: [] });
@@ -1007,13 +1030,92 @@ describe('os avisos do portal na prévia', () => {
     expect(depois).toMatchObject({ titulo: 'Operadora X normalizada (teste)', tom: 'resolvido', publico: 'todos', mandarEmail: true, mandarWhatsapp: true });
     expect(depois.envio).toEqual(guardado.envio);
     // só o WhatsApp manda só o WhatsApp
-    const so = await admin.criarAviso(aviso({ titulo: 'Só pelo WhatsApp (teste)', publico: 'clientes', clientes: [aurora.id], mandarWhatsapp: true }));
+    const so = await admin.criarAviso(aviso({ titulo: 'Só pelo WhatsApp (teste)', publico: 'clientes', clientes: [aurora.id], ...(await peloWhatsApp()) }));
     expect((await admin.avisos()).items.find((a) => a.id === so.id)!.envio).toMatchObject({ email: null, whatsapp: { total: conta.whatsapps, enviados: conta.whatsapps } });
     await equipe('admin');
     expect(await resumosDaAuditoria()).toEqual(expect.arrayContaining([
       'Publicou o aviso "Operadora X instável (teste)" no portal (Clínica Aurora), com envio por e-mail e pelo WhatsApp',
       'Publicou o aviso "Só pelo WhatsApp (teste)" no portal (Clínica Aurora), com envio pelo WhatsApp',
     ]));
+  }, DEMORA);
+
+  // 2.6.6: o número e o modelo do LineChat, o teste e a página do aviso no portal (como `portal-avisos-link.test.ts` do servidor)
+  const codigoDe = (link: string) => link.split('/').pop()!;
+
+  it('o número oficial e os modelos dele, para escolher; o que está em análise é dito; a última escolha volta', async () => {
+    await equipe('leitor');
+    expect(await status(admin.whatsappDoAviso())).toBe(403);
+    await equipe('operador');
+    const o = await admin.whatsappDoAviso();
+    expect(o.falta).toBeNull();
+    expect(o.numeros.map((n) => n.numero)).toEqual(['557130348350']);
+    expect(o.numeros[0]!.modelos.map((m) => m.nome)).toEqual(expect.arrayContaining(['Aviso com botão', 'Aviso do portal']));
+    expect(o.numeros[0]!.naoAprovados).toEqual([{ nome: 'Aviso de fim de ano', situacao: 'em análise no WhatsApp' }]);
+    expect(o.escolha).toEqual((await peloWhatsApp()).whatsapp);
+  }, DEMORA);
+
+  it('o que o servidor recusa, a prévia recusa: o número de fora, o modelo que não está aprovado e a variável sem nada', async () => {
+    await equipe('operador');
+    const { whatsapp } = await peloWhatsApp();
+    const erro = async (w: Record<string, unknown>) => (await erroDe(admin.criarAviso(aviso({ titulo: 'Não sai (teste)', mandarWhatsapp: true, whatsapp: { ...whatsapp, ...w } })))).message;
+    expect(await erro({ numero: '(71) 99999-0000' })).toBe('O número (71) 99999-0000 não está entre os oficiais ligados no LineChat.');
+    expect(await erro({ modeloId: 'nao-existe' })).toBe('O modelo escolhido não está entre os aprovados do número (71) 3034-8350.');
+    expect(await erro({ variaveis: {} })).toBe('Diga o que vai em [NOME].');
+    expect((await erroDe(admin.criarAviso(aviso({ titulo: 'Não sai (teste)', artigoId: 'nao-existe' })))).message).toBe('A novidade escolhida não está publicada no portal.');
+  }, DEMORA);
+
+  it('a página do aviso pede login, mostra o da empresa e leva à novidade ligada; na lixeira, saiu do ar', async () => {
+    await equipe('operador');
+    const aurora = await clientePeloNome('Clínica Aurora');
+    const noticia = (await admin.tutoriais({ tipo: 'noticia', situacao: 'publicados' })).items.find((x) => x.titulo === 'LinePBX: a URA ficou mais rápida')!;
+    const a = await admin.criarAviso(aviso({ titulo: 'Sua URA ficou mais rápida (teste)', texto: null, tom: 'info', artigoId: noticia.id }));
+    expect(a.artigo).toEqual({ id: noticia.id, tipo: 'noticia', titulo: noticia.titulo, caminho: noticia.caminho, noAr: true });
+    const simples = await admin.criarAviso(aviso({ titulo: 'Só o aviso (teste)', publico: 'clientes', clientes: [aurora.id] }));
+    await portal.sair();
+    expect(await status(portal.aviso(codigoDe(simples.link)))).toBe(401);
+    expect(await status(portal.todosOsAvisos())).toBe(401);
+    await noPortal(MARIA);
+    expect((await portal.aviso(codigoDe(a.link))).artigo).toEqual({ tipo: 'noticia', titulo: noticia.titulo, caminho: noticia.caminho });
+    expect(await portal.aviso(codigoDe(simples.link))).toEqual({
+      id: simples.id, titulo: 'Só o aviso (teste)', texto: 'Das 22h às 23h, a central pode oscilar.', tom: 'manutencao', desde: simples.desde, fim: null, artigo: null,
+      caminho: `/portal/aviso/${codigoDe(simples.link)}`, situacao: 'no_ar', teste: false,
+    });
+    // o de outra empresa não existe para o Carlos; a equipe vê todos
+    await noPortal(CARLOS);
+    const deOutra = await erroDe(portal.aviso(codigoDe(simples.link)));
+    expect([deOutra.status, deOutra.message]).toEqual([404, 'Este aviso saiu do ar ou não é da sua empresa.']);
+    await noPortal('operador@gestor.local');
+    expect((await portal.aviso(codigoDe(simples.link))).titulo).toBe('Só o aviso (teste)');
+    await equipe('operador');
+    await admin.encerrarAviso(simples.id);
+    await noPortal(MARIA);
+    expect((await portal.aviso(codigoDe(simples.link))).situacao).toBe('encerrado');
+    // a lista, como um blog: do mais novo ao mais antigo, com os encerrados
+    const lista = (await portal.todosOsAvisos()).items;
+    expect(lista.slice(0, 2).map((x) => [x.titulo, x.situacao])).toEqual([['Só o aviso (teste)', 'encerrado'], ['Sua URA ficou mais rápida (teste)', 'no_ar']]);
+    expect(lista.at(-1)).toMatchObject({ titulo: 'Operadora com instabilidade nas ligações para celular', situacao: 'encerrado' });
+    await admin.removerAviso(simples.id);
+    expect(await status(portal.aviso(codigoDe(simples.link)))).toBe(404);
+    expect((await portal.todosOsAvisos()).items.map((x) => x.titulo)).not.toContain('Só o aviso (teste)');
+  }, DEMORA);
+
+  it('o teste vai para um número só: o link abre para a equipe, e ele não aparece no portal nem na lista', async () => {
+    await equipe('operador');
+    const { whatsapp } = await peloWhatsApp();
+    const antes = (await admin.avisos()).items.length;
+    expect(await status(admin.testarAviso({ ...aviso(), whatsapp, para: '123' }))).toBe(400);
+    const r = await admin.testarAviso({ ...aviso({ titulo: 'Ainda escrevendo (teste)' }), whatsapp, para: '(71) 97777-6666' });
+    expect(r).toMatchObject({ ok: true, mensagem: 'Prévia: nada foi enviado de verdade' });
+    expect((await admin.avisos()).items).toHaveLength(antes);
+    // o link do teste abre só para a equipe
+    await noPortal('operador@gestor.local');
+    expect(await portal.aviso(codigoDe(r.link))).toMatchObject({ titulo: 'Ainda escrevendo (teste)', teste: true, situacao: 'no_ar' });
+    await noPortal(MARIA);
+    expect(await status(portal.aviso(codigoDe(r.link)))).toBe(404);
+    expect(await vistos()).not.toContain('Ainda escrevendo (teste)');
+    expect((await portal.todosOsAvisos()).items.map((x) => x.titulo)).not.toContain('Ainda escrevendo (teste)');
+    await equipe('admin');
+    expect(await resumosDaAuditoria()).toContain('Mandou um teste do aviso "Ainda escrevendo (teste)" para (71) 97777-6666');
   }, DEMORA);
 });
 

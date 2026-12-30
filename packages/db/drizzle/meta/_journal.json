@@ -351,6 +351,13 @@
       "when": 1798571628395,
       "tag": "0049_imagens_da_conversa",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798662877781,
+      "tag": "0050_link_do_aviso",
+      "breakpoints": true
     }
   ]
 }

@@ -300,6 +300,10 @@ export type Api = {
     avisos(): Promise<T.AvisosDoPortalNaEquipe>;
     /** a conta de a quem o aviso vai, antes de publicar */
     destinatariosDoAviso(d: T.PublicoDoAvisoEntrada): Promise<T.DestinatariosDoAviso>;
+    /** o WhatsApp do aviso (2.6.6): os números oficiais do LineChat, os modelos de cada um e a escolha do último aviso */
+    whatsappDoAviso(): Promise<T.OpcoesDoWhatsAppNoAviso>;
+    /** manda o aviso que está sendo escrito para um WhatsApp só, antes de publicar */
+    testarAviso(d: T.TestarAvisoEntrada): Promise<{ ok: boolean; mensagem: string; link: string }>;
     criarAviso(d: T.AvisoDoPortalGravarEntrada): Promise<T.AvisoDoPortalNaEquipe>;
     /** corrige o aviso; não manda de novo o e-mail nem o WhatsApp */
     atualizarAviso(id: string, d: T.AvisoDoPortalGravarEntrada): Promise<T.AvisoDoPortalNaEquipe>;
@@ -336,6 +340,10 @@ export type Api = {
     avaliar(numero: string, resolveu: boolean): Promise<{ ok: boolean }>;
     // 2.5: os avisos, os chamados, a implantação e a empresa (só para o cliente; a equipe, com o login do Gestor, recebe 403)
     avisos(): Promise<{ items: T.AvisoDoPortal[] }>;
+    /** a lista dos avisos da empresa (2.6.6), como a de um blog, com os encerrados */
+    todosOsAvisos(): Promise<{ items: T.PaginaDoAviso[] }>;
+    /** a página de um aviso (2.6.6), que é o link da mensagem, pelo código dele */
+    aviso(codigo: string): Promise<T.PaginaDoAviso>;
     /** o Início: cada parte nula quando desligada nos ajustes ou vazia */
     resumo(): Promise<T.ResumoDoPortal>;
     chamados(): Promise<{ items: T.ChamadoDoPortal[] }>;

@@ -839,23 +839,37 @@ describe('os avisos (o WhatsApp dos chamados)', () => {
     expect((await ruim({ id: '' })).statusCode).toBe(400);
   });
 
-  it('busca os modelos aprovados do número oficial no LineChat (o canal pelo número; só os aprovados)', async () => {
+  it('busca os modelos aprovados do número oficial no LineChat (o canal pelo número; o que ainda não dá para usar vem à parte)', async () => {
+    // 2.6.6: a resposta é a da API de hoje (`/chat/v2/template`): a situação em maiúsculas, a variável entre colchetes, os botões à
+    // parte. Com o formato de antes, a busca de produção voltava vazia, com os modelos lá
     const pedidos: string[] = [];
     trocarFerramentasWhatsApp({
       fetchFn: (async (url: string) => {
         pedidos.push(url);
         if (url.includes('/chat/v1/channel')) {
           return new Response(JSON.stringify([
-            { id: 'canal-equipe', type: 'ZAPI_WhatsApp', number: '5571999990000' },
-            { id: 'canal-oficial', type: 'CloudAPI_WhatsApp', number: '557130348350' },
+            { id: 'canal-equipe', active: true, type: 'ZAPI_WHATSAPP', number: '5571999990000' },
+            { id: 'canal-oficial', active: true, type: 'CLOUDAPI_WHATSAPP', number: '557130348350' },
           ]), { status: 200 });
         }
         return new Response(JSON.stringify({
-          hasMorePages: false,
+          totalItems: 7, totalPages: 1, hasMorePages: false,
           items: [
-            { id: 'm2', name: 'ticket_atualizacao', text: 'Olá, {{nome}}! Novidade no {{chamado}}: {{mensagem}}', status: 'Approved', active: true, fileType: 'UNDEFINED', params: [{ name: 'nome' }, { name: 'chamado' }, { name: 'mensagem' }], categoryName: 'Utilidade' },
-            { id: 'm1', name: 'boas_vindas', text: 'Bem-vindo!', status: 'Approved', active: true, fileType: 'IMAGE', params: [], footerText: 'Ingline' },
-            { id: 'm3', name: 'rascunho', text: 'x', status: 'Draft', active: true, params: [] },
+            {
+              id: 'm2', name: 'ticket_atualizacao', types: ['ATTENDANCE'], status: 'APPROVED', archived: false, channelId: 'canal-oficial', category: 'UTILITY', fileType: 'UNDEFINED',
+              text: 'Olá, [Nome]! Novidade no [Chamado]: [Mensagem]', headerText: 'Atualização', footerText: null,
+              params: [{ name: '[Nome]', location: 'BODY', order: 1 }, { name: '[Chamado]', location: 'BODY', order: 2 }, { name: '[Mensagem]', location: 'BODY', order: 3 }, { name: '[codigo]', location: 'BUTTON', order: 1 }],
+              interactives: [{ order: 2, type: 'QUICKREPLY', text: 'Resolvido', url: null }, { order: 1, type: 'URL', text: 'Ver o chamado', url: 'https://gestao.exemplo.com.br/c/[codigo]' }],
+            },
+            { id: 'm1', name: 'boas_vindas', types: ['ATTENDANCE', 'CAMPAIGN'], text: 'Bem-vindo!', status: 'APPROVED', category: 'MARKETING', fileType: 'IMAGE', params: [], footerText: 'Ingline' },
+            // sem a lista de variáveis: valem as do texto
+            { id: 'm4', name: 'sem_lista', types: [], text: 'Código [codigo], de [nome] ([codigo])', status: 'Approved', fileType: null },
+            // o que ainda não dá para usar é dito pelo nome; o apagado, o arquivado, o do código de acesso e a resposta rápida, nem isso
+            { id: 'm3', name: 'aviso_novo', types: ['CAMPAIGN'], text: 'x', status: 'INREVISION', params: [] },
+            { id: 'm5', name: 'apagado', types: ['CAMPAIGN'], text: 'x', status: 'DELETED', params: [] },
+            { id: 'm6', name: 'arquivado', types: ['CAMPAIGN'], text: 'x', status: 'APPROVED', archived: true, params: [] },
+            { id: 'm7', name: 'bom dia', types: ['QUICKREPLY'], text: 'Bom dia!', status: null, params: [] },
+            { id: 'm8', name: 'codigo_de_acesso', types: ['AUTHENTICATION'], text: '[codigo]', status: 'APPROVED', params: [] },
           ],
         }), { status: 200 });
       }) as unknown as typeof fetch,
@@ -866,13 +880,29 @@ describe('os avisos (o WhatsApp dos chamados)', () => {
       expect(r.json()).toEqual({
         canal: { id: 'canal-oficial', numero: '557130348350', oficial: true },
         modelos: [
-          { id: 'm1', nome: 'boas_vindas', texto: 'Bem-vindo!', rodape: 'Ingline', variaveis: [], tipoArquivo: 'IMAGE', categoria: null },
-          { id: 'm2', nome: 'ticket_atualizacao', texto: 'Olá, {{nome}}! Novidade no {{chamado}}: {{mensagem}}', rodape: null, variaveis: ['nome', 'chamado', 'mensagem'], tipoArquivo: 'UNDEFINED', categoria: 'Utilidade' },
+          { id: 'm1', nome: 'boas_vindas', texto: 'Bem-vindo!', cabecalho: null, rodape: 'Ingline', variaveis: [], botoes: [], tipoArquivo: 'IMAGE', categoria: 'Marketing' },
+          { id: 'm4', nome: 'sem_lista', texto: 'Código [codigo], de [nome] ([codigo])', cabecalho: null, rodape: null, variaveis: ['codigo', 'nome'], botoes: [], tipoArquivo: 'UNDEFINED', categoria: null },
+          {
+            id: 'm2', nome: 'ticket_atualizacao', texto: 'Olá, [Nome]! Novidade no [Chamado]: [Mensagem]', cabecalho: 'Atualização', rodape: null, variaveis: ['Nome', 'Chamado', 'Mensagem', 'codigo'],
+            botoes: [{ texto: 'Ver o chamado', url: 'https://gestao.exemplo.com.br/c/[codigo]' }, { texto: 'Resolvido', url: null }], tipoArquivo: 'UNDEFINED', categoria: 'Utilidade',
+          },
         ],
+        naoAprovados: [{ nome: 'aviso_novo', situacao: 'em análise no WhatsApp' }],
       });
       expect(pedidos[0]).toBe('https://api.exemplo.com.br/chat/v1/channel?ChannelType=Whatsapp');
-      expect(pedidos[1]).toContain('https://api.exemplo.com.br/chat/v1/template?ChannelId=canal-oficial&ApprovedOnly=true');
-      expect(pedidos[1]).toContain('IncludeDetails=Params');
+      expect(pedidos[1]).toBe('https://api.exemplo.com.br/chat/v2/template?ChannelId=canal-oficial&IncludeDetails=ALL&PageSize=100&PageNumber=1');
+      // o LineChat que ainda não tem o endereço novo: vale o de antes (com o formato dele)
+      trocarFerramentasWhatsApp({
+        fetchFn: (async (url: string) => {
+          pedidos.push(url);
+          if (url.includes('/chat/v1/channel')) return new Response(JSON.stringify([{ id: 'canal-oficial', type: 'CloudAPI_WhatsApp', number: '557130348350' }]), { status: 200 });
+          if (url.includes('/chat/v2/')) return new Response('não achei', { status: 404 });
+          return new Response(JSON.stringify({ hasMorePages: false, items: [{ id: 'm9', name: 'antigo', text: 'Olá, {{nome}}!', status: 'Approved', active: true, fileType: 'UNDEFINED', params: [{ name: 'nome' }], categoryName: 'Utilidade' }] }), { status: 200 });
+        }) as unknown as typeof fetch,
+      });
+      const antes = (await s.get('/atendimento/ajustes/avisos/modelos')).json();
+      expect(antes.modelos).toEqual([{ id: 'm9', nome: 'antigo', texto: 'Olá, {{nome}}!', cabecalho: null, rodape: null, variaveis: ['nome'], botoes: [], tipoArquivo: 'UNDEFINED', categoria: 'Utilidade' }]);
+      expect(pedidos.at(-1)).toContain('https://api.exemplo.com.br/chat/v1/template?ChannelId=canal-oficial');
       // o número que não é canal do LineChat
       await s.put('/atendimento/ajustes/avisos', avisos({ numeroCliente: '(71) 3333-4444' }));
       const fora = await s.get('/atendimento/ajustes/avisos/modelos');

@@ -2369,6 +2369,13 @@ const portalNovoDemo = criarPortalDemo({
   semear: semearPortal,
   sessao: () => sessaoParaOsChamados(sessaoPortalDemo()),
   tutorialVisivel: (s, numero) => visiveisDemo(s.ativos).find((t) => t.numero === numero) ?? null,
+  // a novidade de um aviso (2.6.6): a notícia ou o tutorial que a página dele leva
+  novidade: (id) => {
+    const t = S.tutoriais.find((x) => x.id === id);
+    if (!t) return null;
+    const c = cartaoDemo(t);
+    return { tipo: c.tipo, titulo: c.titulo, caminho: c.caminho, noAr: !t.deletedAt && t.situacao === 'publicado' };
+  },
   assinaturasAtivas: (clienteId) => activeSubs(clienteId).map((sub) => ({
     produtoId: prodMeta(sub.productCode).id, desde: sub.activatedAt, modulos: activeMods(sub.id).map((m) => modMeta(m.moduleId).name),
   })),

@@ -854,7 +854,7 @@ describe('avisar o cliente pelo WhatsApp', () => {
 
   it('ao abrir, pode mandar o número do chamado ao cliente', async () => {
     const r = await abrir(s, { contatoNome: 'Joana', contatoTelefone: '(71) 98888-7777', avisarCliente: true });
-    expect(r.aviso).toEqual({ ok: true, mensagem: 'Mandado (o WhatsApp confirmou: SENT).' });
+    expect(r.aviso).toEqual({ ok: true, mensagem: 'Mandado (o WhatsApp confirmou o envio).' });
     expect(enviados.at(-1)!.corpo.body.text).toContain(`${r.codigo} (Ramal mudo):\n\nAbrimos este chamado para o seu atendimento.`);
   });
 

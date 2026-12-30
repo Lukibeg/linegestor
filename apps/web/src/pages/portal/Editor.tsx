@@ -32,7 +32,7 @@ import { relativo } from '../../lib/format.js';
 import { Voltar } from '../../lib/voltar.js';
 import { CorpoDoTutorial, mapaDeArquivos, tamanhoDoArquivo, temCorpo, VideoDoTutorial } from '../../portal/Corpo.js';
 import { EtiquetaProduto } from '../../portal/comum.js';
-import { MandarTutorial } from './Index.js';
+import { AvisarOsClientes, MandarTutorial } from './Index.js';
 
 type Form = { titulo: string; resumo: string; texto: string; produtoId: string; moduloId: string; topicoId: string; destaque: boolean; videoPrincipalId: string };
 const VAZIO: Form = { titulo: '', resumo: '', texto: '', produtoId: '', moduloId: '', topicoId: '', destaque: false, videoPrincipalId: '' };
@@ -358,6 +358,12 @@ function Formulario() {
             <p className="text-[14px]">“{t?.titulo ?? f.titulo}” já aparece{noticia ? ' no Início do portal' : ''} para <b>todos os clientes</b>{f.produtoId ? <>, em <b>{nomeDoProduto(f, opcoes.data)}</b></> : null}. Mande o link:</p>
             <div className="flex flex-wrap gap-2"><MandarTutorial t={{ titulo: t?.titulo ?? f.titulo, caminho, tipo }} /></div>
             <p className="text-[12.5px] text-muted">Quem não estiver logado entra com o login e a senha e cai direto {noticia ? 'na notícia' : 'no tutorial'}.</p>
+            {t && (
+              <div className="border-t border-line pt-3 flex flex-col items-start gap-2">
+                <p className="text-[14px]">Ou avise todos os clientes de uma vez, no portal, por e-mail e pelo WhatsApp, com este mesmo link:</p>
+                <AvisarOsClientes id={t.id} />
+              </div>
+            )}
           </div>
         </Modal>
       )}

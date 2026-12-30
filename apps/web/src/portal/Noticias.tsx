@@ -13,6 +13,7 @@ import { Newspaper } from 'lucide-react';
 import { api, logoSrc } from '../api/index.js';
 import { ApiError, type EuPortal, type NoticiaNoPortal } from '../api/types.js';
 import { mensagemErro } from '../components/ui/index.js';
+import { AbasDoBlog } from './Avisos.js';
 import { CorpoDoTutorial, mapaDeArquivos, temCorpo, VideoDoTutorial } from './Corpo.js';
 import { useTituloDaAba } from './comum.js';
 import { diaDaNoticia } from './logica.js';
@@ -79,6 +80,7 @@ export function Noticias({ eu }: { eu: EuPortal }) {
     <>
       <h1 className="p-titulo">Notícias</h1>
       <p className="p-texto mt-1">As novidades da Ingline e {eu.equipe ? 'dos produtos.' : 'dos produtos da sua empresa.'}</p>
+      <AbasDoBlog atual="noticias" />
       {q.isLoading ? <Carregando /> : q.isError ? <Erro e={q.error} onTentar={() => void q.refetch()} /> : !itens.length ? (
         <div className="mt-6"><Vazio icone={<Newspaper size={20} />} titulo="Nenhuma notícia ainda" texto="Quando a equipe publicar uma novidade, ela aparece aqui e no Início." /></div>
       ) : (
