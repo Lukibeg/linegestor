@@ -8,7 +8,8 @@
  * para o lado com o menu recolhido, para baixo na barra do celular.
  *
  * Embaixo da lista, "Além do sininho": o cartão na tela e a notificação do navegador (os avisos que
- * chegam, em AvisosQueChegam.tsx), que cada pessoa liga e desliga, e o "Testar o aviso".
+ * chegam, em AvisosQueChegam.tsx), que cada pessoa liga e desliga, e o "Testar o aviso". Com a lista
+ * aberta, os cartões saem da tela (2.6.6).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -21,7 +22,7 @@ import { enderecoDoEvento } from '../calendario/comum.js';
 import { haQuanto, useAbrirChamado } from './comum.js';
 import { Interruptor } from './ajustes/Avisos.js';
 import {
-  ICONE_DO_AVISO, consultaDosAvisos, dentroDeOutraPagina, haJanelaPorCima, mudarComoAvisar, oSinoFecha, permissaoDoNavegador, segundaLinhaDoAviso, testarOAviso, useComoAvisar,
+  ICONE_DO_AVISO, abriuOSino, consultaDosAvisos, dentroDeOutraPagina, fechouOSino, haJanelaPorCima, mudarComoAvisar, oSinoFecha, permissaoDoNavegador, segundaLinhaDoAviso, testarOAviso, useComoAvisar,
 } from './AvisosQueChegam.js';
 
 const LUGAR_DA_LISTA = {
@@ -71,6 +72,9 @@ export function SinoDeAvisos({ lado = 'baixo' }: { lado?: keyof typeof LUGAR_DA_
   const naoLidosDaAba = naoLidosDa(aba);
   const pendentes = daAba.filter((a) => !a.lido);
   const lidos = daAba.filter((a) => a.lido);
+
+  // com a lista aberta, os cartões que chegaram saem da tela (31/12)
+  useEffect(() => { if (!aberto) return; abriuOSino(); return fechouOSino; }, [aberto]);
 
   useEffect(() => {
     if (!aberto) return;

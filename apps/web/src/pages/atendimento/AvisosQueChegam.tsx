@@ -8,7 +8,8 @@
  *    a pessoa abrir o chamado ou fechar no X (o pedido do Luan: "quero que fique fixo até o usuário clicar
  *    para entrar ou no X") — fechar não marca como lido: continua no sininho. Aparecem os 3 mais novos; os
  *    outros esperam a vez (fechou um, aparece o próximo), e "Fechar todos" limpa a fila. O aviso lido em
- *    outro lugar (no sininho, em outra aba) sai da tela.
+ *    outro lugar (no sininho, em outra aba) sai da tela. Com a lista do sininho aberta, os cartões somem e
+ *    não chegam outros (2.6.6): tudo o que eles dizem está nela.
  *  - no navegador: a notificação do sistema (a do Windows, do Mac), para quem ligou e o navegador
  *    permitiu, e só quando o Gestor não está na frente (outra aba, minimizado, outro programa) — com ele
  *    na frente, o cartão basta. Também fica até a pessoa clicar ou fechar (no Mac, depende do estilo de
@@ -151,6 +152,18 @@ export function juntarCartoes(fila: Cartao[], novos: Cartao[]): Cartao[] {
 }
 const porCartoes = (novos: Cartao[]) => mudarCartoes(juntarCartoes(cartoes, novos));
 const tirarCartao = (id: string) => mudarCartoes(cartoes.filter((c) => c.id !== id));
+export const cartoesNaTela = () => cartoes;
+
+/**
+ * A lista do sininho abriu (31/12, o Luan: "quando eu abrir a aba lateral de notificações pode sumir as notificações que
+ * aparecem na tela"): os cartões ficavam por cima dela. Saem todos, os que esperavam a vez também, e não voltam quando ela
+ * fecha. Nada é marcado como lido: os avisos estão na lista.
+ */
+let sinoAberto = false;
+export function abriuOSino() { sinoAberto = true; mudarCartoes([]); }
+export function fechouOSino() { sinoAberto = false; }
+/** O que chegou vira cartão, se a pessoa deixou os cartões ligados e não está com a lista aberta (aí ele já entra nela). */
+export function mostrarNaTela(novos: Cartao[]) { if (comoAvisar.tela && !sinoAberto) porCartoes(novos); }
 
 /**
  * "Testar o aviso" (no sininho): a notificação do navegador, se estiver ligada, e o cartão de exemplo —
@@ -187,7 +200,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
   const { user } = useAuth();
   const abrirChamado = useAbrirChamado();
   const navegar = useNavigate();
-  const fila = useSyncExternalStore(assinarCartoes, () => cartoes);
+  const fila = useSyncExternalStore(assinarCartoes, cartoesNaTela);
   const q = useQuery({ ...consultaDosAvisos, refetchInterval: 30_000, refetchIntervalInBackground: true });
 
   // o abrir muda com a tela (a janela do chamado guarda a tela de baixo): a notificação usa o de agora;
@@ -208,7 +221,7 @@ export function AvisosQueChegam({ esquerda }: { esquerda: string }) {
     const lidos = new Set(d.itens.filter((a) => a.lido).map((a) => a.id));
     if (cartoes.some((c) => lidos.has(c.id))) mudarCartoes(cartoes.filter((c) => !lidos.has(c.id)));
     if (!novos.length) return;
-    if (comoAvisar.tela) porCartoes(novos);
+    mostrarNaTela(novos);
     // a notificação do sistema: só com o Gestor fora da frente (na frente, o cartão basta)
     if (comoAvisar.navegador && (document.visibilityState !== 'visible' || !document.hasFocus())) {
       if (novos.length > NA_TELA) {

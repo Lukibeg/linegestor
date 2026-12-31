@@ -60,6 +60,11 @@ export const NOTA_DEMO: { version: string; title: string; summary: string; items
       "kind": "melhorou",
       "title": "Os modelos do LineChat aparecem de novo",
       "text": "Em Painéis › Ajustes › Avisos e WhatsApp, o Buscar os modelos no LineChat voltava sem nenhum. Agora ele traz os aprovados e diz quais ainda estão em análise."
+    },
+    {
+      "kind": "melhorou",
+      "title": "Abriu o sininho, os cartões saem da frente",
+      "text": "Quando você abre a lista de avisos, os cartões que estavam na tela somem, e não chegam outros por cima enquanto ela está aberta. Nada é marcado como lido: tudo continua na lista."
     }
   ]
 };

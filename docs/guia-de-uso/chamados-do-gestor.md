@@ -65,7 +65,8 @@ O Comercial usa um painel de **Vendas** (as negociações, com o valor, o Ganho 
   embaixo da barra de cima), com **Abrir o chamado**. O cartão **fica até você abrir o chamado ou
   fechar no X** (fechar não marca como lido: continua no sininho). O chamado aberto pelo cartão fica **na frente** dos cartões
   (2.4.11): eles voltam a aparecer quando a ficha fecha. Aparecem os 3 mais novos; os outros
-  esperam a vez, e **Fechar todos** limpa. Embaixo da lista do sininho, em **Além do sininho**: ligar e
+  esperam a vez, e **Fechar todos** limpa. **Abriu o sininho, os cartões somem** (2.6.6), e não chegam outros enquanto ele
+  está aberto: tudo está na lista, e nada é marcado como lido. Embaixo da lista do sininho, em **Além do sininho**: ligar e
   desligar o cartão e a **notificação do navegador** (a do Windows ou do Mac, que aparece mesmo com o
   Gestor em outra aba ou minimizado e também fica até você clicar ou fechar; o navegador pergunta se
   pode, e clicar nela abre o chamado). **Testar o aviso** mostra como chega. Vale para o navegador em

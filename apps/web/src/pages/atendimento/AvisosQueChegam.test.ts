@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AvisoNaTela } from '@gestor/shared';
-import { NA_TELA, juntarCartoes, oQueChegou, oSinoFecha, segundaLinhaDoAviso } from './AvisosQueChegam.js';
+import { NA_TELA, abriuOSino, cartoesNaTela, fechouOSino, juntarCartoes, mostrarNaTela, oQueChegou, oSinoFecha, segundaLinhaDoAviso, testarOAviso } from './AvisosQueChegam.js';
 
 const aviso = (id: string, em: string, m: Partial<AvisoNaTela> = {}): AvisoNaTela => ({
   id, tipo: 'recebeu', texto: `Você recebeu o chamado ${id}`, chamado: { id: `c-${id}`, codigo: id, titulo: 'Ramal mudo' }, evento: null, em, lido: false, ...m,
@@ -46,6 +46,31 @@ describe('a fila dos cartões (ficam até abrir ou fechar)', () => {
   it('o mesmo aviso que volta (atualizado) troca de lugar, sem repetir', () => {
     const fila = juntarCartoes([aviso('n-9', '2026-10-12T10:00:00Z'), aviso('SUP-1', '2026-10-12T09:00:00Z')], [aviso('n-9', '2026-10-12T10:05:00Z', { texto: 'mais mudanças' })]);
     expect(fila.map((c) => [c.id, c.texto])).toEqual([['n-9', 'mais mudanças'], ['SUP-1', 'Você recebeu o chamado SUP-1']]);
+  });
+});
+
+describe('com a lista do sininho aberta, os cartões saem da tela (31/12)', () => {
+  // o Luan: "quando eu abrir a aba lateral de notificações pode sumir as notificações que aparecem na tela"
+  const ids = () => cartoesNaTela().map((c) => c.id);
+  it('abrir a lista tira todos, também os que esperavam a vez; o que chega com ela aberta fica só na lista', () => {
+    mostrarNaTela(['SUP-4', 'SUP-3', 'SUP-2', 'SUP-1'].map((id) => aviso(id, '2026-12-31T14:00:00Z')));
+    expect(ids()).toHaveLength(NA_TELA + 1);
+    abriuOSino();
+    expect(ids()).toEqual([]);
+    mostrarNaTela([aviso('SUP-5', '2026-12-31T14:01:00Z')]);
+    expect(ids()).toEqual([]);
+  });
+  it('fechada a lista, os de antes não voltam, e o próximo que chegar aparece', () => {
+    fechouOSino();
+    expect(ids()).toEqual([]);
+    mostrarNaTela([aviso('SUP-6', '2026-12-31T14:02:00Z')]);
+    expect(ids()).toEqual(['SUP-6']);
+  });
+  it('o "Testar o aviso" fica na lista e a fecha: o cartão de teste aparece', () => {
+    abriuOSino();
+    testarOAviso();
+    fechouOSino();
+    expect(cartoesNaTela().map((c) => c.teste)).toEqual([true]);
   });
 });
 
