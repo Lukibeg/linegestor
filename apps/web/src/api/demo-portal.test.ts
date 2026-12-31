@@ -112,16 +112,25 @@ describe('os exemplos do portal na prévia', () => {
     expect(card.fases.map((x) => [x.nome, x.momento])).toEqual([
       ['Curadoria', 'atual'], ['Configuração', 'adiante'], ['Testes', 'adiante'], ['Implantado - Em acompanhamento', 'adiante'], ['Implantado - Concluído', 'adiante'],
     ]);
-    // 2.6.3: o IP do cliente ela só vê; os outros ela preenche
+    // 2.6.3: o IP do cliente ela só vê; os outros ela preenche. Os pontos são os do painel do Luan, na ordem dele (31/12, na lista do
+    // LinePBX: "ta faltando pontos aqui"); a Liberação SBC e o Acesso à BM são só da equipe
     expect(card.campos.map((c) => `${c.produto?.nome}: ${c.nome} (${c.modo})`)).toEqual([
       'LineChat: Lista de usuários (preenche)', 'LineChat: Números (preenche)', 'LineChat: Estrutura do chatbot (preenche)', 'LineChat: Horário de atendimento (preenche)',
-      'LinePBX: IP do cliente (ve)', 'LinePBX: Lista de ramais (preenche)', 'LinePBX: Usuários do callcenter (preenche)', 'LinePBX: Horário de atendimento (preenche)',
-      'LinePBX: Números da rota de entrada (preenche)', 'LinePBX: Estrutura da URA (preenche)',
+      'LineChat: Documentação API CRM (preenche)',
+      'LinePBX: Email Supervisor Callcenter (preenche)', 'LinePBX: Lista de ramais (preenche)', 'LinePBX: Usuários do callcenter (preenche)', 'LinePBX: Horário de atendimento (preenche)',
+      'LinePBX: Modalidade IP Interno (preenche)', 'LinePBX: IP do cliente (ve)', 'LinePBX: Contato TI (preenche)', 'LinePBX: Faixa numérica/rotas de entrada (preenche)',
+      'LinePBX: Estrutura da URA (preenche)',
     ]);
     expect(card.campos.every((c) => c.grupo === 'Curadoria')).toBe(true);
-    // a Maria mandou dois (a equipe aprovou) e a equipe preencheu um por ela; a URA dela espera a equipe
-    expect(card.preenchidos).toBe(3);
-    expect(card.campos.filter((c) => c.valor).map((c) => c.nome)).toEqual(['IP do cliente', 'Lista de ramais', 'Usuários do callcenter', 'Horário de atendimento']);
+    // a Maria mandou cinco (a equipe aprovou) e a equipe preencheu um por ela; a URA dela espera a equipe
+    expect(card.preenchidos).toBe(6);
+    expect(card.campos.filter((c) => c.valor).map((c) => c.nome)).toEqual([
+      'Email Supervisor Callcenter', 'Lista de ramais', 'Usuários do callcenter', 'Horário de atendimento', 'Modalidade IP Interno', 'IP do cliente', 'Contato TI',
+    ]);
+    // a lista guarda a opção, e a tela mostra o nome dela
+    const modalidade = card.campos.find((c) => c.nome === 'Modalidade IP Interno')!;
+    expect(modalidade.opcoes.map((o) => o.nome)).toEqual(['Fixo', 'Dinâmico']);
+    expect(modalidade.valor).toBe(modalidade.opcoes[1]!.id);
     const ura = card.campos.find((c) => c.nome === 'Estrutura da URA')!;
     expect(ura).toMatchObject({ valor: null, resposta: { situacao: 'esperando', por: 'Maria Souza' } });
     expect(ura.resposta!.valor).toMatch(/unidade Pituba/);
@@ -136,7 +145,8 @@ describe('os exemplos do portal na prévia', () => {
     const ramais = card.campos.find((c) => c.nome === 'Lista de ramais')!;
     expect(fi.campos[ramais.id]).toBe(ramais.valor);
     expect(fi.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'mandou' && e.porNome === 'Maria Souza (portal)')).toHaveLength(2);
-    expect(fi.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'aprovou')).toHaveLength(2);
+    // uma aprovação por resposta: as cinco que ela mandou de uma vez
+    expect(fi.historico.filter((e) => e.tipo === 'portal' && e.dados.acao === 'aprovou')).toHaveLength(5);
     expect(fi.respostasDoPortal!.map((x) => x.campoId)).toEqual([ura.id]);
     expect(fi.respostasParaConferir).toBe(1);
 
@@ -145,8 +155,8 @@ describe('os exemplos do portal na prévia', () => {
     expect(r.chamados!.abertos).toBe(abertos.filter(Boolean).length);
     expect(r.chamados!.aguardandoVoce).toBeGreaterThanOrEqual(1);
     expect(r.chamados!.ultimo).toMatchObject({ codigo: lista[0]!.codigo });
-    // faltam os quatro do LineChat e os números (a URA espera a equipe)
-    expect(r.implantacao).toMatchObject({ codigo: card.codigo, titulo: card.titulo, etapa: 'Curadoria', pendentes: 5, encerrada: false });
+    // faltam os cinco do LineChat e a faixa numérica (a URA espera a equipe)
+    expect(r.implantacao).toMatchObject({ codigo: card.codigo, titulo: card.titulo, etapa: 'Curadoria', pendentes: 6, encerrada: false });
     expect(r.empresa!.produtos).toBeGreaterThan(0);
   }, DEMORA);
 });

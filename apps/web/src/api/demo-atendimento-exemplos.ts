@@ -18,7 +18,7 @@
  * Os telefones são fictícios ((71) 99999-…): na prévia nada é enviado, mas nenhum número de verdade fica
  * escrito aqui.
  */
-import { MODELO_SUGERIDO } from '@gestor/shared';
+import { MODELO_DA_IMPLANTACAO, MODELO_SUGERIDO, type CampoDoModelo } from '@gestor/shared';
 import type { Alcance, CorEtiqueta, Gravidade, ModeloAprovado, ModeloDoLineChat, ModeloNaoAprovado, Prioridade, RegraAgendado, TipoChamado, TipoLigacaoChamado } from '@gestor/shared';
 
 // =====================================================================
@@ -1537,6 +1537,35 @@ export const NEGOCIACOES_DE_EXEMPLO: NegociacaoDeExemplo[] = [
 //  A IMPLANTAÇÃO (Patch 2.3): os cards que as negociações abriram, cada um vivido pelas funções da tela
 // =====================================================================
 
+/** Um ponto da Curadoria na prévia. Sem o tipo, é um do modelo (com a dica e o resto dele); o `era` é o nome dele lá. */
+type PontoDaCuradoria = { nome: string; era?: string; tipo?: CampoDoModelo['tipo']; opcoes?: string[] };
+/**
+ * A Curadoria de cada produto como está no painel do Luan (31/12, o comentário dele na lista do LinePBX, no portal da prévia: "ta
+ * faltando pontos aqui"): os pontos que ele criou depois do modelo, com os nomes e a ordem dele. Só na prévia: o modelo de um painel
+ * novo continua o mesmo.
+ */
+const CURADORIA_DO_PAINEL_DELE: Record<'linechat' | 'linepbx', PontoDaCuradoria[]> = {
+  linechat: [
+    { nome: 'Lista de usuários' }, { nome: 'Números' }, { nome: 'Estrutura do chatbot' }, { nome: 'Horário de atendimento' }, { nome: 'Acesso à BM' },
+    { nome: 'Documentação API CRM', tipo: 'texto_longo' }, { nome: 'Módulos a ativar' },
+  ],
+  linepbx: [
+    { nome: 'Email Supervisor Callcenter', tipo: 'texto' }, { nome: 'Lista de ramais' }, { nome: 'Usuários do callcenter' }, { nome: 'Horário de atendimento' },
+    { nome: 'Modalidade IP Interno', tipo: 'lista', opcoes: ['Fixo', 'Dinâmico'] }, { nome: 'IP do cliente' }, { nome: 'Liberação SBC operadora atual', tipo: 'sim_nao' },
+    { nome: 'Contato TI', tipo: 'texto' }, { nome: 'Faixa numérica/rotas de entrada', era: 'Números da rota de entrada' }, { nome: 'Estrutura da URA' }, { nome: 'Módulos a ativar' },
+  ],
+};
+/** Os campos com que o painel da prévia nasce: os do modelo, com a Curadoria acima. */
+export const CAMPOS_DA_IMPLANTACAO: CampoDoModelo[] = [
+  ...(['linechat', 'linepbx'] as const).flatMap((produto) => CURADORIA_DO_PAINEL_DELE[produto].map((p): CampoDoModelo => {
+    if (p.tipo) return { nome: p.nome, tipo: p.tipo, parte: 'Curadoria', produto, dica: '', opcoes: p.opcoes ?? [] };
+    const doModelo = MODELO_DA_IMPLANTACAO.campos.find((c) => c.parte === 'Curadoria' && c.produto === produto && c.nome === (p.era ?? p.nome));
+    if (!doModelo) throw new Error(`o ponto ${p.nome} (${produto}) não é do modelo`);
+    return { ...doModelo, nome: p.nome };
+  })),
+  ...MODELO_DA_IMPLANTACAO.campos.filter((c) => c.parte !== 'Curadoria'),
+];
+
 /** Um campo do card da implantação: pelo nome e pelo produto (o mesmo nome existe no LineChat e no LinePBX). */
 export type CampoDaImplantacaoDeExemplo = { produto: 'linechat' | 'linepbx'; nome: string; valor: string | boolean | string[] };
 /** Um passo do card: quem mexe, quando, o que preenche (e as caixinhas que marca, pelos nomes) e para onde vai. */
@@ -1550,13 +1579,14 @@ export const LOGIN_DO_PORTAL_DE_EXEMPLO = 'maria@clinicaaurora.com.br';
 /**
  * Os campos da Curadoria que já vêm marcados "O cliente preenche no portal" na prévia (2.5, o pedido do Luan: "uma opção que
  * o cliente vai preencher algumas informações necessárias para a curadoria como ramais, usuários do callcenter, estrutura da
- * URA"): o que o cliente sabe dizer. O IP do cliente, o acesso à BM e os módulos ficam com a equipe.
+ * URA"): o que o cliente sabe dizer. O IP do cliente, a liberação do SBC, o acesso à BM e os módulos ficam com a equipe.
  */
 export const CAMPOS_DO_PORTAL_NA_IMPLANTACAO: Array<{ produto: 'linepbx' | 'linechat'; nome: string }> = [
   { produto: 'linechat', nome: 'Lista de usuários' }, { produto: 'linechat', nome: 'Números' }, { produto: 'linechat', nome: 'Estrutura do chatbot' },
-  { produto: 'linechat', nome: 'Horário de atendimento' },
-  { produto: 'linepbx', nome: 'Lista de ramais' }, { produto: 'linepbx', nome: 'Usuários do callcenter' }, { produto: 'linepbx', nome: 'Horário de atendimento' },
-  { produto: 'linepbx', nome: 'Números da rota de entrada' }, { produto: 'linepbx', nome: 'Estrutura da URA' },
+  { produto: 'linechat', nome: 'Horário de atendimento' }, { produto: 'linechat', nome: 'Documentação API CRM' },
+  { produto: 'linepbx', nome: 'Email Supervisor Callcenter' }, { produto: 'linepbx', nome: 'Lista de ramais' }, { produto: 'linepbx', nome: 'Usuários do callcenter' },
+  { produto: 'linepbx', nome: 'Horário de atendimento' }, { produto: 'linepbx', nome: 'Modalidade IP Interno' }, { produto: 'linepbx', nome: 'Contato TI' },
+  { produto: 'linepbx', nome: 'Faixa numérica/rotas de entrada' }, { produto: 'linepbx', nome: 'Estrutura da URA' },
 ];
 /** Os campos que a cliente só vê no portal (2.6.3): o que a equipe colheu e ela confere. */
 export const CAMPOS_QUE_O_CLIENTE_VE: Array<{ produto: 'linepbx' | 'linechat'; nome: string }> = [{ produto: 'linepbx', nome: 'IP do cliente' }];
@@ -1579,6 +1609,9 @@ export const IMPLANTACAO_DO_PORTAL: { titulo: string; cliente: string; produtos:
     { dias: 6, hora: '09:40', de: 'lucio', campos: [{ produto: 'linepbx', nome: 'IP do cliente', valor: '187.45.210.18 (o link da unidade Pituba)' }] },
     {
       dias: 4, hora: '15:10', de: 'cliente', campos: [
+        { produto: 'linepbx', nome: 'Email Supervisor Callcenter', valor: LOGIN_DO_PORTAL_DE_EXEMPLO },
+        { produto: 'linepbx', nome: 'Modalidade IP Interno', valor: 'Dinâmico' },
+        { produto: 'linepbx', nome: 'Contato TI', valor: 'Rafael (TI da clínica): (71) 99999-2044' },
         { produto: 'linepbx', nome: 'Lista de ramais', valor: '300 Recepção Pituba\n301 Consultório 1\n302 Consultório 2\n303 Sala de vacinas\n304 Gerência (Juliana)' },
         { produto: 'linepbx', nome: 'Horário de atendimento', valor: 'Segunda a sexta, das 7h às 19h; sábado, das 7h às 12h. Fora do horário: a mensagem de fechado e o WhatsApp da recepção.' },
       ],
@@ -1616,10 +1649,14 @@ export const IMPLANTACOES_DE_EXEMPLO: Array<{ negociacao: string; passos: PassoD
       {
         dias: 12, hora: '14:00', por: 'luan', responsavel: 'bruno', para: 'Configuração',
         campos: [
+          { produto: 'linepbx', nome: 'Email Supervisor Callcenter', valor: 'fernanda@oticavisaoclara.com.br' },
+          { produto: 'linepbx', nome: 'Modalidade IP Interno', valor: 'Fixo' },
           { produto: 'linepbx', nome: 'IP do cliente', valor: '177.38.90.14' },
+          { produto: 'linepbx', nome: 'Liberação SBC operadora atual', valor: true },
+          { produto: 'linepbx', nome: 'Contato TI', valor: 'Igor (TI da loja): (71) 99999-6612' },
           { produto: 'linepbx', nome: 'Lista de ramais', valor: '200 Recepção (loja do centro)\n201 Laboratório de lentes\n202 Gerência (Fernanda)\n210 a 221 Vendedores' },
           { produto: 'linepbx', nome: 'Horário de atendimento', valor: 'Seg a sex, 9h às 19h; sáb, 9h às 13h. Fora do horário: a mensagem com o horário e o WhatsApp da loja.' },
-          { produto: 'linepbx', nome: 'Números da rota de entrada', valor: '(71) 3322-1500 → URA\n(71) 3322-1501 → direto no laboratório' },
+          { produto: 'linepbx', nome: 'Faixa numérica/rotas de entrada', valor: '(71) 3322-1500 → URA\n(71) 3322-1501 → direto no laboratório' },
           { produto: 'linepbx', nome: 'Estrutura da URA', valor: '"Bem-vindo à Ótica Visão Clara."\n1 Vendas → fila Vendedores\n2 Óculos prontos e consertos → Laboratório\n3 Falar com a gerência → 202' },
           // a curadoria escolhe os módulos; a configuração marca conforme ativa
           { produto: 'linepbx', nome: 'Módulos a ativar', valor: ['Line Reports', 'NPS'] },
@@ -1658,6 +1695,7 @@ export const IMPLANTACOES_DE_EXEMPLO: Array<{ negociacao: string; passos: PassoD
       {
         dias: 4, hora: '15:00', por: 'luan', responsavel: 'lucio', para: 'Configuração',
         campos: [
+          { produto: 'linepbx', nome: 'Modalidade IP Interno', valor: 'Dinâmico' },
           { produto: 'linepbx', nome: 'IP do cliente', valor: '200.165.33.7 (o link do canteiro)' },
           { produto: 'linepbx', nome: 'Lista de ramais', valor: '300 Portaria do canteiro\n301 Engenheiro residente (Edson)\n302 Almoxarifado\n303 a 310 Mestres de obra (sem fio)' },
           { produto: 'linepbx', nome: 'Horário de atendimento', valor: 'Seg a sáb, 7h às 17h. Fora do horário: a portaria (300) toca sempre.' },

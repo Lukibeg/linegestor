@@ -21,7 +21,7 @@
  */
 import {
   AgendadoGravarSchema, AJUSTES_PAINEL_PADRAO, AJUSTES_DO_PAINEL_PESSOAL, ETAPAS_DO_PAINEL_PESSOAL, nomeDoPainelPessoal, siglasDoPainelPessoal, AJUSTES_PRAZOS_PADRAO, AjustesPrazosSchema, AnotacaoSchema, AssuntoGravarSchema,
-  AssuntosColarSchema, AvisarClienteSchema, AVISOS_CHAMADOS_PADRAO, AvisosChamadosSchema, AnexosDoCampoSchema, DICA_DO_CAMPO_DO_HELENA, PARTE_DOS_CAMPOS_DO_HELENA, CaixinhasGravarSchema, CampoGravarSchema, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO, CamposDoSistemaSchema, mudancasDasCaixinhas, opcaoDoModelo, type OpcaoDoModelo, type NumeroDoLineChat, CAMPOS_DO_SISTEMA,
+  AssuntosColarSchema, AvisarClienteSchema, AVISOS_CHAMADOS_PADRAO, AvisosChamadosSchema, AnexosDoCampoSchema, DICA_DO_CAMPO_DO_HELENA, PARTE_DOS_CAMPOS_DO_HELENA, CaixinhasGravarSchema, CampoGravarSchema, MAX_ANEXOS_DO_CAMPO, MAX_BYTES_ANEXO_DO_CAMPO, CamposDoSistemaSchema, mudancasDasCaixinhas, opcaoDoModelo, type CampoDoModelo, type OpcaoDoModelo, type NumeroDoLineChat, CAMPOS_DO_SISTEMA,
   ChamadoAlterarSchema, ChamadoCriarSchema, SugestoesDeChamadoSchema, sugestoesDeChamado, ChaveCriarSchema, MAX_CAMPOS_DO_PAINEL, NOME_CAMPO_DO_SISTEMA, NOME_TIPO_CAMPO, OrdemDosCamposSchema,
   ChecklistSchema, ETAPAS_DO_PAINEL_NOVO, EsperarSchema, EtapasGravarSchema, INFO_PROVEDORES, LigarChamadoSchema, LinkConversaSchema, ListarChamadosSchema, MAX_NIVEL_ASSUNTO,
   MoverSchema, NOME_ALCANCE, NOME_CAMPO, NOME_ESPERA, NOME_GRAVIDADE, NOME_LIGACAO, ObservarSchema, OperadoraAndamentoSchema,
@@ -91,7 +91,7 @@ import {
 } from '@gestor/shared';
 import {
   AGENDADOS_DE_EXEMPLO, CAMPOS_DE_EXEMPLO, CAMPOS_DO_HELENA_NO_COMERCIAL, ETAPA_QUE_ABRE_A_IMPLANTACAO, IMPLANTACOES_DE_EXEMPLO, META_DO_COMERCIAL, NEGOCIACOES_DE_EXEMPLO, CORES_DAS_ETIQUETAS, CORES_DAS_ETIQUETAS_DO_COMERCIAL, DESLIGADOS_NO_DESENVOLVIMENTO, MODELO_ESCOLHIDO, MODELOS_DO_LINECHAT, MODELOS_SEM_APROVACAO, DESLIGADOS_NO_SUPORTE, DETALHES_DOS_ASSUNTOS, EMAIL_DA_PESSOA, EQUIPE_NOVA, EXEMPLOS, LISTA_DE_ASSUNTOS_DO_SUPORTE,
-  NUMERO_DA_EQUIPE, WHATSAPP_DA_EQUIPE, CAMPOS_DO_PORTAL_NA_IMPLANTACAO, CAMPOS_QUE_O_CLIENTE_VE, IMPLANTACAO_DO_PORTAL, LOGIN_DO_PORTAL_DE_EXEMPLO,
+  NUMERO_DA_EQUIPE, WHATSAPP_DA_EQUIPE, CAMPOS_DA_IMPLANTACAO, CAMPOS_DO_PORTAL_NA_IMPLANTACAO, CAMPOS_QUE_O_CLIENTE_VE, IMPLANTACAO_DO_PORTAL, LOGIN_DO_PORTAL_DE_EXEMPLO,
   type DadosAlterarExemplo, type Exemplo, type IaDoExemplo, type Passo, type Pessoa,
 } from './demo-atendimento-exemplos.js';
 
@@ -4461,12 +4461,13 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
   }
   /**
    * Os campos com que o painel nasce (o de Vendas: os do Comercial do Helena; o do modelo Implantação, 2.3: a curadoria, a
-   * configuração e os testes de cada produto, sem os de um produto que não está no catálogo); devolve os nomes.
+   * configuração e os testes de cada produto, sem os de um produto que não está no catálogo); devolve os nomes. O painel dos exemplos
+   * nasce com os `camposDaImplantacao` dele.
    */
-  function camposDeFabricaDoPainel(painelId: string, tipo: TipoDePainel, implantacao = false): string[] {
+  function camposDeFabricaDoPainel(painelId: string, tipo: TipoDePainel, implantacao = false, camposDaImplantacao: readonly CampoDoModelo[] = MODELO_DA_IMPLANTACAO.campos): string[] {
     const produtoDoCodigo = (code: string | null) => (code ? S.products.find((x) => x.code === code && !x.deletedAt)?.id ?? null : null);
     const fabrica: Array<{ nome: string; tipo: CampoPersonalizado['tipo']; dica: string; opcoes: readonly OpcaoDoModelo[]; incluirNaHora?: boolean; parte?: string; produtoId?: string | null; escolhidosEm?: string; anexos?: boolean }> = implantacao
-      ? MODELO_DA_IMPLANTACAO.campos.filter((c) => !c.produto || produtoDoCodigo(c.produto)).map((c) => ({ ...c, produtoId: produtoDoCodigo(c.produto) }))
+      ? camposDaImplantacao.filter((c) => !c.produto || produtoDoCodigo(c.produto)).map((c) => ({ ...c, produtoId: produtoDoCodigo(c.produto) }))
       : tipo === 'vendas' ? [...CAMPOS_DO_PAINEL_DE_VENDAS] : [];
     fabrica.forEach((c, ordem) => A.campos.push({
       id: novoId(), painelId, nome: c.nome, tipo: c.tipo, dica: c.dica, ativo: true, ordem,
@@ -4911,7 +4912,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
         id: `etapa-implantacao-${j + 1}`, painelId: PAINEL_DA_IMPLANTACAO, nome: e.nome, tipo: e.tipo, nivel: e.nivel, ordem: j, obrigatorios: [...e.obrigatorios], avisar: [],
         deletedAt: null, resultado: null, abreImplantacao: null, ligaNoCadastro: !!e.ligaNoCadastro,
       }));
-      camposDeFabricaDoPainel(PAINEL_DA_IMPLANTACAO, 'gestao', true);
+      camposDeFabricaDoPainel(PAINEL_DA_IMPLANTACAO, 'gestao', true, CAMPOS_DA_IMPLANTACAO);
       // o checklist do card (2.4.8), na aba Implantação: os ramais no telefone vêm da Lista de ramais da Curadoria; os do
       // softphone, cada card inclui. Só na prévia (o modelo não traz: cada equipe cria o grupo e os campos em Configurar › Campos)
       const pbx = S.products.find((x) => x.code === 'linepbx' && !x.deletedAt)?.id ?? null;
@@ -5295,6 +5296,13 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       if (!c) throw new Error(`o campo ${nome} (${produto}) não é da Implantação`);
       return c;
     };
+    /** o valor do exemplo como o campo guarda: na lista, a opção com aquele nome */
+    const valorDoExemplo = (c: CampoPersonalizado, valor: string | boolean) => {
+      if (c.tipo !== 'lista') return valor;
+      const o = c.opcoes.find((x) => x.nome === valor);
+      if (!o) throw new Error(`a opção ${valor} de ${c.nome} não existe`);
+      return o.id;
+    };
     let cardDoPortal: string | null = null;
     try {
       for (const c of CAMPOS_DO_PORTAL_NA_IMPLANTACAO) Object.assign(campoDaImplantacao(c.produto, c.nome), { noPortal: true, modoNoPortal: 'preenche' });
@@ -5346,7 +5354,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
                 // as que já estavam marcadas continuam (quem marcou primeiro fica)
                 const antes = Array.isArray(card.campos[c.id]) ? (card.campos[c.id] as string[]) : [];
                 campos[c.id] = c.opcoes.map((o) => o.id).filter((id) => antes.includes(id) || ids.includes(id));
-              } else campos[c.id] = x.valor;
+              } else campos[c.id] = valorDoExemplo(c, x.valor);
             }
             alterar(ator, card.id, { campos }, quando);
           }
@@ -5375,7 +5383,7 @@ export function criarAtendimentoDemo(ctx: ContextoAtendimentoDemo): Api['atendim
       for (const p of IMPLANTACAO_DO_PORTAL.passos) {
         try {
           const quando = noDia(p.dias, p.hora);
-          const campos = Object.fromEntries((p.campos ?? []).map((x) => [campoDaImplantacao(x.produto, x.nome).id, x.valor]));
+          const campos = Object.fromEntries((p.campos ?? []).map((x) => { const c = campoDaImplantacao(x.produto, x.nome); return [c.id, valorDoExemplo(c, x.valor)]; }));
           if (p.de === 'cliente') {
             if (p.campos?.length) preencherPeloPortal(clienteDoPortal(), card.codigo, campos, [], quando);
           } else {

@@ -1259,10 +1259,16 @@ describe('a implantação na prévia (2.3, como o servidor)', () => {
     expect(imp.etapas.filter((e) => e.ligaNoCadastro).map((e) => e.nome)).toEqual(['Implantado - Concluído']);
     expect(etapa(op, 'COM', ETAPA_DA_IMPLANTACAO).abreImplantacao).toBe(imp.id);
     // os 19 campos do modelo (a Ativação dos módulos saiu no 2.4 e voltou no 2.4.1), em três partes, de dois produtos; e, só na
-    // prévia, a aba Implantação com os dois checklists do card do LinePBX (2.4.8: os ramais no telefone, vindos da Lista de
-    // ramais da Curadoria, e os do softphone)
+    // prévia, os cinco pontos da Curadoria que o Luan criou no painel dele (31/12) e a aba Implantação com os dois checklists do card
+    // do LinePBX (2.4.8: os ramais no telefone, vindos da Lista de ramais da Curadoria, e os do softphone)
     const campos = op.campos.filter((c) => c.painelId === imp.id);
-    expect(campos).toHaveLength(21);
+    expect(campos).toHaveLength(26);
+    const daCuradoria = (nome: string) => campos.filter((c) => c.parte === 'Curadoria' && c.produtoId === op.produtos.find((p) => p.nome === nome)!.id).map((c) => c.nome);
+    expect(daCuradoria('LinePBX')).toEqual([
+      'Email Supervisor Callcenter', 'Lista de ramais', 'Usuários do callcenter', 'Horário de atendimento', 'Modalidade IP Interno', 'IP do cliente',
+      'Liberação SBC operadora atual', 'Contato TI', 'Faixa numérica/rotas de entrada', 'Estrutura da URA', 'Módulos a ativar',
+    ]);
+    expect(daCuradoria('LineChat')).toEqual(['Lista de usuários', 'Números', 'Estrutura do chatbot', 'Horário de atendimento', 'Acesso à BM', 'Documentação API CRM', 'Módulos a ativar']);
     const ramaisDaCuradoria = campos.find((c) => c.nome === 'Lista de ramais' && c.produtoId === op.produtos.find((p) => p.nome === 'LinePBX')!.id)!;
     expect(campos.filter((c) => c.tipo === 'checklist').map((c) => [c.nome, c.parte, c.origens])).toEqual([
       ['Ramais no telefone', 'Implantação', [ramaisDaCuradoria.id]], ['Ramais no softphone', 'Implantação', []],
