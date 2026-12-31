@@ -1,6 +1,6 @@
 # 0081 — O aviso sai pelo número e pelo modelo escolhidos no LineChat, e o link abre a página dele no portal, com login
 
-**Data:** 30/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita · **Muda:** a 0069 (item 9, por onde o aviso sai pelo WhatsApp)
+**Data:** 30/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0082) · **Muda:** a 0069 (item 9, por onde o aviso sai pelo WhatsApp)
 
 ## O pedido
 
@@ -37,7 +37,7 @@ O Luan, 30/12:
      entrar, cai nele. Só abre para as empresas do público dele: para as outras, a página diz que não está disponível.
    - Quem publica pode ligar o aviso a uma **notícia** (ou a um **tutorial**): o link leva a ela. Se ela sair do ar, o link mostra o aviso.
    - **A lista dos avisos** (`/portal/avisos`) guarda os que estão no ar e os encerrados, do mais novo ao mais antigo. Chega-se a ela pelo
-     Início, pelas Notícias e por qualquer aviso. O encerrado continua abrindo, e diz que foi encerrado; o da lixeira, não.
+     Início, pelas Notícias (que ganharam um lugar no menu, 0082) e por qualquer aviso. O encerrado continua abrindo, e diz que foi encerrado; o da lixeira, não.
 4. **Quem não tem acesso ao portal** recebe a mensagem e para na tela de entrar. Por isso:
    - o Novo aviso diz, antes de publicar, quais clientes do público não têm ninguém com acesso, com o caminho para criar;
    - a tela de entrar, para quem veio de um aviso, tem o **Pedir o meu acesso**, que chama o suporte no WhatsApp;
@@ -55,8 +55,8 @@ O Luan, 30/12:
 
 - Escolher um número que não é oficial (os avisos à equipe continuam nele, como antes).
 - Criar de uma vez o acesso ao portal de todos os contatos.
-- Contar quantos abriram o aviso.
-- Mandar de novo só para quem não recebeu.
+
+Ver quem abriu e mandar de novo só para quem falta entraram depois, no mesmo patch: decisão 0082.
 
 ## Para quem for mexer
 

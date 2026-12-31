@@ -9,9 +9,12 @@
  *  - **a quem vai** por e-mail e WhatsApp: os contatos ativos (a aba Contatos) dos clientes do público que estão na base, e os
  *    logins do portal que são um e-mail — sem repetir endereço nem número. O cliente arquivado, na lixeira ou sem produto ativo
  *    não recebe; o cliente interno (a própria Ingline) também não;
- *  - **o envio** sai uma vez, ao publicar, em segundo plano (a tela não espera); a falha de um destinatário não derruba os
- *    outros, e o resultado fica guardado no aviso (`deliveries`). Corrigir o aviso não manda de novo. Sem o canal pronto, o
- *    aviso nem é publicado: a pessoa fica sabendo na hora;
+ *  - **o envio** sai ao publicar, em segundo plano (a tela não espera); a falha de um destinatário não derruba os outros, e o
+ *    resultado fica guardado no aviso (`deliveries`). Corrigir o aviso não manda de novo. Sem o canal pronto, o aviso nem é
+ *    publicado: a pessoa fica sabendo na hora;
+ *  - **mandar de novo** (2.6.6, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o aviso no ar vai
+ *    outra vez, com o mesmo link, só para quem ainda não viu ou para todos. No que leva a uma notícia, a primeira vez também pode ir só
+ *    para quem ainda não a abriu. Quem viu e quem falta: `portalQuemViu.ts`;
  *  - **o WhatsApp** (2.6.6, decisão 0081) sai pelo número oficial e pelo modelo aprovado que quem publica escolhe, os dois lidos do
  *    LineChat na hora. O modelo leva o link do aviso;
  *  - **a página do aviso** (`/portal/aviso/<codigo>`, 2.6.6) é o link da mensagem: fica dentro do portal, com login, como a de um
@@ -20,13 +23,13 @@
  */
 import { randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm';
-import { clientContacts, clients, newId, portalNotices, portalUsers, products, subscriptions, users, type Db } from '@gestor/db';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { clients, newId, portalNotices, products, users, type Db } from '@gestor/db';
 import {
-  avisoValePara, caminhoDoAviso, destinatariosDoAviso, emailDoAviso, parametrosDoAviso, problemaDoAvisoPeloModelo, situacaoDoAviso, telefoneLegivel,
-  type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type ContatoParaAviso, type DestinatariosDoAviso, type EnvioDoAviso,
-  type EnvioDoCanal, type ModeloDoLineChat, type OpcoesDoWhatsAppNoAviso, type PaginaDoAviso, type PublicoDoAviso, type TestarAviso, type TomDoAviso, type DadosDoAviso, type VariaveisEscolhidas,
-  type WhatsAppDoAviso,
+  avisoValePara, caminhoDoAviso, contaDoEnvio, destinatariosDoAviso, emailDoAviso, parametrosDoAviso, problemaDoAvisoPeloModelo, separarQuemViu, situacaoDoAviso, telefoneLegivel,
+  type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type DadosDoAviso, type DestinatariosDoAviso, type EnvioDoAviso,
+  type EnvioDoCanal, type MandarAviso, type ModeloDoLineChat, type OpcoesDoWhatsAppNoAviso, type PaginaDoAviso, type PublicoDoAviso, type TestarAviso, type TomDoAviso, type VariaveisEscolhidas,
+  type VisitaDoAcesso, type WhatsAppDoAviso,
 } from '@gestor/shared';
 import { AppError, BadRequest, NotFound } from '../plugins/errors.js';
 import { emSegundoPlano } from './atendimento/avisos.js';
@@ -34,11 +37,11 @@ import { faltaNoWhatsApp, mandarModelo, numerosOficiais, type ResultadoWhatsApp 
 import * as email from './email.js';
 import { enderecoPublico } from './envio.js';
 import { artigosDosAvisos, lerAjustes, type SessaoPortal } from './portal.js';
+import { clientesDaBase, contarNoAviso, doPublico, genteDoPublico, publicoDe, visitasDosArtigos, visitasDosAvisos, type GenteDoPublico, type Publico } from './portalQuemViu.js';
 
 type App = FastifyInstance;
 type Linha = typeof portalNotices.$inferSelect;
 export type Quem = { id: string; name: string };
-type Publico = { publico: PublicoDoAviso; produtos: readonly string[]; clientes: readonly string[] };
 
 /** O que fica guardado do WhatsApp de um aviso: o número, o modelo como estava no LineChat e o que foi em cada variável. */
 type WhatsAppGuardado = { numero: string; modelo: ModeloDoLineChat; variaveis: VariaveisEscolhidas };
@@ -50,9 +53,12 @@ const ENVIOS_JUNTOS = 5;
 const GUARDAR_A_CADA = 10;
 /** Quantas falhas ficam guardadas em cada canal (o resto só conta). */
 const MAX_FALHAS_GUARDADAS = 100;
+/** Quantos envios de antes ficam guardados no aviso. */
+const MAX_ENVIOS_GUARDADOS = 20;
+/** Um envio que começou há mais que isto e não terminou parou no meio (o servidor reiniciou): dá para mandar de novo. */
+const ESPERA_DO_ENVIO_MS = 30 * 60_000;
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
-const publicoDe = (a: Linha): Publico => ({ publico: a.audience as PublicoDoAviso, produtos: a.productIds, clientes: a.clientIds });
 const doAviso = (a: Linha) => ({ id: a.id, titulo: a.title, texto: a.body, tom: a.tone as TomDoAviso, desde: a.startsAt.toISOString(), fim: iso(a.endsAt) });
 const artigosDe = (db: Db, linhas: Linha[]) => artigosDosAvisos(db, linhas.map((a) => a.articleId));
 /** O aviso para o cliente: a novidade ligada só aparece com ela no ar. */
@@ -102,8 +108,17 @@ export async function todos(db: Db, s: SessaoPortal): Promise<{ items: PaginaDoA
  */
 export async function pagina(db: Db, s: SessaoPortal, codigo: string): Promise<PaginaDoAviso> {
   const [a] = await db.select().from(portalNotices).where(and(eq(portalNotices.linkCode, codigo), isNull(portalNotices.deletedAt))).limit(1);
-  if (!a || !(a.test ? s.equipe : vale(a, s))) throw new AppError(404, 'Este aviso saiu do ar ou não é da sua empresa.');
+  if (!a || !(a.test ? s.equipe : vale(a, s))) throw naoTem();
+  if (!a.test) await contarNoAviso(db, s, a.id);
   return { ...paraOCliente(a, await artigosDe(db, [a])), situacao: a.test ? 'no_ar' : situacaoDe(a), teste: a.test };
+}
+const naoTem = () => new AppError(404, 'Este aviso saiu do ar ou não é da sua empresa.');
+
+/** A pessoa leu na faixa e fechou: também viu. No aviso que leva a uma notícia, não: fechar a faixa não é ler a notícia. */
+export async function visto(db: Db, s: SessaoPortal, codigo: string): Promise<void> {
+  const [a] = await db.select().from(portalNotices).where(and(eq(portalNotices.linkCode, codigo), eq(portalNotices.test, false), isNull(portalNotices.deletedAt))).limit(1);
+  if (!a || !vale(a, s)) throw naoTem();
+  if (!(await artigosDe(db, [a])).get(a.articleId ?? '')?.noAr) await contarNoAviso(db, s, a.id);
 }
 
 // =====================================================================
@@ -113,8 +128,8 @@ export async function pagina(db: Db, s: SessaoPortal, codigo: string): Promise<P
 async function paraAEquipe(app: App, linhas: Linha[]): Promise<AvisoDoPortalNaEquipe[]> {
   const db = app.db;
   const idsDe = (pega: (a: Linha) => Array<string | null>) => [...new Set(linhas.flatMap(pega).filter((x): x is string => !!x))];
-  const [artigos, ps, cs, us] = await Promise.all([
-    artigosDe(db, linhas),
+  const [artigos, base, visitas, ps, cs, us] = await Promise.all([
+    artigosDe(db, linhas), clientesDaBase(db), visitasDosAvisos(db, linhas),
     (async () => { const ids = idsDe((a) => a.productIds); return ids.length ? db.select({ id: products.id, nome: products.name }).from(products).where(inArray(products.id, ids)) : []; })(),
     (async () => { const ids = idsDe((a) => a.clientIds); return ids.length ? db.select({ id: clients.id, nome: clients.tradeName }).from(clients).where(inArray(clients.id, ids)) : []; })(),
     (async () => { const ids = idsDe((a) => [a.createdById]); return ids.length ? db.select({ id: users.id, nome: users.name }).from(users).where(inArray(users.id, ids)) : []; })(),
@@ -122,6 +137,8 @@ async function paraAEquipe(app: App, linhas: Linha[]): Promise<AvisoDoPortalNaEq
   const nome = (lista: Array<{ id: string; nome: string }>) => new Map(lista.map((x) => [x.id, x.nome]));
   const [produtos, clientesPorId, pessoas] = [nome(ps), nome(cs), nome(us)];
   const agora = new Date();
+  /** Quantos clientes do público já têm alguém que viu. */
+  const viram = (a: Linha) => { const alvo = doPublico(base, publicoDe(a)); const viu = new Set(visitas.get(a.id)?.map((v) => v.clienteId)); return { clientes: alvo.filter((c) => viu.has(c.id)).length, de: alvo.length }; };
   return linhas.map((a) => ({
     ...doAviso(a), link: linkDoCodigo(app, a.linkCode), artigo: (a.articleId && artigos.get(a.articleId)) || null,
     whatsapp: a.whatsapp ? { numero: (a.whatsapp as WhatsAppGuardado).numero, modelo: (a.whatsapp as WhatsAppGuardado).modelo.nome } : null,
@@ -129,7 +146,8 @@ async function paraAEquipe(app: App, linhas: Linha[]): Promise<AvisoDoPortalNaEq
     produtos: a.productIds.map((id) => ({ id, nome: produtos.get(id) ?? '(produto removido)' })),
     clientes: a.clientIds.map((id) => ({ id, nome: clientesPorId.get(id) ?? '(cliente removido)' })),
     situacao: situacaoDoAviso({ ativo: a.active, fim: a.endsAt }, agora),
-    mandarEmail: a.sendEmail, mandarWhatsapp: a.sendWhatsapp, envio: (a.deliveries as EnvioDoAviso | null) ?? null,
+    mandarEmail: a.sendEmail, mandarWhatsapp: a.sendWhatsapp, envio: (a.deliveries as EnvioDoAviso | null) ?? null, enviosAnteriores: a.pastDeliveries as EnvioDoAviso[],
+    viram: viram(a),
     criadoPor: a.createdById ? pessoas.get(a.createdById) ?? null : null, criadoEm: a.createdAt.toISOString(),
   }));
 }
@@ -213,27 +231,70 @@ const doFormulario = (d: AvisoDoPortalGravar) => ({
   endsAt: d.fim ? new Date(d.fim) : null,
 });
 
+/** O canal marcado tem de estar pronto (o motivo vem escrito). */
+async function conferirCanais(db: Db, d: { mandarEmail: boolean; mandarWhatsapp: boolean }) {
+  if (!d.mandarEmail && !d.mandarWhatsapp) return;
+  const falta = await canais(db);
+  if (d.mandarEmail && falta.email) throw new BadRequest(falta.email);
+  if (d.mandarWhatsapp && falta.whatsapp) throw new BadRequest(falta.whatsapp);
+}
+/** Quantas mensagens saem pelos canais marcados. */
+const quantasMensagens = (d: { mandarEmail: boolean; mandarWhatsapp: boolean }, c: { emails: number; whatsapps: number }) => (d.mandarEmail ? c.emails : 0) + (d.mandarWhatsapp ? c.whatsapps : 0);
+
 /**
  * Publica o aviso: aparece no portal na hora. Com o e-mail ou o WhatsApp marcados, o canal tem de estar pronto (senão nada é
- * publicado) e o envio sai em segundo plano.
+ * publicado) e o envio sai em segundo plano — para todos ou, no que leva a uma notícia, só para quem ainda não a abriu.
  */
 export async function criar(app: App, d: AvisoDoPortalGravar, quem: Quem): Promise<{ aviso: AvisoDoPortalNaEquipe; resumo: string }> {
   const db = app.db;
   await conferirPublico(db, d);
   await conferirArtigo(db, d.artigoId);
-  if (d.mandarEmail || d.mandarWhatsapp) {
-    const falta = await canais(db);
-    if (d.mandarEmail && falta.email) throw new BadRequest(falta.email);
-    if (d.mandarWhatsapp && falta.whatsapp) throw new BadRequest(falta.whatsapp);
+  await conferirCanais(db, d);
+  const soQuemNaoViu = d.soQuemNaoViu && !!d.artigoId;
+  if (soQuemNaoViu) {
+    const gente = await genteDoPublico(db, d);
+    const visitas = (await visitasDosArtigos(db, [d.artigoId!])).get(d.artigoId!) ?? [];
+    if (quantasMensagens(d, contaDoEnvio(gente.contatos)) && !quantasMensagens(d, contaDoEnvio(quemFalta(gente, visitas)))) throw new BadRequest('Todos os contatos deste público já viram: não há para quem mandar.');
   }
   const id = newId();
   const linkCode = novoCodigo();
   const whatsapp = d.mandarWhatsapp ? await conferirWhatsApp(app, d.whatsapp, linkDoCodigo(app, linkCode)) : null;
   await db.insert(portalNotices).values({ id, linkCode, ...doFormulario(d), sendEmail: d.mandarEmail, sendWhatsapp: d.mandarWhatsapp, whatsapp, createdById: quem.id, updatedById: quem.id });
-  if (d.mandarEmail || d.mandarWhatsapp) emSegundoPlano(app, () => enviar(app, id));
+  if (d.mandarEmail || d.mandarWhatsapp) emSegundoPlano(app, () => enviar(app, id, soQuemNaoViu ? { soQuemNaoViu } : {}));
   const aviso = await umParaAEquipe(app, id);
-  const envio = d.mandarEmail && d.mandarWhatsapp ? ', com envio por e-mail e pelo WhatsApp' : d.mandarEmail ? ', com envio por e-mail' : d.mandarWhatsapp ? ', com envio pelo WhatsApp' : '';
+  const envio = d.mandarEmail || d.mandarWhatsapp ? `, com envio ${porOnde(d)}${soQuemNaoViu ? ' só para quem ainda não viu' : ''}` : '';
   return { aviso, resumo: `Publicou o aviso "${aviso.titulo}" no portal (${publicoPorExtenso(aviso)})${envio}` };
+}
+const porOnde = (d: { mandarEmail: boolean; mandarWhatsapp: boolean }) => (d.mandarEmail && d.mandarWhatsapp ? 'por e-mail e pelo WhatsApp' : d.mandarEmail ? 'por e-mail' : 'pelo WhatsApp');
+
+/**
+ * Manda de novo um aviso que está no ar, com o mesmo link: só para quem ainda não viu ou para todos. No portal nada muda. O envio de
+ * antes fica guardado.
+ */
+export async function mandarDeNovo(app: App, id: string, d: MandarAviso, quem: Quem): Promise<{ aviso: AvisoDoPortalNaEquipe; resumo: string }> {
+  const db = app.db;
+  const a = await avisoOu404(db, id);
+  if (situacaoDe(a) !== 'no_ar') throw new BadRequest('Este aviso já saiu do ar: publique outro para mandar.');
+  const antes = a.deliveries as EnvioDoAviso | null;
+  const aindaSaindo = () => new BadRequest('Este aviso ainda está sendo enviado: espere terminar.');
+  if (antes && !antes.terminouEm && Date.now() - Date.parse(antes.comecouEm) < ESPERA_DO_ENVIO_MS) throw aindaSaindo();
+  await conferirCanais(db, d);
+  const gente = await genteDoPublico(db, publicoDe(a));
+  const contatos = d.soQuemNaoViu ? quemFalta(gente, (await visitasDosAvisos(db, [a])).get(a.id) ?? []) : gente.contatos;
+  const quantas = quantasMensagens(d, contaDoEnvio(contatos));
+  if (!quantas) throw new BadRequest(d.soQuemNaoViu && quantasMensagens(d, contaDoEnvio(gente.contatos)) ? 'Todos os contatos deste aviso já viram: não há para quem mandar.' : `Nenhum contato deste público tem ${d.mandarWhatsapp ? 'WhatsApp' : 'e-mail'} cadastrado.`);
+  const whatsapp = d.mandarWhatsapp ? await conferirWhatsApp(app, d.whatsapp, linkDoCodigo(app, a.linkCode)) : null;
+  const como = { soQuemNaoViu: d.soQuemNaoViu, por: quem.name };
+  const deliveries: EnvioDoAviso = { email: null, whatsapp: null, comecouEm: new Date().toISOString(), terminouEm: null, ...como };
+  // duas pessoas clicando juntas: só a primeira manda
+  const [meu] = await db.update(portalNotices).set({
+    deliveries, pastDeliveries: antes ? [antes, ...(a.pastDeliveries as EnvioDoAviso[])].slice(0, MAX_ENVIOS_GUARDADOS) : a.pastDeliveries,
+    sendEmail: d.mandarEmail, sendWhatsapp: d.mandarWhatsapp, whatsapp: whatsapp ?? a.whatsapp, updatedById: quem.id, updatedAt: new Date(),
+  }).where(and(eq(portalNotices.id, id), sql`${portalNotices.deliveries} is not distinct from ${antes ? JSON.stringify(antes) : null}::jsonb`)).returning({ id: portalNotices.id });
+  if (!meu) throw aindaSaindo();
+  emSegundoPlano(app, () => enviar(app, id, como));
+  const aviso = await umParaAEquipe(app, id);
+  return { aviso, resumo: `Mandou de novo o aviso "${aviso.titulo}" ${porOnde(d)}, ${d.soQuemNaoViu ? 'só para quem ainda não viu' : 'para todos'} (${quantas} ${quantas === 1 ? 'contato' : 'contatos'})` };
 }
 
 /**
@@ -282,43 +343,22 @@ export async function apagar(db: Db, id: string, quem: Quem): Promise<{ id: stri
 //  A QUEM VAI
 // =====================================================================
 
-const ativaAgora = () => or(isNull(subscriptions.deactivatedAt), gt(subscriptions.deactivatedAt, new Date()));
+/** Os contatos do público que ainda não viram. */
+const quemFalta = (gente: GenteDoPublico, visitas: readonly VisitaDoAcesso[]) => separarQuemViu(gente.contatos, gente.acessos, visitas).naoViram;
 
 /**
- * Os clientes do público que estão na base (fora do arquivo e da lixeira, com produto ativo; o interno não entra) e os
- * contatos deles: os da aba Contatos que estão ativos, e os logins ativos do portal que são um e-mail. `comAcesso`: os clientes que
- * têm alguém com acesso ao portal.
+ * A conta de a quem o aviso vai, antes de publicar, com os clientes sem nenhum contato e os que não têm ninguém com acesso ao portal. Com
+ * uma notícia ligada que alguém do público já abriu, também a conta só de quem falta.
  */
-async function contatosDoPublico(db: Db, p: Publico): Promise<{ clientes: Array<{ id: string; nome: string }>; contatos: ContatoParaAviso[]; comAcesso: Set<string> }> {
-  const [base, subs] = await Promise.all([
-    db.select({ id: clients.id, nome: clients.tradeName }).from(clients).where(and(eq(clients.archived, false), eq(clients.isInternal, false), isNull(clients.deletedAt))),
-    db.select({ clientId: subscriptions.clientId, productId: subscriptions.productId }).from(subscriptions).where(ativaAgora()),
-  ]);
-  const produtosDe = new Map<string, Set<string>>();
-  for (const s of subs) produtosDe.set(s.clientId, (produtosDe.get(s.clientId) ?? new Set()).add(s.productId));
-  const alvo = base.filter((c) => produtosDe.has(c.id) && avisoValePara(p, { clienteId: c.id, produtos: produtosDe.get(c.id)! }));
-  if (!alvo.length) return { clientes: [], contatos: [], comAcesso: new Set() };
-  const ids = alvo.map((c) => c.id);
-  const [contatos, logins] = await Promise.all([
-    db.select({ clienteId: clientContacts.clientId, nome: clientContacts.name, email: clientContacts.email, whatsapp: clientContacts.phone }).from(clientContacts)
-      .where(and(inArray(clientContacts.clientId, ids), eq(clientContacts.active, true))).orderBy(asc(clientContacts.name), asc(clientContacts.id)),
-    db.select({ clienteId: portalUsers.clientId, nome: portalUsers.name, login: portalUsers.login }).from(portalUsers)
-      .where(and(inArray(portalUsers.clientId, ids), eq(portalUsers.active, true))).orderBy(asc(portalUsers.name)),
-  ]);
-  return {
-    clientes: alvo,
-    contatos: [...contatos, ...logins.filter((l) => l.login.includes('@')).map((l) => ({ clienteId: l.clienteId, nome: l.nome, email: l.login, whatsapp: null }))],
-    comAcesso: new Set(logins.map((l) => l.clienteId)),
-  };
-}
-
-/** A conta de a quem o aviso vai, antes de publicar, com os clientes sem nenhum contato e os que não têm ninguém com acesso ao portal. */
-export async function destinatarios(db: Db, p: Publico): Promise<DestinatariosDoAviso> {
-  const { clientes, contatos, comAcesso } = await contatosDoPublico(db, p);
+export async function destinatarios(db: Db, p: Publico & { artigoId: string | null }): Promise<DestinatariosDoAviso> {
+  const { clientes, contatos, acessos } = await genteDoPublico(db, p);
   const d = destinatariosDoAviso(contatos);
+  const visitas = p.artigoId ? (await visitasDosArtigos(db, [p.artigoId])).get(p.artigoId) ?? [] : [];
+  const quem = separarQuemViu(contatos, acessos, visitas);
   const comContato = new Set([...d.emails, ...d.whatsapps].map((x) => x.clienteId));
+  const comAcesso = new Set(acessos.map((x) => x.clienteId));
   const fora = (tem: Set<string>) => clientes.filter((c) => !tem.has(c.id)).map((c) => c.nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  return { clientes: clientes.length, emails: d.emails.length, whatsapps: d.whatsapps.length, semContato: fora(comContato), semAcesso: fora(comAcesso) };
+  return { clientes: clientes.length, emails: d.emails.length, whatsapps: d.whatsapps.length, semContato: fora(comContato), semAcesso: fora(comAcesso), naoViram: quem.viram.length ? contaDoEnvio(quem.naoViram) : null };
 }
 
 // =====================================================================
@@ -338,19 +378,19 @@ async function deUmEmUm<T>(itens: readonly T[], juntos: number, fazer: (item: T)
 }
 
 /**
- * Manda o aviso por e-mail e pelo WhatsApp (o que estiver marcado) a cada contato do público. A falha de um destinatário entra na
- * conta e os outros seguem. O resultado fica no aviso: quantos eram, quantos foram, quem falhou e por quê.
+ * Manda o aviso por e-mail e pelo WhatsApp (o que estiver marcado) a cada contato do público, ou só a quem ainda não viu. A falha de um
+ * destinatário entra na conta e os outros seguem. O resultado fica no aviso: quantos eram, quantos foram, quem falhou e por quê.
  */
-async function enviar(app: App, id: string): Promise<void> {
+async function enviar(app: App, id: string, como: Pick<EnvioDoAviso, 'soQuemNaoViu' | 'por'> = {}): Promise<void> {
   const db = app.db;
   const [a] = await db.select().from(portalNotices).where(eq(portalNotices.id, id)).limit(1);
   if (!a) return;
-  const { clientes, contatos } = await contatosDoPublico(db, publicoDe(a));
-  const d = destinatariosDoAviso(contatos);
-  const nomeDoCliente = new Map(clientes.map((c) => [c.id, c.nome]));
+  const gente = await genteDoPublico(db, publicoDe(a));
+  const d = destinatariosDoAviso(como.soQuemNaoViu ? quemFalta(gente, (await visitasDosAvisos(db, [a])).get(id) ?? []) : gente.contatos);
+  const nomeDoCliente = new Map(gente.clientes.map((c) => [c.id, c.nome]));
   const portal = (await lerAjustes(db)).titulo;
   const link = linkDoCodigo(app, a.linkCode);
-  const envio: EnvioDoAviso = { email: null, whatsapp: null, comecouEm: new Date().toISOString(), terminouEm: null };
+  const envio: EnvioDoAviso = { email: null, whatsapp: null, comecouEm: new Date().toISOString(), terminouEm: null, ...como };
   // enquanto manda, a lista da equipe diz "enviando" e até onde foi
   const guardarNoAviso = () => db.update(portalNotices).set({ deliveries: envio }).where(eq(portalNotices.id, id));
   await guardarNoAviso();

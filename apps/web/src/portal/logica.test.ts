@@ -20,36 +20,34 @@ const andando = { codigo: 'IMP-2', titulo: 'Implantação', etapa: 'Curadoria', 
 
 describe('o menu do portal', () => {
   const ids = (m: MostraDoPortal, r?: ResumoDoPortal) => destinosDoMenu(m, r).map((d) => d.id);
-  it('o Início e os Tutoriais existem sempre; o resto, o que os ajustes ligam', () => {
-    expect(ids(NADA)).toEqual(['inicio', 'tutoriais']);
-    expect(ids({ ...NADA, chamados: true })).toEqual(['inicio', 'tutoriais', 'chamados']);
-    expect(ids({ ...NADA, empresa: true })).toEqual(['inicio', 'tutoriais', 'empresa']);
+  it('o Início, as Notícias (2.6.6) e os Tutoriais existem sempre; o resto, o que os ajustes ligam', () => {
+    expect(ids(NADA)).toEqual(['inicio', 'noticias', 'tutoriais']);
+    expect(ids({ ...NADA, chamados: true })).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados']);
+    expect(ids({ ...NADA, empresa: true })).toEqual(['inicio', 'noticias', 'tutoriais', 'empresa']);
   });
   it('a Implantação entra quando a empresa tem uma (andando ou, desde o 2.6.1, concluída); sem nenhuma, não é uma aba vazia', () => {
-    expect(ids(TUDO)).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
-    expect(ids(TUDO, resumo())).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
-    expect(ids(TUDO, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
+    expect(ids(TUDO)).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados', 'empresa']);
+    expect(ids(TUDO, resumo())).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados', 'empresa']);
+    expect(ids(TUDO, resumo({ implantacao: andando }))).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
     // 2.6.1 (o Luan, 14/12): concluída, continua no menu — o cliente revê as fases
-    expect(ids(TUDO, resumo({ implantacao: { ...andando, encerrada: true } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
+    expect(ids(TUDO, resumo({ implantacao: { ...andando, encerrada: true } }))).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados', 'implantacao', 'empresa']);
     // desligada nos ajustes, não aparece nem com o card
-    expect(ids({ ...TUDO, implantacao: false }, resumo({ implantacao: andando }))).toEqual(['inicio', 'tutoriais', 'chamados', 'empresa']);
+    expect(ids({ ...TUDO, implantacao: false }, resumo({ implantacao: andando }))).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados', 'empresa']);
   });
   it('os Equipamentos (2.6) entram entre a Implantação e a Empresa, só quando a empresa tem aparelho (e os ajustes ligam)', () => {
     const comAparelho = resumo({ equipamentos: { total: 3 } });
-    expect(ids(TUDO, comAparelho)).toEqual(['inicio', 'tutoriais', 'chamados', 'equipamentos', 'empresa']);
-    expect(ids(TUDO, resumo({ implantacao: andando, equipamentos: { total: 3 } }))).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'equipamentos', 'empresa']);
+    expect(ids(TUDO, comAparelho)).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados', 'equipamentos', 'empresa']);
+    expect(ids(TUDO, resumo({ implantacao: andando, equipamentos: { total: 3 } }))).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados', 'implantacao', 'equipamentos', 'empresa']);
     expect(ids(TUDO, resumo())).not.toContain('equipamentos');
     expect(ids(TUDO)).not.toContain('equipamentos');
     expect(ids({ ...TUDO, equipamentos: false }, comAparelho)).not.toContain('equipamentos');
     expect(destinosDoMenu(TUDO, comAparelho).find((d) => d.id === 'equipamentos')).toEqual({ id: 'equipamentos', nome: 'Equipamentos', para: '/portal/equipamentos' });
   });
-  it('a barra do celular leva até cinco; com seis, a Empresa vai para o menu da logo', () => {
-    const cinco = destinosDoMenu(TUDO, resumo({ equipamentos: { total: 3 } }));
-    expect(destinosDaBarra(cinco)).toEqual({ naBarra: cinco, noMenuDaConta: [] });
-    const seis = destinosDoMenu(TUDO, resumo({ implantacao: andando, equipamentos: { total: 3 } }));
-    const { naBarra, noMenuDaConta } = destinosDaBarra(seis);
-    expect(naBarra.map((d) => d.id)).toEqual(['inicio', 'tutoriais', 'chamados', 'implantacao', 'equipamentos']);
-    expect(noMenuDaConta.map((d) => d.id)).toEqual(['empresa']);
+  it('a barra do celular leva até cinco; passou disso, saem para o menu da logo as Notícias (que já estão no Início) e, se ainda sobrar, a Empresa', () => {
+    const barra = (r: ResumoDoPortal) => { const { naBarra, noMenuDaConta } = destinosDaBarra(destinosDoMenu(TUDO, r)); return [naBarra.map((d) => d.id), noMenuDaConta.map((d) => d.id)]; };
+    expect(barra(resumo())).toEqual([['inicio', 'noticias', 'tutoriais', 'chamados', 'empresa'], []]);
+    expect(barra(resumo({ equipamentos: { total: 3 } }))).toEqual([['inicio', 'tutoriais', 'chamados', 'equipamentos', 'empresa'], ['noticias']]);
+    expect(barra(resumo({ implantacao: andando, equipamentos: { total: 3 } }))).toEqual([['inicio', 'tutoriais', 'chamados', 'implantacao', 'equipamentos'], ['noticias', 'empresa']]);
   });
   it('cada página marca o destino dela', () => {
     expect(destinoAtual('/portal')).toBe('inicio');
@@ -62,12 +60,11 @@ describe('o menu do portal', () => {
     expect(destinoAtual('/portal/chamados/novo')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/SUP-440')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/relatorio')).toBe('chamados');
-    // as notícias (08/12) moram no Início
-    expect(destinoAtual('/portal/noticias')).toBe('inicio');
-    expect(destinoAtual('/portal/noticias/14-o-relatorio-chegou')).toBe('inicio');
-    // e os avisos (2.6.6), ao lado delas
-    expect(destinoAtual('/portal/avisos')).toBe('inicio');
-    expect(destinoAtual('/portal/aviso/k3mf8wq2tzan')).toBe('inicio');
+    // as notícias (no menu desde o 2.6.6) e os avisos, ao lado delas
+    expect(destinoAtual('/portal/noticias')).toBe('noticias');
+    expect(destinoAtual('/portal/noticias/14-o-relatorio-chegou')).toBe('noticias');
+    expect(destinoAtual('/portal/avisos')).toBe('noticias');
+    expect(destinoAtual('/portal/aviso/k3mf8wq2tzan')).toBe('noticias');
     expect(destinoAtual('/portal/implantacao')).toBe('implantacao');
     expect(destinoAtual('/portal/empresa')).toBe('empresa');
     expect(destinoAtual('/portal/equipamentos')).toBe('equipamentos');

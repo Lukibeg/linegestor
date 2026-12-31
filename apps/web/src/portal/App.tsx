@@ -17,9 +17,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Building2, Home, LogOut, MessageCircle, MessagesSquare, Moon, Phone, Rocket, Sun, UserRound, X } from 'lucide-react';
+import { BookOpen, Building2, Home, LogOut, MessageCircle, MessagesSquare, Moon, Newspaper, Phone, Rocket, Sun, UserRound, X } from 'lucide-react';
 import { api, logoSrc } from '../api/index.js';
-import { ApiError, type EuPortal } from '../api/types.js';
+import { ApiError, type AvisoDoPortal, type EuPortal } from '../api/types.js';
 import { LogoCliente, mensagemErro } from '../components/ui/index.js';
 import { Simbolo } from '../components/Marca.js';
 import { AvisoPagina, Avisos, ICONE_DO_TOM } from './Avisos.js';
@@ -125,7 +125,7 @@ function Logado({ pagina }: { pagina: (eu: EuPortal) => ReactNode }) {
   return <Moldura eu={eu.data}>{pagina(eu.data)}</Moldura>;
 }
 
-const ICONE_DO_DESTINO: Record<IdDoDestino, typeof Home> = { inicio: Home, tutoriais: BookOpen, chamados: MessagesSquare, implantacao: Rocket, equipamentos: Phone, empresa: Building2 };
+const ICONE_DO_DESTINO: Record<IdDoDestino, typeof Home> = { inicio: Home, noticias: Newspaper, tutoriais: BookOpen, chamados: MessagesSquare, implantacao: Rocket, equipamentos: Phone, empresa: Building2 };
 
 function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
   const { escuro, trocar } = useTema();
@@ -134,7 +134,7 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
   const { pathname } = useLocation();
   const whatsapp = linkDoSuporte(sobre.data, `Olá! Sou ${eu.nome}, da ${eu.cliente.nome}. Preciso de ajuda com…`);
   const destinos = destinosDoMenu(eu.mostra, resumo.data);
-  // a barra do celular cabe cinco: o que sobra (a Empresa) vai para o menu da logo
+  // a barra do celular cabe cinco: o que sobra (as Notícias e a Empresa) vai para o menu da logo
   const { naBarra, noMenuDaConta } = destinosDaBarra(destinos);
   const aqui = destinoAtual(pathname);
   // a bolinha do menu: um chamado espera a resposta da pessoa
@@ -195,7 +195,8 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
 
 /**
  * Os avisos da equipe no alto do portal (uma instabilidade de operadora, uma manutenção marcada), para a pessoa ver antes de
- * chamar o suporte. Cada pessoa fecha o que já leu, no aparelho dela; o aviso novo aparece de novo.
+ * chamar o suporte. Cada pessoa fecha o que já leu, no aparelho dela; o aviso novo aparece de novo. Fechar conta como visto (2.6.6):
+ * a equipe vê quem leu. No aviso que leva a uma notícia, só abrir a notícia conta.
  */
 function FaixaDeAvisos() {
   const avisos = useQuery({ queryKey: ['portal', 'avisos'], queryFn: () => api.portal.avisos(), staleTime: 60_000, refetchInterval: 5 * 60_000 });
@@ -205,10 +206,11 @@ function FaixaDeAvisos() {
   const { pathname } = useLocation();
   const aVista = avisosAVista(noAr, dispensados, pathname);
   if (!aVista.length) return null;
-  const fechar = (id: string) => {
-    const novos = dispensar(dispensados, id, noAr.map((a) => a.id));
+  const fechar = (a: AvisoDoPortal) => {
+    const novos = dispensar(dispensados, a.id, noAr.map((x) => x.id));
     setDispensados(novos);
     gravarDispensados(guardador(), novos);
+    if (!a.artigo) void api.portal.vistoNoAviso(a.caminho.split('/').pop()!).catch(() => undefined);
   };
   return (
     <div className="p-largura pt-3 pb-3 sm:pb-0" id="portal-avisos">
@@ -222,7 +224,7 @@ function FaixaDeAvisos() {
                 {/* a página do aviso (2.6.6) ou, quando ele leva a uma, a notícia ou o tutorial inteiro */}
                 <Link to={a.artigo?.caminho ?? a.caminho} className="block w-fit font-semibold underline underline-offset-2 mt-0.5">{!a.artigo ? 'Ver o aviso' : a.artigo.tipo === 'noticia' ? 'Ver a notícia' : 'Ver o tutorial'}</Link>
               </p>
-              <button type="button" className="p-aviso-fechar" onClick={() => fechar(a.id)} aria-label={`Fechar o aviso: ${a.titulo}`} title="Fechar"><X size={17} /></button>
+              <button type="button" className="p-aviso-fechar" onClick={() => fechar(a)} aria-label={`Fechar o aviso: ${a.titulo}`} title="Fechar"><X size={17} /></button>
             </li>
           );
         })}

@@ -3,9 +3,10 @@
  *
  *  - Tutoriais: o passo a passo que os clientes veem (texto, prints, vídeos e arquivos), cada um de
  *    um produto (ou módulo) ou "Geral". Copiar o link ou mandar pelo WhatsApp sai daqui.
- *  - Notícias (08/12): o feed do Início do portal — as novidades e as matérias que a equipe publica, com o mesmo editor.
- *  - Avisos (2.5): a faixa no alto do portal e, quando marcado, o mesmo aviso por e-mail e pelo WhatsApp, com um link que abre sem
- *    login (2.6.6): o do aviso ou o de uma notícia.
+ *  - Notícias (08/12): as novidades e as matérias que a equipe publica, com o mesmo editor. Cada uma diz quem dos clientes já abriu e quem
+ *    ainda não, e manda a mensagem só para quem falta (2.6.6, `QuemViu.tsx`).
+ *  - Avisos (2.5): a faixa no alto do portal e, quando marcado, o mesmo aviso por e-mail e pelo WhatsApp, com um link que abre dentro do
+ *    portal, com login (2.6.6): o do aviso ou o de uma notícia.
  *  - Acessos: quem da empresa de cada cliente pode entrar (o login e a senha que o suporte cria, 1.9; o bloqueio).
  *  - Uso (2.5): quem entrou, o que os clientes procuraram e não acharam, e os tutoriais que não resolvem.
  *  - Ajustes: o nome do portal, o contato do suporte, o que o portal mostra, o e-mail de envio e o espaço usado.
@@ -13,7 +14,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Copy, Eye, ExternalLink, Megaphone, MessageCircle, Pencil, Plus, Search, Star, X } from 'lucide-react';
+import { Copy, Eye, ExternalLink, Megaphone, MessageCircle, Pencil, Plus, Search, Star, Users, X } from 'lucide-react';
 import { linkWhatsApp, mensagemDoTutorial, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import { api, IS_DEMO } from '../../api/index.js';
 import type { TutorialNaLista } from '../../api/types.js';
@@ -27,6 +28,7 @@ import { Trecho } from '../base/partes.js';
 import { AcessosDoPortal } from './Acessos.js';
 import { AjustesDoPortal } from './AjustesDoPortal.js';
 import { AvisosDoPortal } from './Avisos.js';
+import { JanelaQuemViu } from './QuemViu.js';
 import { UsoDoPortal } from './Uso.js';
 
 const ABAS = ['tutoriais', 'noticias', 'avisos', 'acessos', 'uso', 'ajustes'] as const;
@@ -160,6 +162,8 @@ function Tutoriais({ tipo }: { tipo: TipoDeArtigoDoPortal }) {
 }
 
 function ItemTutorial({ t, pode }: { t: TutorialNaLista; pode: boolean }) {
+  const [quemViu, setQuemViu] = useState(false);
+  const noticiaNoAr = t.tipo === 'noticia' && t.situacao === 'publicado';
   return (
     <li className="card p-3.5 sm:p-4 flex flex-col gap-1.5 relative hover:border-accent transition-colors">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -177,11 +181,13 @@ function ItemTutorial({ t, pode }: { t: TutorialNaLista; pode: boolean }) {
         </p>
         {/* os botões ficam por cima do link do cartão */}
         <div className="relative z-10 flex flex-wrap gap-1">
-          {t.situacao === 'publicado' && t.tipo === 'noticia' && pode && <AvisarOsClientes id={t.id} pequeno />}
+          {noticiaNoAr && <button type="button" className="btn-ghost btn-sm" onClick={() => setQuemViu(true)} title="Quem dos clientes já abriu esta notícia, e quem ainda não"><Users size={14} /> Quem viu</button>}
+          {noticiaNoAr && pode && <AvisarOsClientes id={t.id} pequeno />}
           {t.situacao === 'publicado' && <MandarTutorial t={t} pequeno />}
           {pode && <Link className="btn-ghost btn-sm" to={`/portal-do-cliente/${t.numero}`}><Pencil size={14} /> Editar</Link>}
         </div>
       </div>
+      {quemViu && <JanelaQuemViu o={{ tipo: 'noticia', id: t.id, numero: t.numero }} onFechar={() => setQuemViu(false)} />}
     </li>
   );
 }

@@ -3,8 +3,8 @@
  * do envio de um aviso, a frase de cada canal, a conta de a quem vai e para quem é o aviso.
  */
 import {
-  paraBusca, valoresSugeridosNoAviso,
-  type AvisoDoPortalNaEquipe, type DestinatariosDoAviso, type EnvioDoCanal, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
+  paraBusca, telefoneLegivel, valoresSugeridosNoAviso,
+  type AvisoDoPortalNaEquipe, type ContaDoEnvio, type DestinatariosDoAviso, type EnvioDoAviso, type EnvioDoCanal, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
 } from '@gestor/shared';
 
 /**
@@ -32,6 +32,34 @@ export function resumoDoCanal(canal: keyof typeof NOME_DO_CANAL, c: EnvioDoCanal
   return `${c.enviados} de ${c.total} ${NOME_DO_CANAL[canal][c.total === 1 ? 0 : 1]}${faltou > 0 ? ` (${faltou} ${faltou === 1 ? 'não foi' : 'não foram'})` : ''}`;
 }
 
+const canaisDoEnvio = (e: Pick<EnvioDoAviso, 'email' | 'whatsapp'>) => [resumoDoCanal('email', e.email), resumoDoCanal('whatsapp', e.whatsapp)].filter(Boolean).join(' e ') || 'nada';
+const SO_QUEM_FALTAVA = 'só para quem ainda não tinha visto';
+
+/**
+ * O último envio do aviso, numa frase: quantos foram, por qual número e com qual modelo. O que foi mandado de novo (2.6.6) diz quando, por
+ * quem e para quem.
+ */
+export function envioPorExtenso(a: { envio: EnvioDoAviso; whatsapp: AvisoDoPortalNaEquipe['whatsapp'] }, dataHora: (iso: string) => string): string {
+  const e = a.envio;
+  const comeco = e.por ? `Mandado de novo em ${dataHora(e.comecouEm)} por ${e.por}, ${e.soQuemNaoViu ? SO_QUEM_FALTAVA : 'para todos'}` : `Mandado por fora${e.soQuemNaoViu ? `, ${SO_QUEM_FALTAVA}` : ''}`;
+  return `${comeco}: ${canaisDoEnvio(e)}${e.whatsapp && a.whatsapp ? `, pelo ${telefoneLegivel(a.whatsapp.numero)} (modelo ${a.whatsapp.modelo})` : ''}.`;
+}
+/** Um envio de antes, na lista dos que o aviso já teve: "30/12/2026, 09:00: 15 de 15 WhatsApps". */
+export const envioDeAntes = (e: EnvioDoAviso, dataHora: (iso: string) => string) =>
+  `${dataHora(e.comecouEm)}${e.por ? `, por ${e.por}` : ''}: ${canaisDoEnvio(e)}${e.soQuemNaoViu ? `, ${SO_QUEM_FALTAVA}` : ''}`;
+
+/** O que sai pelos canais marcados: "12 e-mails e 61 WhatsApps". */
+export const mensagensQueSaem = (d: { mandarEmail?: boolean; mandarWhatsapp?: boolean }, c: ContaDoEnvio) =>
+  [d.mandarEmail && quantos(c.emails, 'email'), d.mandarWhatsapp && quantos(c.whatsapps, 'whatsapp')].filter(Boolean).join(' e ');
+
+/** Quantos clientes do público já têm alguém que viu a notícia ou o aviso (2.6.6). */
+export function quantosJaViram({ clientes, de }: AvisoDoPortalNaEquipe['viram']): string {
+  if (!de) return 'Nenhum cliente da base neste público';
+  if (de === 1) return clientes ? 'O cliente já viu' : 'O cliente ainda não viu';
+  if (!clientes) return `Nenhum dos ${de} clientes viu ainda`;
+  return clientes >= de ? `Os ${de} clientes já viram` : `${clientes} de ${de} clientes já ${clientes === 1 ? 'viu' : 'viram'}`;
+}
+
 /** A conta de a quem o aviso vai, antes de publicar — a frase inteira: "Neste público hoje: 12 clientes, com 18 e-mails e 15 WhatsApps cadastrados." */
 export function contaDosDestinatarios(d: DestinatariosDoAviso): string {
   if (!d.clientes) return 'Nenhum cliente da base entra neste público.';
@@ -42,7 +70,7 @@ export function contaDosDestinatarios(d: DestinatariosDoAviso): string {
  * Quem recebe o link do aviso e não consegue entrar (2.6.6: a página do aviso pede login): os clientes do público que não têm ninguém
  * com acesso ao portal. Nulo: todos têm.
  */
-export function semAcessoAoPortal(d: DestinatariosDoAviso): string | null {
+export function semAcessoAoPortal(d: Pick<DestinatariosDoAviso, 'clientes' | 'semAcesso'>): string | null {
   const n = d.semAcesso.length;
   if (!n) return null;
   if (n === d.clientes) return n === 1 ? 'Este cliente ainda não tem ninguém com acesso ao portal.' : 'Nenhum destes clientes tem alguém com acesso ao portal.';

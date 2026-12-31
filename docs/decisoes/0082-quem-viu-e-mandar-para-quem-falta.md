@@ -1,0 +1,66 @@
+# 0082 — Quem viu cada notícia e cada aviso, e mandar só para quem ainda não viu
+
+**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita · **Completa:** a 0081 (o aviso pelo WhatsApp oficial)
+
+## O pedido
+
+O Luan, 31/12:
+
+- *"nas noticias eu consigo ter um relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou"*.
+- No menu do portal, comentando a prévia: *"podia ter uma parte de noticias/avisos aqui"*.
+
+## Como estava
+
+- A notícia mostrava só o total de visualizações, com as repetidas da mesma pessoa. O "Quem viu" (08/12) existia só para os tutoriais, na
+  aba Uso.
+- O aviso não contava nada, e saía uma vez só: para mandar de novo, só publicando outro.
+- As notícias ficavam no Início do portal, sem um lugar no menu.
+
+## O que ficou decidido
+
+1. **Quem viu** é uma janela com duas listas: **Já viram** (a pessoa, a empresa, quantas vezes e quando) e **Ainda não viram** (por
+   cliente, com os nomes de quem falta). Abre da lista das notícias, da página da notícia e da linha do aviso, que também diz "9 de 40
+   clientes já viram". Todo mundo da equipe vê.
+2. **O que conta como visto:**
+   - na notícia, abrir a notícia;
+   - no aviso, abrir a página dele ou fechar a faixa do alto do portal (quem fecha, leu);
+   - no aviso que leva a uma notícia, só abrir a notícia, venha a pessoa de onde vier: fechar a faixa não é ler a notícia;
+   - a equipe no portal, com o login do Gestão, não conta.
+3. **Quem ainda não viu.** Quem abre é um login do portal; quem recebe a mensagem é um contato do cliente. A conta junta os dois:
+   - o contato e o login são a mesma pessoa pelo e-mail ou pelo nome, na mesma empresa. Com um dos dois só no primeiro nome, ele basta;
+   - o login de uma pessoa vale só por ela. O login da empresa toda, que só tem nome de setor ou da empresa ("Recepção", "Financeiro"),
+     vale também por quem de lá não tem um seu;
+   - o mesmo WhatsApp ou o mesmo e-mail de quem já viu é a mesma pessoa, com outro nome ou noutra empresa: não recebe de novo;
+   - **ninguém some do relatório**: quem não recebe por causa de outra pessoa aparece junto dela ("Vale também por…"), e o cliente sem
+     contato cadastrado aparece dizendo isso;
+   - a lista marca o cliente em que outra pessoa já viu e o que não tem ninguém com acesso ao portal.
+4. **Mandar para quem ainda não viu** manda o **mesmo aviso, com o mesmo link**: escolhe-se na hora se vai pelo WhatsApp (com o número e o
+   modelo), por e-mail ou pelos dois. No portal nada muda. Dá para mandar para todos também.
+   - Vale para o aviso no ar. O encerrado mostra quem viu, e não manda.
+   - A linha do aviso diz o último envio (quando, por quem, para quem, quantos) e guarda os de antes.
+   - Na notícia, o botão leva ao aviso dela que está no ar para todos. Sem nenhum, abre o Novo aviso já com a notícia e com **Só quem ainda
+     não viu** marcado; esse aviso aparece no portal para todos, e só a mensagem é que vai para quem falta.
+   - O servidor confere de novo: um envio por vez (se duas pessoas clicarem juntas, só a primeira manda), e nada sai se ninguém falta. A
+     auditoria diz quem mandou, por onde e para quantos.
+5. **Notícias no menu do portal**, depois do Início; as páginas dos avisos ficam nele também. A barra de baixo do celular tem cinco
+   lugares: quando passa disso, as Notícias e, depois, a Empresa vão para o menu da logo.
+
+## O que não entrou
+
+- Mandar sozinho, depois de alguns dias, para quem ainda não viu.
+- Saber quem leu a mensagem no WhatsApp: isso fica no LineChat.
+- Baixar a lista em planilha.
+
+## Para quem for mexer
+
+- A migração é a **0051**: a tabela `portal_notice_views` (uma linha por pessoa e aviso) e `portal_notices.past_deliveries` (os envios de
+  antes, até 20). A notícia usa a `portal_views`, que já existia.
+- As contas (é a mesma pessoa? o login é da empresa? quem falta? o relatório) estão em `packages/shared/src/quem-viu.ts`, as mesmas no
+  servidor e na prévia. As palavras de setor são o `DE_SETOR`.
+- No servidor: `portalQuemViu.ts` (o público, as visitas e o relatório) e `mandarDeNovo`, em `portalAvisos.ts`. Rotas:
+  `GET /portal-admin/tutoriais/:numero/quem-viu`, `GET /portal-admin/avisos/:id/quem-viu`, `POST /portal-admin/avisos/:id/mandar` e, no
+  portal, `POST /portal/avisos/:codigo/visto`.
+- Na tela: `QuemViu.tsx`, `MandarAviso.tsx` e `EnvioDoAviso.tsx` (por onde mandar, a mesma parte do Novo aviso). O endereço
+  `?aba=avisos&mandar=<id>` abre a janela de mandar; `&novidade=<id>&so=nao-viram`, o Novo aviso só para quem falta.
+- Testes: `packages/shared/src/quem-viu.test.ts`, `apps/api/test/portal-quem-viu.test.ts`, `apps/web/src/pages/portal/contas.test.ts`,
+  `apps/web/src/portal/logica.test.ts` (o menu) e `apps/web/src/api/demo-portal.test.ts`.

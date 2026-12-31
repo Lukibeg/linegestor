@@ -91,11 +91,14 @@
 .p-menu a { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14.5px; color: var(--ink-2); }
 .p-menu a:hover { background: var(--surface-2); color: var(--ink); }
 .p-menu a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); }
-/* com os seis destinos o menu aperta, senão a conta passava da coluna da página; no notebook com o zoom em 125% (1024 a 1139), o Suporte fica só no ícone */
+/* com seis ou sete destinos o menu aperta, senão a conta passava da coluna da página; no notebook com o zoom em 125% (1024 a 1139), o Suporte fica só no ícone */
 .p-menu[data-destinos='6'] a { padding: 0 9px; font-size: 14px; }
+.p-menu[data-destinos='7'] { gap: 0; }
+.p-menu[data-destinos='7'] a { padding: 0 8px; font-size: 13.5px; white-space: nowrap; }
+.p-menu[data-destinos='7'] ~ #portal-suporte { padding-left: 12px; padding-right: 12px; }
 @media (min-width: 1024px) and (max-width: 1139px) {
-  .p-menu[data-destinos='6'] ~ #portal-suporte { padding-left: 11px; padding-right: 11px; }
-  .p-menu[data-destinos='6'] ~ #portal-suporte span { display: none; }
+  .p-menu:is([data-destinos='6'], [data-destinos='7']) ~ #portal-suporte { padding-left: 11px; padding-right: 11px; }
+  .p-menu:is([data-destinos='6'], [data-destinos='7']) ~ #portal-suporte span { display: none; }
 }
 
 /* a barra de baixo (no celular): até cinco destinos, cada um com o dedo inteiro de alvo; o nome comprido ("Equipamentos") toma o espaço dele, senão passava da borda */

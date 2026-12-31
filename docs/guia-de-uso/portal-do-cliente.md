@@ -117,6 +117,7 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 
 - **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, as **notícias** (as três mais
   recentes; cada uma abre a matéria inteira) e os tutoriais novos. A lista dos produtos saiu daqui no 2.6.4: ela está em Tutoriais.
+- **Notícias** (no menu desde o 2.6.6): todas, da mais recente para a mais antiga, e os avisos da empresa dele.
 - **Tutoriais**: no alto, os **Em destaque** (até seis, marcados no editor, como o tutorial geral com o passeio pelo módulo);
   embaixo, todos, **por produto e, dentro de cada um, pelos tópicos** (2.6), na ordem dos Ajustes, com os sem tópico no fim, em
   **Outros**. Cada tutorial é um **cartão separado** (também na busca e nos novos do Início).
@@ -158,12 +159,13 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   está lá (a última entrega para a empresa) e o botão **Pedir ajuda**, que já leva o modelo, o MAC e a unidade para o WhatsApp
   do suporte (ou para o formulário do chamado, se estiver ligado). A busca acha pelo MAC, com ou sem os dois-pontos, pela série,
   pelo modelo e pela unidade. Embaixo, os **recibos de entrega** das movimentações para a empresa (a foto abre, o PDF baixa).
-  O cliente **nunca** vê o valor, o IP, a anotação, o login nem a senha do aparelho. No celular, quando a implantação está
-  andando, a barra de baixo fica com cinco destinos e a Empresa passa para o menu da logo.
+  O cliente **nunca** vê o valor, o IP, a anotação, o login nem a senha do aparelho. A barra de
+  baixo do celular tem cinco lugares: quando há mais páginas que isso, as Notícias e, depois, a Empresa passam para o menu da logo.
 - **Minha empresa**: o cadastro da empresa na Ingline (produtos, números, aparelhos e contatos); a parte dos aparelhos tem o
   link **Ver os equipamentos**.
 - **Avisos**: a faixa no alto de todas as páginas, quando a equipe publica um. Desde o 2.6.6, cada aviso tem a página dele, como num
-  blog, e a lista guarda também os encerrados: chega-se a ela pelo Início e pelas Notícias.
+  blog, e a lista guarda também os encerrados: chega-se a ela pelo Início e pelas Notícias. Abrir o aviso, ou ler na faixa e fechar,
+  conta como visto (7.3).
 - **A busca** não liga para acento e acha pedaço de palavra ("gravacao" acha "gravação").
 - **O tutorial**: o **vídeo principal** no topo (se tiver), o passo a passo com número grande, o print
   que abre na tela inteira, o vídeo que toca ali mesmo e o botão de baixar o arquivo. Na lista, o
@@ -219,7 +221,7 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 ## 7.1 Notícias, avisos, o Uso e a ficha do chamado (2.5)
 
 - **Notícias** (Base dos clientes › Notícias): atualizações e matérias para os clientes, no mesmo editor dos tutoriais. A capa
-  é a primeira imagem do texto; o Início do portal mostra as três mais recentes.
+  é a primeira imagem do texto; o Início do portal mostra as três mais recentes, e o menu tem todas. O **Quem viu** de cada uma está em 7.3.
 - **Avisos** (Base dos clientes › Avisos): a faixa do alto do portal (uma manutenção, uma instabilidade) e a página do aviso, para
   todos, por produto ou para clientes escolhidos, com começo e fim. Marcando e-mail ou WhatsApp, vai também para os contatos ativos dos
   clientes do público; o aviso não é publicado se o canal não estiver pronto (a tela diz o que falta). O passo a passo do
@@ -275,10 +277,36 @@ pronto para copiar no Novo aviso (**Ainda não tem um modelo para os avisos?**):
 nele (o login fica guardado no aparelho por 30 dias, e cada visita renova). Quem ainda não tem login encontra ali o **Pedir o meu
 acesso**, que chama o suporte no WhatsApp; com o acesso criado, o mesmo link funciona. O aviso só abre para as empresas do público dele.
 
-O link fica na lista de avisos da equipe (**Copiar o link**): dá para mandar à mão para quem faltou. O aviso encerrado continua abrindo, e
-diz que foi encerrado; na lixeira, não abre.
+O link fica na lista de avisos da equipe (**Copiar o link**). O aviso encerrado continua abrindo, e diz que foi encerrado; na lixeira, não
+abre.
 
 **Quem responde** a mensagem cai no atendimento do LineChat, como qualquer conversa. Quem não responde não aparece lá.
+
+## 7.3 Quem viu, e mandar só para quem ainda não viu (2.6.6)
+
+**Quem viu** está em cada notícia publicada (na lista e na página dela) e em cada aviso (**Ver quem viu**, ao lado de quantos clientes já
+viram). A janela tem duas listas:
+
+- **Já viram**: a pessoa, a empresa, quantas vezes abriu e quando.
+- **Ainda não viram**: os contatos que faltam, por cliente. A lista marca o cliente em que **outra pessoa de lá já viu** e o que não tem
+  **ninguém com acesso ao portal**: quem é desse cliente recebe o link, mas não consegue entrar.
+
+O que conta: na notícia, abrir a notícia. No aviso, abrir a página dele ou ler na faixa do alto e fechar. Se o aviso leva a uma notícia, só
+abrir a notícia. A equipe não entra na conta.
+
+O Gestão sabe que o contato e o login são a mesma pessoa pelo **e-mail** ou pelo **nome**. Por isso, ao dar o acesso, use o nome como está na
+aba **Contatos** do cliente. Um login da empresa toda, como o da "Recepção", vale também por quem de lá não tem um seu: a lista mostra por
+quem ("Vale também por…").
+
+**Para mandar só para quem falta:** clique em **Mandar para quem ainda não viu**, na janela ou na linha do aviso.
+
+1. Fica marcado **Só quem ainda não viu**, com quantas pessoas são. **Todos** manda também para quem já viu.
+2. Escolha por onde: o WhatsApp (com o número e o modelo, como em 7.2), o e-mail ou os dois.
+3. **Mandar**. A mensagem vai com o mesmo link, e no portal nada muda. A linha do aviso diz quando foi, quem mandou e quantos receberam, e
+   guarda os envios de antes.
+
+O aviso encerrado mostra quem viu, mas não manda de novo. Na **notícia que ainda não tem um aviso no ar**, o botão abre o Novo aviso já com ela:
+publicando, o aviso aparece no portal para todos, e a mensagem vai só para quem ainda não abriu a notícia.
 
 ## 8. Os vídeos e o backup
 

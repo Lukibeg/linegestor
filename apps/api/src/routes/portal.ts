@@ -222,6 +222,9 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/avisos/:codigo', { preHandler: logado, schema: { ...tag, summary: 'A página de um aviso, pelo código do link; o de outra empresa responde 404', params: Codigo } },
     async (req) => avisos.pagina(app.db, s(req), req.params.codigo));
 
+  app.post('/avisos/:codigo/visto', { preHandler: logado, schema: { ...tag, summary: 'A pessoa leu o aviso na faixa e fechou: conta como visto (o que leva a uma notícia, não)', params: Codigo } },
+    async (req, reply) => { await avisos.visto(app.db, s(req), req.params.codigo); return reply.status(204).send(null); });
+
   app.get('/resumo', { preHandler: logado, schema: { ...tag, summary: 'O Início: os chamados em aberto, a implantação que está andando e a empresa (cada parte nula quando desligada ou vazia)' } },
     async (req) => pc.resumo(app, s(req)));
 

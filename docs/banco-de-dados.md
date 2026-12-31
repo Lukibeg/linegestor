@@ -73,6 +73,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [portal_notices](#portal_notices) — Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada.
 - [portal_feedback](#portal_feedback) — O "ISSO RESOLVEU?" de um tutorial (2.5): a última resposta de cada pessoa do cliente (sim ou não).
 - [portal_views](#portal_views) — QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ver quem marcou como resolveu e não resolveu, quem visualizou"): uma linha por pessoa e texto, com quantas vezes ela abriu e a primeira e a última vez.
+- [portal_notice_views](#portal_notice_views) — QUEM VIU um aviso do portal (2.6.6, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez.
 - [portal_searches](#portal_searches) — Uma BUSCA feita no portal por uma pessoa do cliente (2.5): o que ela escreveu e quantos tutoriais achou.
 - [ticket_panels](#ticket_panels) — Um PAINEL (o Kanban de uma equipe): Suporte, Desenvolvimento, e os que a administração criar (Interno, Administrativo, Comercial…).
 - [ticket_stages](#ticket_stages) — Uma ETAPA (coluna) de um painel, na ordem do quadro.
@@ -1125,6 +1126,7 @@ Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a oper
 | `send_email` | sim/não | Quem publicou pediu para mandar também por e-mail e pelo WhatsApp | obrigatório · padrão: false |
 | `send_whatsapp` | sim/não | — | obrigatório · padrão: false |
 | `deliveries` | JSON | Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) | — |
+| `past_deliveries` | JSON | Os envios de antes, do mais novo para o mais antigo, quando o aviso foi mandado de novo (2.6.6): cada um como o de `deliveries` | obrigatório · padrão: [] |
 | `link_code` | texto | O código da página do aviso no portal (2.6.6): /portal/aviso/<codigo>, com login. Sorteado, e único | obrigatório |
 | `article_id` | texto | O que o link abre (2.6.6): uma notícia ou um tutorial do portal. Nulo: o próprio aviso | liga com **portalArticles** |
 | `whatsapp` | JSON | Por onde o WhatsApp saiu (2.6.6): {numero, modelo: {id, nome, texto, variaveis, botoes…}, variaveis: {nome: valor}}. O próximo aviso já abre com isto | — |
@@ -1157,6 +1159,20 @@ QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ve
 |---|---|---|---|
 | `id` | texto | Identificador único da linha | chave primária |
 | `article_id` | texto | — | obrigatório · liga com **portalArticles** |
+| `portal_user_id` | texto | — | obrigatório · liga com **portalUsers** |
+| `client_id` | texto | — | liga com **clients** |
+| `times` | número inteiro | — | obrigatório · padrão: 1 |
+| `first_at` | data e hora | — | obrigatório |
+| `last_at` | data e hora | — | obrigatório |
+
+## portal_notice_views
+
+QUEM VIU um aviso do portal (2.6.6, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez. A equipe (o login do Gestor) não conta. O aviso que leva a uma notícia conta também quem a abriu, que está em `portal_views`.
+
+| Coluna | Tipo | O que guarda | Regras |
+|---|---|---|---|
+| `id` | texto | Identificador único da linha | chave primária |
+| `notice_id` | texto | — | obrigatório · liga com **portalNotices** |
 | `portal_user_id` | texto | — | obrigatório · liga com **portalUsers** |
 | `client_id` | texto | — | liga com **clients** |
 | `times` | número inteiro | — | obrigatório · padrão: 1 |

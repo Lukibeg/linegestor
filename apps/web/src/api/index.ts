@@ -313,6 +313,12 @@ export type Api = {
     uso(dias?: number): Promise<T.UsoDoPortal>;
     /** quem respondeu o "Isso resolveu?" de um tutorial e quem o abriu, no período (08/12) */
     quemNoTutorial(numero: number, dias: number): Promise<T.QuemNoTutorial>;
+    /** quem dos clientes já abriu a notícia, quem ainda não, e o aviso no ar que leva a ela (2.6.6) */
+    quemViuOArtigo(numero: number): Promise<T.QuemViu>;
+    /** quem dos clientes já viu o aviso e quem do público dele ainda não (2.6.6) */
+    quemViuOAviso(id: string): Promise<T.QuemViu>;
+    /** manda de novo o aviso que está no ar, com o mesmo link: só para quem ainda não viu ou para todos (2.6.6) */
+    mandarAviso(id: string, d: T.MandarAvisoEntrada): Promise<T.AvisoDoPortalNaEquipe>;
     /** o e-mail de envio dos avisos (2.5): a senha nunca volta */
     email(): Promise<T.EmailAjustesTela>;
     salvarEmail(d: T.EmailAjustesEntrada): Promise<T.EmailAjustesTela>;
@@ -344,6 +350,8 @@ export type Api = {
     todosOsAvisos(): Promise<{ items: T.PaginaDoAviso[] }>;
     /** a página de um aviso (2.6.6), que é o link da mensagem, pelo código dele */
     aviso(codigo: string): Promise<T.PaginaDoAviso>;
+    /** a pessoa leu o aviso na faixa e fechou: conta como visto (2.6.6) */
+    vistoNoAviso(codigo: string): Promise<void>;
     /** o Início: cada parte nula quando desligada nos ajustes ou vazia */
     resumo(): Promise<T.ResumoDoPortal>;
     chamados(): Promise<{ items: T.ChamadoDoPortal[] }>;

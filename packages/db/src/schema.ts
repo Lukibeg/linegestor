@@ -1593,6 +1593,8 @@ export const portalNotices = pgTable(
     sendWhatsapp: boolean('send_whatsapp').notNull().default(false),
     /** Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) */
     deliveries: jsonb('deliveries'),
+    /** Os envios de antes, do mais novo para o mais antigo, quando o aviso foi mandado de novo (2.6.6): cada um como o de `deliveries` */
+    pastDeliveries: jsonb('past_deliveries').notNull().default([]),
     /** O código da página do aviso no portal (2.6.6): /portal/aviso/<codigo>, com login. Sorteado, e único */
     linkCode: text('link_code').notNull(),
     /** O que o link abre (2.6.6): uma notícia ou um tutorial do portal. Nulo: o próprio aviso */
@@ -1646,6 +1648,25 @@ export const portalViews = pgTable(
     lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('portal_views_uq').on(t.articleId, t.portalUserId), index('portal_views_last_idx').on(t.lastAt)],
+);
+
+/**
+ * QUEM VIU um aviso do portal (2.6.6, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com
+ * quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez. A equipe (o login do Gestor) não conta. O
+ * aviso que leva a uma notícia conta também quem a abriu, que está em `portal_views`.
+ */
+export const portalNoticeViews = pgTable(
+  'portal_notice_views',
+  {
+    id: id(),
+    noticeId: text('notice_id').notNull().references(() => portalNotices.id, { onDelete: 'cascade' }),
+    portalUserId: text('portal_user_id').notNull().references(() => portalUsers.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').references(() => clients.id, { onDelete: 'set null' }),
+    times: integer('times').notNull().default(1),
+    firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('portal_notice_views_uq').on(t.noticeId, t.portalUserId)],
 );
 
 /**

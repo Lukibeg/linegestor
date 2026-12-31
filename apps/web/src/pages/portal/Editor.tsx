@@ -21,7 +21,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, Eye, FileUp, Film, ImagePlus, ListOrdered, Monitor, Paperclip, Pencil, Smartphone, SquareTerminal, Star, Trash2 } from 'lucide-react';
+import { CheckCircle2, Eye, FileUp, Film, ImagePlus, ListOrdered, Monitor, Paperclip, Pencil, Smartphone, SquareTerminal, Star, Trash2, Users } from 'lucide-react';
 import { arquivosDoTexto, faltaParaPublicarTutorial, NOME_SEM_TOPICO, problemaDoArquivo, type TipoArquivoPortal, type TipoDeArtigoDoPortal } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import type { ArquivoDoPortal, OpcoesPortal, Tutorial, TutorialGravar } from '../../api/types.js';
@@ -33,6 +33,7 @@ import { Voltar } from '../../lib/voltar.js';
 import { CorpoDoTutorial, mapaDeArquivos, tamanhoDoArquivo, temCorpo, VideoDoTutorial } from '../../portal/Corpo.js';
 import { EtiquetaProduto } from '../../portal/comum.js';
 import { AvisarOsClientes, MandarTutorial } from './Index.js';
+import { JanelaQuemViu } from './QuemViu.js';
 
 type Form = { titulo: string; resumo: string; texto: string; produtoId: string; moduloId: string; topicoId: string; destaque: boolean; videoPrincipalId: string };
 const VAZIO: Form = { titulo: '', resumo: '', texto: '', produtoId: '', moduloId: '', topicoId: '', destaque: false, videoPrincipalId: '' };
@@ -112,6 +113,7 @@ function Formulario() {
   /** acabou de publicar: o link pronto para mandar */
   const [pronto, setPronto] = useState(!!(loc.state as { publicado?: boolean } | null)?.publicado);
   const [apagar, setApagar] = useState(false);
+  const [quemViu, setQuemViu] = useState(false);
   const versaoAberta = useRef<number | undefined>(undefined);
   const area = useRef<HTMLTextAreaElement>(null);
 
@@ -260,6 +262,7 @@ function Formulario() {
           ? 'Uma novidade para os clientes: o que mudou, o que vem aí, uma matéria. Ela aparece no Início do portal; a primeira imagem do texto vira a capa.'
           : 'Escreva como você explicaria para o cliente pelo telefone: um passo por linha, com o print ou o vídeo de cada parte.'}
       acoes={<>
+        {publicado && noticia && <button type="button" className="btn-secondary" onClick={() => setQuemViu(true)} title="Quem dos clientes já abriu esta notícia, e quem ainda não"><Users size={14} /> Quem viu</button>}
         {publicado && caminho && <MandarTutorial t={{ titulo: t!.titulo, caminho, tipo }} />}
         {podeEscrever && (
           <div className="flex rounded-lg border border-line-strong overflow-hidden" role="group" aria-label="Ver como fica">
@@ -367,6 +370,7 @@ function Formulario() {
           </div>
         </Modal>
       )}
+      {quemViu && t && <JanelaQuemViu o={{ tipo: 'noticia', id: t.id, numero: t.numero }} onFechar={() => setQuemViu(false)} />}
       <Confirmar open={apagar} onClose={() => setApagar(false)} onConfirm={() => remover.mutate()} loading={remover.isPending} perigoso
         titulo="Mandar para a lixeira" botao="Mandar para a lixeira"
         texto={<>{noticia ? 'A notícia sai do portal' : 'O tutorial sai do portal'} na hora (quem tiver o link vê “não está disponível”). Dá para restaurar em Administração › Lixeira.</>} />

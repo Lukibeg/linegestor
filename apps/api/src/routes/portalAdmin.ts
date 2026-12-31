@@ -11,7 +11,7 @@ import multipart from '@fastify/multipart';
 import { z } from 'zod';
 import {
   AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AvisoDoPortalGravarSchema, caminhoDoArtigo, EmailAjustesSchema, EmailTestarSchema, IconeGravarSchema, LIMITES_PORTAL, PortalAjustesSchema,
-  PortalUsoSchema, PublicoDoAvisoSchema, TestarAvisoSchema, TIPOS_ARQUIVO_PORTAL, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, TutorialGravarSchema,
+  MandarAvisoSchema, PortalUsoSchema, PublicoDoAvisoSchema, TestarAvisoSchema, TIPOS_ARQUIVO_PORTAL, TopicoCriarSchema, TopicoRenomearSchema, TopicosOrdemSchema, TutorialGravarSchema,
   TutoriaisListarSchema, type AvisoDoPortalNaEquipe,
 } from '@gestor/shared';
 import { BadRequest } from '../plugins/errors.js';
@@ -19,6 +19,7 @@ import * as email from '../services/email.js';
 import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
 import * as icones from '../services/portalIcones.js';
+import * as quemViu from '../services/portalQuemViu.js';
 import * as topicos from '../services/portalTopicos.js';
 import { quemNoTutorial, usoDoPortal } from '../services/portalUso.js';
 import { mandarArquivo } from './portalArquivo.js';
@@ -45,6 +46,9 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/tutoriais/:numero', { ...ver, schema: { ...tag, summary: 'Um tutorial inteiro (inclusive o rascunho)', params: Numero } },
     async (req) => svc.lerTutorial(app.db, req.params.numero));
+
+  app.get('/tutoriais/:numero/quem-viu', { ...ver, schema: { ...tag, summary: 'Quem dos clientes já abriu a notícia (ou o tutorial), quem ainda não e o aviso no ar que leva a ela', params: Numero } },
+    async (req) => quemViu.quemViuOArtigo(app.db, req.params.numero));
 
   app.post('/tutoriais', { ...escrever, schema: { ...tag, summary: 'Escrever um tutorial ou uma notícia (rascunho, ou já publicado)', body: TutorialGravarSchema } },
     async (req, reply) => {
@@ -225,6 +229,16 @@ const routes: FastifyPluginAsyncZod = async (app) => {
         action: 'update', entityType: 'portal', entityId: r.aviso.id, summary: r.resumo,
         before: paraAAuditoria(r.antes), after: paraAAuditoria(r.aviso),
       });
+      return r.aviso;
+    });
+
+  app.get('/avisos/:id/quem-viu', { ...ver, schema: { ...tag, summary: 'Quem dos clientes já viu o aviso (a página dele, a faixa ou a notícia que ele leva) e quem do público ainda não', params: Id } },
+    async (req) => quemViu.quemViuOAviso(app.db, req.params.id));
+
+  app.post('/avisos/:id/mandar', { ...escrever, schema: { ...tag, summary: 'Mandar de novo um aviso no ar, com o mesmo link: só para quem ainda não viu ou para todos', params: Id, body: MandarAvisoSchema } },
+    async (req) => {
+      const r = await avisos.mandarDeNovo(app, req.params.id, req.body, quem(req));
+      await app.audit(req, { action: 'update', entityType: 'portal', entityId: r.aviso.id, summary: r.resumo });
       return r.aviso;
     });
 

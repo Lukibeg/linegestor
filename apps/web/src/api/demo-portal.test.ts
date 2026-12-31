@@ -966,9 +966,9 @@ describe('os avisos do portal na prévia', () => {
     const emails = new Set([...contatos.map((c) => c.email?.toLowerCase()).filter(Boolean), ...logins]);
     const whatsapps = new Set(contatos.map((c) => numeroWhatsApp(c.whatsapp)).filter(Boolean));
     expect(emails.has(MARIA)).toBe(true);
-    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [aurora.id] })).toEqual({ clientes: 1, emails: emails.size, whatsapps: whatsapps.size, semContato: [], semAcesso: [] });
+    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [aurora.id] })).toEqual({ clientes: 1, emails: emails.size, whatsapps: whatsapps.size, semContato: [], semAcesso: [], naoViram: null });
     // o arquivado não recebe
-    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [arquivada.id] })).toEqual({ clientes: 0, emails: 0, whatsapps: 0, semContato: [], semAcesso: [] });
+    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [arquivada.id] })).toEqual({ clientes: 0, emails: 0, whatsapps: 0, semContato: [], semAcesso: [], naoViram: null });
     // todos: os da base (o interno e o arquivado não entram); quem não tem contato aparece pelo nome
     const todos = await admin.destinatariosDoAviso({ publico: 'todos' });
     const naBase = (await demoApi.clients.options()).length;
@@ -1116,6 +1116,93 @@ describe('os avisos do portal na prévia', () => {
     expect((await portal.todosOsAvisos()).items.map((x) => x.titulo)).not.toContain('Ainda escrevendo (teste)');
     await equipe('admin');
     expect(await resumosDaAuditoria()).toContain('Mandou um teste do aviso "Ainda escrevendo (teste)" para (71) 97777-6666');
+  }, DEMORA);
+});
+
+
+// 2.6.6 (decisão 0082): quem viu, quem falta e mandar só para quem falta, como `portal-quem-viu.test.ts` do servidor
+describe('quem viu as notícias e os avisos, na prévia', () => {
+  const DA_NOTICIA = 'O relatório chegou aos Meus chamados';
+  const numeroDa = async (titulo: string) => (await admin.tutoriais({ tipo: 'noticia', situacao: 'publicados' })).items.find((x) => x.titulo === titulo)!;
+  const doAviso = async (id: string) => (await admin.avisos()).items.find((a) => a.id === id)!;
+  const codigoDe = (link: string) => link.split('/').pop()!;
+  const peloWhatsApp = async () => ({ mandarWhatsapp: true, whatsapp: (await admin.whatsappDoAviso()).escolha! });
+  const publicar = async (o: Record<string, unknown>) => { await equipe('operador'); return admin.criarAviso({ titulo: 'Troca de servidor (teste)', texto: 'Na madrugada de domingo.', tom: 'manutencao', publico: 'todos', ...o }); };
+
+  it('os exemplos já trazem quem abriu e quem falta em cada cliente', async () => {
+    await equipe('leitor');
+    const r = await admin.quemViuOArtigo((await numeroDa('Atendimento no fim de ano')).numero);
+    expect(r.viram.map((v) => v.cliente)).toEqual(expect.arrayContaining(['Clínica Aurora', 'Hospital Vale Verde']));
+    expect(r.clientesQueViram).toBeGreaterThanOrEqual(2);
+    expect(r.naoViram.map((x) => x.cliente)).toEqual([...r.naoViram.map((x) => x.cliente)].sort((a, b) => a.localeCompare(b, 'pt-BR')));
+    expect(r.pessoasQueFaltam).toBeGreaterThan(0);
+    // o aviso do fim de ano leva a ela, e está no ar
+    expect((await doAviso(r.avisoId!)).titulo).toBe('Como atendemos no fim de ano');
+    const manutencao = (await admin.avisos()).items.find((a) => a.titulo.startsWith('Manutenção programada'))!;
+    expect(manutencao.viram.clientes).toBeGreaterThan(0);
+    expect(manutencao.viram.de).toBeGreaterThan(manutencao.viram.clientes);
+    expect(await status(admin.quemViuOArtigo(99999))).toBe(404);
+    expect(await status(admin.quemViuOAviso('nao-existe'))).toBe(404);
+  }, DEMORA);
+
+  it('conta quem abre a página, quem fecha a faixa e, no aviso com notícia, quem abre a notícia; a equipe não conta', async () => {
+    const a = await publicar({});
+    expect(a.viram.clientes).toBe(0);
+    await noPortal('operador@gestor.local');
+    await portal.aviso(codigoDe(a.link)); await portal.vistoNoAviso(codigoDe(a.link));
+    expect((await admin.quemViuOAviso(a.id)).viram).toEqual([]);
+    await noPortal(MARIA); await portal.aviso(codigoDe(a.link)); await portal.aviso(codigoDe(a.link));
+    await noPortal(CARLOS); await portal.vistoNoAviso(codigoDe(a.link));
+    const r = await admin.quemViuOAviso(a.id);
+    expect(r.viram.map((v) => [v.nome, v.cliente, v.vezes]).sort()).toEqual([['Carlos Lima', 'Hospital Vale Verde', 1], ['Maria Souza', 'Clínica Aurora', 2]]);
+    expect((await doAviso(a.id)).viram.clientes).toBe(2);
+
+    const n = await numeroDa(DA_NOTICIA);
+    const comNoticia = await publicar({ titulo: 'Relatório novo (teste)', artigoId: n.id });
+    const antes = (await admin.quemViuOAviso(comNoticia.id)).viram.map((v) => v.nome);
+    expect(antes).not.toContain('Carlos Lima');
+    await portal.vistoNoAviso(codigoDe(comNoticia.link));
+    expect((await admin.quemViuOAviso(comNoticia.id)).viram.map((v) => v.nome)).toEqual(antes);
+    await portal.noticia(String(n.numero));
+    expect((await admin.quemViuOAviso(comNoticia.id)).viram.map((v) => v.nome)).toContain('Carlos Lima');
+    // o de outra empresa não existe para ele
+    const soAurora = await publicar({ titulo: 'Só da Aurora (teste)', publico: 'clientes', clientes: [(await clientePeloNome('Clínica Aurora')).id] });
+    expect(await status(portal.vistoNoAviso(codigoDe(soAurora.link)))).toBe(404);
+  }, DEMORA);
+
+  it('mandar de novo vai só para quem ainda não viu, com os dois envios guardados; sem ninguém faltando, não manda', async () => {
+    await equipe('operador');
+    const aurora = await clientePeloNome('Clínica Aurora');
+    const a = await publicar({ titulo: 'Mandar de novo (teste)', publico: 'clientes', clientes: [aurora.id], ...(await peloWhatsApp()) });
+    const total = a.envio!.whatsapp!.total;
+    await noPortal(MARIA); await portal.aviso(codigoDe(a.link));
+    await equipe('operador');
+    const falta = (await admin.quemViuOAviso(a.id)).envio.naoViram.whatsapps;
+    expect(falta).toBeLessThan(total);
+    const r = await admin.mandarAviso(a.id, await peloWhatsApp());
+    expect(r.envio).toMatchObject({ soQuemNaoViu: true, por: 'Marina Costa', whatsapp: { total: falta, enviados: falta } });
+    expect(r.enviosAnteriores.map((x) => x.whatsapp!.total)).toEqual([total]);
+    expect((await erroDe(admin.mandarAviso(a.id, {}))).details).toEqual([{ field: 'mandarWhatsapp', message: 'Marque por onde mandar: o WhatsApp, o e-mail ou os dois.' }]);
+    await admin.encerrarAviso(a.id);
+    expect((await erroDe(admin.mandarAviso(a.id, { soQuemNaoViu: false, ...(await peloWhatsApp()) }))).message).toBe('Este aviso já saiu do ar: publique outro para mandar.');
+    await equipe('leitor');
+    expect(await status(admin.mandarAviso(a.id, { mandarEmail: true }))).toBe(403);
+    await equipe('admin');
+    expect(await resumosDaAuditoria()).toContain(`Mandou de novo o aviso "Mandar de novo (teste)" pelo WhatsApp, só para quem ainda não viu (${falta} ${falta === 1 ? 'contato' : 'contatos'})`);
+  }, DEMORA);
+
+  it('com uma notícia, o aviso pode ir só para quem ainda não a viu; no portal, aparece para todos', async () => {
+    await equipe('operador');
+    const n = await numeroDa(DA_NOTICIA);
+    const conta = await admin.destinatariosDoAviso({ publico: 'todos', artigoId: n.id });
+    expect(conta.naoViram!.whatsapps).toBeLessThan(conta.whatsapps);
+    expect((await admin.destinatariosDoAviso({ publico: 'todos' })).naoViram).toBeNull();
+    const a = await publicar({ titulo: 'Só quem falta (teste)', artigoId: n.id, soQuemNaoViu: true, ...(await peloWhatsApp()) });
+    expect(a.envio).toMatchObject({ soQuemNaoViu: true, whatsapp: { total: conta.naoViram!.whatsapps } });
+    await noPortal(MARIA);
+    expect((await portal.avisos()).items.map((x) => x.titulo)).toContain('Só quem falta (teste)');
+    // a prévia volta ao que era: os avisos do teste vão para a lixeira
+    for (const x of (await admin.avisos()).items.filter((y) => /\(teste\)$/.test(y.titulo))) await admin.removerAviso(x.id);
   }, DEMORA);
 });
 

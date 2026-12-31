@@ -96,19 +96,20 @@ export function gruposDosTutoriais<T extends { produto: { id: string; nome: stri
 
 // ---------- o menu ----------
 
-export type IdDoDestino = 'inicio' | 'tutoriais' | 'chamados' | 'implantacao' | 'equipamentos' | 'empresa';
+export type IdDoDestino = 'inicio' | 'noticias' | 'tutoriais' | 'chamados' | 'implantacao' | 'equipamentos' | 'empresa';
 export type Destino = { id: IdDoDestino; nome: string; para: string };
 
 /**
  * Os destinos do menu (o de cima, no computador, e a barra de baixo, no celular: no máximo cinco, ver `destinosDaBarra`). O
- * Início e os Tutoriais existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, quando a
- * empresa tem uma — andando ou concluída (2.6.1, o Luan em 14/12: concluída, continua no menu para o cliente rever); os
+ * Início, as Notícias (2.6.6, o Luan: "podia ter uma parte de noticias/avisos aqui"; os Avisos ficam na aba ao lado) e os Tutoriais
+ * existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, quando a empresa tem uma — andando ou concluída (2.6.1, o Luan em 14/12: concluída, continua no menu para o cliente rever); os
  * Equipamentos (2.6), quando os ajustes ligam e a empresa tem aparelho da Ingline (sem nenhum, seria uma aba vazia).
  */
 export function destinosDoMenu(mostra: MostraDoPortal, resumo?: ResumoDoPortal): Destino[] {
   const temImplantacao = mostra.implantacao && !!resumo?.implantacao;
   return [
     { id: 'inicio' as const, nome: 'Início', para: '/portal' },
+    { id: 'noticias' as const, nome: 'Notícias', para: '/portal/noticias' },
     { id: 'tutoriais' as const, nome: 'Tutoriais', para: '/portal/tutoriais' },
     ...(mostra.chamados ? [{ id: 'chamados' as const, nome: 'Chamados', para: '/portal/chamados' }] : []),
     ...(temImplantacao ? [{ id: 'implantacao' as const, nome: 'Implantação', para: '/portal/implantacao' }] : []),
@@ -117,20 +118,28 @@ export function destinosDoMenu(mostra: MostraDoPortal, resumo?: ResumoDoPortal):
   ];
 }
 
-/** A barra de baixo do celular cabe cinco destinos. Com seis, a Empresa (só para ler, a menos visitada) vai para o menu da logo. */
+/**
+ * A barra de baixo do celular cabe cinco destinos. Quando passa, saem para o menu da logo, nesta ordem, as Notícias (as últimas já
+ * estão no Início) e a Empresa (só para ler, a menos visitada).
+ */
 export const MAX_NA_BARRA = 5;
+const SAEM_DA_BARRA = ['noticias', 'empresa'] as const;
 export function destinosDaBarra(destinos: readonly Destino[]): { naBarra: Destino[]; noMenuDaConta: Destino[] } {
-  if (destinos.length <= MAX_NA_BARRA) return { naBarra: [...destinos], noMenuDaConta: [] };
-  const fora = destinos.filter((d) => d.id === 'empresa');
-  const naBarra = destinos.filter((d) => d.id !== 'empresa').slice(0, MAX_NA_BARRA);
-  return { naBarra, noMenuDaConta: [...fora, ...destinos.filter((d) => d.id !== 'empresa').slice(MAX_NA_BARRA)] };
+  let naBarra = [...destinos];
+  const fora: Destino[] = [];
+  for (const id of SAEM_DA_BARRA) {
+    if (naBarra.length <= MAX_NA_BARRA) break;
+    fora.push(...naBarra.filter((d) => d.id === id));
+    naBarra = naBarra.filter((d) => d.id !== id);
+  }
+  return { naBarra: naBarra.slice(0, MAX_NA_BARRA), noMenuDaConta: [...fora, ...naBarra.slice(MAX_NA_BARRA)] };
 }
 
 /** O destino que a página de agora marca no menu (a busca e o tutorial são dos Tutoriais; a conta, de nenhum). */
 export function destinoAtual(pathname: string): IdDoDestino | null {
   const resto = pathname.replace(/^\/portal\/?/, '').split('/')[0] ?? '';
-  // as notícias (08/12) e os avisos (2.6.6) moram no Início: o feed é dele
-  if (!resto || resto === 'noticias' || resto === 'avisos' || resto === 'aviso') return 'inicio';
+  if (!resto) return 'inicio';
+  if (resto === 'noticias' || resto === 'avisos' || resto === 'aviso') return 'noticias';
   if (resto === 'tutoriais' || resto === 'produto' || resto === 'busca' || resto === 'a') return 'tutoriais';
   if (resto === 'chamados' || resto === 'implantacao' || resto === 'equipamentos' || resto === 'empresa') return resto;
   return null;

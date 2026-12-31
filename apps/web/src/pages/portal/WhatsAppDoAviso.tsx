@@ -1,5 +1,5 @@
 /**
- * O WhatsApp do Novo aviso (Patch 2.6.6, decisão 0081): o número oficial e o modelo aprovado, lidos do LineChat na hora, o que vai em
+ * O WhatsApp de um aviso (Patch 2.6.6, decisão 0081): o número oficial e o modelo aprovado, lidos do LineChat na hora, o que vai em
  * cada variável do modelo, a mensagem como ela chega e o teste para um número só.
  *
  * O pedido do Luan (30/12): "vc vai ter que puxar os templates e o número que eu quero enviar lá no linechat para eu selecionar" e "eu

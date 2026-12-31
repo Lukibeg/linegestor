@@ -865,12 +865,26 @@ export const AvisoDoPortalGravarSchema = z.object({
   mandarWhatsapp: z.boolean().default(false),
   /** com `mandarWhatsapp`: o número, o modelo e as variáveis (2.6.6) */
   whatsapp: WhatsAppDoAvisoSchema.nullish().transform((v) => v ?? null),
+  /** com uma notícia (ou um tutorial) ligada: manda só para quem ainda não abriu (2.6.6, decisão 0082) */
+  soQuemNaoViu: z.boolean().default(false),
 }).superRefine((a, ctx) => {
   if (a.publico === 'produtos' && !a.produtos.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtos'], message: 'Escolha pelo menos um produto.' });
   if (a.publico === 'clientes' && !a.clientes.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['clientes'], message: 'Escolha pelo menos um cliente.' });
 });
 export type AvisoDoPortalGravar = z.infer<typeof AvisoDoPortalGravarSchema>;
 export type AvisoDoPortalGravarEntrada = z.input<typeof AvisoDoPortalGravarSchema>;
+/**
+ * Mandar de novo um aviso que está no ar (2.6.6, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o
+ * mesmo link, só para quem ainda não viu ou para todos. Nada muda no portal.
+ */
+export const MandarAvisoSchema = z.object({
+  soQuemNaoViu: z.boolean().default(true),
+  mandarEmail: z.boolean().default(false),
+  mandarWhatsapp: z.boolean().default(false),
+  whatsapp: WhatsAppDoAvisoSchema.nullish().transform((v) => v ?? null),
+}).refine((d) => d.mandarEmail || d.mandarWhatsapp, { message: 'Marque por onde mandar: o WhatsApp, o e-mail ou os dois.', path: ['mandarWhatsapp'] });
+export type MandarAviso = z.infer<typeof MandarAvisoSchema>;
+export type MandarAvisoEntrada = z.input<typeof MandarAvisoSchema>;
 /** Mandar um teste do aviso pelo WhatsApp, para um número só, antes de publicar (2.6.6). */
 export const TestarAvisoSchema = z.object({
   ...doAviso, whatsapp: WhatsAppDoAvisoSchema,
@@ -879,11 +893,12 @@ export const TestarAvisoSchema = z.object({
 export type TestarAviso = z.infer<typeof TestarAvisoSchema>;
 export type TestarAvisoEntrada = z.input<typeof TestarAvisoSchema>;
 
-/** Só o público (a conta de a quem o aviso vai, antes de publicar). */
+/** Só o público (a conta de a quem o aviso vai, antes de publicar) e a novidade ligada, para saber quem já a viu. */
 export const PublicoDoAvisoSchema = z.object({
   publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
   produtos: z.array(z.string().min(1).max(60)).max(50).default([]),
   clientes: z.array(z.string().min(1).max(60)).max(500).default([]),
+  artigoId: z.string().max(60).nullish().transform((v) => v || null),
 });
 export type PublicoDoAvisoEntrada = z.input<typeof PublicoDoAvisoSchema>;
 
@@ -911,8 +926,8 @@ export function emailDoAviso(a: { titulo: string; texto: string | null; tom: Tom
   return { assunto: `${PREFIXO_DO_TOM[a.tom]}${a.titulo}`, texto: [a.titulo, a.texto, `Veja no portal: ${o.link}`, o.portal].filter(Boolean).join('\n\n') };
 }
 
-/** Um contato de um cliente do público do aviso (da aba Contatos, ou um login do portal que é e-mail). */
-export type ContatoParaAviso = { clienteId: string; nome: string; email: string | null; whatsapp: string | null };
+/** Um contato de um cliente do público do aviso: da aba Contatos ou, com `doPortal`, um login do portal que é um e-mail. */
+export type ContatoParaAviso = { clienteId: string; nome: string; email: string | null; whatsapp: string | null; doPortal?: boolean };
 export type DestinoDoAviso = { para: string; nome: string; clienteId: string };
 /**
  * A quem o aviso vai: os e-mails e os WhatsApps dos contatos, sem repetir endereço nem número (o primeiro contato com o
@@ -929,6 +944,12 @@ export function destinatariosDoAviso(contatos: readonly ContatoParaAviso[]): { e
   }
   return { emails: [...emails.values()], whatsapps: [...whatsapps.values()] };
 }
+/** A quantos e-mails e WhatsApps a mensagem vai. */
+export type ContaDoEnvio = { emails: number; whatsapps: number };
+export function contaDoEnvio(contatos: readonly ContatoParaAviso[]): ContaDoEnvio {
+  const d = destinatariosDoAviso(contatos);
+  return { emails: d.emails.length, whatsapps: d.whatsapps.length };
+}
 
 /** O aviso como o cliente vê (a faixa no alto do portal). */
 export type AvisoDoPortal = {
@@ -942,7 +963,13 @@ export type AvisoDoPortal = {
 export type PaginaDoAviso = AvisoDoPortal & { situacao: SituacaoDoAviso; teste: boolean };
 /** Como foi o envio de um canal: quantos eram, quantos foram e os que falharam (com o motivo). */
 export type EnvioDoCanal = { total: number; enviados: number; falhas: Array<{ para: string; erro: string }> };
-export type EnvioDoAviso = { email: EnvioDoCanal | null; whatsapp: EnvioDoCanal | null; comecouEm: string; terminouEm: string | null };
+export type EnvioDoAviso = {
+  email: EnvioDoCanal | null; whatsapp: EnvioDoCanal | null; comecouEm: string; terminouEm: string | null;
+  /** foi só para quem ainda não tinha visto (2.6.6); sem isto, para todos do público */
+  soQuemNaoViu?: boolean;
+  /** quem mandou, quando foi mandado de novo (o primeiro envio é de quem publicou) */
+  por?: string | null;
+};
 /** O aviso como a equipe vê (Base dos clientes › Avisos). */
 export type AvisoDoPortalNaEquipe = Omit<AvisoDoPortal, 'artigo' | 'caminho'> & {
   /** o endereço que vai na mensagem (2.6.6): a página do aviso no portal, com login */
@@ -952,7 +979,11 @@ export type AvisoDoPortalNaEquipe = Omit<AvisoDoPortal, 'artigo' | 'caminho'> & 
   /** por onde o WhatsApp saiu: o número e o nome do modelo */
   whatsapp: { numero: string; modelo: string } | null;
   publico: PublicoDoAviso; produtos: Array<{ id: string; nome: string }>; clientes: Array<{ id: string; nome: string }>;
-  situacao: SituacaoDoAviso; mandarEmail: boolean; mandarWhatsapp: boolean; envio: EnvioDoAviso | null;
+  situacao: SituacaoDoAviso; mandarEmail: boolean; mandarWhatsapp: boolean;
+  /** o último envio e, quando foi mandado de novo (2.6.6), os de antes, do mais novo para o mais antigo */
+  envio: EnvioDoAviso | null; enviosAnteriores: EnvioDoAviso[];
+  /** quantos clientes do público já têm alguém que viu, e quantos são (2.6.6) */
+  viram: { clientes: number; de: number };
   criadoPor: string | null; criadoEm: string;
 };
 /** O que dá para escolher no Novo aviso para o WhatsApp (2.6.6): os números oficiais do LineChat, com os modelos de cada um. */
@@ -966,9 +997,10 @@ export type OpcoesDoWhatsAppNoAviso = {
 };
 /**
  * A conta de a quem o aviso vai, antes de publicar. `semContato`: os clientes do público sem e-mail e sem WhatsApp cadastrados;
- * `semAcesso` (2.6.6): os que não têm ninguém com acesso ao portal — quem recebe o link de lá não consegue entrar.
+ * `semAcesso` (2.6.6): os que não têm ninguém com acesso ao portal — quem recebe o link de lá não consegue entrar; `naoViram`: a conta
+ * só de quem ainda não abriu a novidade ligada (nulo: sem novidade, ou ninguém abriu ainda).
  */
-export type DestinatariosDoAviso = { clientes: number; emails: number; whatsapps: number; semContato: string[]; semAcesso: string[] };
+export type DestinatariosDoAviso = ContaDoEnvio & { clientes: number; semContato: string[]; semAcesso: string[]; naoViram: ContaDoEnvio | null };
 
 // =====================================================================
 //  O USO DO PORTAL (2.5): o "Isso resolveu?" e as buscas

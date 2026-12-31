@@ -34,3 +34,4 @@ export * from './circuitos-movimentacoes.js';
 export * from './nia-acoes.js';
 export * from './calendario-prazos.js';
 export * from './avisos-whatsapp.js';
+export * from './quem-viu.js';
