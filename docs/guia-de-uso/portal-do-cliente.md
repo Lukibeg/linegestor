@@ -65,13 +65,24 @@ Desde o 1.9, **o suporte cria o login e a senha** (antes a pessoa criava a senha
 convite, que saiu). Na **ficha do cliente**, aba **Portal** (ou em Base dos clientes › **Acessos**,
 escolhendo o cliente):
 
-1. **Dar acesso**, com o **nome** da pessoa.
+1. **Dar acesso** e escolha a pessoa nos **Contatos** do cliente: o nome, o **WhatsApp** e o **e-mail** já vêm
+   preenchidos (2.6.6). Se ela não está lá, fique em **Outra pessoa** e escreva os três: ela entra nos Contatos
+   junto com o acesso. A frase embaixo dos campos diz o que vai mudar nos Contatos.
 2. O **login** já vem sugerido pelo nome (Maria Souza → `maria.souza`): pode ser o **e-mail** dela ou
    um **nome**, sem espaço e sem acento. Troque se quiser. É único no portal inteiro.
 3. A **senha** já vem sugerida, fácil de ditar (como `mabeto38`); o **Gerar** dá outra. Pode digitar a
    sua: 8 caracteres ou mais, com letras e números.
-4. Aparece o **Acesso pronto**, com o endereço, o login e a senha: **Mandar pelo WhatsApp** (a mensagem
-   já vai pronta; você escolhe o contato) ou **Copiar a mensagem**.
+4. Aparece o **Acesso pronto**, com o endereço, o login e a senha: **Mandar pelo WhatsApp** (abre a conversa
+   com o número da pessoa, com a mensagem pronta) ou **Copiar a mensagem**.
+
+**O WhatsApp e o e-mail** são por onde os **avisos** chegam na pessoa (item 7). Eles ficam nos **Contatos** do
+cliente, num lugar só: trocou lá, vale no acesso; trocou no acesso, vale lá.
+
+- Sem WhatsApp, dá para salvar do mesmo jeito (a "Recepção" pode não ter um). A pessoa só não recebe os avisos por lá.
+- **Na lista**, quem está sem aparece como **sem WhatsApp**, e o **Ver só esses** mostra só quem falta. O **Pôr** abre o
+  acesso para completar: escolha a pessoa nos Contatos ou escreva o número.
+- Os acessos de antes do 2.6.6 usam o contato com o **mesmo nome**, quando há um. Se o número da lista não for o
+  certo, abra o lápis e escolha a pessoa.
 
 **A senha fica guardada** (cifrada, no cofre do sistema). Na lista, a coluna **Senha**:
 
@@ -93,7 +104,7 @@ Na lista, a situação de cada pessoa:
 | **Bloqueado** | Alguém da equipe bloqueou (a pessoa saiu da empresa, por exemplo) |
 | **Cliente fora da base** | O cliente está arquivado, na lixeira ou sem produto ativo (veja o item 4) |
 
-- **O lápis** corrige o nome ou o login (a senha fica a mesma).
+- **O lápis** corrige o nome, o login, o WhatsApp e o e-mail (a senha fica a mesma).
 - **Bloquear** tira só aquela pessoa, na hora — se estiver com o portal aberto, cai. **Desbloquear**
   devolve, com a mesma senha.
 - Quem abrir um **link de convite antigo** vê que ele não é mais usado e o caminho para pedir o
@@ -294,9 +305,8 @@ abre.
 O que conta: na notícia, abrir a notícia. No aviso, abrir a página dele ou ler na faixa do alto e fechar. Se o aviso leva a uma notícia, só
 abrir a notícia. A equipe não entra na conta.
 
-**De onde vem o WhatsApp:** o acesso ao portal não tem telefone. O Gestão procura, na aba **Contatos** do cliente, a pessoa com o **mesmo nome**
-do acesso (ou o mesmo e-mail, quando o login é um e-mail). Quem está sem aparece marcado, **sem WhatsApp nos Contatos**: cadastre o contato com
-o mesmo nome.
+**De onde vem o WhatsApp:** é o que está no acesso da pessoa (item 3). Quem não tem aparece marcado, **sem WhatsApp**, e não recebe por lá: o
+**Pôr o WhatsApp nos acessos** abre a lista só com quem falta.
 
 **Para mandar só para quem falta:** clique em **Mandar para quem ainda não viu**, na janela ou na linha do aviso.
 

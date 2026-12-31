@@ -506,7 +506,7 @@ export type {
 } from '@gestor/shared';
 import type { TipoDeArtigoDoPortal, TopicoNoCartao } from '@gestor/shared';
 export type { TopicoDoPortal, TopicoNoCartao, TopicoCriar, ProdutoComIcone } from '@gestor/shared';
-import type { ArquivoDoPortal, SituacaoAcesso as _SitAcesso, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
+import type { ArquivoDoPortal, OndeChega as _OndeChega, SituacaoAcesso as _SitAcesso, PortalAjustes as _AjustesPortal, MostraDoPortal as _Mostra, AvisoDoPortalNaEquipe as _AvisoEquipe } from '@gestor/shared';
 
 export type ProdutoDoPortal = { id: string; nome: string; cor: string };
 /** O cartão do tutorial: a lista da equipe e as do cliente. `caminho` é o link (/portal/a/12-…). */
@@ -527,7 +527,8 @@ export type Tutorial = TutorialNaLista & { texto: string | null; versao: number;
 export type GravadoTutorial = { numero: number; versao: number; situacao: 'rascunho' | 'publicado'; caminho: string };
 export type OpcoesPortal = { produtos: Array<ProdutoDoPortal & { modulos: Array<{ id: string; nome: string }> }> };
 /** Um acesso ao portal (1.9: o login e a senha são do suporte; `senhaGuardada` = dá para ver a senha) */
-export type AcessoPortal = {
+/** `contato`, `whatsapp` e `email` (2.6.6): o contato do cliente que é esta pessoa, e por onde os avisos chegam nela. */
+export type AcessoPortal = _OndeChega & {
   id: string; nome: string; login: string; clienteId: string; cliente: string;
   situacao: _SitAcesso; motivo: string | null; senhaGuardada: boolean;
   ultimoAcesso: string | null; acessos: number; criadoPor: string | null; criadoEm: string;

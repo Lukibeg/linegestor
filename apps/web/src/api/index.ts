@@ -4,6 +4,7 @@
  */
 import type * as T from './types.js';
 import type {
+  AcessoCorrigirEntrada, AcessoCriarEntrada,
   PaginaDeMovimentacoes,
   AjustesDoSimulador, AjustesDoSimuladorEntrada, CalendarioOpcoes, ContatoDoCliente, EscopoDaSerie, ContatoGravarEntrada, EventoAviso, EventoDoCalendario, EventoGravarEntrada, PrazoNoCalendario,
   AoMoverEntrada, LeituraDoHelenaNaTela, OQueAEtapaFaz, OpcoesDoTrazerDoHelena, PlanilhaParaALeitura, PreviaDoHelena, ResultadoDoTrazerDoHelena,
@@ -279,14 +280,15 @@ export type Api = {
     espaco(): Promise<T.EspacoPortal>;
     acessos(q?: { q?: string; cliente?: string }): Promise<T.AcessoPortal[]>;
     acessosDoCliente(clienteId: string): Promise<T.AcessosDoCliente>;
-    /** o suporte escolhe o login (o e-mail ou um nome) e a senha (1.9, decisão 0045) */
-    darAcesso(clienteId: string, d: { nome: string; login: string; senha: string }): Promise<{ id: string }>;
+    /** o suporte escolhe o login (o e-mail ou um nome) e a senha (1.9, decisão 0045); o WhatsApp e o e-mail ficam nos Contatos do cliente (2.6.6) */
+    darAcesso(clienteId: string, d: AcessoCriarEntrada): Promise<{ id: string }>;
     /** a pessoa esqueceu (ou o acesso do 1.8 ainda não tinha senha): as sessões abertas caem */
     trocarSenhaDoAcesso(id: string, senha: string): Promise<{ ok: boolean }>;
     /** a senha guardada no cofre (fica na auditoria) */
     verSenhaDoAcesso(id: string): Promise<{ senha: string; visivelPorSegundos: number }>;
     bloquear(id: string, bloquear: boolean): Promise<{ ok: boolean }>;
-    corrigirAcesso(id: string, d: { nome: string; login: string }): Promise<{ ok: boolean }>;
+    /** sem `contato`, o WhatsApp e o e-mail ficam como estão */
+    corrigirAcesso(id: string, d: AcessoCorrigirEntrada): Promise<{ ok: boolean }>;
     ajustes(): Promise<T.PortalAjustes>;
     salvarAjustes(d: T.PortalAjustesEntrada): Promise<T.PortalAjustes>;
     // o ícone de cada produto no portal (2.6.4): vale na hora, para todos os clientes

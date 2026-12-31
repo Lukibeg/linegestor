@@ -4,8 +4,9 @@
  */
 import {
   paraBusca, telefoneLegivel, valoresSugeridosNoAviso,
-  type AvisoDoPortalNaEquipe, type ContaDoEnvio, type DestinatariosDoAviso, type EnvioDoAviso, type EnvioDoCanal, type FaltaVer, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
+  type AvisoDoPortalNaEquipe, type ContaDoEnvio, type ContatoDoAcesso, type DestinatariosDoAviso, type EnvioDoAviso, type EnvioDoCanal, type FaltaVer, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
 } from '@gestor/shared';
+import type { AcessoPortal } from '../../api/types.js';
 
 /**
  * O envio de um aviso por e-mail e pelo WhatsApp sai em segundo plano no servidor: a lista mostra "enviando" até o fim ficar
@@ -61,13 +62,41 @@ export function quantosJaViram({ pessoas, de }: AvisoDoPortalNaEquipe['viram']):
   return pessoas >= de ? `As ${quem} já viram` : `${pessoas} de ${quem} já ${pessoas === 1 ? 'viu' : 'viram'}`;
 }
 
-/** De quem ainda não viu, quem não recebe por nenhum dos canais marcados: falta o número (ou o e-mail) na aba Contatos. Nulo: todos recebem. */
+/** De quem ainda não viu, quem não recebe por nenhum dos canais marcados: falta o WhatsApp (ou o e-mail). Nulo: todos recebem. */
 export function quemNaoRecebe(faltam: readonly FaltaVer[], d: { mandarEmail: boolean; mandarWhatsapp: boolean }): string | null {
   const canal = [d.mandarWhatsapp && 'WhatsApp', d.mandarEmail && 'e-mail'].filter(Boolean).join(' nem ');
   const fora = canal ? faltam.filter((f) => !(d.mandarWhatsapp && f.whatsapp) && !(d.mandarEmail && f.email)).map((f) => f.nome) : [];
   if (!fora.length) return null;
-  return `${fora.length} ${fora.length === 1 ? 'não recebe' : 'não recebem'}, sem ${canal} na aba Contatos: ${fora.slice(0, 5).join(', ')}${fora.length > 5 ? ` e mais ${fora.length - 5}` : ''}.`;
+  return `${fora.length} ${fora.length === 1 ? 'não recebe' : 'não recebem'}, sem ${canal} cadastrado: ${fora.slice(0, 5).join(', ')}${fora.length > 5 ? ` e mais ${fora.length - 5}` : ''}.`;
 }
+
+// ---------- os acessos: o WhatsApp e o e-mail da pessoa (2.6.6, decisão 0083) ----------
+
+/** Dos acessos que valem, os que estão sem WhatsApp: os avisos não chegam neles por lá. */
+export const acessosSemWhatsApp = <A extends Pick<AcessoPortal, 'situacao' | 'whatsapp'>>(lista: readonly A[]): A[] => lista.filter((a) => !a.whatsapp && (a.situacao === 'ativo' || a.situacao === 'sem_senha'));
+
+/** A lista de acessos já só com quem está sem WhatsApp. */
+export const SEM_WHATSAPP = '/portal-do-cliente?aba=acessos&sem=whatsapp';
+
+const DADO_DO_CONTATO = { whatsapp: 'WhatsApp', email: 'e-mail' } as const;
+/**
+ * O que vai acontecer nos Contatos do cliente quando o acesso for salvo, dito antes. Nulo: nada muda lá (ou o que se escreveu não confere).
+ * `whatsapp`: o que está escrito (nulo: o campo está vazio).
+ */
+export function oQueMudaNosContatos(r: ContatoDoAcesso, d: { nome: string; whatsapp: string | null; cliente: string }): string | null {
+  if ('erro' in r || r.faz === 'nada') return null;
+  if (r.faz === 'cria') return d.nome.trim() ? `${d.nome.trim()} entra nos Contatos de ${d.cliente}.` : null;
+  const { nome } = r.contato;
+  const quais = (l: typeof r.muda) => l.map((k) => `o ${DADO_DO_CONTATO[k]}`).join(' e ');
+  if (!r.escolhido) {
+    const usa = `Já está nos Contatos${paraBusca(nome) === paraBusca(d.nome) ? '' : `, com o nome ${nome}`}: o acesso usa esse contato${r.muda.length ? `, e ${quais(r.muda)} ${r.muda.length > 1 ? 'entram' : 'entra'} nele` : ''}.`;
+    return !d.whatsapp && r.fica.whatsapp ? `${usa} O WhatsApp é o ${telefoneLegivel(r.fica.whatsapp)}.` : usa;
+  }
+  const [troca, sai] = [r.muda.filter((k) => r.fica[k]), r.muda.filter((k) => !r.fica[k])];
+  return [troca.length && `Nos Contatos, muda também ${quais(troca)} de ${nome}.`, sai.length && `Nos Contatos, ${nome} fica sem ${sai.map((k) => DADO_DO_CONTATO[k]).join(' e sem ')}.`].filter(Boolean).join(' ') || null;
+}
+
+// ---------- a quem o aviso vai ----------
 
 /** A conta de a quem o aviso vai, antes de publicar — a frase inteira: "Neste público hoje: 12 clientes, com 18 e-mails e 15 WhatsApps cadastrados." */
 export function contaDosDestinatarios(d: DestinatariosDoAviso): string {

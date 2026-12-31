@@ -109,7 +109,7 @@ function FichaDoCliente({ id, aba, onAba, emJanela = false }: { id: string; aba:
       {aba === 'produtos' && <Produtos c={c} />}
       {aba === 'unidades' && <Unidades c={c} />}
       {aba === 'projetos' && <ProjetosDoCliente c={c} />}
-      {aba === 'portal' && <AcessosDoPortal clienteId={c.id} />}
+      {aba === 'portal' && <AcessosDoPortal clienteId={c.id} clienteNome={c.tradeName} />}
       {aba === 'chamados' && can('support.read') && <ChamadosDoCliente c={c} />}
       {aba === 'historico' && <Historico c={c} />}
       <ClienteForm open={editar} onClose={() => setEditar(false)} cliente={c} onSaved={() => setEditar(false)} />

@@ -55,7 +55,7 @@ import { api } from '../../api/index.js';
 import { ApiError } from '../../api/types.js';
 import { Carregando, Chip, Confirmar, EscolherComBusca, Modal, Spinner, Vazio, mensagemErro, useToast, type OpcaoBusca } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
-import { JanelaContato, usePodeMexerNosContatos } from '../clientes/Contatos.js';
+import { ContatosParaEscolher, JanelaContato, usePodeMexerNosContatos } from '../clientes/Contatos.js';
 import { SeletorDeEtiquetas } from './SeletorDeEtiquetas.js';
 import { PontoDoPainel } from './quadro/filtros.js';
 import {
@@ -602,9 +602,12 @@ function Formulario({ opcoes, paineis, naJanela }: { opcoes: OpcoesAtendimento; 
             )}
             {/* os contatos do cliente (o pedido do Luan na prévia): um clique preenche o nome e o WhatsApp; um novo nasce aqui */}
             {f.clienteId && (!vendas || f.jaECliente) && (
-              <ContatosParaEscolher className="sm:col-span-2" cliente={nomeDoCliente} contatos={contatosDoCliente} carregando={cadastro.isLoading}
-                escolhido={contatoEscolhido?.id ?? null} onEscolher={escolherContato} podeIncluir={podeContatos}
-                onNovo={() => setJanelaContato({ inicial: contatoEscolhido ? {} : { nome: f.contatoNome.trim(), whatsapp: f.contatoTelefone.trim(), email: f.contatoEmail.trim() } })} />
+              <ContatosParaEscolher id="novo-contatos" className="sm:col-span-2" rotulo={`Contatos de ${nomeDoCliente}`} vazio={`${nomeDoCliente} ainda não tem contatos cadastrados.`}
+                contatos={contatosDoCliente} carregando={cadastro.isLoading} escolhido={contatoEscolhido?.id ?? null} onEscolher={(c) => c && escolherContato(c)}
+                acao={podeContatos && (
+                  <button type="button" className="btn-ghost btn-sm" id="novo-contato-novo"
+                    onClick={() => setJanelaContato({ inicial: contatoEscolhido ? {} : { nome: f.contatoNome.trim(), whatsapp: f.contatoTelefone.trim(), email: f.contatoEmail.trim() } })}><UserRoundPlus size={14} /> Novo contato</button>
+                )} />
             )}
             <Rotulado rotulo="Contato (nome)" id="novo-contato" obrigatorio={pede('contato')} falta={falta('contato')} dica={pede('contato') ? 'o nome, o WhatsApp ou o e-mail' : undefined}>
               <input className="input" id="novo-contato" value={f.contatoNome} maxLength={120} placeholder={vendas ? 'Com quem você fala (ex.: Rosa, a sócia)' : 'Quem pediu (ex.: Maria, da recepção)'}
@@ -1035,49 +1038,6 @@ function ChamadoLigado({ rotulo, icone, consulta, referencia, opcoes, dica, apag
         {c.cliente && <span className="text-muted">· {c.cliente.nome}</span>}
       </div>
       <p className="text-[12px] text-muted">{dica}</p>
-    </div>
-  );
-}
-
-/**
- * Os contatos do cliente no Abrir chamado: um clique preenche o nome e o WhatsApp (até 8, em botões; mais
- * que isso, na caixa de procurar). "Novo contato" abre a janela do contato e já o escolhe.
- */
-function ContatosParaEscolher({ cliente, contatos, carregando, escolhido, onEscolher, onNovo, podeIncluir, className = '' }: {
-  cliente: string; contatos: ContatoDoCliente[]; carregando: boolean; escolhido: string | null;
-  onEscolher: (c: ContatoDoCliente) => void; onNovo: () => void; podeIncluir: boolean; className?: string;
-}) {
-  const novo = podeIncluir && (
-    <button type="button" className="btn-ghost btn-sm" id="novo-contato-novo" onClick={onNovo}><UserRoundPlus size={14} /> Novo contato</button>
-  );
-  return (
-    <div className={`min-w-0 ${className}`} id="novo-contatos">
-      <div className="label" id="novo-contatos-rotulo">Contatos de {cliente}</div>
-      {carregando ? <p className="text-[13px] text-muted flex items-center gap-2"><Spinner /> Procurando os contatos…</p>
-        : !contatos.length ? (
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">{cliente} ainda não tem contatos cadastrados.{novo}</div>
-        ) : contatos.length <= 8 ? (
-          <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-labelledby="novo-contatos-rotulo">
-            {contatos.map((c) => {
-              const ativo = c.id === escolhido;
-              return (
-                <button key={c.id} type="button" role="radio" aria-checked={ativo} onClick={() => onEscolher(c)} title={c.whatsapp ? telefoneLegivel(c.whatsapp) : 'sem WhatsApp'}
-                  className={`text-left rounded-lg border px-3 py-1.5 text-[13.5px] min-w-0 ${ativo ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-ink-2 hover:bg-surface-2'}`}>
-                  <span className={ativo ? 'font-semibold' : 'font-medium text-ink'}>{c.nome}</span>
-                  {c.cargo && <span className="text-[12px] text-muted"> · {c.cargo}</span>}
-                </button>
-              );
-            })}
-            {novo}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <EscolherComBusca valor={escolhido ?? ''} onChange={(id) => { const c = contatos.find((x) => x.id === id); if (c) onEscolher(c); }}
-              opcoes={contatos.map((c) => ({ id: c.id, nome: c.nome, dica: [c.cargo, c.whatsapp ? telefoneLegivel(c.whatsapp) : null].filter(Boolean).join(' · ') || undefined }))}
-              placeholder="Escolha um contato…" procurar="Procurar contato…" className="input w-full sm:w-[360px]" rotulo={`Contatos de ${cliente}`} />
-            {novo}
-          </div>
-        )}
     </div>
   );
 }

@@ -6,6 +6,7 @@
  * (nome do portal, contato do suporte) são `admin.manage`.
  * Tudo o que muda vai para a auditoria (`entityType = portal`), e ver a senha também — nunca a senha.
  */
+import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import multipart from '@fastify/multipart';
 import { z } from 'zod';
@@ -15,6 +16,7 @@ import {
   TutoriaisListarSchema, type AvisoDoPortalNaEquipe,
 } from '@gestor/shared';
 import { BadRequest } from '../plugins/errors.js';
+import { resumoDoContato } from '../services/clients.js';
 import * as email from '../services/email.js';
 import * as svc from '../services/portal.js';
 import * as avisos from '../services/portalAvisos.js';
@@ -147,9 +149,15 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/clientes/:id/acessos', { ...ver, schema: { ...tag, summary: 'Os acessos de um cliente, e se ele está na base (a aba Portal da ficha)', params: Id } },
     async (req) => svc.acessosDoCliente(app.db, req.params.id));
 
-  app.post('/clientes/:id/acessos', { ...acessos, schema: { ...tag, summary: 'Dar acesso a uma pessoa do cliente, com o login e a senha que o suporte escolheu', params: Id, body: AcessoCriarSchema } },
+  /** O contato que entrou ou mudou junto com o acesso: fica na história do cliente, como quando se mexe na aba Contatos. */
+  const auditarContato = async (req: FastifyRequest, clienteId: string, cliente: string, m: svc.MudouNosContatos) => {
+    if (m) await app.audit(req, { action: m.antes ? 'update' : 'create', entityType: 'client', entityId: clienteId, summary: resumoDoContato(m.antes, m.depois, cliente), before: m.antes ?? undefined, after: m.depois });
+  };
+
+  app.post('/clientes/:id/acessos', { ...acessos, schema: { ...tag, summary: 'Dar acesso a uma pessoa do cliente, com o login e a senha que o suporte escolheu; o WhatsApp e o e-mail dela ficam nos Contatos do cliente', params: Id, body: AcessoCriarSchema } },
     async (req, reply) => {
-      const { acesso, cliente } = await svc.criarAcesso(app.db, app.vault, req.params.id, req.body, quem(req));
+      const { acesso, cliente, contato } = await svc.criarAcesso(app.db, app.vault, req.params.id, req.body, quem(req));
+      await auditarContato(req, acesso.clientId, cliente, contato);
       await app.audit(req, { action: 'create', entityType: 'portal', entityId: acesso.id, summary: `Deu acesso ao portal a ${acesso.name} (login ${acesso.login}), de ${cliente}` });
       return reply.status(201).send({ id: acesso.id });
     });
@@ -179,9 +187,10 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       return { ok: true };
     });
 
-  app.put('/acessos/:id', { ...acessos, schema: { ...tag, summary: 'Corrigir o nome ou o login (a senha fica a mesma)', params: Id, body: AcessoCorrigirSchema } },
+  app.put('/acessos/:id', { ...acessos, schema: { ...tag, summary: 'Corrigir o nome, o login, o WhatsApp e o e-mail (a senha fica a mesma; sem `contato`, os dois últimos ficam como estão)', params: Id, body: AcessoCorrigirSchema } },
     async (req) => {
-      const { antes, depois } = await svc.atualizarAcesso(app.db, req.params.id, req.body);
+      const { antes, depois, cliente, contato } = await svc.atualizarAcesso(app.db, req.params.id, req.body, quem(req));
+      await auditarContato(req, depois.clientId, cliente, contato);
       await app.audit(req, { action: 'update', entityType: 'portal', entityId: depois.id, summary: `Corrigiu o acesso de ${depois.name} ao portal`, before: { nome: antes.name, login: antes.login }, after: { nome: depois.name, login: depois.login } });
       return { ok: true };
     });

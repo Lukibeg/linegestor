@@ -29,13 +29,14 @@ import {
   subscriptionModules, subscriptions, users, type Db,
 } from '@gestor/db';
 import {
-  AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, arquivosDoTexto, buscarArtigos, caminhoDoArtigo, capaDoTexto, clienteNaBase, ehPainelDaImplantacao,
-  faltaParaPublicarTutorial, motivoForaDaBase, NOME_DA_EQUIPE_NO_PORTAL, NOTICIAS_NO_INICIO, PortalAjustesSchema, problemaDoArquivo, situacaoDoAcesso, termoDaBusca,
+  AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, arquivosDoTexto, buscarArtigos, caminhoDoArtigo, capaDoTexto, clienteNaBase, contatoDoAcesso, ehPainelDaImplantacao,
+  faltaParaPublicarTutorial, motivoForaDaBase, NOME_DA_EQUIPE_NO_PORTAL, NOTICIAS_NO_INICIO, ondeChega, PortalAjustesSchema, problemaDoArquivo, situacaoDoAcesso, termoDaBusca,
   textoPuro,
-  type AcessoCorrigir, type AcessoCriar, type PortalAjustes, type TipoArquivoPortal, type TipoDeArtigoDoPortal, type TutorialGravar, type TutoriaisListarQuery,
+  type AcessoCorrigir, type AcessoCriar, type ContatoDoCliente, type ContatoNoAcesso, type OndeChega, type PortalAjustes, type TipoArquivoPortal, type TipoDeArtigoDoPortal, type TutorialGravar, type TutoriaisListarQuery,
 } from '@gestor/shared';
 import { AppError, BadRequest, Conflict, Forbidden, NotFound, Unauthorized } from '../plugins/errors.js';
 import { carregarPaineis } from './atendimento/contexto.js';
+import { alterarContato, contatosAtivosDe, criarContato } from './clients.js';
 import { CONFIG_DIR } from './integracoes.js';
 import type { SecretsVault } from './secrets.js';
 import { conferirTopico, topicosNoCartao } from './portalTopicos.js';
@@ -407,12 +408,15 @@ export async function arquivoParaEquipe(db: Db, id: string): Promise<ArquivoPara
 }
 
 // ---------------------------------------------------------------------
-// Os acessos: o suporte cria o login e a senha, o cliente usa (decisão 0045, Patch 1.9)
+// Os acessos: o suporte cria o login e a senha, o cliente usa (decisão 0045, Patch 1.9). O WhatsApp e o e-mail da pessoa são os do contato
+// do cliente que é ela (decisão 0083, Patch 2.6.6)
 // ---------------------------------------------------------------------
 
-function comoAcesso(u: LinhaAcesso, cliente: { nome: string; naBase: boolean; motivo: string | null } | undefined, pessoas: Map<string, string>) {
+function comoAcesso(u: LinhaAcesso, cliente: { nome: string; naBase: boolean; motivo: string | null } | undefined, pessoas: Map<string, string>, onde: OndeChega) {
   return {
     id: u.id, nome: u.name, login: u.login, clienteId: u.clientId, cliente: cliente?.nome ?? '—',
+    /** o contato do cliente que é esta pessoa, e o WhatsApp e o e-mail por onde os avisos chegam nela */
+    ...onde,
     situacao: situacaoDoAcesso({ ativo: u.active, temSenha: !!u.passwordHash }, cliente?.naBase ?? false),
     motivo: cliente?.naBase ? null : cliente?.motivo ?? null,
     /** a senha está no cofre: a equipe pode ver (o olho). Não está: foi criada pela pessoa, no convite do 1.8 */
@@ -424,10 +428,13 @@ function comoAcesso(u: LinhaAcesso, cliente: { nome: string; naBase: boolean; mo
 
 export async function listarAcessos(db: Db, f: { clienteId?: string; q?: string }) {
   let rows = await db.select().from(portalUsers).where(f.clienteId ? eq(portalUsers.clientId, f.clienteId) : undefined).orderBy(portalUsers.name);
-  const [clientesInfo, pessoas] = await Promise.all([clientesNaBase(db, [...new Set(rows.map((r) => r.clientId))]), nomesDePessoas(db, rows.map((r) => r.createdById))]);
+  const ids = [...new Set(rows.map((r) => r.clientId))];
+  const [clientesInfo, pessoas, contatos] = await Promise.all([clientesNaBase(db, ids), nomesDePessoas(db, rows.map((r) => r.createdById)), contatosAtivosDe(db, ids)]);
   const termo = (f.q ?? '').trim().toLowerCase();
   if (termo) rows = rows.filter((r) => `${r.name} ${r.login} ${clientesInfo.get(r.clientId)?.nome ?? ''}`.toLowerCase().includes(termo));
-  return rows.map((u) => comoAcesso(u, clientesInfo.get(u.clientId), pessoas));
+  const doCliente = new Map<string, typeof contatos>();
+  for (const c of contatos) doCliente.set(c.clienteId, [...(doCliente.get(c.clienteId) ?? []), c]);
+  return rows.map((u) => comoAcesso(u, clientesInfo.get(u.clientId), pessoas, ondeChega({ clienteId: u.clientId, nome: u.name, login: u.login, contatoId: u.contactId }, doCliente.get(u.clientId) ?? [])));
 }
 
 /** Os acessos de um cliente, e se ele está na base (a aba Portal da ficha). */
@@ -466,14 +473,34 @@ async function gravarSenha(db: Db, vault: SecretsVault, u: Pick<LinhaAcesso, 'id
   await db.update(portalUsers).set({ passwordHash, passwordSecretId, inviteTokenHash: null, inviteExpiresAt: null, updatedAt: new Date() }).where(eq(portalUsers.id, u.id));
 }
 
-/** Dá acesso a uma pessoa do cliente, com o login e a senha que o suporte escolheu. */
+/** O que mudou nos Contatos do cliente junto com o acesso, para a auditoria (nulo: nada). `antes` nulo: a pessoa acabou de entrar neles. */
+export type MudouNosContatos = { antes: ContatoDoCliente | null; depois: ContatoDoCliente } | null;
+
+/** O contato do cliente que é a pessoa do acesso (a regra é a `contatoDoAcesso`): acha ou inclui, e grava nele o WhatsApp e o e-mail. */
+async function gravarContato(db: Db, clientId: string, nome: string, d: ContatoNoAcesso, quemId: string): Promise<{ id: string | null; mudou: MudouNosContatos }> {
+  const r = contatoDoAcesso({ nome, ...d }, await contatosAtivosDe(db, [clientId]));
+  if ('erro' in r) throw new Conflict(r.erro);
+  if (r.faz === 'nada') return { id: null, mudou: null };
+  if (r.faz === 'cria') {
+    const { contato } = await criarContato(db, clientId, { nome, whatsapp: d.whatsapp, email: d.email, cargo: null, ativo: true }, quemId);
+    return { id: contato.id, mudou: { antes: null, depois: contato } };
+  }
+  const c = r.contato;
+  return { id: c.id, mudou: r.muda.length ? await alterarContato(db, clientId, c.id, { nome: c.nome, ...r.fica, cargo: c.cargo, ativo: true }) : null };
+}
+const SEM_CONTATO: ContatoNoAcesso = { id: null, whatsapp: null, email: null };
+
+/** Dá acesso a uma pessoa do cliente, com o login e a senha que o suporte escolheu, e guarda o WhatsApp e o e-mail dela nos Contatos. */
 export async function criarAcesso(db: Db, vault: SecretsVault, clientId: string, d: AcessoCriar, quem: Quem) {
   const [c] = await db.select({ id: clients.id, nome: clients.tradeName, deletedAt: clients.deletedAt }).from(clients).where(eq(clients.id, clientId)).limit(1);
   if (!c || c.deletedAt) throw new NotFound('Cliente');
   await loginLivre(db, d.login);
-  const [u] = await db.insert(portalUsers).values({ id: newId(), clientId, name: d.nome.trim(), login: d.login, createdById: quem.id }).returning();
-  await gravarSenha(db, vault, u!, d.senha, quem.id);
-  return { acesso: u!, cliente: c.nome };
+  return db.transaction(async (tx) => {
+    const contato = await gravarContato(tx, clientId, d.nome, d.contato ?? SEM_CONTATO, quem.id);
+    const [u] = await tx.insert(portalUsers).values({ id: newId(), clientId, name: d.nome, login: d.login, contactId: contato.id, createdById: quem.id }).returning();
+    await gravarSenha(tx, vault, u!, d.senha, quem.id);
+    return { acesso: u!, cliente: c.nome, contato: contato.mudou };
+  });
 }
 
 /** O suporte troca a senha (a pessoa esqueceu, ou o acesso do 1.8 ainda não tinha). As sessões abertas caem. */
@@ -503,15 +530,17 @@ export async function bloquearAcesso(db: Db, id: string, bloquear: boolean) {
   return u;
 }
 
-/** Corrige o nome ou o login (a senha fica a mesma; o nome novo vai também para o rótulo do cofre). */
-export async function atualizarAcesso(db: Db, id: string, d: AcessoCorrigir) {
+/** Corrige o nome, o login, o WhatsApp e o e-mail (a senha fica a mesma; o nome novo vai também para o rótulo do cofre). Sem `d.contato`, ele fica como está. */
+export async function atualizarAcesso(db: Db, id: string, d: AcessoCorrigir, quem: Quem) {
   const u = await acessoOu404(db, id);
   await loginLivre(db, d.login, id);
-  const [novo] = await db.update(portalUsers).set({ name: d.nome.trim(), login: d.login, updatedAt: new Date() }).where(eq(portalUsers.id, id)).returning();
-  if (u.passwordSecretId && u.name !== novo!.name) {
-    await db.update(secrets).set({ label: rotuloDaSenha(novo!.name, await nomeDoCliente(db, u.clientId)) }).where(eq(secrets.id, u.passwordSecretId));
-  }
-  return { antes: u, depois: novo! };
+  const cliente = await nomeDoCliente(db, u.clientId);
+  return db.transaction(async (tx) => {
+    const contato = d.contato ? await gravarContato(tx, u.clientId, d.nome, d.contato, quem.id) : null;
+    const [novo] = await tx.update(portalUsers).set({ name: d.nome, login: d.login, ...(contato ? { contactId: contato.id } : {}), updatedAt: new Date() }).where(eq(portalUsers.id, id)).returning();
+    if (u.passwordSecretId && u.name !== novo!.name) await tx.update(secrets).set({ label: rotuloDaSenha(novo!.name, cliente) }).where(eq(secrets.id, u.passwordSecretId));
+    return { antes: u, depois: novo!, cliente, contato: contato?.mudou ?? null };
+  });
 }
 
 // ---------------------------------------------------------------------

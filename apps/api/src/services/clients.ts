@@ -781,6 +781,13 @@ export async function listarContatos(db: Db, clientId: string, opts: { soAtivos?
   return rows.map((r) => contatoDaLinha(r, r.phone ? porFone.get(r.phone) ?? 0 : 0));
 }
 
+/** Os contatos ativos destes clientes, pelo nome: a quem os avisos do portal vão, e de onde sai o WhatsApp e o e-mail de cada acesso (2.6.6). */
+export async function contatosAtivosDe(db: Db, ids: readonly string[]) {
+  if (!ids.length) return [];
+  return db.select({ id: clientContacts.id, clienteId: clientContacts.clientId, nome: clientContacts.name, email: clientContacts.email, whatsapp: clientContacts.phone, cargo: clientContacts.role }).from(clientContacts)
+    .where(and(inArray(clientContacts.clientId, [...ids]), eq(clientContacts.active, true))).orderBy(asc(clientContacts.name), asc(clientContacts.id));
+}
+
 /**
  * Os cargos que a janela do contato oferece (2.0.2, decisão 0053): os ativos do catálogo Cargos dos contatos
  * (Administração › Catálogos), em ordem alfabética.
@@ -828,4 +835,15 @@ export async function alterarContato(db: Db, clientId: string, contatoId: string
   const [row] = await db.update(clientContacts).set({ name: d.nome, phone: d.whatsapp, email: d.email, role: cargo, active: d.ativo, updatedAt: new Date() })
     .where(eq(clientContacts.id, contatoId)).returning();
   return { antes: contatoDaLinha(atual), depois: contatoDaLinha(row!), cliente: cliente.nome };
+}
+
+/** O que mudou num contato, numa frase da auditoria ("Desativou o contato Maria de Clínica Aurora"; "Alterou …: WhatsApp, Cargo"). `antes` nulo: ele acabou de entrar. */
+export function resumoDoContato(antes: ContatoDoCliente | null, depois: ContatoDoCliente, cliente: string): string {
+  if (!antes) return `Incluiu o contato ${depois.nome}${depois.cargo ? ` (${depois.cargo})` : ''} em ${cliente}`;
+  if (antes.ativo !== depois.ativo) return `${depois.ativo ? 'Reativou' : 'Desativou'} o contato ${depois.nome} de ${cliente}`;
+  const mudou = [
+    antes.nome !== depois.nome ? 'Nome' : '', antes.whatsapp !== depois.whatsapp ? 'WhatsApp' : '',
+    antes.email !== depois.email ? 'E-mail' : '', antes.cargo !== depois.cargo ? 'Cargo' : '',
+  ].filter(Boolean);
+  return mudou.length ? `Alterou o contato ${depois.nome} de ${cliente}: ${mudou.join(', ')}` : `Salvou o contato ${depois.nome} de ${cliente} sem mudanças`;
 }

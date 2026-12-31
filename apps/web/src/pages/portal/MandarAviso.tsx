@@ -10,7 +10,7 @@ import { semNinguemParaMandar, type AvisoDoPortalNaEquipe } from '@gestor/shared
 import { api, IS_DEMO } from '../../api/index.js';
 import { Carregando, Confirmar, mensagemErro, Modal, Spinner, useToast } from '../../components/ui/index.js';
 import { plural } from '../../lib/format.js';
-import { mensagensQueSaem, quemNaoRecebe, semAcessoAoPortal } from './contas.js';
+import { mensagensQueSaem, quemNaoRecebe, SEM_WHATSAPP, semAcessoAoPortal } from './contas.js';
 import { CamposDoEnvio, ParaQuemMandar, PeloWhatsApp, useEnvioDoAviso, type Canais } from './EnvioDoAviso.js';
 
 export function JanelaDeMandar({ aviso, canais, onFechar }: { aviso: AvisoDoPortalNaEquipe; canais: Canais; onFechar: () => void }) {
@@ -57,7 +57,7 @@ export function JanelaDeMandar({ aviso, canais, onFechar }: { aviso: AvisoDoPort
                 {!so ? `Todos os contatos deste público, também quem já viu e quem não tem acesso ao portal (${plural(d.clientes, 'cliente', 'clientes')}).`
                   : ninguemFalta ? (alguemComAcesso ? 'Todo mundo com acesso ao portal já viu: não há para quem mandar.' : 'Ninguém deste público tem acesso ao portal ainda.')
                     : `${plural(d.naoViram.length, 'pessoa', 'pessoas')} com acesso ao portal ainda ${d.naoViram.length === 1 ? 'não viu' : 'não viram'}.`}
-                {naoRecebe && <span className="block mt-1 text-signal" id="mandar-nao-recebe">{naoRecebe}</span>}
+                {naoRecebe && <span className="block mt-1 text-signal" id="mandar-nao-recebe">{naoRecebe} <Link className="link" to={SEM_WHATSAPP} target={IS_DEMO ? undefined : '_blank'}>Completar nos acessos</Link></span>}
                 {semAcesso && (
                   <span className="block mt-1 text-signal" id="mandar-sem-acesso">{semAcesso} Quem é de lá recebe o link, mas não consegue entrar. <Link className="link" to="/portal-do-cliente?aba=acessos" target={IS_DEMO ? undefined : '_blank'}>Criar os acessos</Link></span>
                 )}

@@ -5,7 +5,8 @@
  * visualizaram" e "seja por usuário e n por empresa".
  */
 import { describe, expect, it } from 'vitest';
-import { contaDeQuemViu, contatosDoAcesso, quemAindaNaoViu, relatorioDeQuemViu, semNinguemParaMandar, type AcessoDoCliente, type VisitaDoAcesso } from './quem-viu.js';
+import type { AcessoDoCliente } from './acesso-contato.js';
+import { contaDeQuemViu, quemAindaNaoViu, relatorioDeQuemViu, semNinguemParaMandar, type VisitaDoAcesso } from './quem-viu.js';
 import type { ContatoParaAviso } from './portal.js';
 
 const contato = (clienteId: string, nome: string, o: Partial<ContatoParaAviso> = {}): ContatoParaAviso => ({ clienteId, nome, email: null, whatsapp: null, ...o });
@@ -17,29 +18,6 @@ const doPortal = (a: AcessoDoCliente) => contato(a.clienteId, a.nome, { email: a
 
 const maria = acesso('aurora', 'Maria Souza', 'maria@aurora.com.br');
 const joana = acesso('norte', 'Joana Prado', 'joana.prado');
-
-describe('o WhatsApp de quem tem acesso vem da aba Contatos', () => {
-  const nomes = (a: AcessoDoCliente, contatos: ContatoParaAviso[]) => contatosDoAcesso(a, contatos).map((c) => c.nome);
-  it('pelo e-mail, que é o login, ou pelo nome, sem ligar para acento, maiúscula nem o Dr.', () => {
-    expect(nomes(maria, [contato('aurora', 'Recepção', { email: ' Maria@Aurora.com.br' }), contato('aurora', 'João Lima')])).toEqual(['Recepção']);
-    expect(nomes(acesso('aurora', 'Joao Lima', 'joao'), [contato('aurora', 'DR. JOÃO  LIMA'), contato('aurora', 'João Reis')])).toEqual(['DR. JOÃO  LIMA']);
-  });
-  it('sem o nome igual, valem o primeiro e o último; e o primeiro basta quando um dos dois só tem ele', () => {
-    expect(nomes(maria, [contato('aurora', 'Maria Clara Souza'), contato('aurora', 'Maria Lima')])).toEqual(['Maria Clara Souza']);
-    expect(nomes(acesso('aurora', 'Carla Menezes', 'carla'), [contato('aurora', 'carla')])).toEqual(['carla']);
-    expect(nomes(acesso('aurora', 'Carla', 'carla'), [contato('aurora', 'Carla Menezes')])).toEqual(['Carla Menezes']);
-    // o igual ganha do parecido
-    expect(nomes(maria, [contato('aurora', 'Maria'), contato('aurora', 'Maria Souza')])).toEqual(['Maria Souza']);
-  });
-  it('a de mesmo nome noutra empresa não é ela; e o acesso que não está nos contatos fica sem', () => {
-    expect(nomes(maria, [contato('norte', 'Maria Souza')])).toEqual([]);
-    expect(nomes(acesso('aurora', 'Recepção', 'clinica.aurora'), [contato('aurora', 'Maria Souza'), contato('aurora', '')])).toEqual([]);
-  });
-  it('o login que é um e-mail leva o e-mail dele, junto com o contato', () => {
-    const contatos = [contato('aurora', 'Maria Souza', { whatsapp: '71999990001' }), doPortal(maria), doPortal(acesso('aurora', 'Maria Souza', 'outra@aurora.com.br'))];
-    expect(contatosDoAcesso(maria, contatos).map((c) => c.email ?? c.whatsapp).sort()).toEqual(['71999990001', 'maria@aurora.com.br']);
-  });
-});
 
 describe('quem ainda não viu', () => {
   const CONTATOS = [contato('aurora', 'Maria Souza', { whatsapp: '71999990001' }), contato('aurora', 'João Lima', { whatsapp: '71999990002' }), contato('norte', 'Joana Prado', { whatsapp: '71999990003' })];
@@ -96,8 +74,8 @@ describe('sem ninguém para mandar, o motivo', () => {
     const so = (faltam: Array<{ nome: string }>, alguemComAcesso = true, o = por({ mandarWhatsapp: true })) => semNinguemParaMandar(o, nada, { faltam, alguemComAcesso });
     expect(so([])).toBe('Todo mundo com acesso ao portal já viu: não há para quem mandar.');
     expect(so([], false)).toBe('Ninguém deste público tem acesso ao portal ainda: não há para quem mandar.');
-    expect(so([falta])).toBe('De quem ainda não viu, ninguém tem WhatsApp na aba Contatos.');
-    expect(so([falta], true, por({ mandarWhatsapp: true, mandarEmail: true }))).toBe('De quem ainda não viu, ninguém tem WhatsApp nem e-mail na aba Contatos.');
+    expect(so([falta])).toBe('De quem ainda não viu, ninguém tem WhatsApp cadastrado.');
+    expect(so([falta], true, por({ mandarWhatsapp: true, mandarEmail: true }))).toBe('De quem ainda não viu, ninguém tem WhatsApp nem e-mail cadastrado.');
     expect(semNinguemParaMandar(por({ mandarWhatsapp: true }), nada)).toBe('Nenhum contato deste público tem WhatsApp cadastrado.');
   });
 });

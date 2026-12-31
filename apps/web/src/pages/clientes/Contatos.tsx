@@ -8,15 +8,16 @@
  * pré-seleção"): os cargos ativos de Administração › Catálogos. O contato que já tinha um cargo fora da
  * lista fica com ele ("Engenharia (fora da lista)") até alguém trocar.
  *
- * A janela do contato (`JanelaContato`) é a mesma no Abrir chamado e na ficha do chamado.
+ * A janela do contato (`JanelaContato`) é a mesma no Abrir chamado e na ficha do chamado. A escolha de um deles
+ * (`ContatosParaEscolher`), a mesma no Abrir chamado e no acesso ao portal (2.6.6).
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail, MessageCircle, Pencil, Plus, UserRoundPlus } from 'lucide-react';
 import { telefoneLegivel, type ContatoDoCliente, type ContatoGravarEntrada } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import type { ClientFull } from '../../api/types.js';
-import { Campo, Carregando, Chip, Modal, Spinner, Toggle, Vazio, mensagemErro, useToast } from '../../components/ui/index.js';
+import { Campo, Carregando, Chip, EscolherComBusca, Modal, Spinner, Toggle, Vazio, mensagemErro, useToast } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
 
 /** Quem inclui e edita contatos: o cadastro (records.write) e quem trabalha nos chamados (tickets.work). */
@@ -32,7 +33,50 @@ export function useDepoisDoContato(clienteId: string) {
     qc.invalidateQueries({ queryKey: ['client-contatos', clienteId] }),
     qc.invalidateQueries({ queryKey: ['client', clienteId] }),
     qc.invalidateQueries({ queryKey: ['atendimento', 'cadastro', clienteId] }),
+    // o acesso ao portal mostra o WhatsApp e o e-mail do contato dele (2.6.6)
+    qc.invalidateQueries({ queryKey: ['portal-admin', 'acessos'] }),
   ]);
+}
+
+/**
+ * Os contatos de um cliente, para escolher com um clique (até 8, em botões; mais que isso, na caixa de procurar). `nenhum`: a opção de
+ * não ser nenhum deles ("Outra pessoa"). `detalhe`: o que vem ao lado do nome (o cargo). `acao`: o que vem depois (o "Novo contato").
+ */
+export function ContatosParaEscolher({ id, rotulo, vazio, contatos, carregando, escolhido, onEscolher, nenhum, detalhe = (c) => c.cargo, acao, className = '' }: {
+  id: string; rotulo: string; vazio: string; contatos: ContatoDoCliente[]; carregando: boolean; escolhido: string | null;
+  onEscolher: (c: ContatoDoCliente | null) => void; nenhum?: string; detalhe?: (c: ContatoDoCliente) => string | null; acao?: ReactNode; className?: string;
+}) {
+  const botao = (c: ContatoDoCliente | null, nome: string, aoLado: string | null, dica?: string) => {
+    const ativo = (c?.id ?? null) === escolhido;
+    return (
+      <button key={c?.id ?? 'nenhum'} type="button" role="radio" aria-checked={ativo} onClick={() => onEscolher(c)} title={dica}
+        className={`text-left rounded-lg border px-3 py-1.5 text-[13.5px] min-w-0 ${ativo ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-ink-2 hover:bg-surface-2'}`}>
+        <span className={ativo ? 'font-semibold' : 'font-medium text-ink'}>{nome}</span>
+        {aoLado && <span className="text-[12px] text-muted"> · {aoLado}</span>}
+      </button>
+    );
+  };
+  return (
+    <div className={`min-w-0 ${className}`} id={id}>
+      <div className="label" id={`${id}-rotulo`}>{rotulo}</div>
+      {carregando ? <p className="text-[13px] text-muted flex items-center gap-2"><Spinner /> Procurando os contatos…</p>
+        : !contatos.length ? <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">{vazio}{acao}</div>
+          : contatos.length <= 8 ? (
+            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-labelledby={`${id}-rotulo`}>
+              {contatos.map((c) => botao(c, c.nome, detalhe(c), c.whatsapp ? telefoneLegivel(c.whatsapp) : 'sem WhatsApp'))}
+              {nenhum && botao(null, nenhum, null)}
+              {acao}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <EscolherComBusca valor={escolhido ?? ''} onChange={(x) => onEscolher(contatos.find((c) => c.id === x) ?? null)} vazio={nenhum}
+                opcoes={contatos.map((c) => ({ id: c.id, nome: c.nome, dica: [detalhe(c), c.whatsapp ? telefoneLegivel(c.whatsapp) : null].filter(Boolean).join(' · ') || undefined }))}
+                placeholder="Escolha um contato…" procurar="Procurar contato…" className="input w-full sm:w-[360px]" rotulo={rotulo} />
+              {acao}
+            </div>
+          )}
+    </div>
+  );
 }
 
 export function ContatosDoCliente({ c }: { c: ClientFull }) {
@@ -53,7 +97,7 @@ export function ContatosDoCliente({ c }: { c: ClientFull }) {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-[13px] text-muted max-w-2xl">
           As pessoas de {c.tradeName} com quem a equipe fala. O <b className="text-ink-2">Abrir chamado</b> puxa daqui, e o robô do LineChat acha o
-          cliente pelo WhatsApp de um contato.
+          cliente pelo WhatsApp de um contato. Quem tem acesso ao portal recebe os avisos no WhatsApp e no e-mail que estão aqui.
         </p>
         <div className="ml-auto flex items-center gap-3">
           {desativados.length > 0 && <Toggle checked={verDesativados} onChange={setVerDesativados} label={`Ver os desativados (${desativados.length})`} />}

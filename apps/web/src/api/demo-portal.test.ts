@@ -1576,3 +1576,64 @@ describe('o ícone dos produtos no portal na prévia (2.6.4)', () => {
     expect(await resumosDaAuditoria()).toContain('Tirou o ícone do produto LinePBX do portal do cliente');
   }, DEMORA);
 });
+
+// 2.6.6 (decisão 0083): o acesso leva o WhatsApp e o e-mail da pessoa, como `portal-acesso-contato.test.ts` do servidor
+describe('dar acesso com o WhatsApp e o e-mail, na prévia', () => {
+  const acessoDe = async (clienteId: string, login: string) => (await admin.acessosDoCliente(clienteId)).acessos.find((a) => a.login === login);
+  const FONES = ['(71) 97000-0101', '(71) 97000-0102', '(71) 97000-0103'];
+  const contatosDe = (clienteId: string) => demoApi.clients.contatos(clienteId);
+
+  it('a lista dos exemplos diz por onde os avisos chegam: o contato achado pelo nome, ou ninguém', async () => {
+    await equipe('leitor');
+    const de = async (login: string) => (await admin.acessos()).find((a) => a.login === login)!;
+    expect(await de('juliana.prates')).toMatchObject({ contato: { nome: 'Juliana Prates' }, whatsapp: '5571999992030', email: null });
+    expect(await de('recepcao.aurora')).toMatchObject({ contato: null, whatsapp: null, email: null });
+    // sem contato, o login que é um e-mail ainda recebe por e-mail
+    expect(await de(CARLOS)).toMatchObject({ contato: null, whatsapp: null, email: CARLOS });
+  }, DEMORA);
+
+  it('a pessoa nova entra nos Contatos; a que já está lá só é ligada; o que não confere não cria nada', async () => {
+    await equipe('operador');
+    const aurora = await clientePeloNome('Clínica Aurora');
+    const antes = (await contatosDe(aurora.id)).length;
+    await admin.darAcesso(aurora.id, { nome: 'Bia Torres (teste)', login: 'bia.torres', senha: senhaSugerida(), contato: { id: null, whatsapp: FONES[0]!, email: 'Bia@Exemplo.com.br' } });
+    const bia = (await contatosDe(aurora.id)).find((x) => x.nome === 'Bia Torres (teste)')!;
+    expect(bia).toMatchObject({ whatsapp: numeroWhatsApp(FONES[0]!), email: 'bia@exemplo.com.br', cargo: null, ativo: true });
+    expect(await acessoDe(aurora.id, 'bia.torres')).toMatchObject({ contato: { id: bia.id, nome: bia.nome }, whatsapp: bia.whatsapp, email: bia.email });
+
+    await admin.darAcesso(aurora.id, { nome: 'Beatriz', login: 'beatriz', senha: senhaSugerida(), contato: { whatsapp: FONES[0]! } });
+    expect(await acessoDe(aurora.id, 'beatriz')).toMatchObject({ nome: 'Beatriz', contato: { id: bia.id } });
+    const recusado = await erroDe(admin.darAcesso(aurora.id, { nome: 'Outra', login: 'outra.pessoa', senha: senhaSugerida(), contato: { whatsapp: FONES[0]!, email: 'outra@exemplo.com.br' } }));
+    expect([recusado.status, recusado.message]).toEqual([409, 'O contato Bia Torres (teste) já tem esse WhatsApp, com outro e-mail (bia@exemplo.com.br). Escolha esse contato na lista ou confira o número.']);
+    expect(await status(admin.darAcesso(aurora.id, { nome: 'Outra', login: 'outra.pessoa', senha: senhaSugerida(), contato: { whatsapp: '123' } }))).toBe(400);
+    // o login de outra pessoa: o contato novo também não entra
+    expect(await status(admin.darAcesso(aurora.id, { nome: 'Outra', login: 'beatriz', senha: senhaSugerida(), contato: { whatsapp: FONES[1]! } }))).toBe(409);
+    expect(await acessoDe(aurora.id, 'outra.pessoa')).toBeUndefined();
+    expect(await contatosDe(aurora.id)).toHaveLength(antes + 1);
+    await equipe('admin');
+    expect(await resumosDaAuditoria()).toEqual(expect.arrayContaining(['Incluiu o contato Bia Torres (teste) em Clínica Aurora', 'Deu acesso ao portal a Bia Torres (teste) (login bia.torres), de Clínica Aurora']));
+  }, DEMORA);
+
+  it('corrigir completa um acesso de antes, e o número é um só: o dos Contatos', async () => {
+    await equipe('operador');
+    const hospital = await clientePeloNome('Hospital Vale Verde');
+    const carlos = (await acessoDe(hospital.id, CARLOS))!;
+    const corrigir = (contato?: { id?: string | null; whatsapp?: string | null; email?: string | null }) => admin.corrigirAcesso(carlos.id, { nome: carlos.nome, login: carlos.login, contato });
+    await corrigir({ whatsapp: FONES[1]!, email: null });
+    const contato = (await contatosDe(hospital.id)).find((x) => x.nome === carlos.nome)!;
+    expect(await acessoDe(hospital.id, CARLOS)).toMatchObject({ contato: { id: contato.id }, whatsapp: contato.whatsapp, email: CARLOS });
+    // trocou nos Contatos, até o nome: vale no acesso
+    await demoApi.clients.salvarContato(hospital.id, contato.id, { nome: 'Carlão (teste)', whatsapp: FONES[2]!, email: null, cargo: null, ativo: true });
+    expect(await acessoDe(hospital.id, CARLOS)).toMatchObject({ contato: { id: contato.id, nome: 'Carlão (teste)' }, whatsapp: numeroWhatsApp(FONES[2]!) });
+    // sem falar do contato, ele fica como está; e o WhatsApp trocado no acesso vale nos Contatos
+    await corrigir();
+    await corrigir({ id: contato.id, whatsapp: FONES[1]!, email: 'carlao@exemplo.com.br' });
+    expect((await contatosDe(hospital.id)).find((x) => x.id === contato.id)).toMatchObject({ nome: 'Carlão (teste)', whatsapp: numeroWhatsApp(FONES[1]!), email: 'carlao@exemplo.com.br' });
+    // tirar a pessoa desliga, e o contato continua lá
+    await corrigir({ id: null, whatsapp: null, email: null });
+    expect(await acessoDe(hospital.id, CARLOS)).toMatchObject({ contato: null, whatsapp: null });
+    expect((await contatosDe(hospital.id)).some((x) => x.id === contato.id)).toBe(true);
+    await equipe('admin');
+    expect(await resumosDaAuditoria()).toContain('Alterou o contato Carlão (teste) de Hospital Vale Verde: WhatsApp, E-mail');
+  }, DEMORA);
+});

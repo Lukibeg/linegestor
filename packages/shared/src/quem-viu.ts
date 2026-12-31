@@ -6,36 +6,14 @@
  * apenas os usuários que tem acesso ao portal e ainda n visualizaram", "por usuário e n por empresa". O contato sem acesso não entra: ele não
  * tem como abrir.
  *
- * O acesso não guarda telefone. O WhatsApp da mensagem vem da aba Contatos do cliente, do contato que é a mesma pessoa (o e-mail é o login,
- * ou o nome). As contas daqui são as mesmas no servidor e na prévia.
+ * O WhatsApp e o e-mail da mensagem são os do contato do cliente que é a pessoa do acesso (`acesso-contato.ts`, decisão 0083). As contas
+ * daqui são as mesmas no servidor e na prévia.
  */
-import { paraBusca } from './formatos.js';
+import { contatosDoAcesso, type AcessoDoCliente } from './acesso-contato.js';
 import { contaDoEnvio, type ContaDoEnvio, type ContatoParaAviso, type VisitaNoUso } from './portal.js';
 
-/** Um acesso do portal: a pessoa do cliente que entra com o login dela. */
-export type AcessoDoCliente = { clienteId: string; nome: string; login: string };
 /** Quem abriu, com quantas vezes, a primeira e a última. */
 export type VisitaDoAcesso = VisitaNoUso & { clienteId: string };
-
-const palavras = (nome: string) => paraBusca(nome).replace(/^(dra?|sra?|eng)\.?\s+/, '').split(/\s+/).filter(Boolean);
-
-/**
- * Os contatos que são a pessoa deste acesso, na empresa dela: os do mesmo e-mail (que é o login) e os do mesmo nome. Sem um nome igual, valem
- * o primeiro e o último; sem isso, só o primeiro, quando um dos dois está cadastrado só com ele.
- */
-export function contatosDoAcesso<C extends ContatoParaAviso>(a: AcessoDoCliente, contatos: readonly C[]): C[] {
-  const daEmpresa = contatos.filter((c) => c.clienteId === a.clienteId);
-  const doEmail = daEmpresa.filter((c) => c.email?.trim() && paraBusca(c.email) === paraBusca(a.login));
-  const nome = palavras(a.nome);
-  const parecido: Array<(outro: string[]) => boolean> = [
-    (x) => x.join(' ') === nome.join(' '),
-    (x) => x.length > 1 && nome.length > 1 && x[0] === nome[0] && x.at(-1) === nome.at(-1),
-    (x) => (x.length === 1 || nome.length === 1) && x[0] === nome[0],
-  ];
-  const outros = nome.length ? daEmpresa.filter((c) => !c.doPortal && !doEmail.includes(c) && palavras(c.nome).length) : [];
-  const doNome = parecido.map((e) => outros.filter((c) => e(palavras(c.nome)))).find((l) => l.length) ?? [];
-  return [...doEmail, ...doNome];
-}
 
 /** Um acesso que ainda não viu, com os contatos por onde a mensagem chega nele. */
 export type AcessoQueFalta<C extends ContatoParaAviso = ContatoParaAviso> = { acesso: AcessoDoCliente; contatos: C[] };
@@ -93,6 +71,6 @@ export function semNinguemParaMandar(d: { mandarEmail: boolean; mandarWhatsapp: 
   if ((d.mandarEmail && conta.emails) || (d.mandarWhatsapp && conta.whatsapps)) return null;
   const canal = [d.mandarWhatsapp && 'WhatsApp', d.mandarEmail && 'e-mail'].filter(Boolean).join(' nem ');
   if (!so) return `Nenhum contato deste público tem ${canal} cadastrado.`;
-  if (so.faltam.length) return `De quem ainda não viu, ninguém tem ${canal} na aba Contatos.`;
+  if (so.faltam.length) return `De quem ainda não viu, ninguém tem ${canal} cadastrado.`;
   return so.alguemComAcesso ? 'Todo mundo com acesso ao portal já viu: não há para quem mandar.' : 'Ninguém deste público tem acesso ao portal ainda: não há para quem mandar.';
 }

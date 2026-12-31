@@ -1,6 +1,7 @@
 # 0082 — Quem viu cada notícia e cada aviso, e mandar só para quem ainda não viu
 
-**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita · **Completa:** a 0081 (o aviso pelo WhatsApp oficial)
+**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0083) · **Completa:** a 0081 (o aviso pelo WhatsApp
+oficial)
 
 ## O pedido
 
@@ -30,9 +31,10 @@ O Luan, 31/12:
    - a equipe no portal, com o login do Gestão, não conta.
 3. **Quem ainda não viu** é quem tem um acesso ativo ao portal e não abriu. O contato sem acesso não entra: ele não tem como abrir. A janela
    diz, embaixo, quantos clientes do público não têm ninguém com acesso.
-   - O acesso não guarda telefone: **o WhatsApp vem da aba Contatos** do cliente, do contato que é a mesma pessoa. Vale o e-mail, quando é o
-     login, ou o nome; sem um nome igual, o primeiro e o último; e só o primeiro, quando um dos dois está cadastrado só com ele.
-   - Quem está sem aparece marcado (**sem WhatsApp nos Contatos**) e não recebe por ali. O login que é um e-mail recebe por e-mail.
+   - **O WhatsApp é o do contato ligado ao acesso** (decisão 0083). No acesso de antes, que ainda não foi ligado, vale o contato do cliente que é
+     a mesma pessoa: o do mesmo e-mail, quando é o login, ou o do mesmo nome; sem um nome igual, o primeiro e o último; e só o primeiro, quando
+     um dos dois está cadastrado só com ele.
+   - Quem está sem aparece marcado (**sem WhatsApp**) e não recebe por ali. O login que é um e-mail recebe por e-mail.
 4. **Mandar para quem ainda não viu** manda o **mesmo aviso, com o mesmo link**: escolhe-se na hora se vai pelo WhatsApp (com o número e o
    modelo), por e-mail ou pelos dois. No portal nada muda. Dá para mandar para **todos** também: aí são todos os contatos do público, com ou
    sem acesso, como quando ele foi publicado.
@@ -55,8 +57,8 @@ O Luan, 31/12:
 
 - A migração é a **0051**: a tabela `portal_notice_views` (uma linha por pessoa e aviso) e `portal_notices.past_deliveries` (os envios de
   antes, até 20). A notícia usa a `portal_views`, que já existia.
-- As contas (quem falta, de qual contato é o WhatsApp de cada acesso, o relatório) estão em `packages/shared/src/quem-viu.ts`, as mesmas no
-  servidor e na prévia.
+- As contas (quem falta, o relatório) estão em `packages/shared/src/quem-viu.ts`, as mesmas no servidor e na prévia. De qual contato é o WhatsApp
+  de cada acesso, em `acesso-contato.ts` (0083).
 - No servidor: `portalQuemViu.ts` (o público, as visitas e o relatório) e `mandarDeNovo`, em `portalAvisos.ts`. Rotas:
   `GET /portal-admin/tutoriais/:numero/quem-viu`, `GET /portal-admin/avisos/:id/quem-viu`, `POST /portal-admin/avisos/:id/mandar` e, no
   portal, `POST /portal/avisos/:codigo/visto`.

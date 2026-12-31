@@ -1191,7 +1191,8 @@ export type EtiquetaEditarEntrada = z.input<typeof EtiquetaEditarSchema>;
 /** Pelo nome (o seletor de etiquetas): o nome de agora e o painel do chamado (o mesmo nome pode estar em dois painéis). */
 export const EtiquetaEditarPeloNomeSchema = EtiquetaEditarSchema.extend({ painelId: z.string().trim().min(1).max(60), de: EtiquetaSchema });
 export type EtiquetaEditarPeloNomeEntrada = z.input<typeof EtiquetaEditarPeloNomeSchema>;
-const TelefoneSchema = z.string().trim().max(40).nullish().transform((v, ctx) => {
+/** O WhatsApp do contato, opcional: só os dígitos, com o 55. */
+export const TelefoneSchema = z.string().trim().max(40).nullish().transform((v, ctx) => {
   if (!v) return null;
   const n = numeroWhatsApp(v);
   if (!n) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Telefone inválido: use DDD + número, como (71) 99999-0000.' }); return z.NEVER; }

@@ -1022,6 +1022,7 @@ Uma pessoa do cliente com acesso ao portal. Desde o 1.9 (decisão 0045) o suport
 | `client_id` | texto | — | obrigatório · liga com **clients** |
 | `name` | texto | — | obrigatório |
 | `email` | texto | O login: o e-mail da pessoa ou um nome (como "maria.souza"), em minúsculas. Único no portal inteiro. A coluna se chama `email` porque no 1.8 o login era sempre o e-mail. | obrigatório |
+| `contact_id` | texto | O contato do cliente que é esta pessoa (2.6.6, decisão 0083): o WhatsApp e o e-mail dela moram lá, e é por eles que os avisos chegam. Nulo: nos acessos de antes, o contato ainda é achado pelo nome (`acesso-contato.ts`); ou a pessoa não está nos Contatos. | liga com **clientContacts** |
 | `password_hash` | texto | Hash Argon2 da senha (é com ele que o login confere); nulo = ainda sem senha | — |
 | `password_secret_id` | texto | A mesma senha, cifrada no cofre, para a equipe ver (fica na auditoria); nulo = criada pela pessoa no 1.8, pelo convite | liga com **secrets** |
 | `active` | sim/não | false = bloqueado pela equipe: não entra, e a sessão aberta cai | obrigatório · padrão: true |

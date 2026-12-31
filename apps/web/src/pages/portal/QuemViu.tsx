@@ -15,7 +15,7 @@ import { api } from '../../api/index.js';
 import { Abas, Carregando, Chip, mensagemErro, Modal } from '../../components/ui/index.js';
 import { useAuth } from '../../lib/auth.js';
 import { data, plural } from '../../lib/format.js';
-import { quantosJaViram } from './contas.js';
+import { quantosJaViram, SEM_WHATSAPP } from './contas.js';
 
 /** Do que é o relatório: uma notícia, ou um aviso (`levaA`: a notícia ou o tutorial que o link dele abre). */
 export type DoQueE = { tipo: 'noticia'; id: string; numero: number } | { tipo: 'aviso'; id: string; levaA: TipoDeArtigoDoPortal | null };
@@ -79,11 +79,11 @@ function Listas({ o, d }: { o: DoQueE; d: QuemViu }) {
             {d.naoViram.map((f) => (
               <li key={f.login} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" data-falta={f.nome}>
                 <Pessoa nome={f.nome} cliente={f.cliente} />
-                {!f.whatsapp && <Chip tone="signal">sem WhatsApp nos Contatos</Chip>}
+                {!f.whatsapp && <Chip tone="signal">sem WhatsApp</Chip>}
               </li>
             ))}
           </ul>
-          {semWhatsApp && <p className="text-[12.5px] text-ink-2">O WhatsApp vem da aba Contatos do cliente. Quem está sem precisa de um contato lá com o mesmo nome do acesso.</p>}
+          {semWhatsApp && <p className="text-[12.5px] text-ink-2">Quem está sem WhatsApp não recebe a mensagem por lá. <Link className="link" to={SEM_WHATSAPP}>Pôr o WhatsApp nos acessos</Link></p>}
         </>
       ) : <p className="text-[13.5px] text-muted">{de ? 'Todo mundo com acesso ao portal já viu.' : 'Ninguém deste público tem acesso ao portal ainda.'}</p>}
       <p className="text-[12px] text-muted">

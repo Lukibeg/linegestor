@@ -1416,6 +1416,11 @@ export const portalUsers = pgTable(
      * inteiro. A coluna se chama `email` porque no 1.8 o login era sempre o e-mail.
      */
     login: text('email').notNull(),
+    /**
+     * O contato do cliente que é esta pessoa (2.6.6, decisão 0083): o WhatsApp e o e-mail dela moram lá, e é por eles que os avisos chegam.
+     * Nulo: nos acessos de antes, o contato ainda é achado pelo nome (`acesso-contato.ts`); ou a pessoa não está nos Contatos.
+     */
+    contactId: text('contact_id').references(() => clientContacts.id, { onDelete: 'set null' }),
     /** Hash Argon2 da senha (é com ele que o login confere); nulo = ainda sem senha */
     passwordHash: text('password_hash'),
     /** A mesma senha, cifrada no cofre, para a equipe ver (fica na auditoria); nulo = criada pela pessoa no 1.8, pelo convite */
@@ -1437,6 +1442,7 @@ export const portalUsers = pgTable(
     uniqueIndex('portal_users_email_uq').on(t.login),
     uniqueIndex('portal_users_invite_uq').on(t.inviteTokenHash),
     index('portal_users_client_idx').on(t.clientId),
+    index('portal_users_contact_idx').on(t.contactId),
   ],
 );
 

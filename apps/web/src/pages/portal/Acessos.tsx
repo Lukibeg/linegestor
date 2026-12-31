@@ -7,6 +7,9 @@
  * na auditoria) e "Trocar a senha" cria outra quando a pessoa esquecer. O convite do 1.8 (a pessoa
  * criava a senha pelo link) saiu.
  *
+ * **O WhatsApp e o e-mail da pessoa** (2.6.6, decisão 0083) são por onde os avisos chegam nela. Moram nos Contatos do cliente: aqui se escolhe
+ * a pessoa na lista deles, ou se escreve e ela entra lá (`PessoaDoAcesso.tsx`). A lista mostra quem está sem.
+ *
  * O acesso cai sozinho quando o cliente sai da base (arquivado, na lixeira ou sem produto ativo) e
  * volta sozinho se ele voltar. Bloquear é para uma pessoa só (saiu da empresa).
  *
@@ -14,10 +17,10 @@
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Ban, Copy, Dices, Eye, EyeOff, KeyRound, MessageCircle, Pencil, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import {
-  LoginDoPortalSchema, NOMES_SITUACAO_ACESSO, SenhaDoPortalSchema, linkWhatsApp, loginSugerido, mensagemDoAcesso, senhaSugerida, type SituacaoAcesso,
+  LoginDoPortalSchema, NOMES_SITUACAO_ACESSO, SenhaDoPortalSchema, linkWhatsApp, loginSugerido, mensagemDoAcesso, senhaSugerida, telefoneLegivel, type SituacaoAcesso,
 } from '@gestor/shared';
 import { api } from '../../api/index.js';
 import type { AcessoPortal } from '../../api/types.js';
@@ -25,6 +28,9 @@ import { Campo, Carregando, Chip, Confirmar, EscolherComBusca, mensagemErro, Mod
 import { useAuth } from '../../lib/auth.js';
 import { data, relativo } from '../../lib/format.js';
 import { linkDoPortal } from '../../portal/Corpo.js';
+import { useDepoisDoContato } from '../clientes/Contatos.js';
+import { acessosSemWhatsApp } from './contas.js';
+import { CamposDaPessoa, PESSOA_VAZIA, pessoaDoContato, useContatosDoCliente, usePessoa, type DadosDaPessoa } from './PessoaDoAcesso.js';
 
 const TOM: Record<SituacaoAcesso, TomChip> = { ativo: 'ok', sem_senha: 'signal', bloqueado: 'bad', fora_da_base: 'muted' };
 
@@ -38,11 +44,11 @@ export function ChipAcesso({ a }: { a: Pick<AcessoPortal, 'situacao' | 'motivo'>
 const useTituloDoPortal = () => useQuery({ queryKey: ['portal-admin', 'ajustes'], queryFn: () => api.portalAdmin.ajustes(), staleTime: 5 * 60_000 }).data?.titulo ?? 'Central de ajuda Ingline';
 
 /** O que acabou de ser criado, para passar à pessoa. */
-type Pronto = { nome: string; login: string; senha: string; nova: boolean };
+type Pronto = { nome: string; login: string; senha: string; nova: boolean; whatsapp: string | null };
 
 /**
- * O acesso pronto (ou a senha nova): o endereço, o login e a senha, com a mensagem pronta para o
- * WhatsApp (quem escolhe o contato é você, lá no WhatsApp).
+ * O acesso pronto (ou a senha nova): o endereço, o login e a senha, com a mensagem pronta para o WhatsApp da
+ * pessoa. Sem o número dela, quem escolhe o contato é você, lá no WhatsApp.
  */
 function AcessoPronto({ pronto, onClose }: { pronto: Pronto | null; onClose: () => void }) {
   const toast = useToast();
@@ -67,10 +73,13 @@ function AcessoPronto({ pronto, onClose }: { pronto: Pronto | null; onClose: () 
           {linha('Senha', pronto.senha, 'acesso-senha')}
         </div>
         <div className="flex flex-wrap gap-2">
-          <a className="btn-primary" href={linkWhatsApp(mensagem)} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Mandar pelo WhatsApp</a>
+          <a className="btn-primary" id="acesso-mandar" href={linkWhatsApp(mensagem, pronto.whatsapp)} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Mandar pelo WhatsApp</a>
           <button type="button" className="btn-secondary" onClick={copiar}><Copy size={15} /> Copiar a mensagem</button>
         </div>
-        <p className="text-[12.5px] text-muted">A senha fica guardada: se a pessoa esquecer, o olho na lista de acessos mostra de novo (e fica registrado na auditoria).</p>
+        <p className="text-[12.5px] text-muted">
+          {pronto.whatsapp ? <>O WhatsApp abre na conversa com o número <span className="tnum whitespace-nowrap">{telefoneLegivel(pronto.whatsapp)}</span>. </> : 'Sem o número da pessoa, você escolhe o contato no WhatsApp. '}
+          A senha fica guardada: se a pessoa esquecer, o olho na lista de acessos mostra de novo (e fica registrado na auditoria).
+        </p>
       </div>
     </Modal>
   );
@@ -95,46 +104,62 @@ function CampoSenhaDoSuporte({ id, valor, onChange }: { id: string; valor: strin
   );
 }
 
-/** Dar acesso: o cliente (na aba Acessos), o nome, o login e a senha. */
-function DarAcesso({ clienteId, onClose, onPronto }: { clienteId?: string; onClose: () => void; onPronto: (p: Pronto) => void }) {
-  const qc = useQueryClient();
-  const [cliente, setCliente] = useState(clienteId ?? '');
-  const [nome, setNome] = useState('');
+/** Os contatos que já têm um acesso (a escolha da pessoa diz quem são). */
+const contatosComAcesso = (lista: readonly AcessoPortal[], menos?: string): ReadonlySet<string> => new Set(lista.flatMap((a) => (a.contato && a.id !== menos ? a.contato.id : [])));
+
+/** Dar acesso: o cliente (na aba Acessos), a pessoa (escolhida nos Contatos dele ou escrita), o WhatsApp, o e-mail, o login e a senha. */
+function DarAcesso({ cliente: doCliente, acessos, onClose, onPronto }: { cliente?: { id: string; nome: string }; acessos: readonly AcessoPortal[]; onClose: () => void; onPronto: (p: Pronto) => void }) {
+  const [escolhido, setEscolhido] = useState('');
+  const [dados, setDados] = useState<DadosDaPessoa>(PESSOA_VAZIA);
   const [login, setLogin] = useState('');
   const [loginMexido, setLoginMexido] = useState(false);
+  const [emailMexido, setEmailMexido] = useState(false);
   const [senha, setSenha] = useState(() => senhaSugerida());
-  const clientes = useQuery({ queryKey: ['clients', 'options', 'com-produtos'], queryFn: () => api.clients.options({ withProducts: true }), enabled: !clienteId, staleTime: 60_000 });
+  const clientes = useQuery({ queryKey: ['clients', 'options', 'com-produtos'], queryFn: () => api.clients.options({ withProducts: true }), enabled: !doCliente, staleTime: 60_000 });
   const opcoes = useMemo(() => (clientes.data ?? []).filter((c) => (c.products ?? []).length > 0).map((c) => ({ id: c.id, nome: c.name })), [clientes.data]);
+  const cliente = doCliente ?? opcoes.find((o) => o.id === escolhido) ?? { id: '', nome: '' };
+  const comAcesso = useMemo(() => contatosComAcesso(acessos), [acessos]);
   // o login acompanha o nome ("Maria Souza" → maria.souza) até a pessoa mexer nele
-  const loginFinal = loginMexido ? login : loginSugerido(nome);
+  const loginFinal = loginMexido ? login : loginSugerido(dados.nome);
   const loginOk = LoginDoPortalSchema.safeParse(loginFinal);
+  // o login que é um e-mail já preenche o e-mail
+  const d = !emailMexido && !dados.email && loginOk.success && loginOk.data.includes('@') ? { ...dados, email: loginOk.data } : dados;
+  const pessoa = usePessoa(d, cliente);
+  const depoisDoContato = useDepoisDoContato(cliente.id);
   const senhaOk = SenhaDoPortalSchema.safeParse(senha).success;
   const dar = useMutation({
-    mutationFn: () => api.portalAdmin.darAcesso(cliente, { nome: nome.trim(), login: loginFinal, senha }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-admin', 'acessos'] }); onPronto({ nome: nome.trim(), login: loginOk.success ? loginOk.data : loginFinal, senha, nova: false }); },
+    mutationFn: () => api.portalAdmin.darAcesso(cliente.id, { nome: d.nome.trim(), login: loginFinal, senha, contato: pessoa.pedido }),
+    onSuccess: () => { void depoisDoContato(); onPronto({ nome: d.nome.trim(), login: loginOk.success ? loginOk.data : loginFinal, senha, nova: false, whatsapp: pessoa.whatsapp }); },
   });
-  const pronto = !!cliente && nome.trim().length >= 2 && loginOk.success && senhaOk;
+  const pronto = !!cliente.id && pessoa.pronta && loginOk.success && senhaOk;
   const enviar = (e: FormEvent) => { e.preventDefault(); if (pronto) dar.mutate(); };
   return (
-    <Modal open onClose={onClose} titulo="Dar acesso ao portal" largura="max-w-md" rodape={<>
+    <Modal open onClose={onClose} titulo="Dar acesso ao portal" largura="max-w-lg" rodape={<>
       <button className="btn-ghost" onClick={onClose}>Cancelar</button>
       <button className="btn-primary" form="form-dar-acesso" disabled={!pronto || dar.isPending}>{dar.isPending ? <Spinner className="text-white" /> : <><UserPlus size={15} /> Dar acesso</>}</button>
     </>}>
       <form id="form-dar-acesso" onSubmit={enviar} className="flex flex-col gap-3">
-        {!clienteId && (
-          <Campo label="Cliente" dica="Só aparecem os clientes da base (com produto ativo).">
-            <EscolherComBusca valor={cliente} opcoes={opcoes} onChange={setCliente} placeholder="Escolha o cliente…" procurar="Procurar cliente…" largura="w-[360px]" id="acesso-cliente" />
+        {!doCliente && (
+          <Campo label="Cliente" dica={cliente.id ? undefined : 'Só aparecem os clientes da base (com produto ativo).'}>
+            <EscolherComBusca valor={escolhido} opcoes={opcoes} onChange={(id) => { setEscolhido(id); if (dados.id) setDados(PESSOA_VAZIA); }} placeholder="Escolha o cliente…" procurar="Procurar cliente…" largura="w-[360px]" id="acesso-cliente" />
           </Campo>
         )}
-        <Campo label="Nome da pessoa"><input className="input" id="acesso-nome" autoComplete="off" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Maria Souza" autoFocus /></Campo>
-        <Campo label="Login" dica="o que a pessoa digita para entrar: o e-mail dela ou um nome, sem espaço e sem acento">
-          <input className="input font-mono" id="acesso-login" autoComplete="off" autoCapitalize="none" spellCheck={false} value={loginFinal}
-            onChange={(e) => { setLoginMexido(true); setLogin(e.target.value); }} placeholder="maria.souza" />
-        </Campo>
-        {loginFinal && !loginOk.success && <p className="text-[12.5px] text-bad -mt-1.5">{loginOk.error.issues[0]?.message}</p>}
-        <Campo label="Senha" dica="você escolhe e passa para a pessoa; fica guardada aqui">
-          <CampoSenhaDoSuporte id="acesso-senha" valor={senha} onChange={setSenha} />
-        </Campo>
+        {cliente.id && <>
+          <CamposDaPessoa d={d} pessoa={pessoa} cliente={cliente} comAcesso={comAcesso} nenhum="Outra pessoa"
+            onChange={(n) => {
+              // o e-mail só para de acompanhar o login quando alguém escreve nele, ou quando o contato já tem um
+              if (n.id !== d.id) setEmailMexido(!!n.email); else if (n.email !== d.email) setEmailMexido(true);
+              setDados(n.email === d.email ? { ...n, email: dados.email } : n);
+            }} />
+          <Campo label="Login" dica="o que a pessoa digita para entrar: o e-mail dela ou um nome, sem espaço e sem acento">
+            <input className="input font-mono" id="acesso-login" autoComplete="off" autoCapitalize="none" spellCheck={false} value={loginFinal}
+              onChange={(e) => { setLoginMexido(true); setLogin(e.target.value); }} placeholder="maria.souza" />
+          </Campo>
+          {loginFinal && !loginOk.success && <p className="text-[12.5px] text-bad -mt-1.5">{loginOk.error.issues[0]?.message}</p>}
+          <Campo label="Senha" dica="você escolhe e passa para a pessoa; fica guardada aqui">
+            <CampoSenhaDoSuporte id="acesso-senha" valor={senha} onChange={setSenha} />
+          </Campo>
+        </>}
         {dar.error && <p className="text-bad text-[13.5px]" role="alert">{mensagemErro(dar.error)}</p>}
       </form>
     </Modal>
@@ -147,7 +172,7 @@ function TrocarSenha({ a, onClose, onPronto }: { a: AcessoPortal; onClose: () =>
   const [senha, setSenha] = useState(() => senhaSugerida());
   const trocar = useMutation({
     mutationFn: () => api.portalAdmin.trocarSenhaDoAcesso(a.id, senha),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-admin', 'acessos'] }); onPronto({ nome: a.nome, login: a.login, senha, nova: true }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-admin', 'acessos'] }); onPronto({ nome: a.nome, login: a.login, senha, nova: true, whatsapp: a.whatsapp }); },
   });
   const ok = SenhaDoPortalSchema.safeParse(senha).success;
   return (
@@ -165,26 +190,53 @@ function TrocarSenha({ a, onClose, onPronto }: { a: AcessoPortal; onClose: () =>
   );
 }
 
-function CorrigirAcesso({ a, onClose }: { a: AcessoPortal; onClose: () => void }) {
-  const qc = useQueryClient();
+/** Corrigir o nome, o login, o WhatsApp e o e-mail: é aqui que se completa o acesso de antes, que nasceu sem os dois. */
+function CorrigirAcesso({ a, acessos, onClose }: { a: AcessoPortal; acessos: readonly AcessoPortal[]; onClose: () => void }) {
+  const contatos = useContatosDoCliente(a.clienteId);
+  // a janela abre com o que está nos Contatos (o e-mail do login não é o do contato)
+  if (contatos.isLoading) return <Modal open onClose={onClose} titulo="Corrigir o acesso" largura="max-w-lg"><Carregando /></Modal>;
+  const c = contatos.data?.find((x) => x.id === a.contato?.id);
+  return <FormDeCorrigir a={a} inicial={c ? { ...pessoaDoContato(c), nome: a.nome } : { ...PESSOA_VAZIA, nome: a.nome }} acessos={acessos} onClose={onClose} />;
+}
+
+function FormDeCorrigir({ a, inicial, acessos, onClose }: { a: AcessoPortal; inicial: DadosDaPessoa; acessos: readonly AcessoPortal[]; onClose: () => void }) {
   const toast = useToast();
-  const [nome, setNome] = useState(a.nome);
+  const cliente = { id: a.clienteId, nome: a.cliente };
+  const [d, setD] = useState(inicial);
   const [login, setLogin] = useState(a.login);
+  const pessoa = usePessoa(d, cliente);
+  const depoisDoContato = useDepoisDoContato(a.clienteId);
+  const comAcesso = useMemo(() => contatosComAcesso(acessos, a.id), [acessos, a.id]);
+  // os Contatos não abriram e ninguém escreveu nada: o contato fica como está
+  const semLer = !pessoa.contatos.data && !d.whatsapp.trim() && !d.email.trim();
   const corrigir = useMutation({
-    mutationFn: () => api.portalAdmin.corrigirAcesso(a.id, { nome: nome.trim(), login: login.trim() }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-admin', 'acessos'] }); toast.push('ok', 'Acesso corrigido'); onClose(); },
+    mutationFn: () => api.portalAdmin.corrigirAcesso(a.id, { nome: d.nome.trim(), login: login.trim(), contato: semLer ? undefined : pessoa.pedido }),
+    onSuccess: () => { void depoisDoContato(); toast.push('ok', 'Acesso corrigido'); onClose(); },
   });
   return (
-    <Modal open onClose={onClose} titulo="Corrigir o acesso" largura="max-w-md" rodape={<>
+    <Modal open onClose={onClose} titulo="Corrigir o acesso" largura="max-w-lg" rodape={<>
       <button className="btn-ghost" onClick={onClose}>Cancelar</button>
-      <button className="btn-primary" form="form-corrigir-acesso" disabled={corrigir.isPending}>{corrigir.isPending ? <Spinner className="text-white" /> : 'Salvar'}</button>
+      <button className="btn-primary" form="form-corrigir-acesso" disabled={!pessoa.pronta || corrigir.isPending}>{corrigir.isPending ? <Spinner className="text-white" /> : 'Salvar'}</button>
     </>}>
-      <form id="form-corrigir-acesso" onSubmit={(e) => { e.preventDefault(); corrigir.mutate(); }} className="flex flex-col gap-3">
-        <Campo label="Nome da pessoa"><input className="input" value={nome} onChange={(e) => setNome(e.target.value)} autoFocus /></Campo>
-        <Campo label="Login" dica="Trocar o login muda o que a pessoa digita para entrar (a senha continua a mesma)."><input className="input font-mono" autoCapitalize="none" spellCheck={false} value={login} onChange={(e) => setLogin(e.target.value)} /></Campo>
+      <form id="form-corrigir-acesso" onSubmit={(e) => { e.preventDefault(); if (pessoa.pronta) corrigir.mutate(); }} className="flex flex-col gap-3">
+        <CamposDaPessoa d={d} pessoa={pessoa} cliente={cliente} comAcesso={comAcesso} nenhum="Nenhum destes" nomeFica onChange={setD} />
+        <Campo label="Login" dica="Trocar o login muda o que a pessoa digita para entrar (a senha continua a mesma)."><input className="input font-mono" id="acesso-login" autoCapitalize="none" spellCheck={false} value={login} onChange={(e) => setLogin(e.target.value)} /></Campo>
         {corrigir.error && <p className="text-bad text-[13.5px]" role="alert">{mensagemErro(corrigir.error)}</p>}
       </form>
     </Modal>
+  );
+}
+
+/** Por onde os avisos chegam na pessoa: o WhatsApp e o e-mail (o que é o próprio login já está embaixo do nome). Sem WhatsApp, o atalho para pôr. */
+function PorOndeRecebe({ a, onPor }: { a: AcessoPortal; onPor?: () => void }) {
+  const falta = acessosSemWhatsApp([a]).length > 0;
+  return (
+    <>
+      {a.whatsapp ? <div className="tnum whitespace-nowrap">{telefoneLegivel(a.whatsapp)}</div>
+        : !falta ? <span className="text-muted">—</span>
+          : <div className="flex items-center gap-1.5 whitespace-nowrap"><Chip tone="signal">sem WhatsApp</Chip>{onPor && <button type="button" className="link text-[12.5px]" onClick={onPor} aria-label={`Pôr o WhatsApp de ${a.nome}`}>Pôr</button>}</div>}
+      {a.email && a.email !== a.login && <div className="text-[12.5px] text-muted truncate max-w-[165px]" title={a.email}>{a.email}</div>}
+    </>
   );
 }
 
@@ -225,8 +277,9 @@ function SenhaDoAcesso({ a }: { a: AcessoPortal }) {
  * A lista de acessos. Com `clienteId`: os de um cliente (a aba Portal da ficha), com o aviso de
  * quando ele está fora da base. Sem: os de todos, com a coluna do cliente e a busca.
  */
-export function AcessosDoPortal({ clienteId }: { clienteId?: string }) {
+export function AcessosDoPortal({ clienteId, clienteNome }: { clienteId?: string; clienteNome?: string }) {
   const { can } = useAuth();
+  const [sp, setSp] = useSearchParams();
   const qc = useQueryClient();
   const toast = useToast();
   const pode = can('portal.access');
@@ -241,8 +294,13 @@ export function AcessosDoPortal({ clienteId }: { clienteId?: string }) {
   const todos = useQuery({ queryKey: ['portal-admin', 'acessos', 'todos'], queryFn: () => api.portalAdmin.acessos(), enabled: !clienteId });
   const q = clienteId ? doCliente : todos;
   const lista = (clienteId ? doCliente.data?.acessos : todos.data) ?? [];
+  // quem está sem WhatsApp, para completar (o Quem viu dos avisos abre a lista já assim, com `?sem=whatsapp`)
+  const semWhatsApp = acessosSemWhatsApp(lista);
+  const soSem = sp.get('sem') === 'whatsapp' && semWhatsApp.length > 0;
+  const mostrarSoSem = (v: boolean) => { const n = new URLSearchParams(sp); if (v) n.set('sem', 'whatsapp'); else n.delete('sem'); setSp(n, { replace: true }); };
   const termo = busca.trim().toLowerCase();
-  const visiveis = termo ? lista.filter((a) => `${a.nome} ${a.login} ${a.cliente}`.toLowerCase().includes(termo)) : lista;
+  const daLista = soSem ? semWhatsApp : lista;
+  const visiveis = termo ? daLista.filter((a) => `${a.nome} ${a.login} ${a.cliente} ${a.email ?? ''}`.toLowerCase().includes(termo)) : daLista;
 
   const bloquear = useMutation({
     mutationFn: (v: { a: AcessoPortal; bloquear: boolean }) => api.portalAdmin.bloquear(v.a.id, v.bloquear),
@@ -251,6 +309,8 @@ export function AcessosDoPortal({ clienteId }: { clienteId?: string }) {
   });
 
   const fora = clienteId && doCliente.data && !doCliente.data.naBase;
+  // com pouca largura, as ações ficam só com o desenho (o nome aparece ao passar o mouse), e a tabela cabe
+  const escrito = clienteId ? 'max-xl:hidden' : 'max-2xl:hidden';
   return (
     <div className="flex flex-col gap-3">
       {clienteId && (
@@ -258,7 +318,7 @@ export function AcessosDoPortal({ clienteId }: { clienteId?: string }) {
           <ShieldCheck size={22} className="text-accent shrink-0" />
           <p className="text-[13.5px] text-ink-2 flex-1">
             Cada pessoa entra com o <b>login e a senha que você cria aqui</b> (o login pode ser o e-mail dela ou um nome, como maria.souza) e vê os
-            tutoriais dos produtos que este cliente tem. A senha fica guardada: dá para ver e trocar quando a pessoa esquecer. Se o cliente sair da base, o acesso cai sozinho.
+            tutoriais. Os avisos chegam no WhatsApp e no e-mail dela, que são os dos Contatos. A senha fica guardada: dá para ver e trocar quando a pessoa esquecer. Se o cliente sair da base, o acesso cai sozinho.
           </p>
           {pode && <button className="btn-primary shrink-0" onClick={() => setDando(true)} disabled={!!fora}><UserPlus size={15} /> Dar acesso</button>}
         </div>
@@ -283,6 +343,14 @@ export function AcessosDoPortal({ clienteId }: { clienteId?: string }) {
         <p className="text-[12.5px] text-muted -mt-1">Os acessos são das pessoas dos clientes. A equipe não precisa de acesso aqui: entra no portal com o e-mail e a senha do Gestor.</p>
       )}
 
+      {semWhatsApp.length > 0 && (
+        <p className="text-[13px] text-ink-2" id="acessos-sem-whatsapp" role="status">
+          {soSem ? <>Só {semWhatsApp.length === 1 ? 'o acesso' : `os ${semWhatsApp.length} acessos`} sem WhatsApp. </>
+            : <>{semWhatsApp.length === 1 ? <><b>1 acesso</b> está sem WhatsApp e não recebe</> : <><b>{semWhatsApp.length} acessos</b> estão sem WhatsApp e não recebem</>} os avisos por lá. </>}
+          <button type="button" className="link" onClick={() => mostrarSoSem(!soSem)}>{soSem ? 'Ver todos' : semWhatsApp.length === 1 ? 'Ver qual' : 'Ver só esses'}</button>
+        </p>
+      )}
+
       {q.isLoading ? <Carregando /> : q.isError ? <p className="text-bad text-sm">{mensagemErro(q.error)}</p> : !visiveis.length ? (
         <Vazio titulo={termo ? `Ninguém com “${busca}”` : 'Ninguém tem acesso ainda'}
           texto={clienteId ? 'Dê acesso às pessoas do cliente que vão usar o portal (a recepção, o gestor, o TI).' : 'O acesso sai da ficha do cliente (aba Portal) ou do botão “Dar acesso”.'} />
@@ -290,29 +358,30 @@ export function AcessosDoPortal({ clienteId }: { clienteId?: string }) {
         <div className="card overflow-x-auto">
           <table className="table">
             <thead><tr>
-              <th>Pessoa</th>{!clienteId && <th>Cliente</th>}<th>Situação</th>{pode && <th>Senha</th>}<th>Último acesso</th>{pode && <th className="!text-right">Ações</th>}
+              <th>Pessoa</th>{!clienteId && <th>Cliente</th>}<th>WhatsApp e e-mail</th><th>Situação</th>{pode && <th>Senha</th>}<th>Último acesso</th>{pode && <th className="!text-right">Ações</th>}
             </tr></thead>
             <tbody>
               {visiveis.map((a) => (
                 <tr key={a.id}>
-                  <td className="min-w-[180px]"><div className="font-semibold">{a.nome}</div><div className="text-[12.5px] text-muted font-mono break-all">{a.login}</div></td>
-                  {!clienteId && <td className="min-w-[160px]"><Link className="link" to={`/clientes/${a.clienteId}?aba=portal`}>{a.cliente}</Link></td>}
+                  <td className="min-w-[165px]"><div className="font-semibold">{a.nome}</div><div className="text-[12.5px] text-muted font-mono break-all">{a.login}</div></td>
+                  {!clienteId && <td className="min-w-[125px]"><Link className="link" to={`/clientes/${a.clienteId}?aba=portal`}>{a.cliente}</Link></td>}
+                  <td><PorOndeRecebe a={a} onPor={pode ? () => setCorrigindo(a) : undefined} /></td>
                   <td><ChipAcesso a={a} /></td>
                   {pode && <td className="whitespace-nowrap"><SenhaDoAcesso a={a} /></td>}
                   <td className="text-[13px] whitespace-nowrap" title={a.ultimoAcesso ? data(a.ultimoAcesso, true) : undefined}>
-                    {a.ultimoAcesso ? <>{relativo(a.ultimoAcesso)} <span className="text-muted">· {a.acessos} {a.acessos === 1 ? 'vez' : 'vezes'}</span></> : <span className="text-muted">nunca entrou</span>}
+                    {a.ultimoAcesso ? <>{relativo(a.ultimoAcesso)}<div className="text-[12.5px] text-muted">{a.acessos} {a.acessos === 1 ? 'vez' : 'vezes'}</div></> : <span className="text-muted">nunca entrou</span>}
                   </td>
                   {pode && (
                     <td className="text-right whitespace-nowrap">
                       {a.situacao !== 'bloqueado' && a.situacao !== 'fora_da_base' && (
-                        <button className="btn-ghost btn-sm" onClick={() => setTrocando(a)} title={a.situacao === 'sem_senha' ? 'Criar a senha e passar para a pessoa' : 'Esqueceu a senha? Crie outra (a atual deixa de valer)'}>
-                          <KeyRound size={14} /> {a.situacao === 'sem_senha' ? 'Definir a senha' : 'Trocar a senha'}
+                        <button className="btn-ghost btn-sm" onClick={() => setTrocando(a)} title={a.situacao === 'sem_senha' ? 'Criar a senha e passar para a pessoa' : 'Trocar a senha: a pessoa esqueceu (a atual deixa de valer)'} aria-label={`${a.situacao === 'sem_senha' ? 'Definir' : 'Trocar'} a senha de ${a.nome}`}>
+                          <KeyRound size={14} /> {a.situacao === 'sem_senha' ? 'Definir a senha' : <span className={escrito}>Trocar a senha</span>}
                         </button>
                       )}
-                      <button className="btn-ghost btn-sm" onClick={() => setCorrigindo(a)} title="Corrigir o nome ou o login" aria-label="Corrigir o nome ou o login"><Pencil size={14} /></button>
+                      <button className="btn-ghost btn-sm" onClick={() => setCorrigindo(a)} title="Corrigir o nome, o login, o WhatsApp ou o e-mail" aria-label={`Corrigir o acesso de ${a.nome}`}><Pencil size={14} /></button>
                       {a.situacao === 'bloqueado'
                         ? <button className="btn-ghost btn-sm text-ok" onClick={() => bloquear.mutate({ a, bloquear: false })}>Desbloquear</button>
-                        : <button className="btn-ghost btn-sm text-bad" onClick={() => setBloqueando(a)} title="A pessoa saiu da empresa: não entra mais"><Ban size={14} /> Bloquear</button>}
+                        : <button className="btn-ghost btn-sm text-bad" onClick={() => setBloqueando(a)} title="Bloquear: a pessoa saiu da empresa e não entra mais" aria-label={`Bloquear o acesso de ${a.nome}`}><Ban size={14} /> <span className={escrito}>Bloquear</span></button>}
                     </td>
                   )}
                 </tr>
@@ -322,10 +391,10 @@ export function AcessosDoPortal({ clienteId }: { clienteId?: string }) {
         </div>
       )}
 
-      {dando && <DarAcesso clienteId={clienteId} onClose={() => setDando(false)} onPronto={(p) => { setDando(false); setPronto(p); }} />}
+      {dando && <DarAcesso cliente={clienteId ? { id: clienteId, nome: clienteNome ?? 'o cliente' } : undefined} acessos={lista} onClose={() => setDando(false)} onPronto={(p) => { setDando(false); setPronto(p); }} />}
       {trocando && <TrocarSenha a={trocando} onClose={() => setTrocando(null)} onPronto={(p) => { setTrocando(null); setPronto(p); }} />}
       <AcessoPronto pronto={pronto} onClose={() => setPronto(null)} />
-      {corrigindo && <CorrigirAcesso a={corrigindo} onClose={() => setCorrigindo(null)} />}
+      {corrigindo && <CorrigirAcesso a={corrigindo} acessos={lista} onClose={() => setCorrigindo(null)} />}
       <Confirmar open={!!bloqueando} onClose={() => setBloqueando(null)} onConfirm={() => bloqueando && bloquear.mutate({ a: bloqueando, bloquear: true })} loading={bloquear.isPending}
         perigoso titulo="Bloquear o acesso" botao="Bloquear"
         texto={<>{bloqueando?.nome} sai do portal na hora (se estiver com ele aberto, cai) e não entra mais. Os outros acessos de {bloqueando?.cliente} continuam. Dá para desbloquear depois.</>} />

@@ -13,7 +13,7 @@
  *  - o link do tutorial (o número e o título sem acento) e as mensagens prontas para o WhatsApp
  */
 import { z } from 'zod';
-import { modoDoCampo, TIPOS_DE_MARCAR, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo, type NumeroDoLineChat } from './atendimento.js';
+import { EmailDoContatoSchema, modoDoCampo, TelefoneSchema, TIPOS_DE_MARCAR, valorPreenchido, type CampoPersonalizado, type MarcasDosCampos, type ModoNoPortal, type ComentarioDoPortal, type EtapaPainel, type GrupoDeCampos, type ListasDosCampos, type TipoCampo, type TipoEtapa, type ValorDoCampo, type NumeroDoLineChat } from './atendimento.js';
 import { diaLocal } from './atendimento-prazos.js';
 import { somarDias } from './chamados.js';
 import { numeroWhatsApp, paraBusca } from './formatos.js';
@@ -167,12 +167,20 @@ export const LoginDoPortalSchema = z.string().trim().toLowerCase()
   .regex(/^[a-z0-9][a-z0-9._@+-]*$/, 'No login vale letra sem acento, número, ponto, hífen, _ e @ — sem espaço');
 
 const NomeDaPessoaSchema = z.string().trim().min(2, 'Escreva o nome da pessoa').max(120);
-/** Dar acesso: o nome, o login e a senha — o suporte escolhe os dois e passa para a pessoa. */
-export const AcessoCriarSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema, senha: SenhaDoPortalSchema });
+/**
+ * Por onde os avisos chegam na pessoa do acesso (2.6.6, decisão 0083): o contato do cliente que é ela (`id`, escolhido na lista; nulo, ela foi
+ * escrita à mão), o WhatsApp e o e-mail. Ficam nos Contatos do cliente (`acesso-contato.ts` diz em qual).
+ */
+export const ContatoNoAcessoSchema = z.object({ id: z.string().trim().max(60).nullish().transform((v) => v || null), whatsapp: TelefoneSchema, email: EmailDoContatoSchema });
+export type ContatoNoAcesso = z.infer<typeof ContatoNoAcessoSchema>;
+/** Dar acesso: o nome, o login e a senha (o suporte escolhe os dois e passa para a pessoa), o WhatsApp e o e-mail dela. */
+export const AcessoCriarSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema, senha: SenhaDoPortalSchema, contato: ContatoNoAcessoSchema.optional() });
 export type AcessoCriar = z.infer<typeof AcessoCriarSchema>;
-/** Corrigir o nome ou o login (a senha fica a mesma). */
-export const AcessoCorrigirSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema });
+export type AcessoCriarEntrada = z.input<typeof AcessoCriarSchema>;
+/** Corrigir o nome, o login (a senha fica a mesma), o WhatsApp e o e-mail. Sem `contato`, ele fica como está. */
+export const AcessoCorrigirSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema, contato: ContatoNoAcessoSchema.optional() });
 export type AcessoCorrigir = z.infer<typeof AcessoCorrigirSchema>;
+export type AcessoCorrigirEntrada = z.input<typeof AcessoCorrigirSchema>;
 /** O suporte troca a senha (a pessoa esqueceu, ou ainda não tinha). */
 export const AcessoSenhaSchema = z.object({ senha: SenhaDoPortalSchema });
 
@@ -926,8 +934,8 @@ export function emailDoAviso(a: { titulo: string; texto: string | null; tom: Tom
   return { assunto: `${PREFIXO_DO_TOM[a.tom]}${a.titulo}`, texto: [a.titulo, a.texto, `Veja no portal: ${o.link}`, o.portal].filter(Boolean).join('\n\n') };
 }
 
-/** Um contato de um cliente do público do aviso: da aba Contatos ou, com `doPortal`, um login do portal que é um e-mail. */
-export type ContatoParaAviso = { clienteId: string; nome: string; email: string | null; whatsapp: string | null; doPortal?: boolean };
+/** Um contato de um cliente do público do aviso: da aba Contatos (`id`) ou, com `doPortal`, um login do portal que é um e-mail. */
+export type ContatoParaAviso = { id?: string; clienteId: string; nome: string; email: string | null; whatsapp: string | null; doPortal?: boolean };
 export type DestinoDoAviso = { para: string; nome: string; clienteId: string };
 /**
  * A quem o aviso vai: os e-mails e os WhatsApps dos contatos, sem repetir endereço nem número (o primeiro contato com o

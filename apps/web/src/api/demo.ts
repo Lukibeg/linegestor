@@ -29,9 +29,9 @@ import {
   RascunhoIaSchema, type ProvedorIa,
 } from '@gestor/shared';
 import {
-  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AJUSTES_PORTAL_PADRAO, arquivosDoTexto, caminhoDoArtigo, capaDoTexto, clienteNaBase, faltaParaPublicarTutorial, motivoForaDaBase, NOTICIAS_NO_INICIO,
-  numeroDoCaminho, NOME_DA_EQUIPE_NO_PORTAL, PortalAjustesSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema, PortalTrocarSenhaSchema, problemaDoArquivo, situacaoDoAcesso,
-  TIPOS_IMAGEM_PORTAL, TutoriaisListarSchema, TutorialGravarSchema, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar,
+  AcessoCorrigirSchema, AcessoCriarSchema, AcessoSenhaSchema, AJUSTES_PORTAL_PADRAO, arquivosDoTexto, caminhoDoArtigo, capaDoTexto, clienteNaBase, contatoDoAcesso, faltaParaPublicarTutorial, motivoForaDaBase, NOTICIAS_NO_INICIO,
+  numeroDoCaminho, NOME_DA_EQUIPE_NO_PORTAL, ondeChega, PortalAjustesSchema, PortalEntrarComCodigoSchema, PortalEntrarSchema, PortalTrocarSenhaSchema, problemaDoArquivo, situacaoDoAcesso,
+  TIPOS_IMAGEM_PORTAL, TutoriaisListarSchema, TutorialGravarSchema, type ContatoNoAcesso, type PortalAjustes, type TipoArquivoPortal, type TutorialGravar,
 } from '@gestor/shared';
 import type { Api } from './index.js';
 import { acessoDoEnvioDemo, acessoDoPortalDemo, chamadosDoContatoDemo, criarAtendimentoDemo, lixeiraDosChamadosDemo, restaurarChamadoDaLixeiraDemo, tipoDaImagem, type CadastroDaPrevia, type SessaoDoPortalDemo } from './demo-atendimento.js';
@@ -142,6 +142,8 @@ type ArqPortalRow = { id: string; tutorialId: string | null; tipo: TipoArquivoPo
 /** Um acesso ao portal: o login e a senha do suporte (1.9). Na prévia a senha fica em texto — é a cópia "do cofre". */
 type AcessoRow = {
   id: string; clienteId: string; nome: string; login: string; senha: string | null; ativo: boolean;
+  /** o contato do cliente que é esta pessoa (2.6.6); nos exemplos, ele é achado pelo nome */
+  contatoId?: string | null;
   /** false = a senha foi criada pela pessoa no convite do 1.8 (não fica guardada) */
   senhaGuardada: boolean;
   ultimoAcesso: string | null; acessos: number; criadoPorId: string | null; criadoEm: string;
@@ -2242,10 +2244,31 @@ const paraBuscaPortalDemo = (t: TutorialRow) => ({
   t, numero: t.numero, titulo: t.titulo, oQueAcontece: t.resumo, comoResolver: textoPuro(t.texto), porQueAcontece: null, palavrasDoCliente: [] as string[],
   nomesLigados: [produtoDemo(t.produtoId)?.nome ?? 'Geral', t.moduloId ? S.modules.find((m) => m.id === t.moduloId)?.name ?? '' : '', topicoNoCartaoDemo(t)?.nome ?? ''].filter(Boolean),
 });
+/** Os contatos ativos de um cliente, do jeito que o acesso ao portal precisa. */
+const contatosDoAcessoDemo = (clienteId: string) => S.contatos.filter((x) => x.clientId === clienteId && x.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  .map((x) => ({ id: x.id, clienteId, nome: x.nome, whatsapp: x.whatsapp, email: x.email }));
+/** O contato do cliente que é a pessoa do acesso, como o servidor: acha ou inclui, e grava nele o WhatsApp e o e-mail. */
+function gravarContatoDemo(clienteId: string, nome: string, d: ContatoNoAcesso): string | null {
+  const r = contatoDoAcesso({ nome, ...d }, contatosDoAcessoDemo(clienteId));
+  if ('erro' in r) throw new ApiError(409, r.erro);
+  if (r.faz === 'nada') return null;
+  const cliente = S.clients.find((x) => x.id === clienteId)!.tradeName;
+  if (r.faz === 'cria') {
+    const novo: ContatoRow = { id: id(), clientId: clienteId, nome, whatsapp: d.whatsapp, email: d.email, cargo: null, ativo: true, criadoPorId: S.me?.id ?? null, criadoEm: now(), atualizadoEm: now() };
+    S.contatos.push(novo);
+    audit('create', 'client', `Incluiu o contato ${nome} em ${cliente}`, clienteId);
+    return novo.id;
+  }
+  if (r.muda.length) {
+    Object.assign(S.contatos.find((x) => x.id === r.contato.id)!, { ...r.fica, atualizadoEm: now() });
+    audit('update', 'client', `Alterou o contato ${r.contato.nome} de ${cliente}: ${r.muda.map((k) => (k === 'email' ? 'E-mail' : 'WhatsApp')).join(', ')}`, clienteId);
+  }
+  return r.contato.id;
+}
 const acessoDemo = (a: AcessoRow): AcessoPortal => {
   const c = situacaoClienteDemo(a.clienteId);
   return {
-    id: a.id, nome: a.nome, login: a.login, clienteId: a.clienteId, cliente: c.nome,
+    id: a.id, nome: a.nome, login: a.login, clienteId: a.clienteId, cliente: c.nome, ...ondeChega(a, contatosDoAcessoDemo(a.clienteId)),
     situacao: situacaoDoAcesso({ ativo: a.ativo, temSenha: !!a.senha }, c.naBase),
     motivo: c.naBase ? null : c.motivo, senhaGuardada: a.senhaGuardada && !!a.senha,
     ultimoAcesso: a.ultimoAcesso, acessos: a.acessos, criadoPor: nomeDaPessoaDemo(a.criadoPorId), criadoEm: a.criadoEm,
@@ -4189,7 +4212,8 @@ export const demoApi: Api = {
       if (!c) throw notFound('Cliente');
       const outro = acessosVivos().find((a) => a.login === p.data.login);
       if (outro) throw new ApiError(409, `Este login já é de outra pessoa (${situacaoClienteDemo(outro.clienteId).nome}). Escolha outro.`);
-      const a: AcessoRow = { id: id(), clienteId, nome: p.data.nome, login: p.data.login, senha: p.data.senha, senhaGuardada: true, ativo: true, ultimoAcesso: null, acessos: 0, criadoPorId: S.me!.id, criadoEm: now() };
+      const contatoId = gravarContatoDemo(clienteId, p.data.nome, p.data.contato ?? { id: null, whatsapp: null, email: null });
+      const a: AcessoRow = { id: id(), clienteId, nome: p.data.nome, login: p.data.login, contatoId, senha: p.data.senha, senhaGuardada: true, ativo: true, ultimoAcesso: null, acessos: 0, criadoPorId: S.me!.id, criadoEm: now() };
       S.acessosPortal.push(a);
       audit('create', 'portal', `Deu acesso ao portal a ${a.nome} (login ${a.login}), de ${c.tradeName}`, a.id);
       return { id: a.id };
@@ -4232,7 +4256,8 @@ export const demoApi: Api = {
       if (!a) throw notFound('Acesso');
       const outro = acessosVivos().find((x) => x.login === p.data.login && x.id !== a.id);
       if (outro) throw new ApiError(409, `Este login já é de outra pessoa (${situacaoClienteDemo(outro.clienteId).nome}). Escolha outro.`);
-      Object.assign(a, { nome: p.data.nome, login: p.data.login });
+      const contatoId = p.data.contato ? gravarContatoDemo(a.clienteId, p.data.nome, p.data.contato) : a.contatoId;
+      Object.assign(a, { nome: p.data.nome, login: p.data.login, contatoId });
       audit('update', 'portal', `Corrigiu o acesso de ${a.nome} ao portal`, a.id);
       return { ok: true };
     },

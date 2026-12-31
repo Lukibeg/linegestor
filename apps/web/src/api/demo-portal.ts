@@ -15,7 +15,7 @@
 import {
   AvisoDoPortalGravarSchema, AVISOS_CHAMADOS_PADRAO, avisoValePara, caminhoDoAviso, destinatariosDoAviso, EmailAjustesSchema, EmailTestarSchema, faltaNoEmail, numeroDoCaminho, PortalAbrirChamadoSchema,
   PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalRelatorioSchema, PortalUsoSchema, PublicoDoAvisoSchema, resumoDasBuscas, situacaoDoAviso, termoDaBusca,
-  arrumarQuemNoTutorial, contaDeQuemViu, contaDoEnvio, contatosDeQuemFalta, MandarAvisoSchema, problemaDoAvisoPeloModelo, quemAindaNaoViu, relatorioDeQuemViu, semNinguemParaMandar, telefoneLegivel,
+  arrumarQuemNoTutorial, contaDeQuemViu, contaDoEnvio, contatosDeQuemFalta, loginsQueSaoEmail, MandarAvisoSchema, problemaDoAvisoPeloModelo, quemAindaNaoViu, relatorioDeQuemViu, semNinguemParaMandar, telefoneLegivel,
   TestarAvisoSchema, tutoriaisNoUso,
   type AcessoDoCliente, type QuemNoTutorial, type QuemViu, type ModeloDoLineChat, type VariaveisEscolhidas, type VisitaDoAcesso, type WhatsAppDoAviso,
   type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type ContatoParaAviso, type DestinatariosDoAviso, type EmailAjustesTela, type EmailGuardado, type EmpresaNoPortal,
@@ -47,7 +47,7 @@ export type EstadoDoPortalDemo = {
   movements: Array<{ id: string; modality: string; toClientId: string | null; unit: string | null; createdAt: string; items: Array<{ deviceId: string }> }>;
   recibos: Array<{ id: string; movementId: string; fileName: string; mimeType: string; conteudo: string; deletedAt: string | null }>;
   contatos: Array<{ id: string; clientId: string; nome: string; whatsapp: string | null; email: string | null; cargo: string | null; ativo: boolean }>;
-  acessosPortal: Array<{ id: string; clienteId: string; nome: string; login: string; ativo: boolean; ultimoAcesso: string | null }>;
+  acessosPortal: Array<{ id: string; clienteId: string; nome: string; login: string; contatoId?: string | null; ativo: boolean; ultimoAcesso: string | null }>;
   tutoriais: Array<{ id: string; numero: number; titulo: string; produtoId: string | null; views: number; deletedAt: string | null; tipo: 'tutorial' | 'noticia' }>;
   ajustesPortal: PortalAjustes;
   audit: Array<{ id: string; action: string; entityType: string; entityId: string | null; summary: string; before: unknown; after: unknown; userName: string | null; userId: string | null; createdAt: string }>;
@@ -267,10 +267,9 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       .filter((c) => c.produtos.length && avisoValePara(p, { clienteId: c.id, produtos: c.produtos }));
     const ids = new Set(alvo.map((c) => c.id));
     const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
-    const contatos = S.contatos.filter((x) => ids.has(x.clientId) && x.ativo).sort(porNome).map((x) => ({ clienteId: x.clientId, nome: x.nome, email: x.email, whatsapp: x.whatsapp }));
-    const acessos = S.acessosPortal.filter((a) => ids.has(a.clienteId) && a.ativo).sort(porNome).map((a) => ({ clienteId: a.clienteId, nome: a.nome, login: a.login }));
-    const logins = acessos.filter((a) => a.login.includes('@')).map((a) => ({ clienteId: a.clienteId, nome: a.nome, email: a.login, whatsapp: null, doPortal: true }));
-    return { clientes: alvo.map(({ id, nome }) => ({ id, nome })), contatos: [...contatos, ...logins], acessos };
+    const contatos = S.contatos.filter((x) => ids.has(x.clientId) && x.ativo).sort(porNome).map((x) => ({ id: x.id, clienteId: x.clientId, nome: x.nome, email: x.email, whatsapp: x.whatsapp }));
+    const acessos = S.acessosPortal.filter((a) => ids.has(a.clienteId) && a.ativo).sort(porNome).map((a) => ({ clienteId: a.clienteId, nome: a.nome, login: a.login, contatoId: a.contatoId }));
+    return { clientes: alvo.map(({ id, nome }) => ({ id, nome })), contatos: [...contatos, ...loginsQueSaoEmail(acessos)], acessos };
   }
   /** Quem do público tem acesso ao portal e ainda não viu. */
   const quemFalta = (p: Publico, visitas: readonly VisitaDoAcesso[]) => { const g = genteDoPublico(p); return quemAindaNaoViu(g.contatos, g.acessos, visitas); };

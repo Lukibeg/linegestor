@@ -3,9 +3,10 @@
  * parou no meio), a frase de cada canal, a conta de a quem vai e para quem é o aviso.
  */
 import { describe, expect, it } from 'vitest';
-import type { AvisoDoPortalNaEquipe, EnvioDoAviso, ModeloDoLineChat, OpcoesDoWhatsAppNoAviso, QuemNoTutorial } from '@gestor/shared';
+import type { AvisoDoPortalNaEquipe, ContatoDoAcesso, EnvioDoAviso, ModeloDoLineChat, OpcoesDoWhatsAppNoAviso, QuemNoTutorial } from '@gestor/shared';
+import type { AcessoPortal } from '../../api/types.js';
 import {
-  contaDosDestinatarios, envioDeAntes, envioPorExtenso, escolhaInicial, mensagensQueSaem, quantosJaViram, quemNaoRecebe, semAcessoAoPortal, estadoDoEnvio, listaDoUso, naoResolveuEmCem, novidadesParaEscolher,
+  acessosSemWhatsApp, contaDosDestinatarios, envioDeAntes, envioPorExtenso, escolhaInicial, mensagensQueSaem, oQueMudaNosContatos, quantosJaViram, quemNaoRecebe, semAcessoAoPortal, estadoDoEnvio, listaDoUso, naoResolveuEmCem, novidadesParaEscolher,
   paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal, trocarDeLugar,
 } from './contas.js';
 
@@ -95,12 +96,45 @@ describe('quantas pessoas já viram a notícia ou o aviso (2.6.6)', () => {
     const f = (nome: string, whatsapp: boolean, email = false) => ({ nome, login: nome, cliente: 'Clínica Aurora', email, whatsapp });
     const so = { mandarEmail: false, mandarWhatsapp: true };
     expect(quemNaoRecebe([f('Juliana', true)], so)).toBeNull();
-    expect(quemNaoRecebe([f('Juliana', true), f('Recepção', false)], so)).toBe('1 não recebe, sem WhatsApp na aba Contatos: Recepção.');
-    expect(quemNaoRecebe([f('Ana', false, true), f('Recepção', false)], so)).toBe('2 não recebem, sem WhatsApp na aba Contatos: Ana, Recepção.');
-    expect(quemNaoRecebe([f('Ana', false, true), f('Recepção', false)], { mandarEmail: true, mandarWhatsapp: true })).toBe('1 não recebe, sem WhatsApp nem e-mail na aba Contatos: Recepção.');
-    expect(quemNaoRecebe(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => f(n, false)), so)).toBe('7 não recebem, sem WhatsApp na aba Contatos: A, B, C, D, E e mais 2.');
+    expect(quemNaoRecebe([f('Juliana', true), f('Recepção', false)], so)).toBe('1 não recebe, sem WhatsApp cadastrado: Recepção.');
+    expect(quemNaoRecebe([f('Ana', false, true), f('Recepção', false)], so)).toBe('2 não recebem, sem WhatsApp cadastrado: Ana, Recepção.');
+    expect(quemNaoRecebe([f('Ana', false, true), f('Recepção', false)], { mandarEmail: true, mandarWhatsapp: true })).toBe('1 não recebe, sem WhatsApp nem e-mail cadastrado: Recepção.');
+    expect(quemNaoRecebe(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => f(n, false)), so)).toBe('7 não recebem, sem WhatsApp cadastrado: A, B, C, D, E e mais 2.');
     // nada marcado ainda: não há o que dizer
     expect(quemNaoRecebe([f('Recepção', false)], { mandarEmail: false, mandarWhatsapp: false })).toBeNull();
+  });
+});
+
+describe('o acesso com o WhatsApp e o e-mail da pessoa (2.6.6, decisão 0083)', () => {
+  const duda = { id: 'c1', nome: 'Duda', whatsapp: '5571999990104', email: null };
+  const diz = (r: Parameters<typeof oQueMudaNosContatos>[0], nome = 'Eduarda Alves', whatsapp: string | null = duda.whatsapp) => oQueMudaNosContatos(r, { nome, whatsapp, cliente: 'Clínica Aurora' });
+  const liga = (o: Partial<Extract<ContatoDoAcesso, { faz: 'liga' }>> = {}): ContatoDoAcesso => ({ faz: 'liga', contato: duda, muda: [], fica: { whatsapp: duda.whatsapp, email: null }, escolhido: true, ...o });
+  it('a pessoa escrita à mão: entra nos Contatos, ou já está lá', () => {
+    expect(diz({ faz: 'cria' })).toBe('Eduarda Alves entra nos Contatos de Clínica Aurora.');
+    expect(diz(liga({ escolhido: false }))).toBe('Já está nos Contatos, com o nome Duda: o acesso usa esse contato.');
+    expect(diz(liga({ escolhido: false, muda: ['email'], fica: { whatsapp: duda.whatsapp, email: 'duda@aurora.com.br' } }))).toBe('Já está nos Contatos, com o nome Duda: o acesso usa esse contato, e o e-mail entra nele.');
+    expect(diz(liga({ escolhido: false }), 'Duda')).toBe('Já está nos Contatos: o acesso usa esse contato.');
+    expect(diz(liga({ escolhido: false, muda: ['whatsapp', 'email'], fica: { whatsapp: '5571999990105', email: 'duda@aurora.com.br' } }), 'duda')).toBe('Já está nos Contatos: o acesso usa esse contato, e o WhatsApp e o e-mail entram nele.');
+  });
+  it('achada só pelo nome: diz de quem é o número que vai valer', () => {
+    expect(diz(liga({ escolhido: false }), 'Duda', null)).toBe('Já está nos Contatos: o acesso usa esse contato. O WhatsApp é o (71) 99999-0104.');
+    // o contato também não tem número: quem avisa que falta é a tela
+    expect(diz(liga({ escolhido: false, fica: { whatsapp: null, email: null } }), 'Duda', null)).toBe('Já está nos Contatos: o acesso usa esse contato.');
+  });
+  it('a escolhida nos Contatos: o que troca e o que sai de lá', () => {
+    expect(diz(liga())).toBeNull();
+    expect(diz(liga({ muda: ['whatsapp', 'email'], fica: { whatsapp: '5571999990105', email: 'duda@aurora.com.br' } }))).toBe('Nos Contatos, muda também o WhatsApp e o e-mail de Duda.');
+    expect(diz(liga({ muda: ['whatsapp'], fica: { whatsapp: null, email: null } }))).toBe('Nos Contatos, Duda fica sem WhatsApp.');
+    expect(diz(liga({ muda: ['whatsapp', 'email'], fica: { whatsapp: null, email: 'duda@aurora.com.br' } }))).toBe('Nos Contatos, muda também o e-mail de Duda. Nos Contatos, Duda fica sem WhatsApp.');
+  });
+  it('sem nada escrito, ou com o que não confere, não há o que dizer (o erro aparece à parte)', () => {
+    expect(diz({ faz: 'nada' })).toBeNull();
+    expect(diz({ erro: 'O contato João já tem esse WhatsApp neste cliente.' })).toBeNull();
+    expect(diz({ faz: 'cria' }, ' ')).toBeNull();
+  });
+  it('quem está sem WhatsApp: só entre os que recebem (o bloqueado e o de fora da base não contam)', () => {
+    const a = (nome: string, situacao: AcessoPortal['situacao'], whatsapp: string | null = null) => ({ nome, situacao, whatsapp }) as AcessoPortal;
+    expect(acessosSemWhatsApp([a('Ana', 'ativo'), a('Bia', 'ativo', '5571999990101'), a('Caio', 'sem_senha'), a('Davi', 'bloqueado'), a('Eva', 'fora_da_base')]).map((x) => x.nome)).toEqual(['Ana', 'Caio']);
   });
 });
 

@@ -6,13 +6,14 @@
  *    ativos da aba Contatos e os logins do portal que são um e-mail) e quem deles tem acesso ao portal;
  *  - **quem viu**: na notícia, quem a abriu (`portal_views`); no aviso, quem abriu a página dele ou fechou a faixa
  *    (`portal_notice_views`) e, quando ele leva a uma notícia, quem abriu a notícia. A equipe não conta;
- *  - **quem falta**: quem tem acesso ao portal e ainda não abriu, por usuário (o Luan: "seja por usuário e n por empresa"). As contas, e de
- *    onde vem o WhatsApp de cada um, estão em `@gestor/shared/quem-viu.ts`, as mesmas da prévia.
+ *  - **quem falta**: quem tem acesso ao portal e ainda não abriu, por usuário (o Luan: "seja por usuário e n por empresa"). As contas estão em
+ *    `@gestor/shared/quem-viu.ts`, e de onde vem o WhatsApp de cada um, em `acesso-contato.ts` (decisão 0083): as mesmas da prévia.
  */
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
-import { clientContacts, clients, newId, portalArticles, portalNotices, portalNoticeViews, portalUsers, portalViews, subscriptions, type Db } from '@gestor/db';
-import { avisoValePara, relatorioDeQuemViu, situacaoDoAviso, type AcessoDoCliente, type ContatoParaAviso, type PublicoDoAviso, type QuemViu, type VisitaDoAcesso } from '@gestor/shared';
+import { clients, newId, portalArticles, portalNotices, portalNoticeViews, portalUsers, portalViews, subscriptions, type Db } from '@gestor/db';
+import { avisoValePara, loginsQueSaoEmail, relatorioDeQuemViu, situacaoDoAviso, type AcessoDoCliente, type ContatoParaAviso, type PublicoDoAviso, type QuemViu, type VisitaDoAcesso } from '@gestor/shared';
 import { NotFound } from '../plugins/errors.js';
+import { contatosAtivosDe } from './clients.js';
 import type { SessaoPortal } from './portal.js';
 
 export type Publico = { publico: PublicoDoAviso; produtos: readonly string[]; clientes: readonly string[] };
@@ -37,7 +38,7 @@ export const doPublico = (base: readonly ClienteDaBase[], p: Publico) => base.fi
 /** Os acessos ativos ao portal destes clientes. */
 export async function acessosDosClientes(db: Db, ids: readonly string[]): Promise<AcessoDoCliente[]> {
   if (!ids.length) return [];
-  return db.select({ clienteId: portalUsers.clientId, nome: portalUsers.name, login: portalUsers.login }).from(portalUsers)
+  return db.select({ clienteId: portalUsers.clientId, nome: portalUsers.name, login: portalUsers.login, contatoId: portalUsers.contactId }).from(portalUsers)
     .where(and(inArray(portalUsers.clientId, [...ids]), eq(portalUsers.active, true))).orderBy(asc(portalUsers.name));
 }
 
@@ -47,12 +48,8 @@ export async function genteDoPublico(db: Db, p: Publico): Promise<GenteDoPublico
   const alvo = doPublico(await clientesDaBase(db), p);
   if (!alvo.length) return { clientes: [], contatos: [], acessos: [] };
   const ids = alvo.map((c) => c.id);
-  const [contatos, acessos] = await Promise.all([
-    db.select({ clienteId: clientContacts.clientId, nome: clientContacts.name, email: clientContacts.email, whatsapp: clientContacts.phone }).from(clientContacts)
-      .where(and(inArray(clientContacts.clientId, ids), eq(clientContacts.active, true))).orderBy(asc(clientContacts.name), asc(clientContacts.id)),
-    acessosDosClientes(db, ids),
-  ]);
-  return { clientes: alvo, contatos: [...contatos, ...acessos.filter((a) => a.login.includes('@')).map((a) => ({ clienteId: a.clienteId, nome: a.nome, email: a.login, whatsapp: null, doPortal: true }))], acessos };
+  const [contatos, acessos] = await Promise.all([contatosAtivosDe(db, ids), acessosDosClientes(db, ids)]);
+  return { clientes: alvo, contatos: [...contatos, ...loginsQueSaoEmail(acessos)], acessos };
 }
 
 // ---------- as visitas ----------
