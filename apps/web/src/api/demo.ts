@@ -2177,6 +2177,10 @@ function semearPortal() {
   acesso('Hospital Vale Verde', 'Carlos Lima', 'carlos@hvaleverde.org.br', { acessos: 5, ultimoAcesso: daysAgo(6, 9) });
   acesso('Distribuidora Norte', 'Joana Prado', 'joana@distnorte.com.br', { ativo: false, acessos: 3, ultimoAcesso: daysAgo(40, 9) });
   acesso('Farmácia Central (arquivada)', 'Pedro Alves', 'pedro@centralfarma.com.br', { acessos: 21, ultimoAcesso: daysAgo(90, 9) });
+  // três com acesso há pouco (2.6.6): estão nos Contatos, e é para lá que vai a mensagem de quem ainda não viu. Só a Patrícia já entrou
+  acesso('Clínica Aurora', 'Juliana Prates', 'juliana.prates', { ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(3) });
+  acesso('Hospital Vale Verde', 'Renata Lopes', 'renata.lopes', { ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(3) });
+  acesso('Home Care Viver Bem', 'Patrícia Gomes', 'patricia.gomes', { acessos: 2, ultimoAcesso: daysAgo(3, 10), criadoPorId: 'u3', criadoEm: daysAgo(5) });
   // a implantação que já acabou (2.6.2): quem entra pela Ótica abre as fases de antes
   acesso('Ótica Visão Clara', 'Fernanda Dias', 'fernanda@oticavisaoclara.com.br', { acessos: 4, ultimoAcesso: daysAgo(3, 10) });
 }

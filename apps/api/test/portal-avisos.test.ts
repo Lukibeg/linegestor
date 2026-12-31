@@ -188,14 +188,14 @@ describe('o aviso por e-mail e pelo WhatsApp', () => {
   it('antes de publicar, a conta de a quem vai: os contatos ativos dos clientes da base, sem repetir', async () => {
     const conta = (o: Record<string, unknown>) => c.operador.post('/portal-admin/avisos/destinatarios', o).then((r) => r.json());
     // a Maria (contato e login com o mesmo e-mail) e o Financeiro; o WhatsApp da Maria e o da Joana
-    expect(await conta({ publico: 'todos' })).toEqual({ clientes: 2, emails: 2, whatsapps: 2, semContato: [], semAcesso: [], naoViram: null });
-    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 1, emails: 0, whatsapps: 1, semContato: [], semAcesso: [], naoViram: null });
-    expect(await conta({ publico: 'clientes', clientes: [c.aurora, arquivada] })).toEqual({ clientes: 1, emails: 2, whatsapps: 1, semContato: [], semAcesso: [], naoViram: null });
+    expect(await conta({ publico: 'todos' })).toEqual({ clientes: 2, emails: 2, whatsapps: 2, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 1, emails: 0, whatsapps: 1, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
+    expect(await conta({ publico: 'clientes', clientes: [c.aurora, arquivada] })).toEqual({ clientes: 1, emails: 2, whatsapps: 1, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
     // o cliente sem e-mail e sem WhatsApp aparece pelo nome (para alguém cadastrar o contato); e o que não tem ninguém com acesso ao
     // portal também (2.6.6): o link do aviso pede login
     const semNada = (await c.s.post('/clients', { tradeName: 'Padaria Sol', legalName: 'Sol LTDA', cnpj: '44.555.666/0001-81' })).json().id;
     await app.db.insert(subscriptions).values({ id: newId(), clientId: semNada, productId: c.ids.linechat, activatedAt: new Date('2025-01-01') });
-    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 2, emails: 0, whatsapps: 1, semContato: ['Padaria Sol'], semAcesso: ['Padaria Sol'], naoViram: null });
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 2, emails: 0, whatsapps: 1, semContato: ['Padaria Sol'], semAcesso: ['Padaria Sol'], jaViram: 0, naoViram: null });
     // o acesso bloqueado não conta
     await app.db.update(portalUsers).set({ active: false }).where(eq(portalUsers.id, c.joanaId));
     expect((await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).semAcesso).toEqual(['Distribuidora Norte', 'Padaria Sol']);

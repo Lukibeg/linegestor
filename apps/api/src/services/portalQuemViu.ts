@@ -6,7 +6,8 @@
  *    ativos da aba Contatos e os logins do portal que são um e-mail) e quem deles tem acesso ao portal;
  *  - **quem viu**: na notícia, quem a abriu (`portal_views`); no aviso, quem abriu a página dele ou fechou a faixa
  *    (`portal_notice_views`) e, quando ele leva a uma notícia, quem abriu a notícia. A equipe não conta;
- *  - **quem falta**: a conta que junta o contato com o acesso está em `@gestor/shared/quem-viu.ts`, a mesma da prévia.
+ *  - **quem falta**: quem tem acesso ao portal e ainda não abriu, por usuário (o Luan: "seja por usuário e n por empresa"). As contas, e de
+ *    onde vem o WhatsApp de cada um, estão em `@gestor/shared/quem-viu.ts`, as mesmas da prévia.
  */
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { clientContacts, clients, newId, portalArticles, portalNotices, portalNoticeViews, portalUsers, portalViews, subscriptions, type Db } from '@gestor/db';
@@ -33,6 +34,13 @@ export async function clientesDaBase(db: Db): Promise<ClienteDaBase[]> {
 }
 export const doPublico = (base: readonly ClienteDaBase[], p: Publico) => base.filter((c) => avisoValePara(p, { clienteId: c.id, produtos: c.produtos }));
 
+/** Os acessos ativos ao portal destes clientes. */
+export async function acessosDosClientes(db: Db, ids: readonly string[]): Promise<AcessoDoCliente[]> {
+  if (!ids.length) return [];
+  return db.select({ clienteId: portalUsers.clientId, nome: portalUsers.name, login: portalUsers.login }).from(portalUsers)
+    .where(and(inArray(portalUsers.clientId, [...ids]), eq(portalUsers.active, true))).orderBy(asc(portalUsers.name));
+}
+
 export type GenteDoPublico = { clientes: ClienteDaBase[]; contatos: ContatoParaAviso[]; acessos: AcessoDoCliente[] };
 /** Os clientes do público, os contatos deles (os da aba Contatos e, depois, os logins ativos que são um e-mail) e os acessos ativos. */
 export async function genteDoPublico(db: Db, p: Publico): Promise<GenteDoPublico> {
@@ -42,8 +50,7 @@ export async function genteDoPublico(db: Db, p: Publico): Promise<GenteDoPublico
   const [contatos, acessos] = await Promise.all([
     db.select({ clienteId: clientContacts.clientId, nome: clientContacts.name, email: clientContacts.email, whatsapp: clientContacts.phone }).from(clientContacts)
       .where(and(inArray(clientContacts.clientId, ids), eq(clientContacts.active, true))).orderBy(asc(clientContacts.name), asc(clientContacts.id)),
-    db.select({ clienteId: portalUsers.clientId, nome: portalUsers.name, login: portalUsers.login }).from(portalUsers)
-      .where(and(inArray(portalUsers.clientId, ids), eq(portalUsers.active, true))).orderBy(asc(portalUsers.name)),
+    acessosDosClientes(db, ids),
   ]);
   return { clientes: alvo, contatos: [...contatos, ...acessos.filter((a) => a.login.includes('@')).map((a) => ({ clienteId: a.clienteId, nome: a.nome, email: a.login, whatsapp: null, doPortal: true }))], acessos };
 }

@@ -865,7 +865,7 @@ export const AvisoDoPortalGravarSchema = z.object({
   mandarWhatsapp: z.boolean().default(false),
   /** com `mandarWhatsapp`: o número, o modelo e as variáveis (2.6.6) */
   whatsapp: WhatsAppDoAvisoSchema.nullish().transform((v) => v ?? null),
-  /** com uma notícia (ou um tutorial) ligada: manda só para quem ainda não abriu (2.6.6, decisão 0082) */
+  /** com uma notícia (ou um tutorial) ligada: manda só para quem tem acesso ao portal e ainda não a abriu (2.6.6, decisão 0082) */
   soQuemNaoViu: z.boolean().default(false),
 }).superRefine((a, ctx) => {
   if (a.publico === 'produtos' && !a.produtos.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtos'], message: 'Escolha pelo menos um produto.' });
@@ -875,7 +875,7 @@ export type AvisoDoPortalGravar = z.infer<typeof AvisoDoPortalGravarSchema>;
 export type AvisoDoPortalGravarEntrada = z.input<typeof AvisoDoPortalGravarSchema>;
 /**
  * Mandar de novo um aviso que está no ar (2.6.6, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o
- * mesmo link, só para quem ainda não viu ou para todos. Nada muda no portal.
+ * mesmo link, só para quem tem acesso ao portal e ainda não viu, ou para todos os contatos. Nada muda no portal.
  */
 export const MandarAvisoSchema = z.object({
   soQuemNaoViu: z.boolean().default(true),
@@ -982,8 +982,8 @@ export type AvisoDoPortalNaEquipe = Omit<AvisoDoPortal, 'artigo' | 'caminho'> & 
   situacao: SituacaoDoAviso; mandarEmail: boolean; mandarWhatsapp: boolean;
   /** o último envio e, quando foi mandado de novo (2.6.6), os de antes, do mais novo para o mais antigo */
   envio: EnvioDoAviso | null; enviosAnteriores: EnvioDoAviso[];
-  /** quantos clientes do público já têm alguém que viu, e quantos são (2.6.6) */
-  viram: { clientes: number; de: number };
+  /** quantas pessoas do público com acesso ao portal já viram, e quantas são (2.6.6) */
+  viram: { pessoas: number; de: number };
   criadoPor: string | null; criadoEm: string;
 };
 /** O que dá para escolher no Novo aviso para o WhatsApp (2.6.6): os números oficiais do LineChat, com os modelos de cada um. */
@@ -997,10 +997,10 @@ export type OpcoesDoWhatsAppNoAviso = {
 };
 /**
  * A conta de a quem o aviso vai, antes de publicar. `semContato`: os clientes do público sem e-mail e sem WhatsApp cadastrados;
- * `semAcesso` (2.6.6): os que não têm ninguém com acesso ao portal — quem recebe o link de lá não consegue entrar; `naoViram`: a conta
- * só de quem ainda não abriu a novidade ligada (nulo: sem novidade, ou ninguém abriu ainda).
+ * `semAcesso` (2.6.6): os que não têm ninguém com acesso ao portal — quem recebe o link de lá não consegue entrar. Com uma novidade ligada:
+ * `jaViram`, quantas pessoas já a abriram, e `naoViram`, a conta só de quem tem acesso ao portal e ainda não.
  */
-export type DestinatariosDoAviso = ContaDoEnvio & { clientes: number; semContato: string[]; semAcesso: string[]; naoViram: ContaDoEnvio | null };
+export type DestinatariosDoAviso = ContaDoEnvio & { clientes: number; semContato: string[]; semAcesso: string[]; jaViram: number; naoViram: ContaDoEnvio | null };
 
 // =====================================================================
 //  O USO DO PORTAL (2.5): o "Isso resolveu?" e as buscas

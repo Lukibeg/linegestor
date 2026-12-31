@@ -966,9 +966,9 @@ describe('os avisos do portal na prévia', () => {
     const emails = new Set([...contatos.map((c) => c.email?.toLowerCase()).filter(Boolean), ...logins]);
     const whatsapps = new Set(contatos.map((c) => numeroWhatsApp(c.whatsapp)).filter(Boolean));
     expect(emails.has(MARIA)).toBe(true);
-    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [aurora.id] })).toEqual({ clientes: 1, emails: emails.size, whatsapps: whatsapps.size, semContato: [], semAcesso: [], naoViram: null });
+    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [aurora.id] })).toEqual({ clientes: 1, emails: emails.size, whatsapps: whatsapps.size, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
     // o arquivado não recebe
-    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [arquivada.id] })).toEqual({ clientes: 0, emails: 0, whatsapps: 0, semContato: [], semAcesso: [], naoViram: null });
+    expect(await admin.destinatariosDoAviso({ publico: 'clientes', clientes: [arquivada.id] })).toEqual({ clientes: 0, emails: 0, whatsapps: 0, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
     // todos: os da base (o interno e o arquivado não entram); quem não tem contato aparece pelo nome
     const todos = await admin.destinatariosDoAviso({ publico: 'todos' });
     const naBase = (await demoApi.clients.options()).length;
@@ -1129,25 +1129,29 @@ describe('quem viu as notícias e os avisos, na prévia', () => {
   const peloWhatsApp = async () => ({ mandarWhatsapp: true, whatsapp: (await admin.whatsappDoAviso()).escolha! });
   const publicar = async (o: Record<string, unknown>) => { await equipe('operador'); return admin.criarAviso({ titulo: 'Troca de servidor (teste)', texto: 'Na madrugada de domingo.', tom: 'manutencao', publico: 'todos', ...o }); };
 
-  it('os exemplos já trazem quem abriu e quem falta em cada cliente', async () => {
+  it('os exemplos já trazem quem abriu e quem falta: por usuário, e só quem tem acesso ao portal', async () => {
     await equipe('leitor');
     const r = await admin.quemViuOArtigo((await numeroDa('Atendimento no fim de ano')).numero);
-    expect(r.viram.map((v) => v.cliente)).toEqual(expect.arrayContaining(['Clínica Aurora', 'Hospital Vale Verde']));
-    expect(r.clientesQueViram).toBeGreaterThanOrEqual(2);
-    expect(r.naoViram.map((x) => x.cliente)).toEqual([...r.naoViram.map((x) => x.cliente)].sort((a, b) => a.localeCompare(b, 'pt-BR')));
-    expect(r.pessoasQueFaltam).toBeGreaterThan(0);
+    expect(r.viram.map((v) => v.nome).sort()).toEqual(['Carlos Lima', 'Maria Souza', 'Patrícia Gomes']);
+    // a Recepção não está nos Contatos: a mensagem não chega nela. O Dr. Fábio está, e não tem acesso: não entra. (A Fernanda, da Ótica,
+    // só existe depois que os exemplos dos chamados abrem)
+    const faltam = r.naoViram.filter((x) => x.nome !== 'Fernanda Dias');
+    expect(faltam.map((x) => [x.nome, x.cliente, x.whatsapp])).toEqual([['Juliana Prates', 'Clínica Aurora', true], ['Recepção Aurora', 'Clínica Aurora', false], ['Renata Lopes', 'Hospital Vale Verde', true]]);
+    expect(r.envio.naoViram.whatsapps).toBe(r.naoViram.filter((x) => x.whatsapp).length);
+    expect(r.envio.todos.whatsapps).toBeGreaterThan(r.envio.naoViram.whatsapps);
+    expect(r.semAcesso).toContain('Construtora Horizonte');
     // o aviso do fim de ano leva a ela, e está no ar
     expect((await doAviso(r.avisoId!)).titulo).toBe('Como atendemos no fim de ano');
     const manutencao = (await admin.avisos()).items.find((a) => a.titulo.startsWith('Manutenção programada'))!;
-    expect(manutencao.viram.clientes).toBeGreaterThan(0);
-    expect(manutencao.viram.de).toBeGreaterThan(manutencao.viram.clientes);
+    expect(manutencao.viram.pessoas).toBeGreaterThan(0);
+    expect(manutencao.viram.de).toBeGreaterThan(manutencao.viram.pessoas);
     expect(await status(admin.quemViuOArtigo(99999))).toBe(404);
     expect(await status(admin.quemViuOAviso('nao-existe'))).toBe(404);
   }, DEMORA);
 
   it('conta quem abre a página, quem fecha a faixa e, no aviso com notícia, quem abre a notícia; a equipe não conta', async () => {
     const a = await publicar({});
-    expect(a.viram.clientes).toBe(0);
+    expect(a.viram.pessoas).toBe(0);
     await noPortal('operador@gestor.local');
     await portal.aviso(codigoDe(a.link)); await portal.vistoNoAviso(codigoDe(a.link));
     expect((await admin.quemViuOAviso(a.id)).viram).toEqual([]);
@@ -1155,7 +1159,7 @@ describe('quem viu as notícias e os avisos, na prévia', () => {
     await noPortal(CARLOS); await portal.vistoNoAviso(codigoDe(a.link));
     const r = await admin.quemViuOAviso(a.id);
     expect(r.viram.map((v) => [v.nome, v.cliente, v.vezes]).sort()).toEqual([['Carlos Lima', 'Hospital Vale Verde', 1], ['Maria Souza', 'Clínica Aurora', 2]]);
-    expect((await doAviso(a.id)).viram.clientes).toBe(2);
+    expect((await doAviso(a.id)).viram.pessoas).toBe(2);
 
     const n = await numeroDa(DA_NOTICIA);
     const comNoticia = await publicar({ titulo: 'Relatório novo (teste)', artigoId: n.id });
@@ -1177,8 +1181,9 @@ describe('quem viu as notícias e os avisos, na prévia', () => {
     const total = a.envio!.whatsapp!.total;
     await noPortal(MARIA); await portal.aviso(codigoDe(a.link));
     await equipe('operador');
+    // na Aurora faltam a Juliana e a Recepção, que não tem WhatsApp nos Contatos
     const falta = (await admin.quemViuOAviso(a.id)).envio.naoViram.whatsapps;
-    expect(falta).toBeLessThan(total);
+    expect([falta, total]).toEqual([1, 2]);
     const r = await admin.mandarAviso(a.id, await peloWhatsApp());
     expect(r.envio).toMatchObject({ soQuemNaoViu: true, por: 'Marina Costa', whatsapp: { total: falta, enviados: falta } });
     expect(r.enviosAnteriores.map((x) => x.whatsapp!.total)).toEqual([total]);

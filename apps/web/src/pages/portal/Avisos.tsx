@@ -8,8 +8,8 @@
  *  - O envio sai uma vez, ao publicar, para os contatos ativos de cada cliente (a aba Contatos) e para os logins do portal
  *    que são um e-mail. O resultado fica na linha do aviso: quantos foram e quem não recebeu.
  *  - Corrigir muda o que aparece no portal e não manda de novo. Encerrar tira do portal na hora; a lixeira tira da lista.
- *  - Quem viu (2.6.6, decisão 0082): cada aviso diz quantos clientes já viram e abre a lista (`QuemViu.tsx`). No que está no ar, "Mandar
- *    para quem ainda não viu" manda o mesmo link outra vez, só para quem falta (`MandarAviso.tsx`, `?mandar=`).
+ *  - Quem viu (2.6.6, decisão 0082): cada aviso diz quantas pessoas com acesso ao portal já viram e abre a lista (`QuemViu.tsx`). No que
+ *    está no ar, "Mandar para quem ainda não viu" manda o mesmo link outra vez, só para elas (`MandarAviso.tsx`, `?mandar=`).
  *  - Cada aviso tem uma página no portal (2.6.6), como a de um blog: é o link que vai no e-mail e no WhatsApp, e dá para copiar daqui.
  *    Quem não está logado entra e cai nela. O link pode abrir uma notícia (ou um tutorial) no lugar. O WhatsApp sai pelo número e pelo
  *    modelo escolhidos na janela (`EnvioDoAviso.tsx`). Da notícia publicada, "Avisar os clientes" abre a janela já com ela
@@ -158,17 +158,15 @@ function Linha({ a, pode, onEditar }: { a: AvisoDoPortalNaEquipe; pode: boolean;
           <button type="button" className="btn-ghost btn-sm" onClick={copiar} title={a.link}><Copy size={13} /> Copiar o link</button>
           <a className="btn-ghost btn-sm" href={paraAbrir(a.link)} target={IS_DEMO ? undefined : '_blank'} rel="noreferrer" title="Entre com o seu e-mail e a sua senha do Gestão"><ExternalLink size={13} /> Abrir</a>
         </div>
-        {a.viram.de > 0 && (
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-[12.5px] text-ink-2" data-quem-viu>
-            <span className="mr-1"><Eye size={13} className="text-muted inline -mt-0.5 mr-1" aria-hidden />{quantosJaViram(a.viram)}.</span>
-            <button type="button" className="btn-ghost btn-sm" onClick={() => setQuemViu(true)}>Ver quem viu</button>
-            {pode && noAr && envio !== 'enviando' && <Link className="btn-ghost btn-sm" to={`/portal-do-cliente?aba=avisos&mandar=${encodeURIComponent(a.id)}`}><Send size={13} /> Mandar para quem ainda não viu</Link>}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-[12.5px] text-ink-2" data-quem-viu>
+          <span className="mr-1"><Eye size={13} className="text-muted inline -mt-0.5 mr-1" aria-hidden />{quantosJaViram(a.viram)}.</span>
+          {a.viram.de > 0 && <button type="button" className="btn-ghost btn-sm" onClick={() => setQuemViu(true)}>Ver quem viu</button>}
+          {a.viram.de > 0 && pode && noAr && envio !== 'enviando' && <Link className="btn-ghost btn-sm" to={`/portal-do-cliente?aba=avisos&mandar=${encodeURIComponent(a.id)}`}><Send size={13} /> Mandar para quem ainda não viu</Link>}
+        </div>
         {envio !== 'sem_envio' && (
           <p className="text-[12.5px] flex flex-wrap items-center gap-x-2 gap-y-1" data-envio={envio}>
             {envio === 'enviando' && <span className="inline-flex items-center gap-1.5 text-ink-2"><Spinner className="!w-3.5 !h-3.5" /> Enviando{canaisDoEnvio.length ? `: ${canaisDoEnvio.join(' e ')}` : '…'}</span>}
-            {envio === 'parou' && <span className="inline-flex items-center gap-1.5 text-signal"><AlertTriangle size={13} aria-hidden /> O envio parou no meio (o servidor reiniciou durante ele){canaisDoEnvio.length ? `: saíram ${canaisDoEnvio.join(' e ')}` : ''}. O aviso está no portal; para completar, use o “Mandar para quem ainda não viu”.</span>}
+            {envio === 'parou' && <span className="inline-flex items-center gap-1.5 text-signal"><AlertTriangle size={13} aria-hidden /> O envio parou no meio (o servidor reiniciou durante ele){canaisDoEnvio.length ? `: saíram ${canaisDoEnvio.join(' e ')}` : ''}. O aviso está no portal, e dá para mandar outra vez em “Mandar para quem ainda não viu”.</span>}
             {envio === 'terminou' && a.envio && <span className="text-ink-2">{envioPorExtenso({ envio: a.envio, whatsapp: a.whatsapp }, dataHora)}</span>}
             {IS_DEMO && envio === 'terminou' && <span className="text-muted">(Na prévia nada sai de verdade.)</span>}
             {quemFalhou.length > 0 && <button type="button" className="link" onClick={() => setFalhas(true)}>Ver quem não recebeu</button>}
@@ -265,12 +263,13 @@ function JanelaDoAviso({ aviso, novidade, soQuemNaoViu, canais, onFechar }: {
   const daNovidade = novidade ? novidades.find((n) => n.id === novidade)?.nome : undefined;
   useEffect(() => { if (daNovidade) escolherNovidade(novidade!); }, [daNovidade]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // por fora do portal: por onde e, com uma novidade que alguém já abriu, para todos ou só para quem falta. A escolha vale antes mesmo
-  // de a conta chegar: sem ninguém que já tenha visto, quem falta são todos
+  // por fora do portal: por onde e, com uma novidade que alguém já abriu, para todos os contatos ou só para quem falta (quem tem acesso ao
+  // portal e ainda não a abriu). Vindo do "Quem viu" dela, a escolha já vem feita, mesmo sem ninguém ter aberto
   const envio = useEnvioDoAviso(canais, { whatsapp: novo && soQuemNaoViu });
   const [so, setSo] = useState(soQuemNaoViu);
-  const jaViram = !!f.artigoId && !!conta.data?.naoViram;
-  const contaDoEnvio = conta.data ? (so && jaViram ? conta.data.naoViram! : conta.data) : null;
+  const escolheQuem = novo && !!f.artigoId && (soQuemNaoViu || !!conta.data?.jaViram);
+  const soQuemFalta = so && escolheQuem;
+  const contaDoEnvio = conta.data ? (soQuemFalta && conta.data.naoViram) || conta.data : null;
 
   const gravar = useMutation({
     mutationFn: (d: AvisoDoPortalGravarEntrada) => (aviso ? api.portalAdmin.atualizarAviso(aviso.id, d) : api.portalAdmin.criarAviso(d)),
@@ -286,7 +285,7 @@ function JanelaDoAviso({ aviso, novidade, soQuemNaoViu, canais, onFechar }: {
   const enviar = () => {
     const p = AvisoDoPortalGravarSchema.safeParse({
       titulo: f.titulo, texto: f.texto, tom: f.tom, artigoId: f.artigoId, publico: f.publico, produtos: f.produtos, clientes: f.clientes,
-      fim: f.fim ? new Date(f.fim).toISOString() : null, ...(novo ? { ...envio.dados, soQuemNaoViu: so && !!f.artigoId } : {}),
+      fim: f.fim ? new Date(f.fim).toISOString() : null, ...(novo ? { ...envio.dados, soQuemNaoViu: soQuemFalta } : {}),
     });
     if (!p.success) { setErro(p.error.issues[0]?.message ?? 'Confira os campos'); return; }
     if (f.fim && new Date(f.fim).getTime() <= Date.now()) { setErro('O dia e a hora em que o aviso sai do ar já passaram.'); return; }
@@ -297,7 +296,8 @@ function JanelaDoAviso({ aviso, novidade, soQuemNaoViu, canais, onFechar }: {
   };
 
   const porFora = novo && (envio.email || envio.whatsapp);
-  const semAcesso = conta.data ? semAcessoAoPortal(conta.data) : null;
+  // (só para quem falta, a mensagem não vai a quem não consegue abrir)
+  const semAcesso = conta.data && !soQuemFalta ? semAcessoAoPortal(conta.data) : null;
   return (
     <>
     <Modal open onClose={onFechar} titulo={novo ? 'Novo aviso' : 'Corrigir o aviso'} largura="max-w-2xl"
@@ -394,10 +394,10 @@ function JanelaDoAviso({ aviso, novidade, soQuemNaoViu, canais, onFechar }: {
         {novo ? (
           <fieldset className="rounded-lg border border-line p-3 flex flex-col gap-2.5 min-w-0">
             <legend className="label px-1 mb-0">Mandar também por fora do portal</legend>
-            {jaViram && (
+            {escolheQuem && (
               <div>
                 <ParaQuemMandar so={so} onChange={(v) => { setSo(v); setErro(''); }} />
-                <p className="text-[12.5px] text-muted mt-1.5">Já tem gente que abriu {tutoriais.data?.items.some((t) => t.id === f.artigoId) ? 'este tutorial' : 'esta notícia'}. No portal, o aviso aparece para todos.</p>
+                <p className="text-[12.5px] text-muted mt-1.5">{so ? 'Quem tem acesso ao portal e ainda não abriu' : 'Todos os contatos deste público, também quem já abriu'} {tutoriais.data?.items.some((t) => t.id === f.artigoId) ? 'este tutorial' : 'esta notícia'}. No portal, o aviso aparece para todos.</p>
               </div>
             )}
             <CamposDoEnvio envio={envio} canais={canais} mensagem={{ titulo: f.titulo, texto: f.texto, tom: f.tom, artigoId: f.artigoId || null }} conta={contaDoEnvio} aoMudar={() => setErro('')} />

@@ -2,14 +2,14 @@
  * QUEM VIU uma notícia ou um aviso do portal, e quem ainda não (Patch 2.6.6, decisão 0082). O pedido do Luan (31/12): "nas noticias eu
  * consigo ter um relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou".
  *
- * Quem abre é um acesso do portal (o login); quem recebe a mensagem é um contato do cliente. As contas daqui juntam os dois, e são as
- * mesmas no servidor, na tela e na prévia:
- *  - o contato que tem um acesso (o mesmo e-mail ou o mesmo nome, na mesma empresa) vale pelo acesso dele;
- *  - o acesso da empresa toda (o da "Recepção") vale também por quem de lá não tem um acesso seu; o de uma pessoa, só por ela;
- *  - o número e o e-mail de quem já viu não recebem de novo, nem com outro nome;
- *  - quem não recebe de novo por causa de outra pessoa aparece junto dela no relatório (`valePor`): ninguém some.
+ * As duas listas são de **usuários do portal** (o login de cada pessoa), e não de empresas nem de contatos: "eu quero q os que n viram sejam
+ * apenas os usuários que tem acesso ao portal e ainda n visualizaram", "por usuário e n por empresa". O contato sem acesso não entra: ele não
+ * tem como abrir.
+ *
+ * O acesso não guarda telefone. O WhatsApp da mensagem vem da aba Contatos do cliente, do contato que é a mesma pessoa (o e-mail é o login,
+ * ou o nome). As contas daqui são as mesmas no servidor e na prévia.
  */
-import { numeroWhatsApp, paraBusca } from './formatos.js';
+import { paraBusca } from './formatos.js';
 import { contaDoEnvio, type ContaDoEnvio, type ContatoParaAviso, type VisitaNoUso } from './portal.js';
 
 /** Um acesso do portal: a pessoa do cliente que entra com o login dela. */
@@ -17,71 +17,51 @@ export type AcessoDoCliente = { clienteId: string; nome: string; login: string }
 /** Quem abriu, com quantas vezes, a primeira e a última. */
 export type VisitaDoAcesso = VisitaNoUso & { clienteId: string };
 
-const palavras = (nome: string) => paraBusca(nome).replace(/^(dr|dra|sr|sra)\.?\s+/, '').split(/\s+/).filter(Boolean);
+const palavras = (nome: string) => paraBusca(nome).replace(/^(dra?|sra?|eng)\.?\s+/, '').split(/\s+/).filter(Boolean);
 
-/** O contato e o acesso (da mesma empresa) são a mesma pessoa: o e-mail é o login, ou o nome é o mesmo. Com um dos dois só no primeiro nome, ele basta. */
-export function mesmaPessoa(c: Pick<ContatoParaAviso, 'nome' | 'email'>, a: Pick<AcessoDoCliente, 'nome' | 'login'>): boolean {
-  if (c.email?.trim() && paraBusca(c.email) === paraBusca(a.login)) return true;
-  const [x, y] = [palavras(c.nome), palavras(a.nome)];
-  if (!x.length || !y.length || x[0] !== y[0]) return false;
-  return x.length === 1 || y.length === 1 || x.join(' ') === y.join(' ');
+/**
+ * Os contatos que são a pessoa deste acesso, na empresa dela: os do mesmo e-mail (que é o login) e os do mesmo nome. Sem um nome igual, valem
+ * o primeiro e o último; sem isso, só o primeiro, quando um dos dois está cadastrado só com ele.
+ */
+export function contatosDoAcesso<C extends ContatoParaAviso>(a: AcessoDoCliente, contatos: readonly C[]): C[] {
+  const daEmpresa = contatos.filter((c) => c.clienteId === a.clienteId);
+  const doEmail = daEmpresa.filter((c) => c.email?.trim() && paraBusca(c.email) === paraBusca(a.login));
+  const nome = palavras(a.nome);
+  const parecido: Array<(outro: string[]) => boolean> = [
+    (x) => x.join(' ') === nome.join(' '),
+    (x) => x.length > 1 && nome.length > 1 && x[0] === nome[0] && x.at(-1) === nome.at(-1),
+    (x) => (x.length === 1 || nome.length === 1) && x[0] === nome[0],
+  ];
+  const outros = nome.length ? daEmpresa.filter((c) => !c.doPortal && !doEmail.includes(c) && palavras(c.nome).length) : [];
+  const doNome = parecido.map((e) => outros.filter((c) => e(palavras(c.nome)))).find((l) => l.length) ?? [];
+  return [...doEmail, ...doNome];
 }
 
-/** As palavras de setor: o acesso que só tem delas (ou do nome da empresa) não é de uma pessoa. */
-const DE_SETOR = new Set((
-  'acesso administracao administrativo atendimento callcenter central clinica comercial compras contabilidade contato diretoria empresa equipe escritorio faturamento filial financeiro geral gerencia login loja '
-  + 'marketing matriz operacao operacional portal portaria producao recepcao rh secretaria setor sistema suporte supervisao ti time unidade usuario vendas de do da dos das e'
-).split(' '));
-/** O acesso é da empresa toda ou de um setor ("Recepção", "Financeiro", "Clínica Aurora"), e não de uma pessoa? */
-export function loginDaEmpresa(a: { nome: string; cliente: string }): boolean {
-  const daEmpresa = new Set(palavras(a.cliente));
-  const p = palavras(a.nome);
-  return p.length > 0 && p.every((x) => DE_SETOR.has(x) || daEmpresa.has(x) || /^\d+$/.test(x));
+/** Um acesso que ainda não viu, com os contatos por onde a mensagem chega nele. */
+export type AcessoQueFalta<C extends ContatoParaAviso = ContatoParaAviso> = { acesso: AcessoDoCliente; contatos: C[] };
+/** Quem tem acesso ao portal e ainda não abriu. */
+export function quemAindaNaoViu<C extends ContatoParaAviso>(contatos: readonly C[], acessos: readonly AcessoDoCliente[], visitas: readonly VisitaDoAcesso[]): Array<AcessoQueFalta<C>> {
+  const viu = new Set(visitas.map((v) => v.login));
+  return acessos.filter((a) => !viu.has(a.login)).map((acesso) => ({ acesso, contatos: contatosDoAcesso(acesso, contatos) }));
+}
+/** A quem a mensagem vai, quando é só para quem falta. */
+export const contatosDeQuemFalta = <C extends ContatoParaAviso>(faltam: ReadonlyArray<AcessoQueFalta<C>>): C[] => [...new Set(faltam.flatMap((f) => f.contatos))];
+
+/** Quantas pessoas viram, de quantas têm acesso. Quem viu e perdeu o acesso continua na conta. */
+export function contaDeQuemViu(acessos: readonly AcessoDoCliente[], visitas: readonly VisitaDoAcesso[]): { pessoas: number; de: number } {
+  const viu = new Set(visitas.map((v) => v.login));
+  return { pessoas: viu.size, de: viu.size + acessos.filter((a) => !viu.has(a.login)).length };
 }
 
-const emailDe = (c: ContatoParaAviso) => (c.email ?? '').trim().toLowerCase() || null;
-const numeroDe = (c: ContatoParaAviso) => numeroWhatsApp(c.whatsapp) || null;
-
-/** Separa os contatos do público entre quem já viu e quem ainda não. `por`: a visita pela qual cada um já viu. */
-export function separarQuemViu<C extends ContatoParaAviso>(contatos: readonly C[], acessos: readonly AcessoDoCliente[], visitas: readonly VisitaDoAcesso[]): { viram: C[]; naoViram: C[]; por: Map<C, VisitaDoAcesso> } {
-  const daCasa = (c: C) => contatos.filter((o) => o.clienteId === c.clienteId && !o.doPortal);
-  const visitaDe = (c: C): VisitaDoAcesso | undefined => {
-    const daEmpresa = visitas.filter((v) => v.clienteId === c.clienteId);
-    const dele = daEmpresa.find((v) => mesmaPessoa(c, v));
-    // tem um acesso seu, e não abriu: o da empresa não vale por ele
-    if (dele || c.doPortal || acessos.some((a) => a.clienteId === c.clienteId && mesmaPessoa(c, a))) return dele;
-    return daEmpresa.find((v) => loginDaEmpresa(v) && !daCasa(c).some((o) => mesmaPessoa(o, v)));
-  };
-  const por = new Map<C, VisitaDoAcesso>();
-  for (const c of contatos) { const v = visitaDe(c); if (v) por.set(c, v); }
-  // o mesmo número ou o mesmo e-mail é a mesma pessoa, com outro nome ou noutra empresa
-  const jaViram = [...por];
-  for (const c of contatos) {
-    const [email, numero] = [emailDe(c), numeroDe(c)];
-    const igual = por.has(c) ? undefined : jaViram.find(([o]) => (email && emailDe(o) === email) || (numero && numeroDe(o) === numero));
-    if (igual) por.set(c, igual[1]);
-  }
-  return { viram: contatos.filter((c) => por.has(c)), naoViram: contatos.filter((c) => !por.has(c)), por };
-}
-
-/** Um cliente com alguém que ainda não viu. */
-export type FaltaVerNoCliente = {
-  clienteId: string; cliente: string;
-  /** os contatos de lá que faltam (vazio: o cliente não tem contato cadastrado) */
-  pessoas: string[];
-  /** alguém de lá tem acesso ao portal: sem nenhum, ninguém consegue abrir */
-  temAcesso: boolean;
-  /** outra pessoa de lá já viu */
-  outraViu: boolean;
-};
+/** Quem tem acesso e ainda não viu, na tela. `email` e `whatsapp`: a mensagem chega nele por ali. */
+export type FaltaVer = { nome: string; login: string; cliente: string; email: boolean; whatsapp: boolean };
 /** O relatório de quem viu uma notícia ou um aviso (Base dos clientes › Notícias e Avisos › Quem viu). */
 export type QuemViu = {
   titulo: string;
-  /** quem abriu. `valePor`: quem não recebe de novo por causa desta pessoa (usa o acesso da empresa, ou tem o mesmo WhatsApp ou e-mail) */
-  viram: Array<VisitaNoUso & { valePor: string[] }>; naoViram: FaltaVerNoCliente[];
-  /** os clientes do público, os que já têm alguém que viu e quantas pessoas ainda faltam */
-  clientes: number; clientesQueViram: number; pessoasQueFaltam: number;
-  /** a quantos e-mails e WhatsApps a mensagem vai: a todos do público, e só a quem ainda não viu */
+  viram: VisitaNoUso[]; naoViram: FaltaVer[];
+  /** quantos clientes há no público, e os que não têm ninguém com acesso ao portal (não entram em nenhuma das listas) */
+  clientes: number; semAcesso: string[];
+  /** a quantos e-mails e WhatsApps a mensagem vai: a todos os contatos do público, e só a quem ainda não viu */
   envio: { todos: ContaDoEnvio; naoViram: ContaDoEnvio };
   /** o aviso no ar que leva a isto: é ele que se manda de novo (nulo: não há, e mandar é publicar um) */
   avisoId: string | null;
@@ -93,29 +73,26 @@ export function relatorioDeQuemViu(d: {
   titulo: string; clientes: ReadonlyArray<{ id: string; nome: string }>; contatos: readonly ContatoParaAviso[]; acessos: readonly AcessoDoCliente[];
   visitas: readonly VisitaDoAcesso[]; avisoId: string | null;
 }): QuemViu {
-  const { naoViram, por } = separarQuemViu(d.contatos, d.acessos, d.visitas);
+  const faltam = quemAindaNaoViu(d.contatos, d.acessos, d.visitas);
   const nomeDoCliente = new Map(d.clientes.map((c) => [c.id, c.nome]));
-  const valePor = (v: VisitaDoAcesso) => {
-    const outros = [...por].flatMap(([c, dela]) => (dela === v && !(c.clienteId === v.clienteId && mesmaPessoa(c, v)) ? [c] : []));
-    return [...new Set(outros.map((c) => (c.clienteId === v.clienteId ? c.nome : `${c.nome} (${nomeDoCliente.get(c.clienteId)})`)))].sort(porNome);
-  };
-  const viu = new Set(d.visitas.map((v) => v.clienteId));
-  const temContato = new Set(d.contatos.map((c) => c.clienteId));
-  const temAcesso = new Set(d.acessos.map((a) => a.clienteId));
-  const faltam = d.clientes.flatMap((c): FaltaVerNoCliente[] => {
-    // quem é contato e também tem login aparece uma vez só
-    const daqui = naoViram.filter((x) => x.clienteId === c.id);
-    const repetida = (x: ContatoParaAviso, i: number) => daqui.some((o, j) => (x.doPortal ? !o.doPortal && mesmaPessoa(o, { nome: x.nome, login: x.email ?? '' }) : j < i && paraBusca(o.nome) === paraBusca(x.nome)));
-    const pessoas = daqui.filter((x, i) => !repetida(x, i));
-    if (!pessoas.length && (temContato.has(c.id) || viu.has(c.id))) return [];
-    return [{ clienteId: c.id, cliente: c.nome, pessoas: pessoas.map((x) => x.nome).sort(porNome), temAcesso: temAcesso.has(c.id), outraViu: viu.has(c.id) }];
-  });
+  const comAcesso = new Set(d.acessos.map((a) => a.clienteId));
   return {
     titulo: d.titulo,
-    viram: d.visitas.map((v) => ({ nome: v.nome, login: v.login, cliente: v.cliente, vezes: v.vezes, primeira: v.primeira, ultima: v.ultima, valePor: valePor(v) })).sort((a, b) => b.ultima.localeCompare(a.ultima) || porNome(a.nome, b.nome)),
-    naoViram: faltam.sort((a, b) => porNome(a.cliente, b.cliente)),
-    clientes: d.clientes.length, clientesQueViram: d.clientes.filter((c) => viu.has(c.id)).length,
-    pessoasQueFaltam: faltam.reduce((n, c) => n + c.pessoas.length, 0),
-    envio: { todos: contaDoEnvio(d.contatos), naoViram: contaDoEnvio(naoViram) }, avisoId: d.avisoId,
+    viram: d.visitas.map(({ clienteId: _c, ...v }) => v).sort((a, b) => b.ultima.localeCompare(a.ultima) || porNome(a.nome, b.nome)),
+    naoViram: faltam.map(({ acesso, contatos }) => {
+      const conta = contaDoEnvio(contatos);
+      return { nome: acesso.nome, login: acesso.login, cliente: nomeDoCliente.get(acesso.clienteId) ?? '—', email: conta.emails > 0, whatsapp: conta.whatsapps > 0 };
+    }).sort((a, b) => porNome(a.nome, b.nome) || porNome(a.cliente, b.cliente)),
+    clientes: d.clientes.length, semAcesso: d.clientes.filter((c) => !comAcesso.has(c.id)).map((c) => c.nome).sort(porNome),
+    envio: { todos: contaDoEnvio(d.contatos), naoViram: contaDoEnvio(contatosDeQuemFalta(faltam)) }, avisoId: d.avisoId,
   };
+}
+
+/** Por que não há para quem mandar, pelos canais marcados (nulo: há). `so`: a mensagem é só para quem ainda não viu. */
+export function semNinguemParaMandar(d: { mandarEmail: boolean; mandarWhatsapp: boolean }, conta: ContaDoEnvio, so?: { faltam: readonly unknown[]; alguemComAcesso: boolean }): string | null {
+  if ((d.mandarEmail && conta.emails) || (d.mandarWhatsapp && conta.whatsapps)) return null;
+  const canal = [d.mandarWhatsapp && 'WhatsApp', d.mandarEmail && 'e-mail'].filter(Boolean).join(' nem ');
+  if (!so) return `Nenhum contato deste público tem ${canal} cadastrado.`;
+  if (so.faltam.length) return `De quem ainda não viu, ninguém tem ${canal} na aba Contatos.`;
+  return so.alguemComAcesso ? 'Todo mundo com acesso ao portal já viu: não há para quem mandar.' : 'Ninguém deste público tem acesso ao portal ainda: não há para quem mandar.';
 }

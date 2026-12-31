@@ -8,6 +8,8 @@ O Luan, 31/12:
 
 - *"nas noticias eu consigo ter um relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou"*.
 - No menu do portal, comentando a prévia: *"podia ter uma parte de noticias/avisos aqui"*.
+- Depois de ver a primeira versão, que listava por empresa e também os contatos sem acesso: *"eu quero q os que n viram sejam apenas os
+  usuários que tem acesso ao portal e ainda n visualizaram"* e *"eu quero que os que n viram seja por usuário e n por empresa"*.
 
 ## Como estava
 
@@ -18,24 +20,22 @@ O Luan, 31/12:
 
 ## O que ficou decidido
 
-1. **Quem viu** é uma janela com duas listas: **Já viram** (a pessoa, a empresa, quantas vezes e quando) e **Ainda não viram** (por
-   cliente, com os nomes de quem falta). Abre da lista das notícias, da página da notícia e da linha do aviso, que também diz "9 de 40
-   clientes já viram". Todo mundo da equipe vê.
+1. **Quem viu** é uma janela com duas listas de **pessoas com acesso ao portal**: **Já viram** (quantas vezes e quando) e **Ainda não viram**.
+   A empresa aparece ao lado do nome, só para identificar. Abre da lista das notícias, da página da notícia e da linha do aviso, que também diz
+   "9 de 40 pessoas com acesso ao portal já viram". Todo mundo da equipe vê.
 2. **O que conta como visto:**
    - na notícia, abrir a notícia;
    - no aviso, abrir a página dele ou fechar a faixa do alto do portal (quem fecha, leu);
    - no aviso que leva a uma notícia, só abrir a notícia, venha a pessoa de onde vier: fechar a faixa não é ler a notícia;
    - a equipe no portal, com o login do Gestão, não conta.
-3. **Quem ainda não viu.** Quem abre é um login do portal; quem recebe a mensagem é um contato do cliente. A conta junta os dois:
-   - o contato e o login são a mesma pessoa pelo e-mail ou pelo nome, na mesma empresa. Com um dos dois só no primeiro nome, ele basta;
-   - o login de uma pessoa vale só por ela. O login da empresa toda, que só tem nome de setor ou da empresa ("Recepção", "Financeiro"),
-     vale também por quem de lá não tem um seu;
-   - o mesmo WhatsApp ou o mesmo e-mail de quem já viu é a mesma pessoa, com outro nome ou noutra empresa: não recebe de novo;
-   - **ninguém some do relatório**: quem não recebe por causa de outra pessoa aparece junto dela ("Vale também por…"), e o cliente sem
-     contato cadastrado aparece dizendo isso;
-   - a lista marca o cliente em que outra pessoa já viu e o que não tem ninguém com acesso ao portal.
+3. **Quem ainda não viu** é quem tem um acesso ativo ao portal e não abriu. O contato sem acesso não entra: ele não tem como abrir. A janela
+   diz, embaixo, quantos clientes do público não têm ninguém com acesso.
+   - O acesso não guarda telefone: **o WhatsApp vem da aba Contatos** do cliente, do contato que é a mesma pessoa. Vale o e-mail, quando é o
+     login, ou o nome; sem um nome igual, o primeiro e o último; e só o primeiro, quando um dos dois está cadastrado só com ele.
+   - Quem está sem aparece marcado (**sem WhatsApp nos Contatos**) e não recebe por ali. O login que é um e-mail recebe por e-mail.
 4. **Mandar para quem ainda não viu** manda o **mesmo aviso, com o mesmo link**: escolhe-se na hora se vai pelo WhatsApp (com o número e o
-   modelo), por e-mail ou pelos dois. No portal nada muda. Dá para mandar para todos também.
+   modelo), por e-mail ou pelos dois. No portal nada muda. Dá para mandar para **todos** também: aí são todos os contatos do público, com ou
+   sem acesso, como quando ele foi publicado.
    - Vale para o aviso no ar. O encerrado mostra quem viu, e não manda.
    - A linha do aviso diz o último envio (quando, por quem, para quem, quantos) e guarda os de antes.
    - Na notícia, o botão leva ao aviso dela que está no ar para todos. Sem nenhum, abre o Novo aviso já com a notícia e com **Só quem ainda
@@ -55,8 +55,8 @@ O Luan, 31/12:
 
 - A migração é a **0051**: a tabela `portal_notice_views` (uma linha por pessoa e aviso) e `portal_notices.past_deliveries` (os envios de
   antes, até 20). A notícia usa a `portal_views`, que já existia.
-- As contas (é a mesma pessoa? o login é da empresa? quem falta? o relatório) estão em `packages/shared/src/quem-viu.ts`, as mesmas no
-  servidor e na prévia. As palavras de setor são o `DE_SETOR`.
+- As contas (quem falta, de qual contato é o WhatsApp de cada acesso, o relatório) estão em `packages/shared/src/quem-viu.ts`, as mesmas no
+  servidor e na prévia.
 - No servidor: `portalQuemViu.ts` (o público, as visitas e o relatório) e `mandarDeNovo`, em `portalAvisos.ts`. Rotas:
   `GET /portal-admin/tutoriais/:numero/quem-viu`, `GET /portal-admin/avisos/:id/quem-viu`, `POST /portal-admin/avisos/:id/mandar` e, no
   portal, `POST /portal/avisos/:codigo/visto`.

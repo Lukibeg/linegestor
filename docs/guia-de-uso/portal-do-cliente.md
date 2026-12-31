@@ -284,29 +284,30 @@ abre.
 
 ## 7.3 Quem viu, e mandar só para quem ainda não viu (2.6.6)
 
-**Quem viu** está em cada notícia publicada (na lista e na página dela) e em cada aviso (**Ver quem viu**, ao lado de quantos clientes já
-viram). A janela tem duas listas:
+**Quem viu** está em cada notícia publicada (na lista e na página dela) e em cada aviso (**Ver quem viu**). A janela tem duas listas, sempre de
+**pessoas com acesso ao portal**, com a empresa ao lado:
 
-- **Já viram**: a pessoa, a empresa, quantas vezes abriu e quando.
-- **Ainda não viram**: os contatos que faltam, por cliente. A lista marca o cliente em que **outra pessoa de lá já viu** e o que não tem
-  **ninguém com acesso ao portal**: quem é desse cliente recebe o link, mas não consegue entrar.
+- **Já viram**: quantas vezes a pessoa abriu e quando.
+- **Ainda não viram**: quem tem acesso e ainda não abriu. O contato sem acesso não entra na lista: ele não tem como abrir. Embaixo, a janela diz
+  quantos clientes não têm ninguém com acesso.
 
 O que conta: na notícia, abrir a notícia. No aviso, abrir a página dele ou ler na faixa do alto e fechar. Se o aviso leva a uma notícia, só
 abrir a notícia. A equipe não entra na conta.
 
-O Gestão sabe que o contato e o login são a mesma pessoa pelo **e-mail** ou pelo **nome**. Por isso, ao dar o acesso, use o nome como está na
-aba **Contatos** do cliente. Um login da empresa toda, como o da "Recepção", vale também por quem de lá não tem um seu: a lista mostra por
-quem ("Vale também por…").
+**De onde vem o WhatsApp:** o acesso ao portal não tem telefone. O Gestão procura, na aba **Contatos** do cliente, a pessoa com o **mesmo nome**
+do acesso (ou o mesmo e-mail, quando o login é um e-mail). Quem está sem aparece marcado, **sem WhatsApp nos Contatos**: cadastre o contato com
+o mesmo nome.
 
 **Para mandar só para quem falta:** clique em **Mandar para quem ainda não viu**, na janela ou na linha do aviso.
 
-1. Fica marcado **Só quem ainda não viu**, com quantas pessoas são. **Todos** manda também para quem já viu.
+1. Fica marcado **Só quem ainda não viu**: quem tem acesso ao portal e ainda não abriu. **Todos** manda para todos os contatos do público, com ou
+   sem acesso, também para quem já viu.
 2. Escolha por onde: o WhatsApp (com o número e o modelo, como em 7.2), o e-mail ou os dois.
 3. **Mandar**. A mensagem vai com o mesmo link, e no portal nada muda. A linha do aviso diz quando foi, quem mandou e quantos receberam, e
    guarda os envios de antes.
 
 O aviso encerrado mostra quem viu, mas não manda de novo. Na **notícia que ainda não tem um aviso no ar**, o botão abre o Novo aviso já com ela:
-publicando, o aviso aparece no portal para todos, e a mensagem vai só para quem ainda não abriu a notícia.
+publicando, o aviso aparece no portal para todos, e a mensagem vai só para quem tem acesso e ainda não abriu a notícia.
 
 ## 8. Os vídeos e o backup
 

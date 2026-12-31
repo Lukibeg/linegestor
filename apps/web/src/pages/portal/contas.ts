@@ -4,7 +4,7 @@
  */
 import {
   paraBusca, telefoneLegivel, valoresSugeridosNoAviso,
-  type AvisoDoPortalNaEquipe, type ContaDoEnvio, type DestinatariosDoAviso, type EnvioDoAviso, type EnvioDoCanal, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
+  type AvisoDoPortalNaEquipe, type ContaDoEnvio, type DestinatariosDoAviso, type EnvioDoAviso, type EnvioDoCanal, type FaltaVer, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
 } from '@gestor/shared';
 
 /**
@@ -52,12 +52,21 @@ export const envioDeAntes = (e: EnvioDoAviso, dataHora: (iso: string) => string)
 export const mensagensQueSaem = (d: { mandarEmail?: boolean; mandarWhatsapp?: boolean }, c: ContaDoEnvio) =>
   [d.mandarEmail && quantos(c.emails, 'email'), d.mandarWhatsapp && quantos(c.whatsapps, 'whatsapp')].filter(Boolean).join(' e ');
 
-/** Quantos clientes do público já têm alguém que viu a notícia ou o aviso (2.6.6). */
-export function quantosJaViram({ clientes, de }: AvisoDoPortalNaEquipe['viram']): string {
-  if (!de) return 'Nenhum cliente da base neste público';
-  if (de === 1) return clientes ? 'O cliente já viu' : 'O cliente ainda não viu';
-  if (!clientes) return `Nenhum dos ${de} clientes viu ainda`;
-  return clientes >= de ? `Os ${de} clientes já viram` : `${clientes} de ${de} clientes já ${clientes === 1 ? 'viu' : 'viram'}`;
+/** Quantas pessoas já viram a notícia ou o aviso, de quantas têm acesso ao portal (2.6.6; o Luan: "seja por usuário e n por empresa"). */
+export function quantosJaViram({ pessoas, de }: AvisoDoPortalNaEquipe['viram']): string {
+  const quem = `${de} pessoas com acesso ao portal`;
+  if (!de) return 'Ninguém deste público tem acesso ao portal ainda';
+  if (de === 1) return `A única pessoa com acesso ao portal ${pessoas ? 'já viu' : 'ainda não viu'}`;
+  if (!pessoas) return `Nenhuma das ${quem} viu ainda`;
+  return pessoas >= de ? `As ${quem} já viram` : `${pessoas} de ${quem} já ${pessoas === 1 ? 'viu' : 'viram'}`;
+}
+
+/** De quem ainda não viu, quem não recebe por nenhum dos canais marcados: falta o número (ou o e-mail) na aba Contatos. Nulo: todos recebem. */
+export function quemNaoRecebe(faltam: readonly FaltaVer[], d: { mandarEmail: boolean; mandarWhatsapp: boolean }): string | null {
+  const canal = [d.mandarWhatsapp && 'WhatsApp', d.mandarEmail && 'e-mail'].filter(Boolean).join(' nem ');
+  const fora = canal ? faltam.filter((f) => !(d.mandarWhatsapp && f.whatsapp) && !(d.mandarEmail && f.email)).map((f) => f.nome) : [];
+  if (!fora.length) return null;
+  return `${fora.length} ${fora.length === 1 ? 'não recebe' : 'não recebem'}, sem ${canal} na aba Contatos: ${fora.slice(0, 5).join(', ')}${fora.length > 5 ? ` e mais ${fora.length - 5}` : ''}.`;
 }
 
 /** A conta de a quem o aviso vai, antes de publicar — a frase inteira: "Neste público hoje: 12 clientes, com 18 e-mails e 15 WhatsApps cadastrados." */

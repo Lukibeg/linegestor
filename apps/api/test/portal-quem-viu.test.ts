@@ -3,8 +3,9 @@
  * Luan (31/12): "nas noticias eu consigo ter um relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n
  * visualizou".
  *
- * As contas (o contato e o acesso são a mesma pessoa? quem falta?) estão em `packages/shared/src/quem-viu.test.ts`. Aqui: o que conta
- * como visita, o relatório que a tela recebe, e a quem a mensagem vai. O LineChat é de mentira: nada sai do servidor.
+ * Quem falta é só quem tem acesso ao portal ("eu quero q os que n viram sejam apenas os usuários que tem acesso ao portal e ainda n
+ * visualizaram"). As contas estão em `packages/shared/src/quem-viu.test.ts`. Aqui: o que conta como visita, o relatório que a tela recebe, e
+ * a quem a mensagem vai. O LineChat é de mentira: nada sai do servidor.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, desc, eq } from 'drizzle-orm';
@@ -59,22 +60,22 @@ afterAll(async () => {
 });
 
 describe('quem viu uma notícia', () => {
-  it('quem abriu, com a empresa e quantas vezes, e quem falta em cada cliente; a equipe não conta', async () => {
+  it('quem abriu, com a empresa e quantas vezes, e quem tem acesso e ainda não abriu; o contato sem acesso e a equipe não entram', async () => {
     const n = await noticia();
     const relatorio = async () => (await c.leitor.get(`/portal-admin/tutoriais/${n.numero}/quem-viu`)).json();
     const antes = await relatorio();
-    expect(antes).toMatchObject({ titulo: 'O LinePBX ganhou o relatório de filas', viram: [], clientes: 2, clientesQueViram: 0, pessoasQueFaltam: 3, avisoId: null });
+    expect(antes).toMatchObject({ titulo: 'O LinePBX ganhou o relatório de filas', viram: [], clientes: 2, semAcesso: [], avisoId: null });
+    expect(antes.naoViram).toEqual([
+      { nome: 'Joana Prado', login: expect.any(String), cliente: 'Distribuidora Norte', email: false, whatsapp: true }, { nome: 'Maria Souza', login: 'maria@aurora.com.br', cliente: 'Clínica Aurora', email: true, whatsapp: true },
+    ]);
 
     expect((await c.equipe.get(`/portal/noticias/${n.numero}`)).statusCode).toBe(200);
     await c.maria.get(`/portal/noticias/${n.numero}`);
     await c.maria.get(`/portal/noticias/${n.numero}`);
     const r = await relatorio();
-    expect(r.viram).toEqual([{ nome: 'Maria Souza', login: 'maria@aurora.com.br', cliente: 'Clínica Aurora', vezes: 2, primeira: expect.any(String), ultima: expect.any(String), valePor: [] }]);
-    expect(r.naoViram).toEqual([
-      { clienteId: c.aurora, cliente: 'Clínica Aurora', pessoas: ['João Lima'], temAcesso: true, outraViu: true },
-      { clienteId: c.norte, cliente: 'Distribuidora Norte', pessoas: ['Joana Prado'], temAcesso: true, outraViu: false },
-    ]);
-    expect(r).toMatchObject({ clientesQueViram: 1, pessoasQueFaltam: 2, envio: { todos: { whatsapps: 3 }, naoViram: { emails: 0, whatsapps: 2 } } });
+    expect(r.viram).toEqual([{ nome: 'Maria Souza', login: 'maria@aurora.com.br', cliente: 'Clínica Aurora', vezes: 2, primeira: expect.any(String), ultima: expect.any(String) }]);
+    expect(r.naoViram.map((x: any) => x.nome)).toEqual(['Joana Prado']);
+    expect(r.envio).toMatchObject({ todos: { whatsapps: 3 }, naoViram: { emails: 0, whatsapps: 1 } });
   });
 
   it('o aviso no ar que leva à notícia vem junto (é ele que se manda de novo); a notícia que não existe responde 404', async () => {
@@ -91,7 +92,7 @@ describe('quem viu uma notícia', () => {
 describe('quem viu um aviso', () => {
   it('conta quem abriu a página dele e quem fechou a faixa; a equipe, não', async () => {
     const a = await publicar();
-    expect((await naLista(a.id)).viram).toEqual({ clientes: 0, de: 2 });
+    expect((await naLista(a.id)).viram).toEqual({ pessoas: 0, de: 2 });
     await c.equipe.get(`/portal/avisos/${a.codigo}`);
     await c.equipe.post(`/portal/avisos/${a.codigo}/visto`);
     expect((await quemViuAviso(a.id)).viram).toEqual([]);
@@ -102,15 +103,15 @@ describe('quem viu um aviso', () => {
     expect(fechou.statusCode, fechou.body).toBe(204);
     const r = await quemViuAviso(a.id);
     expect(r.viram.map((v: any) => [v.nome, v.cliente, v.vezes])).toEqual([['Joana Prado', 'Distribuidora Norte', 1], ['Maria Souza', 'Clínica Aurora', 2]]);
-    expect(r).toMatchObject({ titulo: 'Manutenção no sábado', clientes: 2, clientesQueViram: 2, pessoasQueFaltam: 1, avisoId: a.id });
-    expect((await naLista(a.id)).viram).toEqual({ clientes: 2, de: 2 });
+    expect(r).toMatchObject({ titulo: 'Manutenção no sábado', naoViram: [], avisoId: a.id });
+    expect((await naLista(a.id)).viram).toEqual({ pessoas: 2, de: 2 });
   });
 
   it('o público é o do aviso, e quem não é dele não consegue marcar', async () => {
     const a = await publicar({ publico: 'clientes', clientes: [c.norte] });
     expect((await c.maria.post(`/portal/avisos/${a.codigo}/visto`)).statusCode).toBe(404);
     expect((await new Cliente(app).post(`/portal/avisos/${a.codigo}/visto`)).statusCode).toBe(401);
-    expect(await quemViuAviso(a.id)).toMatchObject({ clientes: 1, naoViram: [{ cliente: 'Distribuidora Norte', pessoas: ['Joana Prado'] }] });
+    expect(await quemViuAviso(a.id)).toMatchObject({ clientes: 1, naoViram: [{ cliente: 'Distribuidora Norte', nome: 'Joana Prado' }] });
     expect(await app.db.select().from(portalNoticeViews).where(eq(portalNoticeViews.noticeId, a.id))).toEqual([]);
   });
 
@@ -120,7 +121,7 @@ describe('quem viu um aviso', () => {
     await c.joana.post(`/portal/avisos/${a.codigo}/visto`);
     await c.maria.get(`/portal/noticias/${n.numero}`);
     expect((await quemViuAviso(a.id)).viram.map((v: any) => v.nome)).toEqual(['Maria Souza']);
-    expect((await naLista(a.id)).viram).toEqual({ clientes: 1, de: 2 });
+    expect((await naLista(a.id)).viram).toEqual({ pessoas: 1, de: 2 });
     // abrir o link da mensagem conta uma vez só, mesmo passando pela página do aviso
     await c.joana.get(`/portal/avisos/${a.codigo}`);
     await c.joana.get(`/portal/noticias/${n.numero}`);
@@ -129,7 +130,7 @@ describe('quem viu um aviso', () => {
 });
 
 describe('mandar de novo', () => {
-  it('só para quem ainda não viu, com o mesmo link; a lista guarda os dois envios', async () => {
+  it('só para quem tem acesso e ainda não viu, com o mesmo link; a lista guarda os dois envios', async () => {
     const a = await publicar(PELO_WHATSAPP);
     expect(paraQuem()).toEqual([MARIA, JOAO, JOANA]);
     await c.maria.get(`/portal/avisos/${a.codigo}`);
@@ -137,15 +138,16 @@ describe('mandar de novo', () => {
 
     const r = await mandar(a.id);
     expect(r.statusCode, r.body).toBe(200);
-    expect(paraQuem()).toEqual([JOAO, JOANA]);
+    // o João é contato, mas não tem acesso ao portal: não entra
+    expect(paraQuem()).toEqual([JOANA]);
     expect(l.enviadas[0]!.corpo.body.parameters.LINK).toBe(`http://localhost:5173/portal/aviso/${a.codigo}`);
     const na = await naLista(a.id);
-    expect(na.envio).toMatchObject({ soQuemNaoViu: true, por: 'Marina Costa', email: null, whatsapp: { total: 2, enviados: 2, falhas: [] }, terminouEm: expect.any(String) });
+    expect(na.envio).toMatchObject({ soQuemNaoViu: true, por: 'Marina Costa', email: null, whatsapp: { total: 1, enviados: 1, falhas: [] }, terminouEm: expect.any(String) });
     expect(na.enviosAnteriores).toMatchObject([{ whatsapp: { total: 3, enviados: 3 } }]);
     // no portal nada muda: o aviso é o mesmo
     expect((await c.joana.get('/portal/avisos')).json().items.filter((x: any) => x.id === a.id)).toHaveLength(1);
     const [reg] = await app.db.select({ resumo: auditLog.summary }).from(auditLog).where(and(eq(auditLog.entityId, a.id), eq(auditLog.action, 'update'))).orderBy(desc(auditLog.createdAt)).limit(1);
-    expect(reg!.resumo).toBe('Mandou de novo o aviso "Manutenção no sábado" pelo WhatsApp, só para quem ainda não viu (2 contatos)');
+    expect(reg!.resumo).toBe('Mandou de novo o aviso "Manutenção no sábado" pelo WhatsApp, só para quem ainda não viu (1 contato)');
   });
 
   it('dá para mandar de novo para todos', async () => {
@@ -160,7 +162,7 @@ describe('mandar de novo', () => {
     const a = await publicar({ publico: 'clientes', clientes: [c.norte] });
     await c.joana.get(`/portal/avisos/${a.codigo}`);
     const recusa = async (o: Record<string, unknown>, mensagem: string) => { const r = await mandar(a.id, o); expect([r.statusCode, r.json().details?.[0]?.message ?? r.json().error]).toEqual([400, mensagem]); };
-    await recusa({}, 'Todos os contatos deste aviso já viram: não há para quem mandar.');
+    await recusa({}, 'Todo mundo com acesso ao portal já viu: não há para quem mandar.');
     await recusa({ mandarWhatsapp: false }, 'Marque por onde mandar: o WhatsApp, o e-mail ou os dois.');
     await app.db.update(portalNotices).set({ deliveries: { email: null, whatsapp: null, comecouEm: new Date().toISOString(), terminouEm: null } }).where(eq(portalNotices.id, a.id));
     await recusa({ soQuemNaoViu: false }, 'Este aviso ainda está sendo enviado: espere terminar.');
@@ -173,18 +175,24 @@ describe('mandar de novo', () => {
 });
 
 describe('publicar um aviso com uma notícia, só para quem ainda não a viu', () => {
-  it('a tela sabe quantos faltam; a mensagem vai só para eles, e o aviso aparece no portal para todos', async () => {
+  it('a tela sabe quantos faltam; a mensagem vai só para quem tem acesso e não abriu, e o aviso aparece no portal para todos', async () => {
     const n = await noticia('Gravações por WhatsApp');
     const conta = async (o: Record<string, unknown> = {}) => (await c.leitor.post('/portal-admin/avisos/destinatarios', { publico: 'todos', artigoId: n.id, ...o })).json();
-    expect(await conta()).toMatchObject({ whatsapps: 3, naoViram: null });
+    expect(await conta()).toMatchObject({ whatsapps: 3, jaViram: 0, naoViram: { emails: 1, whatsapps: 2 } });
     await c.maria.get(`/portal/noticias/${n.numero}`);
-    expect(await conta()).toMatchObject({ whatsapps: 3, naoViram: { emails: 0, whatsapps: 2 } });
-    expect((await conta({ artigoId: null })).naoViram).toBeNull();
+    expect(await conta()).toMatchObject({ whatsapps: 3, jaViram: 1, naoViram: { emails: 0, whatsapps: 1 } });
+    expect(await conta({ artigoId: null })).toMatchObject({ jaViram: 0, naoViram: null });
 
     const a = await publicar({ ...PELO_WHATSAPP, artigoId: n.id, soQuemNaoViu: true });
-    expect(paraQuem()).toEqual([JOAO, JOANA]);
-    expect((await naLista(a.id)).envio).toMatchObject({ soQuemNaoViu: true, whatsapp: { total: 2, enviados: 2 } });
+    expect(paraQuem()).toEqual([JOANA]);
+    expect((await naLista(a.id)).envio).toMatchObject({ soQuemNaoViu: true, whatsapp: { total: 1, enviados: 1 } });
     expect((await c.maria.get('/portal/avisos')).json().items.map((x: any) => x.id)).toContain(a.id);
+  });
+
+  it('com a notícia que ninguém abriu ainda, vai para todos os que têm acesso, e não para todos os contatos', async () => {
+    const n = await noticia('Ninguém abriu ainda');
+    await publicar({ ...PELO_WHATSAPP, artigoId: n.id, soQuemNaoViu: true });
+    expect(paraQuem()).toEqual([MARIA, JOANA]);
   });
 
   it('sem uma notícia não há quem já tenha visto: vai para todos; com todos já tendo visto, não publica à toa', async () => {
@@ -194,7 +202,7 @@ describe('publicar um aviso com uma notícia, só para quem ainda não a viu', (
     const n = await noticia('Só para a Norte');
     await c.joana.get(`/portal/noticias/${n.numero}`);
     const r = await c.operador.post('/portal-admin/avisos', { titulo: 'Só para a Norte', ...PELO_WHATSAPP, artigoId: n.id, soQuemNaoViu: true, publico: 'clientes', clientes: [c.norte] });
-    expect([r.statusCode, r.json().error]).toEqual([400, 'Todos os contatos deste público já viram: não há para quem mandar.']);
+    expect([r.statusCode, r.json().error]).toEqual([400, 'Todo mundo com acesso ao portal já viu: não há para quem mandar.']);
     expect(l.enviadas).toEqual([]);
   });
 });

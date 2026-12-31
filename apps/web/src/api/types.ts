@@ -501,7 +501,7 @@ export type {
   FichaDaProposta, PropostaNaLista, Proposta, VersaoDaProposta, ArquivoDaProposta, NegociacaoParaLigar, NegociacaoDaProposta, LigarProposta, ColunaDaProposta, ResumoDoGerador, PropostaDoCard, AnexarProposta, NovaVersaoAnexada, SubstituirArquivo, OrigemDaProposta, ClienteParaAFicha,
   EmpresaNoPortal, EquipamentosNoPortal, ModeloNoPortal, AparelhoNoPortal, ReciboNoPortal, ModalidadeNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
-  OpcoesDoWhatsAppNoAviso, WhatsAppDoAviso, TestarAvisoEntrada, MandarAvisoEntrada, QuemViu, FaltaVerNoCliente, PaginaDoAviso, NumeroDoLineChat, ModeloNaoAprovado,
+  OpcoesDoWhatsAppNoAviso, WhatsAppDoAviso, TestarAvisoEntrada, MandarAvisoEntrada, QuemViu, FaltaVer, PaginaDoAviso, NumeroDoLineChat, ModeloNaoAprovado,
   UsoDoPortal, TutorialNoUso, BuscaNoUso, QuemNoTutorial, RespostaNoUso, VisitaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
 } from '@gestor/shared';
 import type { TipoDeArtigoDoPortal, TopicoNoCartao } from '@gestor/shared';
