@@ -232,9 +232,9 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 
 ## 7.2 O aviso pelo WhatsApp oficial, com o link do portal (2.6.6)
 
-**Antes, uma vez só: o modelo no LineChat.** O WhatsApp oficial só começa uma conversa com um modelo aprovado. Em Ajustes ›
-Modelos de mensagem, no número oficial, crie um só para os avisos. Este texto está pronto para copiar no Novo aviso (**Ainda não tem um
-modelo para os avisos?**):
+**Antes, uma vez só: o modelo no LineChat.** O WhatsApp oficial só começa uma conversa com um modelo aprovado. No LineChat, em Ajustes ›
+Modelos de mensagens › **Novo**, escolha o tipo **Atendimento** e o canal do número oficial, e crie um só para os avisos. Este texto está
+pronto para copiar no Novo aviso (**Ainda não tem um modelo para os avisos?**):
 
 > Olá, [NOME]! Tudo bem? 😊
 >
@@ -250,12 +250,13 @@ modelo para os avisos?**):
 > Um abraço,
 > Equipe Ingline 💙
 
-- O que está entre colchetes é variável: o Gestão preenche em cada aviso (o primeiro nome da pessoa, o título e o link).
+- O que está entre colchetes é variável: o Gestão preenche em cada aviso (o primeiro nome da pessoa, o título e o link). No LineChat, deixe
+  **Informar no momento do envio** e ponha um exemplo de verdade em cada uma: é o que o WhatsApp lê para aprovar.
 - O texto não pode **começar nem terminar** numa variável: o WhatsApp recusa.
 - Peça a categoria **Utilidade**, que custa menos que a **Marketing**. Quem decide é o WhatsApp, pelo texto: falar em "novidade" ou
   "promoção" costuma virar Marketing.
 - O modelo também pode ter um **botão** no lugar do link no texto. O endereço do botão é o do Gestão, com `/portal/aviso/` e a variável no fim.
-- Enquanto ele está em análise, o Novo aviso mostra o nome dele e diz que ainda não dá para usar.
+- Enquanto ele está **Em análise**, o Novo aviso mostra o nome dele e diz que ainda não dá para usar. Aprovado, o LineChat mostra **Ativo**.
 
 **Para mandar:**
 
