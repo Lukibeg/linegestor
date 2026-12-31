@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { AprovarRespostaSchema, CampoGravarSchema, modoDoCampo, MODOS_NO_PORTAL, TIPOS_QUE_O_CLIENTE_PREENCHE, EVENTOS_AVISO, EVENTOS_AVISO_PADRAO, MODELOS_DOS_AVISOS_PADRAO, NOME_ORIGEM, TIPOS_AVISO, TIPOS_DE_CAMPO_NO_PORTAL, textoDoEvento, variaveisDoAviso, variaveisDesconhecidas, type CampoPersonalizado } from './atendimento.js';
 import {
-  AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
+  AJUSTES_PORTAL_PADRAO, ajustesDoPortalCompletos, AvisoDoPortalGravarSchema, avisoValePara, avisoValeParaAPessoa, camposDoPortal, chamadoEmAbertoNoPortal, destinatariosDoAviso,
   EmailAjustesSchema, faltaNoEmail, fasesDaImplantacao, fasesNoPortal, itensDasPartesNoPortal, emailDoAviso, mostraDoPortal, NOME_SITUACAO_NO_PORTAL, PAINEL_DOS_CHAMADOS_DO_PORTAL,
   PortalAbrirChamadoSchema, PortalAjustesSchema, PortalComentarioSchema, PortalRelatorioSchema, caminhoDoAssuntoNoPortal, chamadosDoFiltro, periodoDoRelatorioDoPortal,
   relatorioDosChamadosNoPortal, resumoDasBuscas, situacaoDoAviso, situacaoNoPortal, termoDaBusca, tituloDoFiltro,
@@ -168,6 +168,18 @@ describe('os avisos do portal', () => {
     expect(avisoValePara({ publico: 'produtos', produtos: ['plinechat'], clientes: [] }, aurora)).toBe(false);
     expect(avisoValePara({ publico: 'clientes', produtos: [], clientes: ['norte', 'aurora'] }, aurora)).toBe(true);
     expect(avisoValePara({ publico: 'clientes', produtos: ['plinepbx'], clientes: ['norte'] }, aurora)).toBe(false);
+  });
+  it('só para supervisores (2.6.6, decisão 0084): dos clientes do público, só a pessoa marcada como supervisor', () => {
+    const maria = { clienteId: 'aurora', produtos: ['plinepbx'], supervisor: true };
+    const recepcao = { ...maria, supervisor: false };
+    const todos = { publico: 'todos' as const, produtos: [], clientes: [], soSupervisores: true };
+    expect([avisoValeParaAPessoa(todos, maria), avisoValeParaAPessoa(todos, recepcao)]).toEqual([true, false]);
+    expect([avisoValeParaAPessoa({ ...todos, soSupervisores: false }, maria), avisoValeParaAPessoa({ ...todos, soSupervisores: false }, recepcao)]).toEqual([true, true]);
+    // o supervisor de outra empresa também não vê
+    expect(avisoValeParaAPessoa({ ...todos, publico: 'clientes', clientes: ['norte'] }, maria)).toBe(false);
+    // sem dizer nada: ao publicar, é para todo mundo; ao corrigir, fica como estava
+    expect(AvisoDoPortalGravarSchema.parse(aviso).soSupervisores).toBeUndefined();
+    expect(AvisoDoPortalGravarSchema.parse({ ...aviso, soSupervisores: true }).soSupervisores).toBe(true);
   });
   it('no ar até alguém encerrar ou o fim chegar', () => {
     const agora = new Date('2026-12-07T15:00:00Z');

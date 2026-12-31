@@ -372,6 +372,13 @@
       "when": 1798737571899,
       "tag": "0052_contato_do_acesso",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798743670154,
+      "tag": "0053_supervisor_no_portal",
+      "breakpoints": true
     }
   ]
 }

@@ -82,6 +82,8 @@ export const TutorialGravarSchema = z.object({
   versao: z.number().int().min(0).optional(),
   /** tutorial ou notícia (08/12): só vale ao criar — o tutorial não vira notícia depois */
   tipo: z.enum(TIPOS_DE_ARTIGO_DO_PORTAL).default('tutorial'),
+  /** a notícia só para supervisores (2.6.6, decisão 0084); no tutorial não vale. Sem o campo, ao atualizar, fica como estava */
+  soSupervisores: z.boolean().optional(),
 });
 export type TutorialGravar = z.infer<typeof TutorialGravarSchema>;
 
@@ -173,12 +175,15 @@ const NomeDaPessoaSchema = z.string().trim().min(2, 'Escreva o nome da pessoa').
  */
 export const ContatoNoAcessoSchema = z.object({ id: z.string().trim().max(60).nullish().transform((v) => v || null), whatsapp: TelefoneSchema, email: EmailDoContatoSchema });
 export type ContatoNoAcesso = z.infer<typeof ContatoNoAcessoSchema>;
-/** Dar acesso: o nome, o login e a senha (o suporte escolhe os dois e passa para a pessoa), o WhatsApp e o e-mail dela. */
-export const AcessoCriarSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema, senha: SenhaDoPortalSchema, contato: ContatoNoAcessoSchema.optional() });
+/**
+ * Dar acesso: o nome, o login e a senha (o suporte escolhe os dois e passa para a pessoa), o WhatsApp e o e-mail dela. `supervisor` (decisão
+ * 0084; o Luan, 31/12: "na criação eu defino se ele vai ser um supervisor ou n pq vai ter coisas que eu quero que apenas o supervisor receba").
+ */
+export const AcessoCriarSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema, senha: SenhaDoPortalSchema, contato: ContatoNoAcessoSchema.optional(), supervisor: z.boolean().default(false) });
 export type AcessoCriar = z.infer<typeof AcessoCriarSchema>;
 export type AcessoCriarEntrada = z.input<typeof AcessoCriarSchema>;
-/** Corrigir o nome, o login (a senha fica a mesma), o WhatsApp e o e-mail. Sem `contato`, ele fica como está. */
-export const AcessoCorrigirSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema, contato: ContatoNoAcessoSchema.optional() });
+/** Corrigir o nome, o login (a senha fica a mesma), o WhatsApp, o e-mail e se é supervisor. Sem `contato` ou sem `supervisor`, ficam como estão. */
+export const AcessoCorrigirSchema = z.object({ nome: NomeDaPessoaSchema, login: LoginDoPortalSchema, contato: ContatoNoAcessoSchema.optional(), supervisor: z.boolean().optional() });
 export type AcessoCorrigir = z.infer<typeof AcessoCorrigirSchema>;
 export type AcessoCorrigirEntrada = z.input<typeof AcessoCorrigirSchema>;
 /** O suporte troca a senha (a pessoa esqueceu, ou ainda não tinha). */
@@ -867,6 +872,8 @@ export const AvisoDoPortalGravarSchema = z.object({
   publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
   produtos: z.array(z.string().min(1).max(60)).max(50).default([]).transform(semRepetir),
   clientes: z.array(z.string().min(1).max(60)).max(500).default([]).transform(semRepetir),
+  /** dos clientes do público, só quem é supervisor vê e recebe (2.6.6, decisão 0084). Sem o campo, ao corrigir, fica como estava */
+  soSupervisores: z.boolean().optional(),
   /** até quando aparece (o instante, com o fuso); nulo: até alguém encerrar */
   fim: z.string().datetime({ offset: true, message: 'Escreva o dia e a hora em que o aviso sai do ar.' }).nullish().transform((v) => v ?? null),
   mandarEmail: z.boolean().default(false),
@@ -883,7 +890,7 @@ export type AvisoDoPortalGravar = z.infer<typeof AvisoDoPortalGravarSchema>;
 export type AvisoDoPortalGravarEntrada = z.input<typeof AvisoDoPortalGravarSchema>;
 /**
  * Mandar de novo um aviso que está no ar (2.6.6, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o
- * mesmo link, só para quem tem acesso ao portal e ainda não viu, ou para todos os contatos. Nada muda no portal.
+ * mesmo link, só para quem tem acesso ao portal e ainda não viu, ou para todos os que têm acesso. Nada muda no portal.
  */
 export const MandarAvisoSchema = z.object({
   soQuemNaoViu: z.boolean().default(true),
@@ -906,6 +913,7 @@ export const PublicoDoAvisoSchema = z.object({
   publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
   produtos: z.array(z.string().min(1).max(60)).max(50).default([]),
   clientes: z.array(z.string().min(1).max(60)).max(500).default([]),
+  soSupervisores: z.boolean().default(false),
   artigoId: z.string().max(60).nullish().transform((v) => v || null),
 });
 export type PublicoDoAvisoEntrada = z.input<typeof PublicoDoAvisoSchema>;
@@ -919,6 +927,10 @@ export function avisoValePara(
   const tem = new Set(c.produtos);
   return a.produtos.some((p) => tem.has(p));
 }
+/** O aviso vale para esta pessoa? O cliente dela está no público e, no que é só para supervisores, ela é um. */
+export const avisoValeParaAPessoa = (
+  a: Parameters<typeof avisoValePara>[0] & { soSupervisores: boolean }, p: Parameters<typeof avisoValePara>[1] & { supervisor: boolean },
+): boolean => avisoValePara(a, p) && (!a.soSupervisores || p.supervisor);
 
 export type SituacaoDoAviso = 'no_ar' | 'encerrado';
 /** No ar até alguém encerrar (`ativo` falso) ou o fim chegar. */
@@ -966,6 +978,8 @@ export type AvisoDoPortal = {
   caminho: string;
   /** a notícia (ou o tutorial) do aviso, no ar (2.6.6): a faixa e a página levam a ela */
   artigo: { tipo: TipoDeArtigoDoPortal; titulo: string; caminho: string } | null;
+  /** só os supervisores dos clientes veem (e a equipe) */
+  soSupervisores: boolean;
 };
 /** O aviso na página dele e na lista dos avisos (2.6.6). `teste`: o "Mandar um teste", que só a equipe abre. */
 export type PaginaDoAviso = AvisoDoPortal & { situacao: SituacaoDoAviso; teste: boolean };
@@ -983,7 +997,7 @@ export type AvisoDoPortalNaEquipe = Omit<AvisoDoPortal, 'artigo' | 'caminho'> & 
   /** o endereço que vai na mensagem (2.6.6): a página do aviso no portal, com login */
   link: string;
   /** o que o link abre; `noAr` falso: a novidade saiu do ar depois, e o link mostra só o aviso */
-  artigo: { id: string; tipo: TipoDeArtigoDoPortal; titulo: string; caminho: string; noAr: boolean } | null;
+  artigo: { id: string; tipo: TipoDeArtigoDoPortal; titulo: string; caminho: string; noAr: boolean; soSupervisores: boolean } | null;
   /** por onde o WhatsApp saiu: o número e o nome do modelo */
   whatsapp: { numero: string; modelo: string } | null;
   publico: PublicoDoAviso; produtos: Array<{ id: string; nome: string }>; clientes: Array<{ id: string; nome: string }>;
@@ -1003,13 +1017,6 @@ export type OpcoesDoWhatsAppNoAviso = {
   escolha: WhatsAppDoAviso | null;
   linkDeExemplo: string;
 };
-/**
- * A conta de a quem o aviso vai, antes de publicar. `semContato`: os clientes do público sem e-mail e sem WhatsApp cadastrados;
- * `semAcesso` (2.6.6): os que não têm ninguém com acesso ao portal — quem recebe o link de lá não consegue entrar. Com uma novidade ligada:
- * `jaViram`, quantas pessoas já a abriram, e `naoViram`, a conta só de quem tem acesso ao portal e ainda não.
- */
-export type DestinatariosDoAviso = ContaDoEnvio & { clientes: number; semContato: string[]; semAcesso: string[]; jaViram: number; naoViram: ContaDoEnvio | null };
-
 // =====================================================================
 //  O USO DO PORTAL (2.5): o "Isso resolveu?" e as buscas
 // =====================================================================

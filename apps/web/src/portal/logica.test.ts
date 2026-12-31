@@ -73,7 +73,7 @@ describe('o menu do portal', () => {
 });
 
 describe('os avisos que a pessoa dispensou', () => {
-  const aviso = (id: string): AvisoDoPortal => ({ id, titulo: `Aviso ${id}`, texto: null, tom: 'info', desde: '2026-12-06T12:00:00.000Z', fim: null, caminho: `/portal/aviso/${id}`, artigo: null });
+  const aviso = (id: string): AvisoDoPortal => ({ id, titulo: `Aviso ${id}`, texto: null, tom: 'info', desde: '2026-12-06T12:00:00.000Z', fim: null, caminho: `/portal/aviso/${id}`, artigo: null, soSupervisores: false });
   it('o dispensado não aparece de novo; os outros, sim', () => {
     expect(avisosAVista([aviso('a'), aviso('b')], ['a']).map((a) => a.id)).toEqual(['b']);
     expect(avisosAVista([aviso('a')], []).map((a) => a.id)).toEqual(['a']);

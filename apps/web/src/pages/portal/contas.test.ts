@@ -6,14 +6,14 @@ import { describe, expect, it } from 'vitest';
 import type { AvisoDoPortalNaEquipe, ContatoDoAcesso, EnvioDoAviso, ModeloDoLineChat, OpcoesDoWhatsAppNoAviso, QuemNoTutorial } from '@gestor/shared';
 import type { AcessoPortal } from '../../api/types.js';
 import {
-  acessosSemWhatsApp, contaDosDestinatarios, envioDeAntes, envioPorExtenso, escolhaInicial, mensagensQueSaem, oQueMudaNosContatos, quantosJaViram, quemNaoRecebe, semAcessoAoPortal, estadoDoEnvio, listaDoUso, naoResolveuEmCem, novidadesParaEscolher,
-  paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal, trocarDeLugar,
+  acessosSemWhatsApp, clientesDeFora, contaDosDestinatarios, envioDeAntes, envioPorExtenso, escolhaInicial, mensagensQueSaem, oQueMudaNosContatos, paraQuemVai, quantosJaViram, quemNaoRecebe, estadoDoEnvio, listaDoUso, naoResolveuEmCem,
+  novidadesParaEscolher, paineisSemQuemAvisar, paraQuemE, quandoDoAviso, resumoDoCanal, semSupervisor, trocarDeLugar,
 } from './contas.js';
 
 const AGORA = new Date('2026-12-07T15:00:00.000Z');
 const haMinutos = (n: number) => new Date(AGORA.getTime() - n * 60_000).toISOString();
 const aviso = (o: Partial<AvisoDoPortalNaEquipe> = {}): AvisoDoPortalNaEquipe => ({
-  id: 'a1', titulo: 'Manutenção', texto: null, tom: 'manutencao', desde: haMinutos(5), fim: null, link: 'https://gestao.exemplo.com.br/portal/aviso/abc', artigo: null, whatsapp: null, publico: 'todos', produtos: [], clientes: [], situacao: 'no_ar',
+  id: 'a1', titulo: 'Manutenção', texto: null, tom: 'manutencao', desde: haMinutos(5), fim: null, soSupervisores: false, link: 'https://gestao.exemplo.com.br/portal/aviso/abc', artigo: null, whatsapp: null, publico: 'todos', produtos: [], clientes: [], situacao: 'no_ar',
   mandarEmail: false, mandarWhatsapp: false, envio: null, enviosAnteriores: [], viram: { pessoas: 0, de: 12 }, criadoPor: 'Marina Costa', criadoEm: haMinutos(5), ...o,
 });
 const envio = (o: Partial<EnvioDoAviso> = {}): EnvioDoAviso => ({ email: null, whatsapp: null, comecouEm: haMinutos(5), terminouEm: null, ...o });
@@ -92,6 +92,16 @@ describe('quantas pessoas já viram a notícia ou o aviso (2.6.6)', () => {
     expect(viram(0, 1)).toBe('A única pessoa com acesso ao portal ainda não viu');
     expect(viram(0, 0)).toBe('Ninguém deste público tem acesso ao portal ainda');
   });
+  it('no que é só para supervisores, de quantos supervisores', () => {
+    const viram = (pessoas: number, de: number) => quantosJaViram({ pessoas, de }, true);
+    expect(viram(3, 5)).toBe('3 de 5 supervisores já viram');
+    expect(viram(1, 5)).toBe('1 de 5 supervisores já viu');
+    expect(viram(0, 5)).toBe('Nenhum dos 5 supervisores viu ainda');
+    expect(viram(5, 5)).toBe('Os 5 supervisores já viram');
+    expect(viram(1, 1)).toBe('O único supervisor já viu');
+    expect(viram(0, 1)).toBe('O único supervisor ainda não viu');
+    expect(viram(0, 0)).toBe('Nenhum cliente deste público tem um supervisor ainda');
+  });
   it('de quem falta, quem não recebe pelos canais marcados', () => {
     const f = (nome: string, whatsapp: boolean, email = false) => ({ nome, login: nome, cliente: 'Clínica Aurora', email, whatsapp });
     const so = { mandarEmail: false, mandarWhatsapp: true };
@@ -132,6 +142,13 @@ describe('o acesso com o WhatsApp e o e-mail da pessoa (2.6.6, decisão 0083)', 
     expect(diz({ erro: 'O contato João já tem esse WhatsApp neste cliente.' })).toBeNull();
     expect(diz({ faz: 'cria' }, ' ')).toBeNull();
   });
+  it('o cliente que ainda não tem um supervisor (o bloqueado não conta), para o Dar acesso lembrar', () => {
+    const a = (clienteId: string, supervisor: boolean, situacao: AcessoPortal['situacao'] = 'ativo') => ({ clienteId, supervisor, situacao }) as AcessoPortal;
+    expect(semSupervisor([a('aurora', false), a('norte', true)], 'aurora')).toBe(true);
+    expect(semSupervisor([a('aurora', false), a('aurora', true)], 'aurora')).toBe(false);
+    expect(semSupervisor([a('aurora', true, 'bloqueado')], 'aurora')).toBe(true);
+    expect(semSupervisor([], 'aurora')).toBe(true);
+  });
   it('quem está sem WhatsApp: só entre os que recebem (o bloqueado e o de fora da base não contam)', () => {
     const a = (nome: string, situacao: AcessoPortal['situacao'], whatsapp: string | null = null) => ({ nome, situacao, whatsapp }) as AcessoPortal;
     expect(acessosSemWhatsApp([a('Ana', 'ativo'), a('Bia', 'ativo', '5571999990101'), a('Caio', 'sem_senha'), a('Davi', 'bloqueado'), a('Eva', 'fora_da_base')]).map((x) => x.nome)).toEqual(['Ana', 'Caio']);
@@ -166,30 +183,49 @@ describe('o número e o modelo do WhatsApp do aviso (2.6.6)', () => {
 
 describe('o que o link do aviso abre', () => {
   it('as notícias primeiro, depois os tutoriais, cada um dizendo o que é', () => {
-    const t = (id: string, titulo: string, produto: string | null = null) => ({ id, titulo, produto: produto ? { id: 'p', nome: produto, cor: '#000' } : null });
+    const t = (id: string, titulo: string, produto: string | null = null) => ({ id, titulo, soSupervisores: false, produto: produto ? { id: 'p', nome: produto, cor: '#000' } : null });
     expect(novidadesParaEscolher([t('n1', 'A URA ficou mais rápida', 'LinePBX'), t('n2', 'Fim de ano')], [t('t1', 'Como transferir', 'LinePBX')])).toEqual([
       { id: 'n1', nome: 'A URA ficou mais rápida', dica: 'notícia · LinePBX' }, { id: 'n2', nome: 'Fim de ano', dica: 'notícia' }, { id: 't1', nome: 'Como transferir', dica: 'tutorial · LinePBX' },
     ]);
+    expect(novidadesParaEscolher([{ ...t('n3', 'O painel novo', 'LineChat'), soSupervisores: true }], [])).toEqual([{ id: 'n3', nome: 'O painel novo', dica: 'notícia · LineChat · só supervisores' }]);
   });
 });
 
 describe('a conta de a quem o aviso vai', () => {
-  it('a frase inteira, com o singular certo (a tela não emenda nada na frente: "Hoje são 1 cliente" não se diz)', () => {
-    expect(contaDosDestinatarios({ clientes: 12, emails: 18, whatsapps: 15, semContato: [], semAcesso: [], jaViram: 0, naoViram: null })).toBe('Neste público hoje: 12 clientes, com 18 e-mails e 15 WhatsApps cadastrados.');
-    expect(contaDosDestinatarios({ clientes: 1, emails: 1, whatsapps: 1, semContato: [], semAcesso: [], jaViram: 0, naoViram: null })).toBe('Neste público hoje: 1 cliente, com 1 e-mail e 1 WhatsApp cadastrados.');
-    expect(contaDosDestinatarios({ clientes: 3, emails: 0, whatsapps: 2, semContato: ['Padaria'], semAcesso: [], jaViram: 0, naoViram: null })).toBe('Neste público hoje: 3 clientes, com nenhum e-mail e 2 WhatsApps cadastrados.');
+  const pessoa = (nome: string) => ({ nome, login: nome, cliente: 'Clínica Aurora', email: true, whatsapp: true });
+  const conta = (clientes: number, pessoas: number, semAcesso: string[] = []) => ({ clientes, semAcesso, pessoas: Array.from({ length: pessoas }, (_, i) => pessoa(`P${i}`)) });
+  it('as pessoas que recebem e de quantos clientes elas são, com o singular certo', () => {
+    expect(contaDosDestinatarios(conta(7, 9, ['A', 'B']), false)).toBe('Neste público hoje: 9 pessoas com acesso ao portal, de 5 clientes.');
+    expect(contaDosDestinatarios(conta(1, 1), false)).toBe('Neste público hoje: 1 pessoa com acesso ao portal, de 1 cliente.');
+    expect(contaDosDestinatarios(conta(7, 3, ['A', 'B', 'C', 'D']), true)).toBe('Neste público hoje: 3 supervisores, de 3 clientes.');
+    expect(contaDosDestinatarios(conta(4, 1, ['A', 'B', 'C']), true)).toBe('Neste público hoje: 1 supervisor, de 1 cliente.');
   });
-  it('sem cliente no público, diz', () => {
-    expect(contaDosDestinatarios({ clientes: 0, emails: 0, whatsapps: 0, semContato: [], semAcesso: [], jaViram: 0, naoViram: null })).toBe('Nenhum cliente da base entra neste público.');
+  it('sem cliente no público, ou sem ninguém para receber, diz', () => {
+    expect(contaDosDestinatarios(conta(0, 0), false)).toBe('Nenhum cliente da base entra neste público.');
+    expect(contaDosDestinatarios(conta(2, 0, ['A', 'B']), false)).toBe('Ninguém deste público tem acesso ao portal ainda.');
+    expect(contaDosDestinatarios(conta(2, 0, ['A', 'B']), true)).toBe('Nenhum cliente deste público tem um supervisor ainda.');
   });
-  it('quem não tem acesso ao portal recebe o link e não consegue entrar: a tela diz quantos são e quais (2.6.6)', () => {
-    const conta = (clientes: number, semAcesso: string[]) => semAcessoAoPortal({ clientes, semAcesso });
-    expect(conta(12, [])).toBeNull();
-    expect(conta(12, ['Clínica Aurora'])).toBe('1 destes clientes ainda não tem ninguém com acesso ao portal: Clínica Aurora.');
-    expect(conta(12, ['A', 'B', 'C'])).toBe('3 destes clientes ainda não têm ninguém com acesso ao portal: A, B, C.');
-    expect(conta(12, ['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('7 destes clientes ainda não têm ninguém com acesso ao portal: A, B, C, D, E e mais 2.');
-    expect(conta(2, ['A', 'B'])).toBe('Nenhum destes clientes tem alguém com acesso ao portal.');
-    expect(conta(1, ['A'])).toBe('Este cliente ainda não tem ninguém com acesso ao portal.');
+  it('os clientes que ficam de fora, por não ter ninguém com acesso ao portal (ou nenhum supervisor)', () => {
+    const fora = (clientes: number, semAcesso: string[], soSupervisores = false) => clientesDeFora({ clientes, semAcesso }, soSupervisores);
+    expect(fora(12, [])).toBeNull();
+    expect(fora(12, ['Clínica Aurora'])).toBe('1 cliente fica de fora, sem ninguém com acesso ao portal: Clínica Aurora.');
+    expect(fora(12, ['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('7 clientes ficam de fora, sem ninguém com acesso ao portal: A, B, C, D, E e mais 2.');
+    expect(fora(12, ['A', 'B'], true)).toBe('2 clientes ficam de fora, sem supervisor: A, B.');
+    // todos de fora: a conta já disse
+    expect(fora(2, ['A', 'B'])).toBeNull();
+  });
+  it('no mandar de novo: quem falta ou todos', () => {
+    const vai = (o: { pessoas?: number; faltam?: number; soSupervisores?: boolean }, so: boolean) => paraQuemVai({ pessoas: o.pessoas ?? 6, soSupervisores: !!o.soSupervisores, naoViram: Array.from({ length: o.faltam ?? 0 }, (_, i) => pessoa(`P${i}`)) }, so);
+    expect(vai({ faltam: 4 }, true)).toBe('4 pessoas com acesso ao portal ainda não viram.');
+    expect(vai({ faltam: 1 }, true)).toBe('1 pessoa com acesso ao portal ainda não viu.');
+    expect(vai({ faltam: 2, soSupervisores: true }, true)).toBe('2 supervisores ainda não viram.');
+    expect(vai({ faltam: 4 }, false)).toBe('6 pessoas com acesso ao portal, também quem já viu.');
+    expect(vai({ pessoas: 1, soSupervisores: true }, false)).toBe('1 supervisor, também quem já viu.');
+    // ninguém falta, ou ninguém tem acesso: a tela diz, e não manda
+    expect(vai({}, true)).toBe('Todo mundo com acesso ao portal já viu: não há para quem mandar.');
+    expect(vai({ soSupervisores: true }, true)).toBe('Todos os supervisores já viram: não há para quem mandar.');
+    expect(vai({ pessoas: 0 }, true)).toBe('Ninguém deste público tem acesso ao portal ainda: não há para quem mandar.');
+    expect(vai({ pessoas: 0, soSupervisores: true }, false)).toBe('Nenhum cliente deste público tem um supervisor ainda: não há para quem mandar.');
   });
 });
 

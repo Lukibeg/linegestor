@@ -46,13 +46,17 @@ beforeAll(async () => {
     // o e-mail da Maria é também o login dela no portal: recebe uma vez só
     { id: newId(), clientId: c.aurora, name: 'Maria Souza', phone: '5571999990000', email: 'Maria@Aurora.com.br' },
     { id: newId(), clientId: c.aurora, name: 'Financeiro da Aurora', email: 'financeiro@aurora.com.br' },
+    // contato sem acesso ao portal: não recebe (2.6.6, decisão 0084)
+    { id: newId(), clientId: c.aurora, name: 'João Lima', phone: '5571955550000', email: 'joao@aurora.com.br' },
     { id: newId(), clientId: c.aurora, name: 'Saiu da empresa', phone: '5571977770000', email: 'saiu@aurora.com.br', active: false },
     { id: newId(), clientId: c.norte, name: 'Joana Prado', phone: '(71) 98888-7777' },
   ]);
+  await c.operador.post(`/portal-admin/clientes/${c.aurora}/acessos`, { nome: 'Financeiro da Aurora', login: 'financeiro.aurora', senha: 'Aurora2026!' });
   // um cliente que saiu da base (arquivado, e sem produto ativo): o aviso não chega nele
   arquivada = (await c.s.post('/clients', { tradeName: 'Farmácia Central', legalName: 'Central LTDA', cnpj: '33.444.555/0001-81' })).json().id;
   await app.db.insert(subscriptions).values({ id: newId(), clientId: arquivada, productId: c.ids.linepbx, activatedAt: new Date('2023-01-01') });
   await app.db.insert(clientContacts).values({ id: newId(), clientId: arquivada, name: 'Pedro Alves', phone: '5571966660000', email: 'pedro@central.com.br' });
+  await app.db.insert(portalUsers).values({ id: newId(), clientId: arquivada, name: 'Pedro Alves', login: 'pedro.central', passwordHash: 'de-mentira' });
   await app.db.update(clients).set({ archived: true }).where(eq(clients.id, arquivada));
 
   trocarFerramentasDoEmail({
@@ -143,7 +147,7 @@ describe('os avisos no portal', () => {
     // a equipe, olhando o portal, vê todos os que estão no ar
     expect(await vistos(c.equipe)).toHaveLength(3);
     const visto = (await c.maria.get('/portal/avisos')).json().items[0];
-    expect(Object.keys(visto).sort()).toEqual(['artigo', 'caminho', 'desde', 'fim', 'id', 'texto', 'titulo', 'tom']);
+    expect(Object.keys(visto).sort()).toEqual(['artigo', 'caminho', 'desde', 'fim', 'id', 'soSupervisores', 'texto', 'titulo', 'tom']);
     // a lista da equipe: os no ar primeiro, com para quem é
     const lista = (await daEquipe()).items;
     expect(lista.map((a: any) => [a.titulo, a.situacao])).toEqual([
@@ -185,20 +189,28 @@ describe('o aviso por e-mail e pelo WhatsApp', () => {
     numeroCliente: '(71) 3034-8350', numeroEquipe: '71 99999-0000', envioCliente: 'modelo', modeloCliente: AVISOS_CHAMADOS_PADRAO.modeloCliente, template: null, eventos: EVENTOS_AVISO_PADRAO,
   });
 
-  it('antes de publicar, a conta de a quem vai: os contatos ativos dos clientes da base, sem repetir', async () => {
+  it('antes de publicar, a conta de a quem vai: as pessoas dos clientes da base com acesso ao portal, sem repetir', async () => {
     const conta = (o: Record<string, unknown>) => c.operador.post('/portal-admin/avisos/destinatarios', o).then((r) => r.json());
-    // a Maria (contato e login com o mesmo e-mail) e o Financeiro; o WhatsApp da Maria e o da Joana
-    expect(await conta({ publico: 'todos' })).toEqual({ clientes: 2, emails: 2, whatsapps: 2, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
-    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 1, emails: 0, whatsapps: 1, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
-    expect(await conta({ publico: 'clientes', clientes: [c.aurora, arquivada] })).toEqual({ clientes: 1, emails: 2, whatsapps: 1, semContato: [], semAcesso: [], jaViram: 0, naoViram: null });
-    // o cliente sem e-mail e sem WhatsApp aparece pelo nome (para alguém cadastrar o contato); e o que não tem ninguém com acesso ao
-    // portal também (2.6.6): o link do aviso pede login
+    const financeiro = { nome: 'Financeiro da Aurora', login: 'financeiro.aurora', cliente: 'Clínica Aurora', email: true, whatsapp: false };
+    const joana = { nome: 'Joana Prado', login: 'joana.prado', cliente: 'Distribuidora Norte', email: false, whatsapp: true };
+    // a Maria (contato e login com o mesmo e-mail) conta uma vez; o João é contato e não tem acesso: não recebe
+    const maria = { nome: 'Maria Souza', login: 'maria@aurora.com.br', cliente: 'Clínica Aurora', email: true, whatsapp: true };
+    const semNovidade = { semAcesso: [], jaViram: 0, naoViram: null };
+    expect(await conta({ publico: 'todos' })).toEqual({ clientes: 2, emails: 2, whatsapps: 2, pessoas: [financeiro, joana, maria], ...semNovidade });
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 1, emails: 0, whatsapps: 1, pessoas: [joana], ...semNovidade });
+    expect(await conta({ publico: 'clientes', clientes: [c.aurora, arquivada] })).toEqual({ clientes: 1, emails: 2, whatsapps: 1, pessoas: [financeiro, maria], ...semNovidade });
+    // o cliente que não tem ninguém com acesso ao portal aparece pelo nome: fica de fora
     const semNada = (await c.s.post('/clients', { tradeName: 'Padaria Sol', legalName: 'Sol LTDA', cnpj: '44.555.666/0001-81' })).json().id;
     await app.db.insert(subscriptions).values({ id: newId(), clientId: semNada, productId: c.ids.linechat, activatedAt: new Date('2025-01-01') });
-    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 2, emails: 0, whatsapps: 1, semContato: ['Padaria Sol'], semAcesso: ['Padaria Sol'], jaViram: 0, naoViram: null });
-    // o acesso bloqueado não conta
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toEqual({ clientes: 2, emails: 0, whatsapps: 1, pessoas: [joana], ...semNovidade, semAcesso: ['Padaria Sol'] });
+    // o acesso sem senha (o convite do 1.8 que não foi usado) não entra no portal: não conta
+    await app.db.insert(portalUsers).values({ id: newId(), clientId: semNada, name: 'Rosa Lima', login: 'rosa@sol.com.br' });
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toMatchObject({ emails: 0, pessoas: [joana], semAcesso: ['Padaria Sol'] });
+    // o acesso bloqueado não conta, e sem ninguém para receber o aviso não é publicado
     await app.db.update(portalUsers).set({ active: false }).where(eq(portalUsers.id, c.joanaId));
-    expect((await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).semAcesso).toEqual(['Distribuidora Norte', 'Padaria Sol']);
+    expect(await conta({ publico: 'produtos', produtos: [c.ids.linechat] })).toMatchObject({ pessoas: [], semAcesso: ['Distribuidora Norte', 'Padaria Sol'] });
+    const r = await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Não sai', publico: 'produtos', produtos: [c.ids.linechat], mandarEmail: true }));
+    expect([r.statusCode, r.json().error]).toEqual([400, 'Ninguém deste público tem acesso ao portal ainda: não há para quem mandar.']);
     await app.db.update(portalUsers).set({ active: true }).where(eq(portalUsers.id, c.joanaId));
     expect((await c.leitor.post('/portal-admin/avisos/destinatarios', { publico: 'todos' })).statusCode).toBe(200);
   });
@@ -218,7 +230,7 @@ describe('o aviso por e-mail e pelo WhatsApp', () => {
     expect((await daEquipe()).canais).toEqual({ email: null, whatsapp: null });
   });
 
-  it('publicar com e-mail e WhatsApp manda a cada contato, uma vez, e guarda como foi', async () => {
+  it('publicar com e-mail e WhatsApp manda a cada pessoa com acesso ao portal, uma vez, e guarda como foi', async () => {
     emails.length = 0; whatsapps.length = 0;
     emailQueFalha = 'financeiro@aurora.com.br';
     const r = await c.operador.post('/portal-admin/avisos', aviso({ titulo: 'Operadora X instável', texto: 'As ligações de fora podem falhar.\nJá estamos em contato.', tom: 'atencao', mandarEmail: true, ...PELO_WHATSAPP }));
@@ -233,8 +245,8 @@ describe('o aviso por e-mail e pelo WhatsApp', () => {
     // o WhatsApp: pelo número oficial e pelo modelo escolhidos no aviso, com o link
     expect(whatsapps.map((w) => w.corpo.to).sort()).toEqual(['5571988887777', '5571999990000']);
     expect(whatsapps[0]!.corpo).toMatchObject({ from: '557130348350', body: { templateId: 'modelo-aviso', parameters: { LINK: link } } });
-    // o contato inativo e o cliente fora da base não receberam nada
-    expect(JSON.stringify([emails, whatsapps])).not.toMatch(/saiu@aurora|5571977770000|pedro@central|5571966660000/);
+    // o contato sem acesso ao portal, o inativo e o cliente fora da base não receberam nada
+    expect(JSON.stringify([emails, whatsapps])).not.toMatch(/joao@aurora|5571955550000|saiu@aurora|5571977770000|pedro@central|5571966660000/);
     // a falha de um não derruba os outros, e fica na conta
     const guardado = (await daEquipe()).items.find((a: any) => a.titulo === 'Operadora X instável');
     expect(guardado.envio.email).toEqual({ total: 2, enviados: 1, falhas: [{ para: 'financeiro@aurora.com.br', erro: 'O servidor de e-mail recusou o destinatário.' }] });

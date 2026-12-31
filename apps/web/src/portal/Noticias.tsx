@@ -13,13 +13,13 @@ import { Newspaper } from 'lucide-react';
 import { api, logoSrc } from '../api/index.js';
 import { ApiError, type EuPortal, type NoticiaNoPortal } from '../api/types.js';
 import { mensagemErro } from '../components/ui/index.js';
-import { AbasDoBlog } from './Avisos.js';
+import { AbasDoBlog, SO_SUPERVISORES } from './Avisos.js';
 import { CorpoDoTutorial, mapaDeArquivos, temCorpo, VideoDoTutorial } from './Corpo.js';
 import { useTituloDaAba } from './comum.js';
 import { diaDaNoticia } from './logica.js';
 import { Carregando, Erro, Petala, Secao, Vazio, Voltar } from './pecas.js';
 
-/** O dia e, quando a notícia é de um produto, o produto (a bolinha na cor dele). */
+/** O dia, o produto (a bolinha na cor dele), quando a notícia é de um, e se é só para supervisores. */
 function Assinatura({ n, className = '' }: { n: NoticiaNoPortal; className?: string }) {
   return (
     <span className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted ${className}`}>
@@ -27,6 +27,7 @@ function Assinatura({ n, className = '' }: { n: NoticiaNoPortal; className?: str
       {n.produto && (
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-2 h-2 rounded-full shrink-0" style={{ background: n.produto.cor }} />{n.produto.nome}{n.modulo ? `, ${n.modulo.nome}` : ''}</span>
       )}
+      {n.soSupervisores && <span>{SO_SUPERVISORES}</span>}
     </span>
   );
 }
@@ -106,7 +107,7 @@ export function NoticiaPagina({ eu }: { eu: EuPortal }) {
     const naoTem = q.error instanceof ApiError && q.error.status === 404;
     return (
       <Vazio icone={<Newspaper size={20} />} titulo={naoTem ? 'Esta notícia não está disponível' : 'Não deu para abrir a notícia'}
-        texto={naoTem ? 'Ela saiu do ar ou não é de um produto da sua empresa.' : mensagemErro(q.error)}
+        texto={naoTem ? 'Ela saiu do ar ou não é para o seu acesso.' : mensagemErro(q.error)}
         acao={<Link to="/portal/noticias" className="btn-primary">Ver as notícias</Link>} />
     );
   }

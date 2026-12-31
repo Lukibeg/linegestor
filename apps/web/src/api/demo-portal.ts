@@ -13,12 +13,12 @@
  * (só a marca de que há uma guardada).
  */
 import {
-  AvisoDoPortalGravarSchema, AVISOS_CHAMADOS_PADRAO, avisoValePara, caminhoDoAviso, destinatariosDoAviso, EmailAjustesSchema, EmailTestarSchema, faltaNoEmail, numeroDoCaminho, PortalAbrirChamadoSchema,
+  AvisoDoPortalGravarSchema, acessosDoPublico, aQuemMandar, AVISOS_CHAMADOS_PADRAO, avisoValePara, avisoValeParaAPessoa, caminhoDoAviso, contaDoPublico, destinatariosDoAviso, EmailAjustesSchema, EmailTestarSchema, faltaNoEmail, numeroDoCaminho, PortalAbrirChamadoSchema,
   PortalAvaliacaoSchema, PortalCamposSchema, PortalComentarioSchema, PortalRelatorioSchema, PortalUsoSchema, PublicoDoAvisoSchema, resumoDasBuscas, situacaoDoAviso, termoDaBusca,
-  arrumarQuemNoTutorial, contaDeQuemViu, contaDoEnvio, contatosDeQuemFalta, loginsQueSaoEmail, MandarAvisoSchema, problemaDoAvisoPeloModelo, quemAindaNaoViu, relatorioDeQuemViu, semNinguemParaMandar, telefoneLegivel,
+  arrumarQuemNoTutorial, contaDeQuemViu, loginsQueSaoEmail, MandarAvisoSchema, problemaDoAvisoPeloModelo, relatorioDeQuemViu, telefoneLegivel, visitasDoAviso, visitasQueValem,
   TestarAvisoSchema, tutoriaisNoUso,
-  type AcessoDoCliente, type QuemNoTutorial, type QuemViu, type ModeloDoLineChat, type VariaveisEscolhidas, type VisitaDoAcesso, type WhatsAppDoAviso,
-  type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type ContatoParaAviso, type DestinatariosDoAviso, type EmailAjustesTela, type EmailGuardado, type EmpresaNoPortal,
+  type GenteDoPublico, type QuemNoTutorial, type QuemViu, type ModeloDoLineChat, type VariaveisEscolhidas, type VisitaDoAcesso, type WhatsAppDoAviso,
+  type AvisoDoPortal, type AvisoDoPortalGravar, type AvisoDoPortalNaEquipe, type DestinatariosDoAviso, type EmailAjustesTela, type EmailGuardado, type EmpresaNoPortal,
   type EnvioDoAviso, type EnvioDoCanal, type PaginaDoAviso, type PortalAjustes, type PublicoDoAviso, type TomDoAviso, type TutorialNoUso, type UsoDoPortal,
   equipamentosDoPortal, MODALIDADES_NO_PORTAL, type AparelhoParaOPortal, type EquipamentosNoPortal, type ModalidadeNoPortal,
 } from '@gestor/shared';
@@ -47,8 +47,8 @@ export type EstadoDoPortalDemo = {
   movements: Array<{ id: string; modality: string; toClientId: string | null; unit: string | null; createdAt: string; items: Array<{ deviceId: string }> }>;
   recibos: Array<{ id: string; movementId: string; fileName: string; mimeType: string; conteudo: string; deletedAt: string | null }>;
   contatos: Array<{ id: string; clientId: string; nome: string; whatsapp: string | null; email: string | null; cargo: string | null; ativo: boolean }>;
-  acessosPortal: Array<{ id: string; clienteId: string; nome: string; login: string; contatoId?: string | null; ativo: boolean; ultimoAcesso: string | null }>;
-  tutoriais: Array<{ id: string; numero: number; titulo: string; produtoId: string | null; views: number; deletedAt: string | null; tipo: 'tutorial' | 'noticia' }>;
+  acessosPortal: Array<{ id: string; clienteId: string; nome: string; login: string; contatoId?: string | null; supervisor?: boolean; senha: string | null; ativo: boolean; ultimoAcesso: string | null }>;
+  tutoriais: Array<{ id: string; numero: number; titulo: string; produtoId: string | null; views: number; deletedAt: string | null; tipo: 'tutorial' | 'noticia'; soSupervisores?: boolean }>;
   ajustesPortal: PortalAjustes;
   audit: Array<{ id: string; action: string; entityType: string; entityId: string | null; summary: string; before: unknown; after: unknown; userName: string | null; userId: string | null; createdAt: string }>;
 };
@@ -66,10 +66,10 @@ export type ContextoDoPortalDemo = {
   semear: () => void;
   /** a sessão do portal, conferida a cada pedido (401 sem sessão ou com o acesso suspenso) */
   sessao: () => SessaoDoPortalDemo;
-  /** o tutorial publicado que esta sessão vê, pelo número (nulo: não existe para ela) */
-  tutorialVisivel: (s: SessaoDoPortalDemo, numero: number) => { id: string } | null;
+  /** o tutorial publicado que a sessão do portal vê, pelo número (nulo: não existe para ela) */
+  tutorialVisivel: (numero: number) => { id: string } | null;
   /** a notícia ou o tutorial de um aviso, pelo id (2.6.6), esteja no ar ou não */
-  novidade: (id: string) => { tipo: 'tutorial' | 'noticia'; titulo: string; caminho: string; noAr: boolean } | null;
+  novidade: (id: string) => { tipo: 'tutorial' | 'noticia'; titulo: string; caminho: string; noAr: boolean; soSupervisores: boolean } | null;
   /** as assinaturas ativas do cliente (o produto, desde quando) e os módulos ativos de cada uma, na ordem do catálogo */
   assinaturasAtivas: (clienteId: string) => Array<{ produtoId: string; desde: string | null; modulos: string[] }>;
 };
@@ -79,13 +79,14 @@ type WhatsAppGuardado = { numero: string; modelo: ModeloDoLineChat; variaveis: V
 type AvisoRow = {
   /** o código da página do aviso (2.6.6); a novidade que ele leva; por onde o WhatsApp saiu; e o "Mandar um teste", que só a equipe abre */
   codigo: string; artigoId: string | null; whatsapp: WhatsAppGuardado | null; teste: boolean;
-  id: string; titulo: string; texto: string | null; tom: TomDoAviso; publico: PublicoDoAviso; produtos: string[]; clientes: string[];
+  id: string; titulo: string; texto: string | null; tom: TomDoAviso; publico: PublicoDoAviso; produtos: string[]; clientes: string[]; soSupervisores: boolean;
   desde: string; fim: string | null; ativo: boolean; mandarEmail: boolean; mandarWhatsapp: boolean; envio: EnvioDoAviso | null;
   /** os envios de antes, quando foi mandado de novo (do mais novo para o mais antigo) */
   enviosAnteriores?: EnvioDoAviso[];
   criadoPorId: string | null; criadoEm: string; deletedAt: string | null;
 };
-type Publico = { publico: PublicoDoAviso; produtos: readonly string[]; clientes: readonly string[] };
+type Publico = { publico: PublicoDoAviso; produtos: readonly string[]; clientes: readonly string[]; soSupervisores: boolean };
+type Formulario = AvisoDoPortalGravar & { soSupervisores: boolean };
 type Esquema<T> = { safeParse(v: unknown): { success: true; data: T } | { success: false; error: { issues: Array<{ path: Array<string | number>; message: string }> } } };
 
 const PREVIA = 'Prévia: nada foi enviado de verdade';
@@ -103,6 +104,7 @@ const DIA = 86_400_000;
 
 const bad = (mensagem: string) => new ApiError(400, mensagem);
 const naoAchado = (o: string) => new ApiError(404, `${o} não encontrado`);
+const naoTem = () => new ApiError(404, 'Este aviso saiu do ar ou não é para o seu acesso.');
 /** O formato do pedido conferido como a rota confere (antes da sessão e da permissão): "Dados inválidos" com a lista de campos. */
 function ler<T>(esquema: Esquema<T>, v: unknown): T {
   const r = esquema.safeParse(v);
@@ -152,19 +154,24 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
   //  OS AVISOS
   // =====================================================================
 
-  const publicoDe = (a: AvisoRow): Publico => ({ publico: a.publico, produtos: a.produtos, clientes: a.clientes });
+  const publicoDe = (a: AvisoRow): Publico => ({ publico: a.publico, produtos: a.produtos, clientes: a.clientes, soSupervisores: a.soSupervisores });
   const novidadeDe = (a: AvisoRow) => (a.artigoId ? ctx.novidade(a.artigoId) : null);
-  const doAviso = (a: AvisoRow) => ({ id: a.id, titulo: a.titulo, texto: a.texto, tom: a.tom, desde: a.desde, fim: a.fim });
-  /** O aviso para o cliente: a novidade ligada só aparece com ela no ar. */
-  function paraOCliente(a: AvisoRow): AvisoDoPortal {
+  const doAviso = (a: AvisoRow) => ({ id: a.id, titulo: a.titulo, texto: a.texto, tom: a.tom, desde: a.desde, fim: a.fim, soSupervisores: a.soSupervisores });
+  /** A novidade ligada ao aviso, para esta sessão: só com ela no ar e, na que é só para supervisores, só para quem é (e para a equipe). */
+  function novidadePara(a: AvisoRow, s: SessaoDoPortalDemo) {
     const n = novidadeDe(a);
-    return { ...doAviso(a), caminho: caminhoDoAviso(a.codigo), artigo: n?.noAr ? { tipo: n.tipo, titulo: n.titulo, caminho: n.caminho } : null };
+    return n?.noAr && (!n.soSupervisores || s.equipe || s.usuario.supervisor) ? n : null;
+  }
+  /** O aviso para quem está no portal. */
+  function paraOCliente(a: AvisoRow, s: SessaoDoPortalDemo): AvisoDoPortal {
+    const n = novidadePara(a, s);
+    return { ...doAviso(a), caminho: caminhoDoAviso(a.codigo), artigo: n && { tipo: n.tipo, titulo: n.titulo, caminho: n.caminho } };
   }
   /** Fora da lixeira; os testes só existem pelo link. */
   const vivos = () => { semear(); return P.avisos.filter((a) => !a.deletedAt && !a.teste); };
   const situacaoDe = (a: AvisoRow) => situacaoDoAviso({ ativo: a.ativo, fim: a.fim });
   /** O aviso é para esta sessão? A equipe (o login do Gestor) vê todos: é como ela confere o que os clientes veem. */
-  const vale = (a: AvisoRow, s: SessaoDoPortalDemo) => s.equipe || avisoValePara(publicoDe(a), { clienteId: s.cliente.id, produtos: s.ativos.produtos });
+  const vale = (a: AvisoRow, s: SessaoDoPortalDemo) => s.equipe || avisoValeParaAPessoa(publicoDe(a), { clienteId: s.cliente.id, produtos: s.ativos.produtos, supervisor: s.usuario.supervisor });
   /** Os avisos desta sessão, do mais novo para o mais antigo. */
   const daSessao = (s: SessaoDoPortalDemo) => vivos().filter((a) => vale(a, s)).sort(doMaisNovo('desde'));
   /** Do mais novo para o mais antigo (o que entrou depois, antes, quando a hora empata). */
@@ -174,14 +181,13 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
   type Vez = { portalUserId: string; vezes: number; primeira: string; ultima: string };
   function comQuem(v: Vez): VisitaDoAcesso {
     const a = S.acessosPortal.find((x) => x.id === v.portalUserId);
-    return { clienteId: a?.clienteId ?? '', nome: a?.nome ?? '—', login: a?.login ?? '—', cliente: S.clients.find((x) => x.id === a?.clienteId)?.tradeName ?? '—', vezes: v.vezes, primeira: v.primeira, ultima: v.ultima };
+    return { clienteId: a?.clienteId ?? '', nome: a?.nome ?? '—', login: a?.login ?? '—', supervisor: !!a?.supervisor, cliente: S.clients.find((x) => x.id === a?.clienteId)?.tradeName ?? '—', vezes: v.vezes, primeira: v.primeira, ultima: v.ultima };
   }
   const visitasDoArtigo = (id: string | null) => (id ? P.visitas.filter((v) => v.tutorialId === id).map(comQuem) : []);
-  /** Quem viu o aviso: a página dele e, quando ele leva a uma notícia, a notícia (a pessoa das duas entra uma vez só, pela notícia). */
-  function visitasDoAviso(a: AvisoRow): VisitaDoAcesso[] {
-    const daNoticia = visitasDoArtigo(a.artigoId);
-    return [...daNoticia, ...P.visitasNosAvisos.filter((v) => v.avisoId === a.id).map(comQuem).filter((v) => !daNoticia.some((x) => x.login === v.login))];
-  }
+  const idsDe = (g: Pick<GenteDoPublico, 'clientes'>) => new Set(g.clientes.map((c) => c.id));
+  /** Quem viu o aviso (a página dele e a notícia a que ele leva). `g`: a gente do público dele. */
+  const quemViuEste = (a: AvisoRow, g: GenteDoPublico): VisitaDoAcesso[] =>
+    visitasDoAviso(publicoDe(a), idsDe(g), visitasDoArtigo(a.artigoId), P.visitasNosAvisos.filter((v) => v.avisoId === a.id).map(comQuem));
   /** Uma pessoa do cliente viu o aviso; a equipe não conta. */
   function contarNoAviso(s: SessaoDoPortalDemo, a: AvisoRow) {
     if (s.equipe) return;
@@ -190,24 +196,27 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     if (ja) Object.assign(ja, { vezes: ja.vezes + 1, ultima: agora });
     else P.visitasNosAvisos.push({ avisoId: a.id, portalUserId: s.usuario.id, vezes: 1, primeira: agora, ultima: agora });
   }
-  /** Quantas pessoas do público com acesso ao portal já viram. */
-  const quantosViram = (a: AvisoRow) => contaDeQuemViu(genteDoPublico(publicoDe(a)).acessos, visitasDoAviso(a));
+  /** Quantas pessoas do público com acesso ao portal (ou quantos supervisores) já viram. */
+  const quantosViram = (a: AvisoRow) => { const g = genteDoPublico(publicoDe(a)); return contaDeQuemViu(g.acessos, quemViuEste(a, g)); };
   function quemViuOArtigo(numero: number): QuemViu {
     semear();
     const t = S.tutoriais.find((x) => x.numero === numero && !x.deletedAt);
     if (!t) throw naoAchado('Notícia');
-    const aviso = vivos().sort(doMaisNovo('criadoEm')).find((a) => a.artigoId === t.id && a.publico === 'todos' && situacaoDe(a) === 'no_ar');
-    return relatorioDeQuemViu({ titulo: t.titulo, ...genteDoPublico({ publico: 'todos', produtos: [], clientes: [] }), visitas: visitasDoArtigo(t.id), avisoId: aviso?.id ?? null });
+    const publico: Publico = { publico: 'todos', produtos: [], clientes: [], soSupervisores: !!t.soSupervisores };
+    const aviso = vivos().sort(doMaisNovo('criadoEm')).find((a) => a.artigoId === t.id && a.publico === 'todos' && a.soSupervisores === publico.soSupervisores && situacaoDe(a) === 'no_ar');
+    const g = genteDoPublico(publico);
+    return relatorioDeQuemViu({ titulo: t.titulo, soSupervisores: publico.soSupervisores, ...g, visitas: visitasQueValem(publico, idsDe(g), visitasDoArtigo(t.id)), avisoId: aviso?.id ?? null });
   }
   function quemViuOAviso(id: string): QuemViu {
     const a = avisoOu404(id);
-    return relatorioDeQuemViu({ titulo: a.titulo, ...genteDoPublico(publicoDe(a)), visitas: visitasDoAviso(a), avisoId: situacaoDe(a) === 'no_ar' ? a.id : null });
+    const g = genteDoPublico(publicoDe(a));
+    return relatorioDeQuemViu({ titulo: a.titulo, soSupervisores: a.soSupervisores, ...g, visitas: quemViuEste(a, g), avisoId: situacaoDe(a) === 'no_ar' ? a.id : null });
   }
 
   function paraAEquipe(a: AvisoRow): AvisoDoPortalNaEquipe {
     const n = novidadeDe(a);
     return {
-      ...doAviso(a), link: linkDoCodigo(a.codigo), artigo: n ? { id: a.artigoId!, tipo: n.tipo, titulo: n.titulo, caminho: n.caminho, noAr: n.noAr } : null,
+      ...doAviso(a), link: linkDoCodigo(a.codigo), artigo: n && { id: a.artigoId!, ...n },
       whatsapp: a.whatsapp ? { numero: a.whatsapp.numero, modelo: a.whatsapp.modelo.nome } : null,
       publico: a.publico,
       produtos: a.produtos.map((id) => ({ id, nome: S.products.find((p) => p.id === id)?.name ?? '(produto removido)' })),
@@ -220,9 +229,12 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
   }
   /** O que falta em cada canal para o aviso sair por ele (nulo: pronto) — o formulário mostra antes de a pessoa marcar. */
   const canais = () => ({ email: faltaNoEmail({ ...P.email, temSenha: P.temSenha }), whatsapp: chamados().whatsapp.falta() });
-  /** A novidade ligada tem de estar no ar (a que já estava no aviso e saiu do ar pode ficar). */
-  function conferirNovidade(id: string | null, jaEstava?: string | null) {
-    if (id && id !== jaEstava && !ctx.novidade(id)?.noAr) throw bad('A novidade escolhida não está publicada no portal.');
+  /** A novidade ligada tem de estar no ar, e a que é só para supervisores só cabe num aviso só para eles (a que já estava no aviso fica). */
+  function conferirNovidade(id: string | null, soSupervisores: boolean, antes?: AvisoRow) {
+    if (!id || (id === antes?.artigoId && soSupervisores === antes.soSupervisores)) return;
+    const n = ctx.novidade(id);
+    if (!n?.noAr && id !== antes?.artigoId) throw bad('A novidade escolhida não está publicada no portal.');
+    if (n?.soSupervisores && !soSupervisores) throw bad('Esta notícia é só para supervisores: o aviso também tem de ser só para eles.');
   }
   /** O número e o modelo escolhidos, conferidos com o que o LineChat tem (como o servidor). */
   function conferirWhatsApp(w: WhatsAppDoAviso | null, link: string): WhatsAppGuardado {
@@ -245,22 +257,23 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     if (p.publico === 'produtos' && p.produtos.some((id) => !S.products.some((x) => x.id === id && !x.deletedAt))) throw bad('Um dos produtos escolhidos não existe (ou está na lixeira).');
     if (p.publico === 'clientes' && p.clientes.some((id) => !S.clients.some((x) => x.id === id && !x.deletedAt))) throw bad('Um dos clientes escolhidos não existe (ou está na lixeira).');
   }
-  /** Para quem é, numa frase (a auditoria): "todos os clientes", "quem tem LineChat", "Clínica Aurora". */
+  /** Para quem é, numa frase (a auditoria): "todos os clientes", "quem tem LineChat, só supervisores", "Clínica Aurora". */
   function publicoPorExtenso(a: AvisoDoPortalNaEquipe): string {
-    if (a.publico === 'todos') return 'todos os clientes';
-    if (a.publico === 'produtos') return `quem tem ${a.produtos.map((p) => p.nome).join(' ou ')}`;
-    return a.clientes.length <= 3 ? a.clientes.map((c) => c.nome).join(', ') : `${a.clientes.length} clientes`;
+    const clientes = a.publico === 'todos' ? 'todos os clientes'
+      : a.publico === 'produtos' ? `quem tem ${a.produtos.map((p) => p.nome).join(' ou ')}`
+        : a.clientes.length <= 3 ? a.clientes.map((c) => c.nome).join(', ') : `${a.clientes.length} clientes`;
+    return `${clientes}${a.soSupervisores ? ', só supervisores' : ''}`;
   }
-  const doFormulario = (d: AvisoDoPortalGravar) => ({
-    titulo: d.titulo, texto: d.texto, tom: d.tom, artigoId: d.artigoId, publico: d.publico,
+  const doFormulario = (d: Formulario) => ({
+    titulo: d.titulo, texto: d.texto, tom: d.tom, artigoId: d.artigoId, publico: d.publico, soSupervisores: d.soSupervisores,
     produtos: d.publico === 'produtos' ? d.produtos : [], clientes: d.publico === 'clientes' ? d.clientes : [], fim: d.fim ? new Date(d.fim).toISOString() : null,
   });
 
   /**
-   * Os clientes do público que estão na base (fora do arquivo e da lixeira, com produto ativo; o interno não entra), os contatos
-   * deles (os ativos da aba Contatos e, depois, os logins ativos que são um e-mail) e os acessos ativos ao portal.
+   * Os clientes do público que estão na base (fora do arquivo e da lixeira, com produto ativo; o interno não entra), as pessoas deles com
+   * acesso ao portal (ou só os supervisores) e os contatos deles, com os logins que são um e-mail.
    */
-  function genteDoPublico(p: Publico): { clientes: Array<{ id: string; nome: string }>; contatos: ContatoParaAviso[]; acessos: AcessoDoCliente[] } {
+  function genteDoPublico(p: Publico): GenteDoPublico {
     ctx.semear();
     const alvo = S.clients.filter((c) => !c.archived && !c.isInternal && !c.deletedAt)
       .map((c) => ({ id: c.id, nome: c.tradeName, produtos: ctx.assinaturasAtivas(c.id).map((x) => x.produtoId) }))
@@ -268,17 +281,8 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     const ids = new Set(alvo.map((c) => c.id));
     const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
     const contatos = S.contatos.filter((x) => ids.has(x.clientId) && x.ativo).sort(porNome).map((x) => ({ id: x.id, clienteId: x.clientId, nome: x.nome, email: x.email, whatsapp: x.whatsapp }));
-    const acessos = S.acessosPortal.filter((a) => ids.has(a.clienteId) && a.ativo).sort(porNome).map((a) => ({ clienteId: a.clienteId, nome: a.nome, login: a.login, contatoId: a.contatoId }));
-    return { clientes: alvo.map(({ id, nome }) => ({ id, nome })), contatos: [...contatos, ...loginsQueSaoEmail(acessos)], acessos };
-  }
-  /** Quem do público tem acesso ao portal e ainda não viu. */
-  const quemFalta = (p: Publico, visitas: readonly VisitaDoAcesso[]) => { const g = genteDoPublico(p); return quemAindaNaoViu(g.contatos, g.acessos, visitas); };
-  /** A conta de a quem a mensagem vai (todos os contatos, ou só quem falta) e, se não há ninguém, por quê. */
-  function aQuemMandar(d: { soQuemNaoViu: boolean; mandarEmail: boolean; mandarWhatsapp: boolean }, p: Publico, visitas: readonly VisitaDoAcesso[]) {
-    const g = genteDoPublico(p);
-    const faltam = d.soQuemNaoViu ? quemFalta(p, visitas) : null;
-    const conta = contaDoEnvio(faltam ? contatosDeQuemFalta(faltam) : g.contatos);
-    return { conta, ninguem: semNinguemParaMandar(d, conta, faltam ? { faltam, alguemComAcesso: g.acessos.length > 0 } : undefined) };
+    const acessos = S.acessosPortal.filter((a) => ids.has(a.clienteId) && a.ativo && a.senha).sort(porNome).map((a) => ({ clienteId: a.clienteId, nome: a.nome, login: a.login, contatoId: a.contatoId, supervisor: !!a.supervisor }));
+    return { clientes: alvo.map(({ id, nome }) => ({ id, nome })), contatos: [...contatos, ...loginsQueSaoEmail(acessos)], acessos: acessosDoPublico(p, acessos) };
   }
   /** Quantas mensagens saem pelos canais marcados. */
   const quantasMensagens = (d: { mandarEmail: boolean; mandarWhatsapp: boolean }, c: { emails: number; whatsapps: number }) => (d.mandarEmail ? c.emails : 0) + (d.mandarWhatsapp ? c.whatsapps : 0);
@@ -289,31 +293,16 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     if (d.mandarEmail && falta.email) throw bad(falta.email);
     if (d.mandarWhatsapp && falta.whatsapp) throw bad(falta.whatsapp);
   }
-  /**
-   * A conta de a quem o aviso vai, antes de publicar, com os clientes sem nenhum contato e os que não têm ninguém com acesso ao portal.
-   * Com uma notícia ligada, também quantos já a abriram e a conta só de quem tem acesso e ainda não.
-   */
-  function destinatarios(p: Publico & { artigoId: string | null }): DestinatariosDoAviso {
-    const { clientes, contatos, acessos } = genteDoPublico(p);
-    const d = destinatariosDoAviso(contatos);
-    const visitas = visitasDoArtigo(p.artigoId);
-    const ids = new Set(clientes.map((c) => c.id));
-    const comContato = new Set([...d.emails, ...d.whatsapps].map((x) => x.clienteId));
-    const comAcesso = new Set(acessos.map((a) => a.clienteId));
-    const fora = (tem: Set<string>) => clientes.filter((c) => !tem.has(c.id)).map((c) => c.nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    return {
-      clientes: clientes.length, emails: d.emails.length, whatsapps: d.whatsapps.length, semContato: fora(comContato), semAcesso: fora(comAcesso),
-      jaViram: visitas.filter((v) => ids.has(v.clienteId)).length, naoViram: p.artigoId ? contaDoEnvio(contatosDeQuemFalta(quemAindaNaoViu(contatos, acessos, visitas))) : null,
-    };
-  }
+  /** A conta de a quem o aviso vai, antes de publicar. Com uma notícia ligada, também a de quem já a abriu e a de quem falta. */
+  const destinatarios = (p: Publico & { artigoId: string | null }): DestinatariosDoAviso => contaDoPublico(genteDoPublico(p), p.artigoId ? visitasDoArtigo(p.artigoId) : null);
   const guardar = (canal: EnvioDoCanal): EnvioDoCanal => ({ ...canal, falhas: canal.falhas.slice(0, MAX_FALHAS_GUARDADAS) });
   /**
-   * Manda o aviso por e-mail e pelo WhatsApp (o que estiver marcado) a cada contato do público, ou só a quem ainda não viu. Na prévia
+   * Manda o aviso por e-mail e pelo WhatsApp (o que estiver marcado) a cada pessoa do público com acesso ao portal, ou só a quem ainda não viu. Na prévia
    * nada sai: a conta é a mesma do servidor (quantos eram, quantos foram, quem falhou e por quê) e fica guardada no aviso.
    */
   function enviar(a: AvisoRow, como: Pick<EnvioDoAviso, 'soQuemNaoViu' | 'por'> = {}, quando = new Date()) {
-    const p = publicoDe(a);
-    const d = destinatariosDoAviso(como.soQuemNaoViu ? contatosDeQuemFalta(quemFalta(p, visitasDoAviso(a))) : genteDoPublico(p).contatos);
+    const g = genteDoPublico(publicoDe(a));
+    const d = destinatariosDoAviso(aQuemMandar({ soQuemNaoViu: !!como.soQuemNaoViu, mandarEmail: a.mandarEmail, mandarWhatsapp: a.mandarWhatsapp }, a, g, quemViuEste(a, g)).contatos);
     const envio: EnvioDoAviso = { email: null, whatsapp: null, comecouEm: quando.toISOString(), terminouEm: null, ...como };
     if (a.mandarEmail) {
       const falta = faltaNoEmail({ ...P.email, temSenha: P.temSenha });
@@ -426,18 +415,25 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       codigo: 'sb4kq9wz7mnt', artigoId: null, whatsapp: peloExemplo, teste: false,
       id: ctx.id(), titulo: 'Manutenção programada no sábado, das 22h às 23h',
       texto: 'Vamos atualizar os servidores do LinePBX. Nesse horário as ligações podem oscilar por alguns minutos. Não é preciso fazer nada.',
-      tom: 'manutencao', publico: pbx ? 'produtos' : 'todos', produtos: pbx ? [pbx] : [], clientes: [], desde: diasAtras(1, 9), fim: sabado.toISOString(), ativo: true,
+      tom: 'manutencao', publico: pbx ? 'produtos' : 'todos', produtos: pbx ? [pbx] : [], clientes: [], soSupervisores: false, desde: diasAtras(1, 9), fim: sabado.toISOString(), ativo: true,
       mandarEmail: true, mandarWhatsapp: true, envio: null, criadoPorId: 'u3', criadoEm: diasAtras(1, 9), deletedAt: null,
     };
     // o do fim de ano leva a uma notícia (2.6.6): o link cai na matéria inteira
     const fimDeAno: AvisoRow = {
       codigo: 'fd7m3kx9anqw', artigoId: S.tutoriais.find((t) => t.tipo === 'noticia' && t.titulo === 'Atendimento no fim de ano' && !t.deletedAt)?.id ?? null, whatsapp: peloExemplo, teste: false,
-      id: ctx.id(), titulo: 'Como atendemos no fim de ano', texto: null, tom: 'info', publico: 'todos', produtos: [], clientes: [], desde: diasAtras(5, 10), fim: null, ativo: true,
+      id: ctx.id(), titulo: 'Como atendemos no fim de ano', texto: null, tom: 'info', publico: 'todos', produtos: [], clientes: [], soSupervisores: false, desde: diasAtras(5, 10), fim: null, ativo: true,
       mandarEmail: false, mandarWhatsapp: true, envio: null, criadoPorId: 'u3', criadoEm: diasAtras(5, 10), deletedAt: null,
     };
+    // um só para os supervisores (2.6.6): a Maria, da Clínica Aurora, vê; a Recepção, da mesma empresa, não
+    const treinamento: AvisoRow = {
+      codigo: 'tr5nk8vc2jhe', artigoId: null, whatsapp: peloExemplo, teste: false,
+      id: ctx.id(), titulo: 'Treinamento dos supervisores: os relatórios', texto: 'Na quarta, às 10h, por vídeo: como acompanhar a equipe e tirar os relatórios. O convite vai pelo WhatsApp.',
+      tom: 'info', publico: 'todos', produtos: [], clientes: [], soSupervisores: true, desde: diasAtras(2, 14), fim: null, ativo: true,
+      mandarEmail: false, mandarWhatsapp: true, envio: null, criadoPorId: 'u3', criadoEm: diasAtras(2, 14), deletedAt: null,
+    };
     // (o envio de exemplo conta como se os canais estivessem prontos naquela hora)
-    for (const a of [manutencao, fimDeAno]) {
-      const d = destinatariosDoAviso(genteDoPublico(publicoDe(a)).contatos);
+    for (const a of [manutencao, fimDeAno, treinamento]) {
+      const d = destinatariosDoAviso(aQuemMandar({ soQuemNaoViu: false, mandarEmail: a.mandarEmail, mandarWhatsapp: a.mandarWhatsapp }, a, genteDoPublico(publicoDe(a)), []).contatos);
       a.envio = {
         email: a.mandarEmail ? { total: d.emails.length, enviados: d.emails.length, falhas: [] } : null, whatsapp: { total: d.whatsapps.length, enviados: d.whatsapps.length, falhas: [] },
         comecouEm: a.criadoEm, terminouEm: new Date(Date.parse(a.criadoEm) + 20_000).toISOString(),
@@ -446,9 +442,9 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     P.avisos.push({
       codigo: 'pr8hv2cy5gde', artigoId: null, whatsapp: null, teste: false,
       id: ctx.id(), titulo: 'Operadora com instabilidade nas ligações para celular', texto: 'Algumas ligações para celular podiam não completar. A operadora já normalizou.',
-      tom: 'atencao', publico: 'todos', produtos: [], clientes: [], desde: diasAtras(9, 14), fim: null, ativo: false,
+      tom: 'atencao', publico: 'todos', produtos: [], clientes: [], soSupervisores: false, desde: diasAtras(9, 14), fim: null, ativo: false,
       mandarEmail: false, mandarWhatsapp: false, envio: null, criadoPorId: 'u1', criadoEm: diasAtras(9, 14), deletedAt: null,
-    }, fimDeAno, manutencao);
+    }, fimDeAno, treinamento, manutencao);
 
     // ---- o "Isso resolveu?" e as buscas: o que o relatório de Uso mostra ----
     const acesso = (login: string) => S.acessosPortal.find((a) => a.login === login);
@@ -480,7 +476,9 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     viu(maria, noticia('Atendimento no fim de ano'), 1, 5, 5); viu(carlos, noticia('Atendimento no fim de ano'), 2, 4, 1); viu('patricia.gomes', noticia('Atendimento no fim de ano'), 1, 3, 3);
     viu(maria, noticia('LinePBX: a URA ficou mais rápida'), 1, 11, 11); viu(carlos, noticia('LinePBX: a URA ficou mais rápida'), 1, 9, 9);
     const daMaria = acesso(maria);
-    if (daMaria) P.visitasNosAvisos.push({ avisoId: manutencao.id, portalUserId: daMaria.id, vezes: 1, primeira: diasAtras(1, 11), ultima: diasAtras(1, 11) });
+    if (daMaria) P.visitasNosAvisos.push(
+      { avisoId: manutencao.id, portalUserId: daMaria.id, vezes: 1, primeira: diasAtras(1, 11), ultima: diasAtras(1, 11) }, { avisoId: treinamento.id, portalUserId: daMaria.id, vezes: 2, primeira: diasAtras(2, 15), ultima: diasAtras(1, 9) },
+    );
     // o que os clientes procuram e não acham: os próximos tutoriais a escrever
     buscou(maria, 'segunda via do boleto', 0, 2); buscou(carlos, 'Segunda via do boleto', 0, 9); buscou(joana, 'segunda via boleto', 0, 45);
     buscou(maria, 'URA de feriado', 0, 6); buscou(carlos, 'ura de feriado', 0, 20);
@@ -574,7 +572,7 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       const dados = ler(PortalAvaliacaoSchema, { resolveu });
       const s = ctx.sessao(); semear();
       const n = numeroDoCaminho(numero);
-      const t = n == null ? null : ctx.tutorialVisivel(s, n);
+      const t = n == null ? null : ctx.tutorialVisivel(n);
       if (!t) throw naoAchado('Tutorial');
       // a equipe só está olhando: a resposta dela não entra na conta
       if (!s.equipe) {
@@ -587,29 +585,31 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     /** Os avisos no ar para esta sessão: a faixa do alto do portal. */
     async avisos() {
       await ctx.wait(40);
-      return { items: daSessao(ctx.sessao()).filter((a) => situacaoDe(a) === 'no_ar').map(paraOCliente) };
+      const s = ctx.sessao();
+      return { items: daSessao(s).filter((a) => situacaoDe(a) === 'no_ar').map((a) => paraOCliente(a, s)) };
     },
     /** A lista dos avisos (2.6.6), como a de um blog: os da empresa, os encerrados também. */
     async todosOsAvisos() {
       await ctx.wait(60);
-      return { items: daSessao(ctx.sessao()).slice(0, 100).map((a) => ({ ...paraOCliente(a), situacao: situacaoDe(a), teste: false })) };
+      const s = ctx.sessao();
+      return { items: daSessao(s).slice(0, 100).map((a) => ({ ...paraOCliente(a, s), situacao: situacaoDe(a), teste: false })) };
     },
-    /** A página de um aviso (2.6.6), que é o link da mensagem. O de outra empresa e o da lixeira respondem igual; o teste, só a equipe abre. */
+    /** A página de um aviso (2.6.6), que é o link da mensagem. O que não é para este acesso e o da lixeira respondem igual; o teste, só a equipe abre. */
     async aviso(codigo): Promise<PaginaDoAviso> {
       await ctx.wait(70);
       const s = ctx.sessao(); semear();
       const a = P.avisos.find((x) => x.codigo === codigo && !x.deletedAt);
-      if (!a || !(a.teste ? s.equipe : vale(a, s))) throw new ApiError(404, 'Este aviso saiu do ar ou não é da sua empresa.');
+      if (!a || !(a.teste ? s.equipe : vale(a, s))) throw naoTem();
       if (!a.teste) contarNoAviso(s, a);
-      return { ...paraOCliente(a), situacao: a.teste ? 'no_ar' : situacaoDe(a), teste: a.teste };
+      return { ...paraOCliente(a, s), situacao: a.teste ? 'no_ar' : situacaoDe(a), teste: a.teste };
     },
     /** A pessoa leu na faixa e fechou: também viu (2.6.6). No aviso que leva a uma notícia, não: fechar a faixa não é ler a notícia. */
     async vistoNoAviso(codigo) {
       await ctx.wait(30);
       const s = ctx.sessao();
       const a = vivos().find((x) => x.codigo === codigo);
-      if (!a || !vale(a, s)) throw new ApiError(404, 'Este aviso saiu do ar ou não é da sua empresa.');
-      if (!novidadeDe(a)?.noAr) contarNoAviso(s, a);
+      if (!a || !vale(a, s)) throw naoTem();
+      if (!novidadePara(a, s)) contarNoAviso(s, a);
     },
     async resumo() { await ctx.wait(60); return chamados().resumo(ctx.sessao()); },
     async chamados() { await ctx.wait(80); return chamados().listar(ctx.sessao()); },
@@ -675,14 +675,15 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       await ctx.wait(500);
       const dados = ler(TestarAvisoSchema, d);
       ctx.requirePerm('portal.write'); semear();
-      conferirNovidade(dados.artigoId);
+      // o teste vai para um número só, da equipe: a notícia só para supervisores também pode ir nele
+      conferirNovidade(dados.artigoId, true);
       const falta = chamados().whatsapp.falta();
       if (falta) throw bad(falta);
       const codigo = novoCodigo();
       const agora = new Date().toISOString();
       const a: AvisoRow = {
         codigo, artigoId: dados.artigoId, whatsapp: conferirWhatsApp(dados.whatsapp, linkDoCodigo(codigo)), teste: true,
-        id: ctx.id(), titulo: dados.titulo, texto: dados.texto, tom: dados.tom, publico: 'todos', produtos: [], clientes: [], desde: agora, fim: null, ativo: false,
+        id: ctx.id(), titulo: dados.titulo, texto: dados.texto, tom: dados.tom, publico: 'todos', produtos: [], clientes: [], soSupervisores: false, desde: agora, fim: null, ativo: false,
         mandarEmail: false, mandarWhatsapp: true, envio: null, criadoPorId: ctx.eu()?.id ?? null, criadoEm: agora, deletedAt: null,
       };
       P.avisos.push(a);
@@ -691,18 +692,19 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       return { ok: r.ok, mensagem: r.mensagem, link: linkDoCodigo(codigo) };
     },
     /**
-     * Publica o aviso: aparece no portal na hora. Com o e-mail ou o WhatsApp marcados, o canal tem de estar pronto (senão nada
-     * é publicado) e o envio sai uma vez.
+     * Publica o aviso: aparece no portal na hora. Com o e-mail ou o WhatsApp marcados, o canal tem de estar pronto e tem de haver a quem
+     * mandar (senão nada é publicado), e o envio sai uma vez.
      */
     async criarAviso(d) {
       await ctx.wait(200);
-      const dados = ler(AvisoDoPortalGravarSchema, d);
+      const pedido = ler(AvisoDoPortalGravarSchema, d);
       ctx.requirePerm('portal.write'); semear();
+      const dados: Formulario = { ...pedido, soSupervisores: pedido.soSupervisores ?? false, soQuemNaoViu: pedido.soQuemNaoViu && !!pedido.artigoId };
       conferirPublico(dados);
-      conferirNovidade(dados.artigoId);
+      conferirNovidade(dados.artigoId, dados.soSupervisores);
       conferirCanais(dados);
-      const soQuemNaoViu = dados.soQuemNaoViu && !!dados.artigoId;
-      if (soQuemNaoViu && (dados.mandarEmail || dados.mandarWhatsapp)) { const { ninguem } = aQuemMandar(dados, dados, visitasDoArtigo(dados.artigoId)); if (ninguem) throw bad(ninguem); }
+      const { soQuemNaoViu } = dados;
+      if (dados.mandarEmail || dados.mandarWhatsapp) { const { ninguem } = aQuemMandar(dados, dados, genteDoPublico(dados), visitasDoArtigo(dados.artigoId)); if (ninguem) throw bad(ninguem); }
       const agora = new Date().toISOString();
       const codigo = novoCodigo();
       const a: AvisoRow = {
@@ -720,21 +722,22 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
     /** Corrige o aviso (o título, o texto, o tom, para quem é, até quando, o que o link abre). Não manda de novo o e-mail nem o WhatsApp. */
     async atualizarAviso(id, d) {
       await ctx.wait(160);
-      const dados = ler(AvisoDoPortalGravarSchema, d);
+      const pedido = ler(AvisoDoPortalGravarSchema, d);
       ctx.requirePerm('portal.write');
       const a = avisoOu404(id);
+      const dados: Formulario = { ...pedido, soSupervisores: pedido.soSupervisores ?? a.soSupervisores };
       conferirPublico(dados);
-      conferirNovidade(dados.artigoId, a.artigoId);
+      conferirNovidade(dados.artigoId, dados.soSupervisores, a);
       const antes = paraAEquipe(a);
       Object.assign(a, doFormulario(dados));
       const aviso = paraAEquipe(a);
-      const oQueMuda = (x: AvisoDoPortalNaEquipe) => ({ titulo: x.titulo, texto: x.texto, tom: x.tom, publico: x.publico, fim: x.fim, novidade: x.artigo?.titulo ?? null });
+      const oQueMuda = (x: AvisoDoPortalNaEquipe) => ({ titulo: x.titulo, texto: x.texto, tom: x.tom, publico: x.publico, soSupervisores: x.soSupervisores, fim: x.fim, novidade: x.artigo?.titulo ?? null });
       ctx.audit('update', 'portal', `Corrigiu o aviso "${aviso.titulo}" do portal`, a.id, { before: oQueMuda(antes), after: oQueMuda(aviso) });
       return aviso;
     },
     async quemViuOArtigo(numero) { await ctx.wait(80); ctx.requirePerm('records.read'); return quemViuOArtigo(numero); },
     async quemViuOAviso(id) { await ctx.wait(80); ctx.requirePerm('records.read'); return quemViuOAviso(id); },
-    /** Manda de novo o aviso que está no ar, com o mesmo link (2.6.6): só para quem tem acesso e ainda não viu, ou para todos os contatos. O envio de antes fica guardado. */
+    /** Manda de novo o aviso que está no ar, com o mesmo link (2.6.6): só para quem ainda não viu, ou para todos os que têm acesso. O envio de antes fica guardado. */
     async mandarAviso(id, d) {
       await ctx.wait(220);
       const dados = ler(MandarAvisoSchema, d);
@@ -742,14 +745,15 @@ export function criarPortalDemo(ctx: ContextoDoPortalDemo): PortalNovoDemo {
       const a = avisoOu404(id);
       if (situacaoDe(a) !== 'no_ar') throw bad('Este aviso já saiu do ar: publique outro para mandar.');
       conferirCanais(dados);
-      const { conta, ninguem } = aQuemMandar(dados, publicoDe(a), visitasDoAviso(a));
+      const g = genteDoPublico(publicoDe(a));
+      const { conta, ninguem } = aQuemMandar(dados, a, g, quemViuEste(a, g));
       if (ninguem) throw bad(ninguem);
       const quantas = quantasMensagens(dados, conta);
       const whatsapp = dados.mandarWhatsapp ? conferirWhatsApp(dados.whatsapp, linkDoCodigo(a.codigo)) : null;
       if (a.envio) a.enviosAnteriores = [a.envio, ...(a.enviosAnteriores ?? [])];
       Object.assign(a, { mandarEmail: dados.mandarEmail, mandarWhatsapp: dados.mandarWhatsapp, whatsapp: whatsapp ?? a.whatsapp });
       enviar(a, { soQuemNaoViu: dados.soQuemNaoViu, por: ctx.eu()?.name ?? null });
-      ctx.audit('update', 'portal', `Mandou de novo o aviso "${a.titulo}" ${porOnde(dados)}, ${dados.soQuemNaoViu ? 'só para quem ainda não viu' : 'para todos'} (${quantas} ${quantas === 1 ? 'contato' : 'contatos'})`, a.id);
+      ctx.audit('update', 'portal', `Mandou de novo o aviso "${a.titulo}" ${porOnde(dados)}, ${dados.soQuemNaoViu ? 'só para quem ainda não viu' : 'para todos'} (${quantas} ${quantas === 1 ? 'mensagem' : 'mensagens'})`, a.id);
       return paraAEquipe(a);
     },
     /** Encerra o aviso: sai do portal na hora (continua na lista da equipe, como encerrado). */

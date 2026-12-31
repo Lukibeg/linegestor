@@ -501,7 +501,7 @@ export type {
   FichaDaProposta, PropostaNaLista, Proposta, VersaoDaProposta, ArquivoDaProposta, NegociacaoParaLigar, NegociacaoDaProposta, LigarProposta, ColunaDaProposta, ResumoDoGerador, PropostaDoCard, AnexarProposta, NovaVersaoAnexada, SubstituirArquivo, OrigemDaProposta, ClienteParaAFicha,
   EmpresaNoPortal, EquipamentosNoPortal, ModeloNoPortal, AparelhoNoPortal, ReciboNoPortal, ModalidadeNoPortal, ResumoDoPortal, PortalAbrirChamadoEntrada, PortalAjustesEntrada, PeriodoDoRelatorioDoPortal, RelatorioDosChamadosNoPortal,
   TomDoAviso, PublicoDoAviso, AvisoDoPortal, AvisoDoPortalNaEquipe, AvisoDoPortalGravarEntrada, PublicoDoAvisoEntrada, EnvioDoAviso, EnvioDoCanal, DestinatariosDoAviso,
-  OpcoesDoWhatsAppNoAviso, WhatsAppDoAviso, TestarAvisoEntrada, MandarAvisoEntrada, QuemViu, FaltaVer, PaginaDoAviso, NumeroDoLineChat, ModeloNaoAprovado,
+  OpcoesDoWhatsAppNoAviso, WhatsAppDoAviso, TestarAvisoEntrada, MandarAvisoEntrada, QuemViu, PessoaDoPublico, PaginaDoAviso, NumeroDoLineChat, ModeloNaoAprovado,
   UsoDoPortal, TutorialNoUso, BuscaNoUso, QuemNoTutorial, RespostaNoUso, VisitaNoUso, EmailAjustesTela, EmailAjustesEntrada, SegurancaDoEmail,
 } from '@gestor/shared';
 import type { TipoDeArtigoDoPortal, TopicoNoCartao } from '@gestor/shared';
@@ -520,15 +520,20 @@ export type CartaoTutorial = {
   destaque: boolean; atualizadoEm: string; caminho: string;
   /** tem o vídeo principal (1.9) */
   temVideo: boolean;
+  /** a notícia que só os supervisores dos clientes veem (2.6.6); o tutorial é sempre de todos */
+  soSupervisores: boolean;
 };
 /** `trecho`: onde a busca bateu (só com busca) */
 export type TutorialNaLista = CartaoTutorial & { situacao: 'rascunho' | 'publicado'; visualizacoes: number; autor: string | null; atualizadoPor: string | null; trecho?: Array<{ texto: string; achado: boolean }> | null };
 export type Tutorial = TutorialNaLista & { texto: string | null; versao: number; criadoEm: string; publicadoEm: string | null; arquivos: ArquivoDoPortal[]; videoPrincipal: ArquivoDoPortal | null };
 export type GravadoTutorial = { numero: number; versao: number; situacao: 'rascunho' | 'publicado'; caminho: string };
 export type OpcoesPortal = { produtos: Array<ProdutoDoPortal & { modulos: Array<{ id: string; nome: string }> }> };
-/** Um acesso ao portal (1.9: o login e a senha são do suporte; `senhaGuardada` = dá para ver a senha) */
-/** `contato`, `whatsapp` e `email` (2.6.6): o contato do cliente que é esta pessoa, e por onde os avisos chegam nela. */
+/**
+ * Um acesso ao portal (1.9: o login e a senha são do suporte; `senhaGuardada` = dá para ver a senha). `contato`, `whatsapp` e `email` (2.6.6):
+ * o contato do cliente que é esta pessoa, e por onde os avisos chegam nela. `supervisor` (2.6.6): recebe e vê também o que é só para eles.
+ */
 export type AcessoPortal = _OndeChega & {
+  supervisor: boolean;
   id: string; nome: string; login: string; clienteId: string; cliente: string;
   situacao: _SitAcesso; motivo: string | null; senhaGuardada: boolean;
   ultimoAcesso: string | null; acessos: number; criadoPor: string | null; criadoEm: string;
@@ -559,7 +564,7 @@ export type InicioPortal = {
 /** Uma notícia no feed (08/12): a data em que foi publicada e a capa (a primeira imagem do texto; nula: o portal desenha). */
 export type NoticiaNoPortal = {
   id: string; numero: number; titulo: string; resumo: string | null; caminho: string;
-  produto: ProdutoDoPortal | null; modulo: { id: string; nome: string } | null; temVideo: boolean;
+  produto: ProdutoDoPortal | null; modulo: { id: string; nome: string } | null; temVideo: boolean; soSupervisores: boolean;
   publicadaEm: string; capa: { id: string; url: string } | null;
 };
 /** A notícia inteira: o texto, os arquivos e o vídeo do alto. */

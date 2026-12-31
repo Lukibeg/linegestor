@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { clientContacts, newId, portalNotices, subscriptions } from '@gestor/db';
+import { clientContacts, newId, portalNotices, portalUsers, subscriptions } from '@gestor/db';
 import { AVISOS_CHAMADOS_PADRAO, EVENTOS_AVISO_PADRAO } from '@gestor/shared';
 import { makeApp, type App } from './helpers.js';
 import { Cliente, linechatDeMentira, MODELO_DO_AVISO, montarCenario, type Cenario } from './portal-apoio.js';
@@ -118,7 +118,7 @@ describe('publicar pelo WhatsApp oficial', () => {
     expect(l.enviadas).toEqual([]);
   });
 
-  it('vai a cada contato pelo número e pelo modelo escolhidos, com o link do aviso; a conversa só aparece no LineChat se a pessoa responder', async () => {
+  it('vai a cada pessoa com acesso ao portal pelo número e pelo modelo escolhidos, com o link do aviso; a conversa só aparece no LineChat se a pessoa responder', async () => {
     l.recusa = '5571988887777';
     const a = await publicar({ titulo: 'Relatório novo no LinePBX', mandarWhatsapp: true, whatsapp: PELO_WHATSAPP });
     codigoDe(a.link);
@@ -153,7 +153,9 @@ describe('o envio para muita gente', () => {
   it('enquanto manda, guarda até onde foi: a lista mostra "10 de 16", e um reinício no meio não perde a conta', async () => {
     const id = (await c.s.post('/clients', { tradeName: 'Rede Sol', legalName: 'Rede Sol LTDA', cnpj: '44.555.666/0001-81' })).json().id as string;
     await app.db.insert(subscriptions).values({ id: newId(), clientId: id, productId: c.ids.linechat, activatedAt: new Date('2025-01-01') });
-    await app.db.insert(clientContacts).values(Array.from({ length: 16 }, (_, i) => ({ id: newId(), clientId: id, name: `Pessoa ${i}`, phone: `55719888800${String(i).padStart(2, '0')}` })));
+    const gente = Array.from({ length: 16 }, (_, i) => ({ id: newId(), clientId: id, name: `Pessoa ${i}`, phone: `55719888800${String(i).padStart(2, '0')}` }));
+    await app.db.insert(clientContacts).values(gente);
+    await app.db.insert(portalUsers).values(gente.map((x, i) => ({ id: newId(), clientId: id, name: x.name, login: `pessoa.${i}`, contactId: x.id, passwordHash: 'de-mentira' })));
     const noBanco = async () => {
       const [a] = await app.db.select({ d: portalNotices.deliveries }).from(portalNotices).where(eq(portalNotices.title, 'Para a rede inteira'));
       return a?.d as { whatsapp: { enviados: number; total: number } | null; terminouEm: string | null } | null | undefined;
@@ -215,15 +217,15 @@ describe('a página do aviso no portal', () => {
     expect(r.statusCode, r.body).toBe(200);
     // nada de para quem foi, de quem publicou nem do envio
     expect(r.json()).toEqual({
-      id: a.id, titulo: 'Só para a Aurora', texto: 'Das 22h às 23h o LinePBX fica fora do ar.', tom: 'manutencao', desde: expect.any(String), fim: null, artigo: null,
+      id: a.id, titulo: 'Só para a Aurora', texto: 'Das 22h às 23h o LinePBX fica fora do ar.', tom: 'manutencao', desde: expect.any(String), fim: null, artigo: null, soSupervisores: false,
       caminho: `/portal/aviso/${codigo}`, situacao: 'no_ar', teste: false,
     });
     const outra = await c.joana.get(`/portal/avisos/${codigo}`);
     expect(outra.statusCode).toBe(404);
-    expect(outra.json().error).toBe('Este aviso saiu do ar ou não é da sua empresa.');
+    expect(outra.json().error).toBe('Este aviso saiu do ar ou não é para o seu acesso.');
     // a equipe, com o login do Gestor, vê todos; e o código que não existe não diz nada
     expect((await c.equipe.get(`/portal/avisos/${codigo}`)).statusCode).toBe(200);
-    expect((await c.maria.get('/portal/avisos/aaaaaaaaaaaa')).json().error).toBe('Este aviso saiu do ar ou não é da sua empresa.');
+    expect((await c.maria.get('/portal/avisos/aaaaaaaaaaaa')).json().error).toBe('Este aviso saiu do ar ou não é para o seu acesso.');
     // cada aviso tem o seu link
     expect((await publicar({ titulo: 'Outro' })).link).not.toBe(a.link);
   });
@@ -244,7 +246,7 @@ describe('a página do aviso no portal', () => {
     const n = await escrever({});
     const outra = await escrever({ titulo: 'Outra novidade' });
     const a = await publicar({ titulo: 'Relatório de filas', texto: null, tom: 'info', artigoId: n.id });
-    expect(a.artigo).toEqual({ id: n.id, tipo: 'noticia', titulo: 'O LinePBX ganhou o relatório de filas', caminho: n.caminho, noAr: true });
+    expect(a.artigo).toEqual({ id: n.id, tipo: 'noticia', titulo: 'O LinePBX ganhou o relatório de filas', caminho: n.caminho, noAr: true, soSupervisores: false });
     const leva = { tipo: 'noticia', titulo: 'O LinePBX ganhou o relatório de filas', caminho: n.caminho };
     expect((await c.maria.get(`/portal/avisos/${codigoDe(a.link)}`)).json()).toMatchObject({ titulo: 'Relatório de filas', texto: null, artigo: leva });
     expect((await c.maria.get('/portal/avisos')).json().items.find((x: any) => x.id === a.id)).toMatchObject({ artigo: leva, caminho: `/portal/aviso/${codigoDe(a.link)}` });

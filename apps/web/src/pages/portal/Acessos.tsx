@@ -10,6 +10,9 @@
  * **O WhatsApp e o e-mail da pessoa** (2.6.6, decisão 0083) são por onde os avisos chegam nela. Moram nos Contatos do cliente: aqui se escolhe
  * a pessoa na lista deles, ou se escreve e ela entra lá (`PessoaDoAcesso.tsx`). A lista mostra quem está sem.
  *
+ * **Supervisor** (2.6.6, decisão 0084): marcado aqui, ao dar o acesso ou no Corrigir. O que a equipe publica só para supervisores (um aviso,
+ * uma notícia) chega e aparece só para eles.
+ *
  * O acesso cai sozinho quando o cliente sai da base (arquivado, na lixeira ou sem produto ativo) e
  * volta sozinho se ele voltar. Bloquear é para uma pessoa só (saiu da empresa).
  *
@@ -29,8 +32,9 @@ import { useAuth } from '../../lib/auth.js';
 import { data, relativo } from '../../lib/format.js';
 import { linkDoPortal } from '../../portal/Corpo.js';
 import { useDepoisDoContato } from '../clientes/Contatos.js';
-import { acessosSemWhatsApp } from './contas.js';
+import { acessosSemWhatsApp, semSupervisor } from './contas.js';
 import { CamposDaPessoa, PESSOA_VAZIA, pessoaDoContato, useContatosDoCliente, usePessoa, type DadosDaPessoa } from './PessoaDoAcesso.js';
+import { CampoSupervisor } from './Supervisores.js';
 
 const TOM: Record<SituacaoAcesso, TomChip> = { ativo: 'ok', sem_senha: 'signal', bloqueado: 'bad', fora_da_base: 'muted' };
 
@@ -107,13 +111,14 @@ function CampoSenhaDoSuporte({ id, valor, onChange }: { id: string; valor: strin
 /** Os contatos que já têm um acesso (a escolha da pessoa diz quem são). */
 const contatosComAcesso = (lista: readonly AcessoPortal[], menos?: string): ReadonlySet<string> => new Set(lista.flatMap((a) => (a.contato && a.id !== menos ? a.contato.id : [])));
 
-/** Dar acesso: o cliente (na aba Acessos), a pessoa (escolhida nos Contatos dele ou escrita), o WhatsApp, o e-mail, o login e a senha. */
+/** Dar acesso: o cliente (na aba Acessos), a pessoa (escolhida nos Contatos dele ou escrita), o WhatsApp, o e-mail, se é supervisor, o login e a senha. */
 function DarAcesso({ cliente: doCliente, acessos, onClose, onPronto }: { cliente?: { id: string; nome: string }; acessos: readonly AcessoPortal[]; onClose: () => void; onPronto: (p: Pronto) => void }) {
   const [escolhido, setEscolhido] = useState('');
   const [dados, setDados] = useState<DadosDaPessoa>(PESSOA_VAZIA);
   const [login, setLogin] = useState('');
   const [loginMexido, setLoginMexido] = useState(false);
   const [emailMexido, setEmailMexido] = useState(false);
+  const [supervisor, setSupervisor] = useState(false);
   const [senha, setSenha] = useState(() => senhaSugerida());
   const clientes = useQuery({ queryKey: ['clients', 'options', 'com-produtos'], queryFn: () => api.clients.options({ withProducts: true }), enabled: !doCliente, staleTime: 60_000 });
   const opcoes = useMemo(() => (clientes.data ?? []).filter((c) => (c.products ?? []).length > 0).map((c) => ({ id: c.id, nome: c.name })), [clientes.data]);
@@ -128,7 +133,7 @@ function DarAcesso({ cliente: doCliente, acessos, onClose, onPronto }: { cliente
   const depoisDoContato = useDepoisDoContato(cliente.id);
   const senhaOk = SenhaDoPortalSchema.safeParse(senha).success;
   const dar = useMutation({
-    mutationFn: () => api.portalAdmin.darAcesso(cliente.id, { nome: d.nome.trim(), login: loginFinal, senha, contato: pessoa.pedido }),
+    mutationFn: () => api.portalAdmin.darAcesso(cliente.id, { nome: d.nome.trim(), login: loginFinal, senha, contato: pessoa.pedido, supervisor }),
     onSuccess: () => { void depoisDoContato(); onPronto({ nome: d.nome.trim(), login: loginOk.success ? loginOk.data : loginFinal, senha, nova: false, whatsapp: pessoa.whatsapp }); },
   });
   const pronto = !!cliente.id && pessoa.pronta && loginOk.success && senhaOk;
@@ -151,6 +156,7 @@ function DarAcesso({ cliente: doCliente, acessos, onClose, onPronto }: { cliente
               if (n.id !== d.id) setEmailMexido(!!n.email); else if (n.email !== d.email) setEmailMexido(true);
               setDados(n.email === d.email ? { ...n, email: dados.email } : n);
             }} />
+          <CampoSupervisor valor={supervisor} onChange={setSupervisor} semNenhum={semSupervisor(acessos, cliente.id)} />
           <Campo label="Login" dica="o que a pessoa digita para entrar: o e-mail dela ou um nome, sem espaço e sem acento">
             <input className="input font-mono" id="acesso-login" autoComplete="off" autoCapitalize="none" spellCheck={false} value={loginFinal}
               onChange={(e) => { setLoginMexido(true); setLogin(e.target.value); }} placeholder="maria.souza" />
@@ -190,7 +196,7 @@ function TrocarSenha({ a, onClose, onPronto }: { a: AcessoPortal; onClose: () =>
   );
 }
 
-/** Corrigir o nome, o login, o WhatsApp e o e-mail: é aqui que se completa o acesso de antes, que nasceu sem os dois. */
+/** Corrigir o nome, o login, o WhatsApp, o e-mail e se é supervisor: é aqui que se completa o acesso de antes, que nasceu sem isso. */
 function CorrigirAcesso({ a, acessos, onClose }: { a: AcessoPortal; acessos: readonly AcessoPortal[]; onClose: () => void }) {
   const contatos = useContatosDoCliente(a.clienteId);
   // a janela abre com o que está nos Contatos (o e-mail do login não é o do contato)
@@ -204,13 +210,14 @@ function FormDeCorrigir({ a, inicial, acessos, onClose }: { a: AcessoPortal; ini
   const cliente = { id: a.clienteId, nome: a.cliente };
   const [d, setD] = useState(inicial);
   const [login, setLogin] = useState(a.login);
+  const [supervisor, setSupervisor] = useState(a.supervisor);
   const pessoa = usePessoa(d, cliente);
   const depoisDoContato = useDepoisDoContato(a.clienteId);
   const comAcesso = useMemo(() => contatosComAcesso(acessos, a.id), [acessos, a.id]);
   // os Contatos não abriram e ninguém escreveu nada: o contato fica como está
   const semLer = !pessoa.contatos.data && !d.whatsapp.trim() && !d.email.trim();
   const corrigir = useMutation({
-    mutationFn: () => api.portalAdmin.corrigirAcesso(a.id, { nome: d.nome.trim(), login: login.trim(), contato: semLer ? undefined : pessoa.pedido }),
+    mutationFn: () => api.portalAdmin.corrigirAcesso(a.id, { nome: d.nome.trim(), login: login.trim(), contato: semLer ? undefined : pessoa.pedido, supervisor }),
     onSuccess: () => { void depoisDoContato(); toast.push('ok', 'Acesso corrigido'); onClose(); },
   });
   return (
@@ -220,6 +227,7 @@ function FormDeCorrigir({ a, inicial, acessos, onClose }: { a: AcessoPortal; ini
     </>}>
       <form id="form-corrigir-acesso" onSubmit={(e) => { e.preventDefault(); if (pessoa.pronta) corrigir.mutate(); }} className="flex flex-col gap-3">
         <CamposDaPessoa d={d} pessoa={pessoa} cliente={cliente} comAcesso={comAcesso} nenhum="Nenhum destes" nomeFica onChange={setD} />
+        <CampoSupervisor valor={supervisor} onChange={setSupervisor} semNenhum={semSupervisor(acessos, a.clienteId)} />
         <Campo label="Login" dica="Trocar o login muda o que a pessoa digita para entrar (a senha continua a mesma)."><input className="input font-mono" id="acesso-login" autoCapitalize="none" spellCheck={false} value={login} onChange={(e) => setLogin(e.target.value)} /></Campo>
         {corrigir.error && <p className="text-bad text-[13.5px]" role="alert">{mensagemErro(corrigir.error)}</p>}
       </form>
@@ -300,7 +308,7 @@ export function AcessosDoPortal({ clienteId, clienteNome }: { clienteId?: string
   const mostrarSoSem = (v: boolean) => { const n = new URLSearchParams(sp); if (v) n.set('sem', 'whatsapp'); else n.delete('sem'); setSp(n, { replace: true }); };
   const termo = busca.trim().toLowerCase();
   const daLista = soSem ? semWhatsApp : lista;
-  const visiveis = termo ? daLista.filter((a) => `${a.nome} ${a.login} ${a.cliente} ${a.email ?? ''}`.toLowerCase().includes(termo)) : daLista;
+  const visiveis = termo ? daLista.filter((a) => `${a.nome} ${a.login} ${a.cliente} ${a.email ?? ''} ${a.supervisor ? 'supervisor' : ''}`.toLowerCase().includes(termo)) : daLista;
 
   const bloquear = useMutation({
     mutationFn: (v: { a: AcessoPortal; bloquear: boolean }) => api.portalAdmin.bloquear(v.a.id, v.bloquear),
@@ -333,7 +341,7 @@ export function AcessosDoPortal({ clienteId, clienteNome }: { clienteId?: string
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative flex-1 min-w-[220px] max-w-md">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input className="input pl-9" placeholder="Procurar por nome, login ou cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <input className="input pl-9" placeholder="Procurar por nome, login, cliente ou “supervisor”" value={busca} onChange={(e) => setBusca(e.target.value)} />
           </label>
           {pode && <button className="btn-primary ml-auto" onClick={() => setDando(true)}><UserPlus size={15} /> Dar acesso</button>}
         </div>
@@ -363,7 +371,7 @@ export function AcessosDoPortal({ clienteId, clienteNome }: { clienteId?: string
             <tbody>
               {visiveis.map((a) => (
                 <tr key={a.id}>
-                  <td className="min-w-[165px]"><div className="font-semibold">{a.nome}</div><div className="text-[12.5px] text-muted font-mono break-all">{a.login}</div></td>
+                  <td className="min-w-[165px]"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span className="font-semibold">{a.nome}</span>{a.supervisor && <Chip tone="turquesa" title="Recebe e vê também o que é só para supervisores">Supervisor</Chip>}</div><div className="text-[12.5px] text-muted font-mono break-all">{a.login}</div></td>
                   {!clienteId && <td className="min-w-[125px]"><Link className="link" to={`/clientes/${a.clienteId}?aba=portal`}>{a.cliente}</Link></td>}
                   <td><PorOndeRecebe a={a} onPor={pode ? () => setCorrigindo(a) : undefined} /></td>
                   <td><ChipAcesso a={a} /></td>
@@ -378,7 +386,7 @@ export function AcessosDoPortal({ clienteId, clienteNome }: { clienteId?: string
                           <KeyRound size={14} /> {a.situacao === 'sem_senha' ? 'Definir a senha' : <span className={escrito}>Trocar a senha</span>}
                         </button>
                       )}
-                      <button className="btn-ghost btn-sm" onClick={() => setCorrigindo(a)} title="Corrigir o nome, o login, o WhatsApp ou o e-mail" aria-label={`Corrigir o acesso de ${a.nome}`}><Pencil size={14} /></button>
+                      <button className="btn-ghost btn-sm" onClick={() => setCorrigindo(a)} title="Corrigir o nome, o login, o WhatsApp, o e-mail ou se é supervisor" aria-label={`Corrigir o acesso de ${a.nome}`}><Pencil size={14} /></button>
                       {a.situacao === 'bloqueado'
                         ? <button className="btn-ghost btn-sm text-ok" onClick={() => bloquear.mutate({ a, bloquear: false })}>Desbloquear</button>
                         : <button className="btn-ghost btn-sm text-bad" onClick={() => setBloqueando(a)} title="Bloquear: a pessoa saiu da empresa e não entra mais" aria-label={`Bloquear o acesso de ${a.nome}`}><Ban size={14} /> <span className={escrito}>Bloquear</span></button>}

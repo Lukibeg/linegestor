@@ -57,7 +57,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       const t = await svc.criarTutorial(app.db, req.body, quem(req));
       const noticia = t.kind === 'noticia';
       const oQue = t.status === 'publicado' ? `Publicou ${noticia ? 'a notícia' : 'o tutorial'}` : `Escreveu o rascunho ${noticia ? 'da notícia' : 'do tutorial'}`;
-      await app.audit(req, { action: 'create', entityType: 'portal', entityId: t.id, summary: `${oQue} ${t.number} "${t.title}"${noticia ? '' : ' no portal'}` });
+      await app.audit(req, { action: 'create', entityType: 'portal', entityId: t.id, summary: `${oQue} ${t.number} "${t.title}"${noticia ? '' : ' no portal'}${t.onlySupervisors ? ', só para supervisores' : ''}` });
       return reply.status(201).send({ numero: t.number, versao: t.version, situacao: t.status, caminho: caminhoDoArtigo(noticia ? 'noticia' : 'tutorial', t.number, t.title) });
     });
 
@@ -65,9 +65,11 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const { antes, depois } = await svc.atualizarTutorial(app.db, req.params.numero, req.body, quem(req));
       const acao = antes.status !== depois.status ? (depois.status === 'publicado' ? 'Publicou' : 'Tirou do portal (voltou a rascunho)') : 'Editou';
+      const quemVe = antes.onlySupervisors === depois.onlySupervisors ? '' : `: agora é ${depois.onlySupervisors ? 'só para supervisores' : 'para todo mundo'}`;
       await app.audit(req, {
-        action: 'update', entityType: 'portal', entityId: depois.id, summary: `${acao} ${svc.nomeDoArtigo(depois)} "${depois.title}"`,
-        before: { title: antes.title, status: antes.status, productId: antes.productId }, after: { title: depois.title, status: depois.status, productId: depois.productId },
+        action: 'update', entityType: 'portal', entityId: depois.id, summary: `${acao} ${svc.nomeDoArtigo(depois)} "${depois.title}"${quemVe}`,
+        before: { title: antes.title, status: antes.status, productId: antes.productId, onlySupervisors: antes.onlySupervisors },
+        after: { title: depois.title, status: depois.status, productId: depois.productId, onlySupervisors: depois.onlySupervisors },
       });
       return { numero: depois.number, versao: depois.version, situacao: depois.status, caminho: caminhoDoArtigo(depois.kind === 'noticia' ? 'noticia' : 'tutorial', depois.number, depois.title) };
     });
@@ -154,11 +156,11 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     if (m) await app.audit(req, { action: m.antes ? 'update' : 'create', entityType: 'client', entityId: clienteId, summary: resumoDoContato(m.antes, m.depois, cliente), before: m.antes ?? undefined, after: m.depois });
   };
 
-  app.post('/clientes/:id/acessos', { ...acessos, schema: { ...tag, summary: 'Dar acesso a uma pessoa do cliente, com o login e a senha que o suporte escolheu; o WhatsApp e o e-mail dela ficam nos Contatos do cliente', params: Id, body: AcessoCriarSchema } },
+  app.post('/clientes/:id/acessos', { ...acessos, schema: { ...tag, summary: 'Dar acesso a uma pessoa do cliente (supervisor ou não), com o login e a senha que o suporte escolheu; o WhatsApp e o e-mail dela ficam nos Contatos do cliente', params: Id, body: AcessoCriarSchema } },
     async (req, reply) => {
       const { acesso, cliente, contato } = await svc.criarAcesso(app.db, app.vault, req.params.id, req.body, quem(req));
       await auditarContato(req, acesso.clientId, cliente, contato);
-      await app.audit(req, { action: 'create', entityType: 'portal', entityId: acesso.id, summary: `Deu acesso ao portal a ${acesso.name} (login ${acesso.login}), de ${cliente}` });
+      await app.audit(req, { action: 'create', entityType: 'portal', entityId: acesso.id, summary: `Deu acesso ao portal a ${acesso.name} (login ${acesso.login}), de ${cliente}${acesso.supervisor ? ', como supervisor' : ''}` });
       return reply.status(201).send({ id: acesso.id });
     });
 
@@ -187,11 +189,15 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       return { ok: true };
     });
 
-  app.put('/acessos/:id', { ...acessos, schema: { ...tag, summary: 'Corrigir o nome, o login, o WhatsApp e o e-mail (a senha fica a mesma; sem `contato`, os dois últimos ficam como estão)', params: Id, body: AcessoCorrigirSchema } },
+  app.put('/acessos/:id', { ...acessos, schema: { ...tag, summary: 'Corrigir o nome, o login, o WhatsApp, o e-mail e se é supervisor (a senha fica a mesma; o que não vier, sem `contato` ou sem `supervisor`, fica como está)', params: Id, body: AcessoCorrigirSchema } },
     async (req) => {
       const { antes, depois, cliente, contato } = await svc.atualizarAcesso(app.db, req.params.id, req.body, quem(req));
       await auditarContato(req, depois.clientId, cliente, contato);
-      await app.audit(req, { action: 'update', entityType: 'portal', entityId: depois.id, summary: `Corrigiu o acesso de ${depois.name} ao portal`, before: { nome: antes.name, login: antes.login }, after: { nome: depois.name, login: depois.login } });
+      const supervisor = antes.supervisor === depois.supervisor ? '' : depois.supervisor ? ': agora é supervisor' : ': não é mais supervisor';
+      await app.audit(req, {
+        action: 'update', entityType: 'portal', entityId: depois.id, summary: `Corrigiu o acesso de ${depois.name} ao portal${supervisor}`,
+        before: { nome: antes.name, login: antes.login, supervisor: antes.supervisor }, after: { nome: depois.name, login: depois.login, supervisor: depois.supervisor },
+      });
       return { ok: true };
     });
 
@@ -203,7 +209,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     async () => svc.paineisParaOPortal(app.db));
 
   // ---------- os avisos (2.5) ----------
-  const paraAAuditoria = (a: AvisoDoPortalNaEquipe) => ({ titulo: a.titulo, texto: a.texto, tom: a.tom, publico: a.publico, fim: a.fim, novidade: a.artigo?.titulo ?? null });
+  const paraAAuditoria = (a: AvisoDoPortalNaEquipe) => ({ titulo: a.titulo, texto: a.texto, tom: a.tom, publico: a.publico, soSupervisores: a.soSupervisores, fim: a.fim, novidade: a.artigo?.titulo ?? null });
   // A faixa no alto do portal, e o envio por e-mail e pelo WhatsApp. Ver é de todo mundo da equipe; publicar, corrigir e
   // encerrar é de quem escreve no portal (`portal.write`). Tudo vai para a auditoria.
 

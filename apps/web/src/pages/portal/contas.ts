@@ -3,8 +3,9 @@
  * do envio de um aviso, a frase de cada canal, a conta de a quem vai e para quem é o aviso.
  */
 import {
-  paraBusca, telefoneLegivel, valoresSugeridosNoAviso,
-  type AvisoDoPortalNaEquipe, type ContaDoEnvio, type ContatoDoAcesso, type DestinatariosDoAviso, type EnvioDoAviso, type EnvioDoCanal, type FaltaVer, type OpcoesDoWhatsAppNoAviso, type QuemNoTutorial, type RespostaNoUso, type VisitaNoUso, type WhatsAppDoAviso,
+  paraBusca, semNinguemParaMandar, telefoneLegivel, valoresSugeridosNoAviso,
+  type AvisoDoPortalNaEquipe, type ContaDoEnvio, type ContatoDoAcesso, type DestinatariosDoAviso, type EnvioDoAviso, type EnvioDoCanal, type OpcoesDoWhatsAppNoAviso, type PessoaDoPublico, type QuemNoTutorial, type QuemViu, type RespostaNoUso,
+  type VisitaNoUso, type WhatsAppDoAviso,
 } from '@gestor/shared';
 import type { AcessoPortal } from '../../api/types.js';
 
@@ -53,22 +54,28 @@ export const envioDeAntes = (e: EnvioDoAviso, dataHora: (iso: string) => string)
 export const mensagensQueSaem = (d: { mandarEmail?: boolean; mandarWhatsapp?: boolean }, c: ContaDoEnvio) =>
   [d.mandarEmail && quantos(c.emails, 'email'), d.mandarWhatsapp && quantos(c.whatsapps, 'whatsapp')].filter(Boolean).join(' e ');
 
-/** Quantas pessoas já viram a notícia ou o aviso, de quantas têm acesso ao portal (2.6.6; o Luan: "seja por usuário e n por empresa"). */
-export function quantosJaViram({ pessoas, de }: AvisoDoPortalNaEquipe['viram']): string {
-  const quem = `${de} pessoas com acesso ao portal`;
-  if (!de) return 'Ninguém deste público tem acesso ao portal ainda';
-  if (de === 1) return `A única pessoa com acesso ao portal ${pessoas ? 'já viu' : 'ainda não viu'}`;
-  if (!pessoas) return `Nenhuma das ${quem} viu ainda`;
-  return pessoas >= de ? `As ${quem} já viram` : `${pessoas} de ${quem} já ${pessoas === 1 ? 'viu' : 'viram'}`;
+/** "1 pessoa com acesso ao portal", "9 pessoas com acesso ao portal"; no que é só para supervisores, "3 supervisores". */
+const gente = (n: number, soSupervisores: boolean) => (soSupervisores ? `${n} ${n === 1 ? 'supervisor' : 'supervisores'}` : `${n} ${n === 1 ? 'pessoa' : 'pessoas'} com acesso ao portal`);
+const NINGUEM = (soSupervisores: boolean) => (soSupervisores ? 'Nenhum cliente deste público tem um supervisor ainda' : 'Ninguém deste público tem acesso ao portal ainda');
+
+/** Quantas pessoas já viram a notícia ou o aviso, de quantas têm acesso ao portal (2.6.6; o Luan: "seja por usuário e n por empresa") ou são supervisoras. */
+export function quantosJaViram({ pessoas, de }: AvisoDoPortalNaEquipe['viram'], soSupervisores = false): string {
+  if (!de) return NINGUEM(soSupervisores);
+  if (de === 1) return `${soSupervisores ? 'O único supervisor' : 'A única pessoa com acesso ao portal'} ${pessoas ? 'já viu' : 'ainda não viu'}`;
+  const quem = gente(de, soSupervisores);
+  if (!pessoas) return `${soSupervisores ? 'Nenhum dos' : 'Nenhuma das'} ${quem} viu ainda`;
+  return pessoas >= de ? `${soSupervisores ? 'Os' : 'As'} ${quem} já viram` : `${pessoas} de ${quem} já ${pessoas === 1 ? 'viu' : 'viram'}`;
 }
 
-/** De quem ainda não viu, quem não recebe por nenhum dos canais marcados: falta o WhatsApp (ou o e-mail). Nulo: todos recebem. */
-export function quemNaoRecebe(faltam: readonly FaltaVer[], d: { mandarEmail: boolean; mandarWhatsapp: boolean }): string | null {
+/** Destas pessoas, quem não recebe por nenhum dos canais marcados: falta o WhatsApp (ou o e-mail). Nulo: todas recebem. */
+export function quemNaoRecebe(pessoas: readonly PessoaDoPublico[], d: { mandarEmail: boolean; mandarWhatsapp: boolean }): string | null {
   const canal = [d.mandarWhatsapp && 'WhatsApp', d.mandarEmail && 'e-mail'].filter(Boolean).join(' nem ');
-  const fora = canal ? faltam.filter((f) => !(d.mandarWhatsapp && f.whatsapp) && !(d.mandarEmail && f.email)).map((f) => f.nome) : [];
+  const fora = canal ? pessoas.filter((f) => !(d.mandarWhatsapp && f.whatsapp) && !(d.mandarEmail && f.email)).map((f) => f.nome) : [];
   if (!fora.length) return null;
-  return `${fora.length} ${fora.length === 1 ? 'não recebe' : 'não recebem'}, sem ${canal} cadastrado: ${fora.slice(0, 5).join(', ')}${fora.length > 5 ? ` e mais ${fora.length - 5}` : ''}.`;
+  return `${fora.length} ${fora.length === 1 ? 'não recebe' : 'não recebem'}, sem ${canal} cadastrado: ${osPrimeiros(fora)}.`;
 }
+/** Os cinco primeiros nomes, e quantos mais. */
+const osPrimeiros = (nomes: readonly string[]) => `${nomes.slice(0, 5).join(', ')}${nomes.length > 5 ? ` e mais ${nomes.length - 5}` : ''}`;
 
 // ---------- os acessos: o WhatsApp e o e-mail da pessoa (2.6.6, decisão 0083) ----------
 
@@ -77,6 +84,10 @@ export const acessosSemWhatsApp = <A extends Pick<AcessoPortal, 'situacao' | 'wh
 
 /** A lista de acessos já só com quem está sem WhatsApp. */
 export const SEM_WHATSAPP = '/portal-do-cliente?aba=acessos&sem=whatsapp';
+
+/** Este cliente ainda não tem um supervisor (decisão 0084): o que é só para eles não chega em ninguém de lá. */
+export const semSupervisor = (acessos: ReadonlyArray<Pick<AcessoPortal, 'clienteId' | 'supervisor' | 'situacao'>>, clienteId: string): boolean =>
+  !acessos.some((a) => a.clienteId === clienteId && a.supervisor && a.situacao !== 'bloqueado');
 
 const DADO_DO_CONTATO = { whatsapp: 'WhatsApp', email: 'e-mail' } as const;
 /**
@@ -98,22 +109,26 @@ export function oQueMudaNosContatos(r: ContatoDoAcesso, d: { nome: string; whats
 
 // ---------- a quem o aviso vai ----------
 
-/** A conta de a quem o aviso vai, antes de publicar — a frase inteira: "Neste público hoje: 12 clientes, com 18 e-mails e 15 WhatsApps cadastrados." */
-export function contaDosDestinatarios(d: DestinatariosDoAviso): string {
+/** A conta de a quem o aviso vai, antes de publicar: "Neste público hoje: 9 pessoas com acesso ao portal, de 5 clientes." */
+export function contaDosDestinatarios(d: Pick<DestinatariosDoAviso, 'clientes' | 'pessoas' | 'semAcesso'>, soSupervisores: boolean): string {
   if (!d.clientes) return 'Nenhum cliente da base entra neste público.';
-  return `Neste público hoje: ${d.clientes} ${d.clientes === 1 ? 'cliente' : 'clientes'}, com ${quantos(d.emails, 'email')} e ${quantos(d.whatsapps, 'whatsapp')} cadastrados.`;
+  if (!d.pessoas.length) return `${NINGUEM(soSupervisores)}.`;
+  const de = d.clientes - d.semAcesso.length;
+  return `Neste público hoje: ${gente(d.pessoas.length, soSupervisores)}, de ${de} ${de === 1 ? 'cliente' : 'clientes'}.`;
 }
 
-/**
- * Quem recebe o link do aviso e não consegue entrar (2.6.6: a página do aviso pede login): os clientes do público que não têm ninguém
- * com acesso ao portal. Nulo: todos têm.
- */
-export function semAcessoAoPortal(d: Pick<DestinatariosDoAviso, 'clientes' | 'semAcesso'>): string | null {
+/** Os clientes do público que ficam de fora, por não ter ninguém com acesso ao portal (ou nenhum supervisor). Nulo: nenhum; ou todos, e a conta já disse. */
+export function clientesDeFora(d: Pick<DestinatariosDoAviso, 'clientes' | 'semAcesso'>, soSupervisores: boolean): string | null {
   const n = d.semAcesso.length;
-  if (!n) return null;
-  if (n === d.clientes) return n === 1 ? 'Este cliente ainda não tem ninguém com acesso ao portal.' : 'Nenhum destes clientes tem alguém com acesso ao portal.';
-  const nomes = d.semAcesso.slice(0, 5).join(', ');
-  return `${n} destes clientes ainda não ${n === 1 ? 'tem' : 'têm'} ninguém com acesso ao portal: ${nomes}${n > 5 ? ` e mais ${n - 5}` : ''}.`;
+  if (!n || n === d.clientes) return null;
+  return `${n} ${n === 1 ? 'cliente fica' : 'clientes ficam'} de fora, sem ${soSupervisores ? 'supervisor' : 'ninguém com acesso ao portal'}: ${osPrimeiros(d.semAcesso)}.`;
+}
+
+/** A quem o "Mandar" vai: só a quem ainda não viu (`so`) ou a todos. Sem ninguém, por quê. */
+export function paraQuemVai(d: Pick<QuemViu, 'pessoas' | 'naoViram' | 'soSupervisores'>, so: boolean): string {
+  const n = so ? d.naoViram.length : d.pessoas;
+  if (!n) return semNinguemParaMandar({ mandarEmail: true, mandarWhatsapp: true }, { emails: 0, whatsapps: 0 }, { pessoas: d.pessoas, faltam: so ? n : null, soSupervisores: d.soSupervisores })!;
+  return `${gente(n, d.soSupervisores)}${so ? ` ainda não ${n === 1 ? 'viu' : 'viram'}` : ', também quem já viu'}.`;
 }
 
 /** Para quem é o aviso, numa frase curta (a linha da lista). */
@@ -147,12 +162,12 @@ export function escolhaInicial(o: OpcoesDoWhatsAppNoAviso): WhatsAppDoAviso {
   return { numero: n.numero, modeloId: m?.id ?? '', variaveis: m ? valoresSugeridosNoAviso(m, m.id === o.escolha?.modeloId ? o.escolha.variaveis : {}) : {} };
 }
 
-/** O que o link do aviso pode abrir (2.6.6): as notícias e, depois, os tutoriais, cada um dizendo o que é. */
+/** O que o link do aviso pode abrir (2.6.6): as notícias e, depois, os tutoriais, cada um dizendo o que é (e se é só para supervisores). */
 export function novidadesParaEscolher(noticias: ReadonlyArray<NovidadeDaLista>, tutoriais: ReadonlyArray<NovidadeDaLista>): Array<{ id: string; nome: string; dica: string }> {
-  const opcao = (tipo: string) => (t: NovidadeDaLista) => ({ id: t.id, nome: t.titulo, dica: [tipo, t.produto?.nome].filter(Boolean).join(' · ') });
+  const opcao = (tipo: string) => (t: NovidadeDaLista) => ({ id: t.id, nome: t.titulo, dica: [tipo, t.produto?.nome, t.soSupervisores && 'só supervisores'].filter(Boolean).join(' · ') });
   return [...noticias.map(opcao('notícia')), ...tutoriais.map(opcao('tutorial'))];
 }
-type NovidadeDaLista = { id: string; titulo: string; produto: { nome: string } | null };
+type NovidadeDaLista = { id: string; titulo: string; produto: { nome: string } | null; soSupervisores: boolean };
 
 /** De cada cem respostas do "Isso resolveu?", quantas disseram que não (0 sem resposta). */
 export function naoResolveuEmCem(t: { sim: number; nao: number }): number {

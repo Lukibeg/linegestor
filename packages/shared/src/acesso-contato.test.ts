@@ -60,6 +60,11 @@ describe('o acesso de antes, sem um contato ligado', () => {
     const contatos = [de('aurora', 'Maria Souza', { whatsapp: '71999990001' }), ...loginsQueSaoEmail([maria, acesso('Maria Souza', 'outra@aurora.com.br')])];
     expect(contatosDoAcesso(maria, contatos).map((c) => c.email ?? c.whatsapp).sort()).toEqual(['71999990001', 'maria@aurora.com.br']);
   });
+  it('com um e-mail no contato, é só ele que recebe, e não o login também: uma pessoa, uma mensagem (é o que a tela dos acessos mostra)', () => {
+    const contatos = [de('aurora', 'Maria Souza', { whatsapp: '71999990001', email: 'recepcao@aurora.com.br' }), ...loginsQueSaoEmail([maria])];
+    expect(contatosDoAcesso(maria, contatos).map((c) => c.email)).toEqual(['recepcao@aurora.com.br']);
+    expect(ondeChega(maria, [{ ...contatos[0]!, id: 'c1' }]).email).toBe('recepcao@aurora.com.br');
+  });
 });
 
 describe('para onde vai a mensagem de um acesso', () => {
@@ -125,6 +130,11 @@ describe('o que o Dar acesso e o Corrigir mandam', () => {
     const erro = (contato: object) => AcessoCriarSchema.safeParse({ ...base, contato }).error?.issues[0]?.message;
     expect(erro({ whatsapp: '999' })).toMatch(/DDD/);
     expect(erro({ email: 'maria@' })).toMatch(/E-mail inválido/);
+  });
+  it('supervisor ou não (decisão 0084): ao criar, não é até alguém marcar; ao corrigir sem dizer, fica como está', () => {
+    expect(AcessoCriarSchema.parse(base).supervisor).toBe(false);
+    expect(AcessoCriarSchema.parse({ ...base, supervisor: true }).supervisor).toBe(true);
+    expect(AcessoCorrigirSchema.parse({ nome: 'Maria Souza', login: 'maria.souza', supervisor: false }).supervisor).toBe(false);
   });
   it('corrigir sem dizer nada do contato deixa ele como está', () => {
     expect(AcessoCorrigirSchema.parse({ nome: 'Maria Souza', login: 'maria.souza' })).toEqual({ nome: 'Maria Souza', login: 'maria.souza' });

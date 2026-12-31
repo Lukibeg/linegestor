@@ -9,6 +9,7 @@ import { emailDoAviso, problemaDoAvisoPeloModelo, telefoneLegivel, TestarAvisoSc
 import { api } from '../../api/index.js';
 import { mensagemErro, Spinner } from '../../components/ui/index.js';
 import { escolhaInicial } from './contas.js';
+import { EscolherUm } from './Supervisores.js';
 import { WhatsAppDoAviso } from './WhatsAppDoAviso.js';
 
 /** O que falta em cada canal para o aviso sair por ele (nulo: pronto). */
@@ -97,13 +98,6 @@ function Canal({ id, icone, nome, marcado, falta, conta, onChange }: { id: strin
 }
 
 /** Para quem a mensagem vai: só quem ainda não viu ou todos (2.6.6, decisão 0082). */
-export function ParaQuemMandar({ so, onChange }: { so: boolean; onChange: (so: boolean) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Para quem mandar" id="mandar-para">
-      {([[true, 'Só quem ainda não viu'], [false, 'Todos']] as const).map(([v, nome]) => (
-        <button key={nome} type="button" role="radio" aria-checked={so === v} onClick={() => onChange(v)} data-so={v}
-          className={`rounded-lg border px-3 py-1.5 text-[13px] ${so === v ? 'border-accent bg-accent-soft text-accent-ink font-semibold' : 'border-line-strong text-ink-2 hover:bg-surface-2'}`}>{nome}</button>
-      ))}
-    </div>
-  );
-}
+export const ParaQuemMandar = ({ so, onChange }: { so: boolean; onChange: (so: boolean) => void }) => (
+  <EscolherUm id="mandar-para" rotulo="Para quem mandar" opcoes={[[true, 'Só quem ainda não viu'], [false, 'Todos']]} valor={so} onChange={onChange} />
+);

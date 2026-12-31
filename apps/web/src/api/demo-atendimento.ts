@@ -158,7 +158,7 @@ export type ContextoAtendimentoDemo = {
  * (com os produtos ativos da empresa dela) ou a equipe, que entrou com o login do Gestor e não é cliente.
  */
 export type SessaoDoPortalDemo = {
-  equipe: boolean; usuario: { id: string; nome: string; login: string }; cliente: { id: string; nome: string };
+  equipe: boolean; usuario: { id: string; nome: string; login: string; supervisor: boolean }; cliente: { id: string; nome: string };
   ativos: { produtos: string[]; modulos: string[] };
 };
 export type CadastroDaPrevia = {

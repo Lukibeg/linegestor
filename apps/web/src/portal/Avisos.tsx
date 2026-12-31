@@ -23,6 +23,9 @@ export const ICONE_DO_TOM: Record<TomDoAviso, typeof Info> = { info: Info, atenc
 /** O tom como o cliente lê (o nome que a equipe vê ao escolher explica quando usar cada um). */
 const NOME_DO_TOM: Record<TomDoAviso, string> = { info: 'Aviso', atencao: 'Atenção', manutencao: 'Manutenção programada', resolvido: 'Resolvido' };
 
+/** O que só os supervisores da empresa veem (2.6.6, decisão 0084): quem vê fica sabendo que os colegas, não. */
+export const SO_SUPERVISORES = 'Só para supervisores';
+
 /** As duas partes do blog do portal: as Notícias e os Avisos. */
 export function AbasDoBlog({ atual }: { atual: 'noticias' | 'avisos' }) {
   return (
@@ -47,6 +50,7 @@ function ListaDeAvisos({ itens, id }: { itens: PaginaDoAviso[]; id?: string }) {
               <span className="flex flex-wrap items-center gap-x-2 text-[12.5px] leading-[18px] text-muted">
                 <time dateTime={a.desde} className="font-semibold text-ink-2">{diaDaNoticia(a.desde)}</time>
                 <span>{NOME_DO_TOM[a.tom]}{a.situacao === 'encerrado' ? ', encerrado' : ''}</span>
+                {a.soSupervisores && <span>{SO_SUPERVISORES}</span>}
               </span>
               {/* o que leva a uma notícia abre direto nela */}
               <Link to={a.artigo?.caminho ?? a.caminho} className="p-linha-link block font-semibold text-[15.5px] leading-snug text-ink mt-0.5">{a.titulo}</Link>
@@ -104,7 +108,7 @@ export function AvisoPagina({ eu }: { eu: EuPortal }) {
     const naoTem = q.error instanceof ApiError && q.error.status === 404;
     return (
       <Vazio icone={<Bell size={20} />} titulo={naoTem ? 'Este aviso não está disponível' : 'Não deu para abrir o aviso'}
-        texto={naoTem ? 'Ele saiu do ar ou não é da sua empresa.' : mensagemErro(q.error)}
+        texto={naoTem ? 'Ele saiu do ar ou não é para o seu acesso.' : mensagemErro(q.error)}
         acao={<Link to="/portal/avisos" className="btn-primary">Ver os avisos</Link>} />
     );
   }
@@ -123,6 +127,7 @@ export function AvisoPagina({ eu }: { eu: EuPortal }) {
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 text-white font-semibold px-3 h-7"><Icone size={14} aria-hidden /> {NOME_DO_TOM[a.tom]}</span>
             <time dateTime={a.desde} className="p-faixa-texto">{diaDaNoticia(a.desde)}</time>
+            {a.soSupervisores && <span className="p-faixa-texto">{SO_SUPERVISORES}</span>}
           </p>
           <h1 className="p-titulo mt-3 max-w-[24ch]">{a.titulo}</h1>
           {a.fim && a.situacao === 'no_ar' && <p className="p-faixa-texto text-[14px] mt-2">Vale até {data(a.fim, true)}.</p>}

@@ -1421,6 +1421,8 @@ export const portalUsers = pgTable(
      * Nulo: nos acessos de antes, o contato ainda é achado pelo nome (`acesso-contato.ts`); ou a pessoa não está nos Contatos.
      */
     contactId: text('contact_id').references(() => clientContacts.id, { onDelete: 'set null' }),
+    /** Supervisor (2.6.6, decisão 0084): recebe e vê também o que é só para os supervisores */
+    supervisor: boolean('supervisor').notNull().default(false),
     /** Hash Argon2 da senha (é com ele que o login confere); nulo = ainda sem senha */
     passwordHash: text('password_hash'),
     /** A mesma senha, cifrada no cofre, para a equipe ver (fica na auditoria); nulo = criada pela pessoa no 1.8, pelo convite */
@@ -1521,6 +1523,8 @@ export const portalArticles = pgTable(
      * texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado.
      */
     kind: text('kind').notNull().default('tutorial'),
+    /** A notícia que só os supervisores dos clientes veem (2.6.6, decisão 0084); o tutorial é de todos */
+    onlySupervisors: boolean('only_supervisors').notNull().default(false),
     /** Em destaque na página inicial do portal (até 08/12; o Início passou a mostrar as notícias e isto ficou sem uso) */
     featured: boolean('featured').notNull().default(false),
     /** O vídeo principal (1.9): fica no topo do tutorial, logo acima do passo a passo */
@@ -1589,6 +1593,8 @@ export const portalNotices = pgTable(
     productIds: text('product_ids').array().notNull().default([]),
     /** Com `audience = clientes`: só estes clientes */
     clientIds: text('client_ids').array().notNull().default([]),
+    /** Dos clientes do público, só os supervisores veem e recebem (2.6.6, decisão 0084) */
+    onlySupervisors: boolean('only_supervisors').notNull().default(false),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull().defaultNow(),
     /** Até quando aparece (nulo: até alguém encerrar) */
     endsAt: timestamp('ends_at', { withTimezone: true }),

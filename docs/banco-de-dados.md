@@ -1023,6 +1023,7 @@ Uma pessoa do cliente com acesso ao portal. Desde o 1.9 (decisão 0045) o suport
 | `name` | texto | — | obrigatório |
 | `email` | texto | O login: o e-mail da pessoa ou um nome (como "maria.souza"), em minúsculas. Único no portal inteiro. A coluna se chama `email` porque no 1.8 o login era sempre o e-mail. | obrigatório |
 | `contact_id` | texto | O contato do cliente que é esta pessoa (2.6.6, decisão 0083): o WhatsApp e o e-mail dela moram lá, e é por eles que os avisos chegam. Nulo: nos acessos de antes, o contato ainda é achado pelo nome (`acesso-contato.ts`); ou a pessoa não está nos Contatos. | liga com **clientContacts** |
+| `supervisor` | sim/não | Supervisor (2.6.6, decisão 0084): recebe e vê também o que é só para os supervisores | obrigatório · padrão: false |
 | `password_hash` | texto | Hash Argon2 da senha (é com ele que o login confere); nulo = ainda sem senha | — |
 | `password_secret_id` | texto | A mesma senha, cifrada no cofre, para a equipe ver (fica na auditoria); nulo = criada pela pessoa no 1.8, pelo convite | liga com **secrets** |
 | `active` | sim/não | false = bloqueado pela equipe: não entra, e a sessão aberta cai | obrigatório · padrão: true |
@@ -1078,6 +1079,7 @@ Um tópico dos tutoriais do portal (Patch 2.6): uma parte de um produto ("Equipa
 | `module_id` | texto | De qual módulo do produto (nulo = o produto inteiro) | liga com **productModules** |
 | `topic_id` | texto | O tópico (2.6): a parte do produto onde o tutorial aparece no portal (nulo = "Outros"; a notícia não tem) | liga com **portalTopics** |
 | `kind` | texto | tutorial | noticia (08/12): a notícia é o feed do Início do portal (no lugar do "Em destaque" dos tutoriais), com o mesmo texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado. | obrigatório · padrão: 'tutorial' |
+| `only_supervisors` | sim/não | A notícia que só os supervisores dos clientes veem (2.6.6, decisão 0084); o tutorial é de todos | obrigatório · padrão: false |
 | `featured` | sim/não | Em destaque na página inicial do portal (até 08/12; o Início passou a mostrar as notícias e isto ficou sem uso) | obrigatório · padrão: false |
 | `main_video_id` | texto | O vídeo principal (1.9): fica no topo do tutorial, logo acima do passo a passo | — |
 | `status` | texto | rascunho = só a equipe vê · publicado = os clientes veem | obrigatório · padrão: 'rascunho' |
@@ -1121,6 +1123,7 @@ Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a oper
 | `audience` | texto | todos | produtos | clientes | obrigatório · padrão: 'todos' |
 | `product_ids` | texto | Com `audience = produtos`: os clientes que têm algum destes produtos ativos | obrigatório · padrão: [] · lista |
 | `client_ids` | texto | Com `audience = clientes`: só estes clientes | obrigatório · padrão: [] · lista |
+| `only_supervisors` | sim/não | Dos clientes do público, só os supervisores veem e recebem (2.6.6, decisão 0084) | obrigatório · padrão: false |
 | `starts_at` | data e hora | — | obrigatório |
 | `ends_at` | data e hora | Até quando aparece (nulo: até alguém encerrar) | — |
 | `active` | sim/não | false = encerrado à mão (sai do portal na hora) | obrigatório · padrão: true |

@@ -133,6 +133,8 @@ type TutorialRow = {
   videoPrincipalId: string | null;
   /** tutorial ou notícia (08/12: o feed do Início do portal) */
   tipo: TipoDeArtigoDoPortal;
+  /** a notícia que só os supervisores dos clientes veem (2.6.6) */
+  soSupervisores?: boolean;
   /** o tópico (2.6): a parte do produto onde o tutorial aparece no portal; nulo = "Outros" */
   topicoId: string | null;
 };
@@ -144,6 +146,8 @@ type AcessoRow = {
   id: string; clienteId: string; nome: string; login: string; senha: string | null; ativo: boolean;
   /** o contato do cliente que é esta pessoa (2.6.6); nos exemplos, ele é achado pelo nome */
   contatoId?: string | null;
+  /** supervisor (2.6.6): recebe e vê também o que é só para eles */
+  supervisor?: boolean;
   /** false = a senha foi criada pela pessoa no convite do 1.8 (não fica guardada) */
   senhaGuardada: boolean;
   ultimoAcesso: string | null; acessos: number; criadoPorId: string | null; criadoEm: string;
@@ -2173,7 +2177,7 @@ function semearPortal() {
     if (!clienteId) { acessosQueEsperam.push({ clienteNome, nome, login, o }); return; }
     S.acessosPortal.push({ id: id(), clienteId, nome, login, senha: 'demo', senhaGuardada: true, ativo: true, ultimoAcesso: daysAgo(2, 15), acessos: 6, criadoPorId: 'u1', criadoEm: daysAgo(20), ...o });
   };
-  acesso('Clínica Aurora', 'Maria Souza', 'maria@clinicaaurora.com.br', { acessos: 14 });
+  acesso('Clínica Aurora', 'Maria Souza', 'maria@clinicaaurora.com.br', { acessos: 14, supervisor: true });
   // o login não precisa ser e-mail
   acesso('Clínica Aurora', 'Recepção Aurora', 'recepcao.aurora', { ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(1) });
   acesso('Hospital Vale Verde', 'Carlos Lima', 'carlos@hvaleverde.org.br', { acessos: 5, ultimoAcesso: daysAgo(6, 9) });
@@ -2181,7 +2185,7 @@ function semearPortal() {
   acesso('Farmácia Central (arquivada)', 'Pedro Alves', 'pedro@centralfarma.com.br', { acessos: 21, ultimoAcesso: daysAgo(90, 9) });
   // três com acesso há pouco (2.6.6): estão nos Contatos, e é para lá que vai a mensagem de quem ainda não viu. Só a Patrícia já entrou
   acesso('Clínica Aurora', 'Juliana Prates', 'juliana.prates', { ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(3) });
-  acesso('Hospital Vale Verde', 'Renata Lopes', 'renata.lopes', { ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(3) });
+  acesso('Hospital Vale Verde', 'Renata Lopes', 'renata.lopes', { supervisor: true, ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(3) });
   acesso('Home Care Viver Bem', 'Patrícia Gomes', 'patricia.gomes', { acessos: 2, ultimoAcesso: daysAgo(3, 10), criadoPorId: 'u3', criadoEm: daysAgo(5) });
   // a implantação que já acabou (2.6.2): quem entra pela Ótica abre as fases de antes
   acesso('Ótica Visão Clara', 'Fernanda Dias', 'fernanda@oticavisaoclara.com.br', { acessos: 4, ultimoAcesso: daysAgo(3, 10) });
@@ -2221,7 +2225,7 @@ const cartaoDemo = (t: TutorialRow): CartaoTutorial => ({
   id: t.id, numero: t.numero, titulo: t.titulo, resumo: t.resumo, tipo: t.tipo, produto: produtoDemo(t.produtoId),
   modulo: t.moduloId ? { id: t.moduloId, nome: S.modules.find((m) => m.id === t.moduloId)?.name ?? '—' } : null,
   topico: topicoNoCartaoDemo(t),
-  destaque: t.destaque, atualizadoEm: t.atualizadoEm, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo), temVideo: !!t.videoPrincipalId,
+  destaque: t.destaque, atualizadoEm: t.atualizadoEm, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo), temVideo: !!t.videoPrincipalId, soSupervisores: !!t.soSupervisores,
 });
 /** Do publicado por último para o mais antigo (como o servidor). */
 const doMaisRecenteDemo = (a: TutorialRow, b: TutorialRow) => (b.publicadoEm ?? b.atualizadoEm).localeCompare(a.publicadoEm ?? a.atualizadoEm) || b.numero - a.numero;
@@ -2231,7 +2235,7 @@ const cartaoDaNoticiaDemo = (t: TutorialRow): NoticiaNoPortal => {
   const capa = capaDoTexto(t.texto);
   const arquivo = capa ? S.arqPortal.find((a) => a.id === capa && !a.deletedAt) : undefined;
   return {
-    id: c.id, numero: c.numero, titulo: c.titulo, resumo: c.resumo, caminho: c.caminho, produto: c.produto, modulo: c.modulo, temVideo: c.temVideo,
+    id: c.id, numero: c.numero, titulo: c.titulo, resumo: c.resumo, caminho: c.caminho, produto: c.produto, modulo: c.modulo, temVideo: c.temVideo, soSupervisores: c.soSupervisores,
     publicadaEm: t.publicadoEm ?? t.atualizadoEm, capa: arquivo ? { id: arquivo.id, url: arquivo.url } : null,
   };
 };
@@ -2268,7 +2272,7 @@ function gravarContatoDemo(clienteId: string, nome: string, d: ContatoNoAcesso):
 const acessoDemo = (a: AcessoRow): AcessoPortal => {
   const c = situacaoClienteDemo(a.clienteId);
   return {
-    id: a.id, nome: a.nome, login: a.login, clienteId: a.clienteId, cliente: c.nome, ...ondeChega(a, contatosDoAcessoDemo(a.clienteId)),
+    id: a.id, nome: a.nome, login: a.login, clienteId: a.clienteId, cliente: c.nome, ...ondeChega(a, contatosDoAcessoDemo(a.clienteId)), supervisor: !!a.supervisor,
     situacao: situacaoDoAcesso({ ativo: a.ativo, temSenha: !!a.senha }, c.naBase),
     motivo: c.naBase ? null : c.motivo, senhaGuardada: a.senhaGuardada && !!a.senha,
     ultimoAcesso: a.ultimoAcesso, acessos: a.acessos, criadoPor: nomeDaPessoaDemo(a.criadoPorId), criadoEm: a.criadoEm,
@@ -2358,8 +2362,8 @@ const euPortalDemo = (sessao: SessaoPortalDemo): EuPortal => {
 };
 /** A sessão do portal como as regras dos chamados e o portal novo leem (2.5, como a `SessaoPortal` do servidor). */
 const sessaoParaOsChamados = (x: SessaoPortalDemo): SessaoDoPortalDemo => (x.u
-  ? { equipe: true, usuario: { id: x.u.id, nome: x.u.name, login: x.u.email }, cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL }, ativos: x.ativos }
-  : { equipe: false, usuario: { id: x.a.id, nome: x.a.nome, login: x.a.login }, cliente: { id: x.a.clienteId, nome: situacaoClienteDemo(x.a.clienteId).nome }, ativos: x.ativos });
+  ? { equipe: true, usuario: { id: x.u.id, nome: x.u.name, login: x.u.email, supervisor: false }, cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL }, ativos: x.ativos }
+  : { equipe: false, usuario: { id: x.a.id, nome: x.a.nome, login: x.a.login, supervisor: !!x.a.supervisor }, cliente: { id: x.a.clienteId, nome: situacaoClienteDemo(x.a.clienteId).nome }, ativos: x.ativos });
 /**
  * Login e senha do portal, como o servidor: primeiro o acesso do cliente com este login; se não houver
  * (ou a senha não for a dele), o usuário ativo da equipe com este e-mail e a senha do Gestor.
@@ -2385,9 +2389,9 @@ function entrarComoEquipeDemo(u: UserRow, como?: 'codigo' | 'recuperacao'): EuPo
 }
 /** Senha nova ou usuário desativado no Gestor: a sessão do portal dele cai. */
 const derrubarPortalDaEquipeDemo = (idUsuario: string) => { if (S.portalSessao === PREFIXO_EQUIPE + idUsuario) S.portalSessao = null; };
-// 2.6.1: todo cliente vê todos os publicados, de todos os produtos (é divulgação); os `ativos` ficam na assinatura
-const visiveisDemo = (_ativos: { produtos: string[]; modulos: string[] }, tipo: TipoDeArtigoDoPortal = 'tutorial') =>
-  tutoriaisVivos().filter((t) => t.tipo === tipo && t.situacao === 'publicado');
+// 2.6.1: todo cliente vê todos os publicados, de todos os produtos (é divulgação); a notícia só para supervisores, só quem é e a equipe (2.6.6)
+const visiveisDemo = (x: SessaoPortalDemo, tipo: TipoDeArtigoDoPortal = 'tutorial') =>
+  tutoriaisVivos().filter((t) => t.tipo === tipo && t.situacao === 'publicado' && (!t.soSupervisores || !!x.u || !!x.a?.supervisor));
 // o portal do cliente novo (2.5): os avisos, o e-mail de envio, o Uso, a Minha empresa e a ponte para os chamados — o módulo
 // mora em demo-portal.ts (e as regras dos chamados do cliente, em demo-atendimento.ts)
 const portalNovoDemo = criarPortalDemo({
@@ -2395,13 +2399,13 @@ const portalNovoDemo = criarPortalDemo({
   eu: () => S.me,
   semear: semearPortal,
   sessao: () => sessaoParaOsChamados(sessaoPortalDemo()),
-  tutorialVisivel: (s, numero) => visiveisDemo(s.ativos).find((t) => t.numero === numero) ?? null,
+  tutorialVisivel: (numero) => visiveisDemo(sessaoPortalDemo()).find((t) => t.numero === numero) ?? null,
   // a novidade de um aviso (2.6.6): a notícia ou o tutorial que a página dele leva
   novidade: (id) => {
     const t = S.tutoriais.find((x) => x.id === id);
     if (!t) return null;
     const c = cartaoDemo(t);
-    return { tipo: c.tipo, titulo: c.titulo, caminho: c.caminho, noAr: !t.deletedAt && t.situacao === 'publicado' };
+    return { tipo: c.tipo, titulo: c.titulo, caminho: c.caminho, noAr: !t.deletedAt && t.situacao === 'publicado', soSupervisores: c.soSupervisores };
   },
   assinaturasAtivas: (clienteId) => activeSubs(clienteId).map((sub) => ({
     produtoId: prodMeta(sub.productCode).id, desde: sub.activatedAt, modulos: activeMods(sub.id).map((m) => modMeta(m.moduleId).name),
@@ -4076,14 +4080,14 @@ export const demoApi: Api = {
       const t: TutorialRow = {
         id: id(), numero: S.proximoTutorial++, ...campos, produtoId, moduloId, topicoId, situacao: d.publicar ? 'publicado' : 'rascunho', versao: 1, views: 0,
         autorId: S.me!.id, atualizadoPorId: S.me!.id, publicadoEm: d.publicar ? now() : null, criadoEm: now(), atualizadoEm: now(), deletedAt: null, videoPrincipalId: null,
-        tipo: d.tipo,
+        tipo: d.tipo, soSupervisores: d.tipo === 'noticia' && !!d.soSupervisores,
       };
       t.videoPrincipalId = ligarVideoPrincipalDemo(t, video);
       ligarArquivosDemo(t);
       S.tutoriais.push(t);
       const noticia = t.tipo === 'noticia';
       const oQue = d.publicar ? `Publicou ${noticia ? 'a notícia' : 'o tutorial'}` : `Escreveu o rascunho ${noticia ? 'da notícia' : 'do tutorial'}`;
-      audit('create', 'portal', `${oQue} ${t.numero} "${t.titulo}"${noticia ? '' : ' no portal'}`, t.id);
+      audit('create', 'portal', `${oQue} ${t.numero} "${t.titulo}"${noticia ? '' : ' no portal'}${t.soSupervisores ? ', só para supervisores' : ''}`, t.id);
       return { numero: t.numero, versao: t.versao, situacao: t.situacao, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo) };
     },
     async atualizar(numero, d0) {
@@ -4102,10 +4106,12 @@ export const demoApi: Api = {
       const topicoId = conferirTopicoDemo(d.topicoId, produtoId, t.tipo, t.topicoId);
       ligarArquivosDemo({ ...t, texto: campos.texto });
       const videoPrincipalId = ligarVideoPrincipalDemo(t, video);
-      const antes = t.situacao;
-      Object.assign(t, campos, { videoPrincipalId, produtoId, moduloId, topicoId, situacao: d.publicar ? 'publicado' : 'rascunho', publicadoEm: t.publicadoEm ?? (d.publicar ? now() : null), versao: t.versao + 1, atualizadoPorId: S.me!.id, atualizadoEm: now() });
+      const [antes, eraSo] = [t.situacao, !!t.soSupervisores];
+      const soSupervisores = t.tipo === 'noticia' && (d.soSupervisores ?? eraSo);
+      Object.assign(t, campos, { videoPrincipalId, produtoId, moduloId, topicoId, soSupervisores, situacao: d.publicar ? 'publicado' : 'rascunho', publicadoEm: t.publicadoEm ?? (d.publicar ? now() : null), versao: t.versao + 1, atualizadoPorId: S.me!.id, atualizadoEm: now() });
       const acao = antes !== t.situacao ? (t.situacao === 'publicado' ? 'Publicou' : 'Tirou do portal (voltou a rascunho)') : 'Editou';
-      audit('update', 'portal', `${acao} ${nomeDoArtigoDemo(t)} "${t.titulo}"`, t.id);
+      const quemVe = eraSo === soSupervisores ? '' : `: agora é ${soSupervisores ? 'só para supervisores' : 'para todo mundo'}`;
+      audit('update', 'portal', `${acao} ${nomeDoArtigoDemo(t)} "${t.titulo}"${quemVe}`, t.id);
       return { numero: t.numero, versao: t.versao, situacao: t.situacao, caminho: caminhoDoArtigo(t.tipo, t.numero, t.titulo) };
     },
     async remover(numero) {
@@ -4213,9 +4219,9 @@ export const demoApi: Api = {
       const outro = acessosVivos().find((a) => a.login === p.data.login);
       if (outro) throw new ApiError(409, `Este login já é de outra pessoa (${situacaoClienteDemo(outro.clienteId).nome}). Escolha outro.`);
       const contatoId = gravarContatoDemo(clienteId, p.data.nome, p.data.contato ?? { id: null, whatsapp: null, email: null });
-      const a: AcessoRow = { id: id(), clienteId, nome: p.data.nome, login: p.data.login, contatoId, senha: p.data.senha, senhaGuardada: true, ativo: true, ultimoAcesso: null, acessos: 0, criadoPorId: S.me!.id, criadoEm: now() };
+      const a: AcessoRow = { id: id(), clienteId, nome: p.data.nome, login: p.data.login, contatoId, supervisor: p.data.supervisor, senha: p.data.senha, senhaGuardada: true, ativo: true, ultimoAcesso: null, acessos: 0, criadoPorId: S.me!.id, criadoEm: now() };
       S.acessosPortal.push(a);
-      audit('create', 'portal', `Deu acesso ao portal a ${a.nome} (login ${a.login}), de ${c.tradeName}`, a.id);
+      audit('create', 'portal', `Deu acesso ao portal a ${a.nome} (login ${a.login}), de ${c.tradeName}${a.supervisor ? ', como supervisor' : ''}`, a.id);
       return { id: a.id };
     },
     async trocarSenhaDoAcesso(idAcesso, senha) {
@@ -4257,8 +4263,9 @@ export const demoApi: Api = {
       const outro = acessosVivos().find((x) => x.login === p.data.login && x.id !== a.id);
       if (outro) throw new ApiError(409, `Este login já é de outra pessoa (${situacaoClienteDemo(outro.clienteId).nome}). Escolha outro.`);
       const contatoId = p.data.contato ? gravarContatoDemo(a.clienteId, p.data.nome, p.data.contato) : a.contatoId;
-      Object.assign(a, { nome: p.data.nome, login: p.data.login, contatoId });
-      audit('update', 'portal', `Corrigiu o acesso de ${a.nome} ao portal`, a.id);
+      const era = !!a.supervisor;
+      Object.assign(a, { nome: p.data.nome, login: p.data.login, contatoId, supervisor: p.data.supervisor ?? era });
+      audit('update', 'portal', `Corrigiu o acesso de ${a.nome} ao portal${era === a.supervisor ? '' : a.supervisor ? ': agora é supervisor' : ': não é mais supervisor'}`, a.id);
       return { ok: true };
     },
     async ajustes() { await wait(40); requirePerm('records.read'); return S.ajustesPortal; },
@@ -4353,8 +4360,9 @@ export const demoApi: Api = {
     },
     async inicio() {
       await wait(90);
-      const { ativos } = sessaoPortalDemo();
-      const rows = visiveisDemo(ativos);
+      const sessao = sessaoPortalDemo();
+      const { ativos } = sessao;
+      const rows = visiveisDemo(sessao);
       // os produtos que têm tutorial (os que ele não tem também: é divulgação, 2.6.1) e os dele, na ordem do cadastro
       const produtos = S.products.filter((p) => !p.deletedAt && (ativos.produtos.includes(p.id) || rows.some((t) => t.produtoId === p.id))).sort((a, b) => a.sortOrder - b.sortOrder);
       return {
@@ -4362,33 +4370,31 @@ export const demoApi: Api = {
         produtos: produtos.map((p) => ({ id: p.id, nome: p.name, cor: p.color, tutoriais: rows.filter((t) => t.produtoId === p.id).length })),
         geral: rows.filter((t) => !t.produtoId).length,
         // as notícias (08/12), no lugar dos destaques
-        noticias: visiveisDemo(ativos, 'noticia').sort(doMaisRecenteDemo).slice(0, NOTICIAS_NO_INICIO).map(cartaoDaNoticiaDemo),
+        noticias: visiveisDemo(sessao, 'noticia').sort(doMaisRecenteDemo).slice(0, NOTICIAS_NO_INICIO).map(cartaoDaNoticiaDemo),
         recentes: [...rows].sort(doMaisRecenteDemo).slice(0, 6).map(cartaoDemo),
         total: rows.length,
       };
     },
     async noticias() {
       await wait(70);
-      const { ativos } = sessaoPortalDemo();
-      return { items: visiveisDemo(ativos, 'noticia').sort(doMaisRecenteDemo).map(cartaoDaNoticiaDemo) };
+      return { items: visiveisDemo(sessaoPortalDemo(), 'noticia').sort(doMaisRecenteDemo).map(cartaoDaNoticiaDemo) };
     },
     async noticia(numero) {
       await wait(80);
-      const { ativos, u } = sessaoPortalDemo();
+      const sessao = sessaoPortalDemo();
       const n = numeroDoCaminho(numero);
-      const t = visiveisDemo(ativos, 'noticia').find((x) => x.numero === n);
+      const t = visiveisDemo(sessao, 'noticia').find((x) => x.numero === n);
       if (!t) throw new ApiError(404, 'Notícia não encontrada');
       // a visita da equipe não conta
-      if (!u) t.views += 1;
+      if (!sessao.u) t.views += 1;
       // quem viu (08/12): a pessoa do cliente (a equipe não conta)
-      portalNovoDemo.registrarVisita(sessaoParaOsChamados(sessaoPortalDemo()), t.id);
+      portalNovoDemo.registrarVisita(sessaoParaOsChamados(sessao), t.id);
       const arquivos = arquivosDoTutorialDemo(t);
       return { ...cartaoDaNoticiaDemo(t), texto: t.texto, arquivos, videoPrincipal: arquivos.find((a) => a.id === t.videoPrincipalId) ?? null };
     },
     async tutoriais(q) {
       await wait(80);
-      const { ativos } = sessaoPortalDemo();
-      const rows = visiveisDemo(ativos).filter((t) => !q.produto || (q.produto === 'geral' ? !t.produtoId : t.produtoId === q.produto));
+      const rows = visiveisDemo(sessaoPortalDemo()).filter((t) => !q.produto || (q.produto === 'geral' ? !t.produtoId : t.produtoId === q.produto));
       const achados = buscarArtigos(rows.map(paraBuscaPortalDemo), q.q);
       if (q.q?.trim()) achados.sort((a, b) => b.pontos - a.pontos);
       else achados.sort((a, b) => a.artigo.t.titulo.localeCompare(b.artigo.t.titulo, 'pt-BR'));
@@ -4399,9 +4405,9 @@ export const demoApi: Api = {
     async tutorial(numero) {
       await wait(80);
       const sessao = sessaoPortalDemo();
-      const { ativos, u } = sessao;
+      const { u } = sessao;
       const n = numeroDoCaminho(numero);
-      const t = visiveisDemo(ativos).find((x) => x.numero === n);
+      const t = visiveisDemo(sessao).find((x) => x.numero === n);
       if (!t) throw notFound('Tutorial');
       // a visita da equipe não conta: o número é o dos clientes
       if (!u) t.views += 1;

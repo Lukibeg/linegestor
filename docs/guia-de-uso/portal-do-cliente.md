@@ -23,7 +23,7 @@ E a equipe também entra no portal, com o **mesmo e-mail e a mesma senha do Gest
 | **Resumo** | Uma frase. Aparece na lista e no começo do tutorial |
 | **Passo a passo** | O texto, com os prints, os vídeos e os arquivos. **Obrigatório para publicar** (ou o resumo, ou o vídeo principal) |
 | **Vídeo principal** | Opcional. Fica no **topo** do tutorial, logo acima do passo a passo: é a primeira coisa que o cliente vê. Só com ele já dá para publicar |
-| **Onde aparece no portal** (2.6.1) | O produto do tutorial, ou Geral. Todo cliente com acesso ao portal vê todos os tutoriais e notícias publicados, tenha ele o produto ou não: é uma forma de divulgar. O produto e o tópico só dizem onde o tutorial aparece |
+| **Onde aparece no portal** (2.6.1) | O produto do tutorial, ou Geral. Todo cliente com acesso ao portal vê todos os tutoriais e notícias publicados, tenha ele o produto ou não: é uma forma de divulgar. O produto e o tópico só dizem onde o tutorial aparece. Só a **notícia** pode ser só para os supervisores (item 7.4) |
 | **Tópico** (2.6) | A parte do produto onde o tutorial aparece no portal (Equipamento, Campanhas…). A lista é a do produto escolhido; o que não existe se inclui ali mesmo, escrevendo o nome. Sem tópico, o tutorial vai para **Outros**, no fim do produto |
 | **Em destaque** | Aparece no alto da página Tutoriais e na do produto |
 
@@ -68,11 +68,12 @@ escolhendo o cliente):
 1. **Dar acesso** e escolha a pessoa nos **Contatos** do cliente: o nome, o **WhatsApp** e o **e-mail** já vêm
    preenchidos (2.6.6). Se ela não está lá, fique em **Outra pessoa** e escreva os três: ela entra nos Contatos
    junto com o acesso. A frase embaixo dos campos diz o que vai mudar nos Contatos.
-2. O **login** já vem sugerido pelo nome (Maria Souza → `maria.souza`): pode ser o **e-mail** dela ou
+2. **Supervisor** (2.6.6): ligue se a pessoa é supervisora no cliente. Ela recebe e vê também o que é só para supervisores (item 7.4).
+3. O **login** já vem sugerido pelo nome (Maria Souza → `maria.souza`): pode ser o **e-mail** dela ou
    um **nome**, sem espaço e sem acento. Troque se quiser. É único no portal inteiro.
-3. A **senha** já vem sugerida, fácil de ditar (como `mabeto38`); o **Gerar** dá outra. Pode digitar a
+4. A **senha** já vem sugerida, fácil de ditar (como `mabeto38`); o **Gerar** dá outra. Pode digitar a
    sua: 8 caracteres ou mais, com letras e números.
-4. Aparece o **Acesso pronto**, com o endereço, o login e a senha: **Mandar pelo WhatsApp** (abre a conversa
+5. Aparece o **Acesso pronto**, com o endereço, o login e a senha: **Mandar pelo WhatsApp** (abre a conversa
    com o número da pessoa, com a mensagem pronta) ou **Copiar a mensagem**.
 
 **O WhatsApp e o e-mail** são por onde os **avisos** chegam na pessoa (item 7). Eles ficam nos **Contatos** do
@@ -104,7 +105,7 @@ Na lista, a situação de cada pessoa:
 | **Bloqueado** | Alguém da equipe bloqueou (a pessoa saiu da empresa, por exemplo) |
 | **Cliente fora da base** | O cliente está arquivado, na lixeira ou sem produto ativo (veja o item 4) |
 
-- **O lápis** corrige o nome, o login, o WhatsApp e o e-mail (a senha fica a mesma).
+- **O lápis** corrige o nome, o login, o WhatsApp, o e-mail e se é supervisor (a senha fica a mesma).
 - **Bloquear** tira só aquela pessoa, na hora — se estiver com o portal aberto, cai. **Desbloquear**
   devolve, com a mesma senha.
 - Quem abrir um **link de convite antigo** vê que ele não é mais usado e o caminho para pedir o
@@ -234,9 +235,9 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
 - **Notícias** (Base dos clientes › Notícias): atualizações e matérias para os clientes, no mesmo editor dos tutoriais. A capa
   é a primeira imagem do texto; o Início do portal mostra as três mais recentes, e o menu tem todas. O **Quem viu** de cada uma está em 7.3.
 - **Avisos** (Base dos clientes › Avisos): a faixa do alto do portal (uma manutenção, uma instabilidade) e a página do aviso, para
-  todos, por produto ou para clientes escolhidos, com começo e fim. Marcando e-mail ou WhatsApp, vai também para os contatos ativos dos
-  clientes do público; o aviso não é publicado se o canal não estiver pronto (a tela diz o que falta). O passo a passo do
-  WhatsApp e do link está em 7.2.
+  todos, por produto ou para clientes escolhidos, com começo e fim. Marcando e-mail ou WhatsApp, vai também para **quem tem acesso ao
+  portal** nesses clientes (2.6.6; até aqui ia para todos os contatos). O aviso não é publicado se o canal não estiver pronto ou se não há
+  ninguém para receber (a tela diz o que falta). O passo a passo do WhatsApp e do link está em 7.2.
 - **Uso** (Base dos clientes › Uso): quem entrou, os chamados pelo portal, o "Isso resolveu?" e as buscas sem resultado. Na
   tabela dos tutoriais, clicar num número (Não resolveu, Resolveu, Quem viu) abre quem está nele, com a empresa e quando.
 - **Na ficha do chamado**, a seção **Portal do cliente** mostra como o chamado aparece para o cliente, as mensagens dele e o
@@ -276,8 +277,9 @@ pronto para copiar no Novo aviso (**Ainda não tem um modelo para os avisos?**):
 1. Escreva a **notícia** (Base dos clientes › Notícias), publique e clique em **Avisar os clientes**. Ou, para um aviso curto, vá
    direto em Avisos › **Novo aviso**.
 2. Em **O que o link abre**, fica a notícia (ou escolha um tutorial). Sem escolher, o link abre a página do aviso, com o título e o texto.
-3. Veja se algum cliente do público **ainda não tem ninguém com acesso ao portal**: a tela diz quais. Quem é de lá recebe a mensagem,
-   mas não consegue entrar. O acesso se cria na aba **Acessos** (item 3).
+3. Em **Quem vê e recebe**, fica **Todo mundo com acesso ao portal**. Para mandar só aos supervisores, veja 7.4. A tela diz quantas pessoas
+   recebem e quais clientes **ficam de fora**, por ainda não ter ninguém com acesso: o contato sem acesso não recebe. O acesso se cria na
+   aba **Acessos** (item 3).
 4. Marque **WhatsApp**: a tela lê do LineChat os números oficiais e os modelos aprovados. Escolha os dois (no próximo aviso eles já
    vêm escolhidos) e confira **A mensagem como ela chega**.
 5. Em **Mandar um teste para**, ponha o seu WhatsApp: a mensagem chega só para você, e nada aparece no portal. Para abrir o link do
@@ -285,8 +287,8 @@ pronto para copiar no Novo aviso (**Ainda não tem um modelo para os avisos?**):
 6. **Publicar e mandar**. A lista mostra até onde foi, quantos receberam e quem não recebeu, com o motivo.
 
 **O link abre dentro do portal.** Quem já está logado cai direto no aviso. Quem não está vê a tela de entrar e, depois de entrar, cai
-nele (o login fica guardado no aparelho por 30 dias, e cada visita renova). Quem ainda não tem login encontra ali o **Pedir o meu
-acesso**, que chama o suporte no WhatsApp; com o acesso criado, o mesmo link funciona. O aviso só abre para as empresas do público dele.
+nele (o login fica guardado no aparelho por 30 dias, e cada visita renova). Quem recebeu o link de um colega e não tem login encontra ali o
+**Pedir o meu acesso**, que chama o suporte no WhatsApp; com o acesso criado, o mesmo link funciona. O aviso só abre para o público dele.
 
 O link fica na lista de avisos da equipe (**Copiar o link**). O aviso encerrado continua abrindo, e diz que foi encerrado; na lixeira, não
 abre.
@@ -310,14 +312,28 @@ abrir a notícia. A equipe não entra na conta.
 
 **Para mandar só para quem falta:** clique em **Mandar para quem ainda não viu**, na janela ou na linha do aviso.
 
-1. Fica marcado **Só quem ainda não viu**: quem tem acesso ao portal e ainda não abriu. **Todos** manda para todos os contatos do público, com ou
-   sem acesso, também para quem já viu.
+1. Fica marcado **Só quem ainda não viu**: quem tem acesso ao portal e ainda não abriu. **Todos** manda para todo mundo com acesso, também para
+   quem já viu.
 2. Escolha por onde: o WhatsApp (com o número e o modelo, como em 7.2), o e-mail ou os dois.
 3. **Mandar**. A mensagem vai com o mesmo link, e no portal nada muda. A linha do aviso diz quando foi, quem mandou e quantos receberam, e
    guarda os envios de antes.
 
 O aviso encerrado mostra quem viu, mas não manda de novo. Na **notícia que ainda não tem um aviso no ar**, o botão abre o Novo aviso já com ela:
 publicando, o aviso aparece no portal para todos, e a mensagem vai só para quem tem acesso e ainda não abriu a notícia.
+
+## 7.4 Só para os supervisores (2.6.6)
+
+Um **aviso** ou uma **notícia** pode ser só para os supervisores do cliente. Os colegas dele não recebem a mensagem e não veem nada no portal,
+nem pelo link.
+
+1. **Marque quem é supervisor**, no acesso da pessoa: ao dar o acesso ou, no que já existe, pelo lápis. Um cliente pode ter mais de um. Os
+   acessos de antes do 2.6.6 começam sem a marca. Para ver quem já é, escreva **supervisor** na busca dos Acessos.
+2. **No aviso**, em **Quem vê e recebe**, escolha **Só os supervisores**. A tela diz quantos são e quais clientes ficam de fora, por ainda não ter
+   um.
+3. **Na notícia**, a escolha é a mesma, em **Onde aparece no portal › Quem vê**. O aviso que leva a ela também vai só para eles.
+
+No portal, o supervisor vê escrito **Só para supervisores**. Com o seu login do Gestão, você vê tudo. O **Quem viu** conta só os supervisores.
+Tirou a marca de alguém, a pessoa deixa de ver na hora. Os **tutoriais** continuam aparecendo para todo mundo.
 
 ## 8. Os vídeos e o backup
 
@@ -337,7 +353,9 @@ que sobe de novo.
 - **Dá para ver o portal como o cliente?** O **Celular** e o **Computador** do tutorial mostram
   exatamente o que ele vê. Para ver o portal inteiro, entre em `/portal` com o seu e-mail e a sua
   senha do Gestor (item 6) — você vê todos os tutoriais, não só os de um cliente.
-- **O cliente recebeu o aviso e não consegue entrar.** Ele ainda não tem acesso (ou esqueceu a senha): crie ou troque em Base dos
-  clientes › **Acessos** e mande. O link do aviso que ele recebeu passa a abrir.
+- **O cliente não recebeu o aviso.** Só recebe quem tem acesso ao portal, com o WhatsApp (ou o e-mail) preenchido: confira em Base dos
+  clientes › **Acessos**. Se o aviso é só para supervisores, veja se a pessoa está marcada.
+- **O cliente recebeu o link e não consegue entrar.** Ele esqueceu a senha, ou alguém repassou o link para quem não tem acesso: troque a senha
+  ou crie o acesso em Base dos clientes › **Acessos** e mande. O mesmo link passa a abrir.
 - **Preciso dar acesso a alguém da equipe?** Não: a equipe entra com o login do Gestor (item 6). Os
   acessos são das pessoas dos clientes.

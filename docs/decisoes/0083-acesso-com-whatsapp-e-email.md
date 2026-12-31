@@ -48,6 +48,7 @@ whatsapp"*.
 ## Para quem for mexer
 
 - A migração é a **0052**: `portal_users.contact_id`, que aponta para `client_contacts` e fica vazio se o contato sumir.
+- O acesso ganhou também a marca de **supervisor** (0084).
 - A regra está em `packages/shared/src/acesso-contato.ts`, a mesma na tela, no servidor e na prévia: `contatoDoAcesso` (liga, inclui ou nada, e o
   que muda), `contatosDoAcesso` (de qual contato é a mensagem de um acesso) e `ondeChega` (o que a lista mostra).
 - `POST /portal-admin/clientes/:id/acessos` e `PUT /portal-admin/acessos/:id` recebem `contato: { id, whatsapp, email }`. Sem `contato`, o

@@ -13,7 +13,8 @@
  *    visita dela não conta; desativado no Gestor (ou com a senha trocada lá), a sessão cai
  *  - **o que cada cliente vê** (2.6.1, o pedido do Luan de 14/12: "é como uma forma de divulgar"): todos os tutoriais e
  *    notícias publicados, de todos os produtos e módulos, tenha ele o produto ou não; o produto e o tópico só organizam.
- *    Arquivo só de tutorial publicado
+ *    Arquivo só de tutorial publicado. A notícia só para supervisores (2.6.6, decisão 0084; o Luan: "vai ter coisas que eu quero que
+ *    apenas o supervisor receba") só existe, com os arquivos dela, para os acessos marcados assim e para a equipe
  *  - **os arquivos**: imagem e arquivo no banco (entram no backup diário); vídeo em disco
  *    (`PORTAL_DIR/videos`), pelo tamanho; imagem só raster (nunca SVG); arquivo baixa sempre
  *  - nada se apaga de verdade: o tutorial vai para a lixeira; o acesso é bloqueado, não apagado
@@ -172,6 +173,8 @@ function cartao(t: LinhaTutorial, cat: Catalogo) {
     destaque: t.featured, atualizadoEm: t.updatedAt.toISOString(), caminho: caminhoDoArtigo(tipoDe(t), t.number, t.title),
     /** tem o vídeo principal (1.9): a lista mostra o "vídeo" */
     temVideo: !!t.mainVideoId,
+    /** a notícia que só os supervisores dos clientes veem (2.6.6); o tutorial é sempre de todos */
+    soSupervisores: t.onlySupervisors,
   };
 }
 
@@ -295,7 +298,8 @@ export async function criarTutorial(db: Db, d: TutorialGravar, quem: Quem) {
   return db.transaction(async (tx) => {
     const id = newId();
     const [t] = await tx.insert(portalArticles).values({
-      id, ...campos, kind: d.tipo, productId: produtoId, moduleId: moduloId, topicId, status: d.publicar ? 'publicado' : 'rascunho',
+      id, ...campos, kind: d.tipo, onlySupervisors: d.tipo === 'noticia' && !!d.soSupervisores,
+      productId: produtoId, moduleId: moduloId, topicId, status: d.publicar ? 'publicado' : 'rascunho',
       publishedAt: d.publicar ? new Date() : null, authorId: quem.id, updatedById: quem.id,
     }).returning();
     await ligarArquivos(tx, id, campos.body);
@@ -324,7 +328,8 @@ export async function atualizarTutorial(db: Db, numero: number, d: TutorialGrava
     await ligarArquivos(tx, atual.id, campos.body);
     const mainVideoId = await ligarVideoPrincipal(tx, atual.id, video);
     const [t] = await tx.update(portalArticles).set({
-      ...campos, mainVideoId, productId: produtoId, moduleId: moduloId, topicId, status: publicar ? 'publicado' : 'rascunho',
+      ...campos, onlySupervisors: tipoDe(atual) === 'noticia' && (d.soSupervisores ?? atual.onlySupervisors),
+      mainVideoId, productId: produtoId, moduleId: moduloId, topicId, status: publicar ? 'publicado' : 'rascunho',
       publishedAt: atual.publishedAt ?? (publicar ? new Date() : null),
       version: atual.version + 1, updatedById: quem.id, updatedAt: new Date(),
     }).where(eq(portalArticles.id, atual.id)).returning();
@@ -417,6 +422,8 @@ function comoAcesso(u: LinhaAcesso, cliente: { nome: string; naBase: boolean; mo
     id: u.id, nome: u.name, login: u.login, clienteId: u.clientId, cliente: cliente?.nome ?? '—',
     /** o contato do cliente que é esta pessoa, e o WhatsApp e o e-mail por onde os avisos chegam nela */
     ...onde,
+    /** supervisor (decisão 0084): recebe e vê também o que é só para eles */
+    supervisor: u.supervisor,
     situacao: situacaoDoAcesso({ ativo: u.active, temSenha: !!u.passwordHash }, cliente?.naBase ?? false),
     motivo: cliente?.naBase ? null : cliente?.motivo ?? null,
     /** a senha está no cofre: a equipe pode ver (o olho). Não está: foi criada pela pessoa, no convite do 1.8 */
@@ -497,7 +504,7 @@ export async function criarAcesso(db: Db, vault: SecretsVault, clientId: string,
   await loginLivre(db, d.login);
   return db.transaction(async (tx) => {
     const contato = await gravarContato(tx, clientId, d.nome, d.contato ?? SEM_CONTATO, quem.id);
-    const [u] = await tx.insert(portalUsers).values({ id: newId(), clientId, name: d.nome, login: d.login, contactId: contato.id, createdById: quem.id }).returning();
+    const [u] = await tx.insert(portalUsers).values({ id: newId(), clientId, name: d.nome, login: d.login, contactId: contato.id, supervisor: d.supervisor, createdById: quem.id }).returning();
     await gravarSenha(tx, vault, u!, d.senha, quem.id);
     return { acesso: u!, cliente: c.nome, contato: contato.mudou };
   });
@@ -530,14 +537,17 @@ export async function bloquearAcesso(db: Db, id: string, bloquear: boolean) {
   return u;
 }
 
-/** Corrige o nome, o login, o WhatsApp e o e-mail (a senha fica a mesma; o nome novo vai também para o rótulo do cofre). Sem `d.contato`, ele fica como está. */
+/**
+ * Corrige o nome, o login, o WhatsApp, o e-mail e se é supervisor (a senha fica a mesma; o nome novo vai também para o rótulo do cofre). Sem
+ * `d.contato` ou sem `d.supervisor`, ficam como estão.
+ */
 export async function atualizarAcesso(db: Db, id: string, d: AcessoCorrigir, quem: Quem) {
   const u = await acessoOu404(db, id);
   await loginLivre(db, d.login, id);
   const cliente = await nomeDoCliente(db, u.clientId);
   return db.transaction(async (tx) => {
     const contato = d.contato ? await gravarContato(tx, u.clientId, d.nome, d.contato, quem.id) : null;
-    const [novo] = await tx.update(portalUsers).set({ name: d.nome, login: d.login, ...(contato ? { contactId: contato.id } : {}), updatedAt: new Date() }).where(eq(portalUsers.id, id)).returning();
+    const [novo] = await tx.update(portalUsers).set({ name: d.nome, login: d.login, supervisor: d.supervisor ?? u.supervisor, ...(contato ? { contactId: contato.id } : {}), updatedAt: new Date() }).where(eq(portalUsers.id, id)).returning();
     if (u.passwordSecretId && u.name !== novo!.name) await tx.update(secrets).set({ label: rotuloDaSenha(novo!.name, cliente) }).where(eq(secrets.id, u.passwordSecretId));
     return { antes: u, depois: novo!, cliente, contato: contato?.mudou ?? null };
   });
@@ -555,8 +565,8 @@ export async function atualizarAcesso(db: Db, id: string, d: AcessoCorrigir, que
 export type SessaoPortal = {
   sid: string;
   equipe: boolean;
-  /** o login: o da pessoa do cliente, ou o e-mail de quem é da equipe */
-  usuario: { id: string; nome: string; login: string };
+  /** o login: o da pessoa do cliente, ou o e-mail de quem é da equipe. `supervisor`: o acesso da pessoa está marcado assim (a equipe, não) */
+  usuario: { id: string; nome: string; login: string; supervisor: boolean };
   /** `logoVersao`: quando a logo do cliente mudou (o endereço da logo leva o cliente e a versão; 2.6.1), ou nulo sem logo */
   cliente: { id: string; nome: string; logoVersao: number | null };
   ativos: { produtos: string[]; modulos: string[] };
@@ -602,7 +612,7 @@ async function catalogoInteiro(db: Db) {
 export async function lerSessao(db: Db, sid: string): Promise<{ sessao: SessaoPortal | null; motivo: MotivoSemSessao }> {
   const [row] = await db.select({
     sid: portalSessions.id, expiresAt: portalSessions.expiresAt, daEquipe: portalSessions.staffUserId,
-    uid: portalUsers.id, nome: portalUsers.name, login: portalUsers.login, ativo: portalUsers.active,
+    uid: portalUsers.id, nome: portalUsers.name, login: portalUsers.login, ativo: portalUsers.active, supervisor: portalUsers.supervisor,
     cid: clients.id, cliente: clients.tradeName, arquivado: clients.archived, deletedAt: clients.deletedAt,
     eid: users.id, eNome: users.name, eEmail: users.email, eAtivo: users.active,
   }).from(portalSessions)
@@ -616,7 +626,7 @@ export async function lerSessao(db: Db, sid: string): Promise<{ sessao: SessaoPo
   if (row.daEquipe) {
     if (!row.eid || !row.eAtivo) return { sessao: null, motivo: 'bloqueado' };
     sessao = {
-      sid: row.sid, equipe: true, usuario: { id: row.eid, nome: row.eNome!, login: row.eEmail! },
+      sid: row.sid, equipe: true, usuario: { id: row.eid, nome: row.eNome!, login: row.eEmail!, supervisor: false },
       cliente: { id: '', nome: NOME_DA_EQUIPE_NO_PORTAL, logoVersao: null }, ativos: await catalogoInteiro(db),
     };
   } else {
@@ -627,7 +637,10 @@ export async function lerSessao(db: Db, sid: string): Promise<{ sessao: SessaoPo
       db.select({ em: clientLogos.updatedAt }).from(clientLogos).where(eq(clientLogos.clientId, row.cid)).limit(1),
     ]);
     if (!clienteNaBase({ arquivado: !!row.arquivado, naLixeira: !!row.deletedAt, produtosAtivos: ativos.produtos.length })) return { sessao: null, motivo: 'fora_da_base' };
-    sessao = { sid: row.sid, equipe: false, usuario: { id: row.uid, nome: row.nome!, login: row.login! }, cliente: { id: row.cid, nome: row.cliente!, logoVersao: logo ? logo.em.getTime() : null }, ativos };
+    sessao = {
+      sid: row.sid, equipe: false, usuario: { id: row.uid, nome: row.nome!, login: row.login!, supervisor: !!row.supervisor },
+      cliente: { id: row.cid, nome: row.cliente!, logoVersao: logo ? logo.em.getTime() : null }, ativos,
+    };
   }
   // a sessão "desliza": cada uso renova os 30 dias (no máximo uma vez por dia, para não escrever à toa)
   if (row.expiresAt.getTime() - Date.now() < (DIAS_DA_SESSAO - 1) * 86_400_000) {
@@ -682,9 +695,13 @@ export async function trocarSenha(db: Db, vault: SecretsVault, s: SessaoPortal, 
 // O lado do cliente: o que ele vê
 // ---------------------------------------------------------------------
 
-/** Os publicados: todo cliente vê todos (2.6.1), de todos os produtos. A sessão fica na assinatura: o resto do lado do cliente a usa. */
-async function tutoriaisVisiveis(db: Db, _s: SessaoPortal, tipo: TipoDeArtigoDoPortal = 'tutorial') {
-  return db.select().from(portalArticles).where(and(isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), eq(portalArticles.kind, tipo)));
+/** Esta sessão vê o que é só para supervisores? Quem é, e a equipe (é como ela confere o que os clientes veem). */
+export const veOsDosSupervisores = (s: SessaoPortal) => s.equipe || s.usuario.supervisor;
+/** O que esta sessão vê: o publicado, de todos os produtos (2.6.1); o que é só para supervisores, só quem é (2.6.6). */
+const visivel = (s: SessaoPortal) => and(isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), veOsDosSupervisores(s) ? undefined : eq(portalArticles.onlySupervisors, false));
+
+async function tutoriaisVisiveis(db: Db, s: SessaoPortal, tipo: TipoDeArtigoDoPortal = 'tutorial') {
+  return db.select().from(portalArticles).where(and(visivel(s), eq(portalArticles.kind, tipo)));
 }
 
 /** Do publicado por último para o mais antigo. */
@@ -695,7 +712,7 @@ function cartaoDaNoticia(t: LinhaTutorial, cat: Catalogo, base: 'portal' | 'port
   const c = cartao(t, cat);
   const capa = capaDoTexto(t.body);
   return {
-    id: c.id, numero: c.numero, titulo: c.titulo, resumo: c.resumo, caminho: c.caminho, produto: c.produto, modulo: c.modulo, temVideo: c.temVideo,
+    id: c.id, numero: c.numero, titulo: c.titulo, resumo: c.resumo, caminho: c.caminho, produto: c.produto, modulo: c.modulo, temVideo: c.temVideo, soSupervisores: c.soSupervisores,
     publicadaEm: (t.publishedAt ?? t.updatedAt).toISOString(), capa: capa ? { id: capa, url: `${base}/arquivos/${capa}` } : null,
   };
 }
@@ -716,7 +733,7 @@ export async function inicio(db: Db, s: SessaoPortal) {
   };
 }
 
-/** As notícias que este cliente vê (as gerais e as dos produtos dele), da mais recente para a mais antiga. */
+/** As notícias que esta sessão vê, da mais recente para a mais antiga. */
 export async function noticiasDoCliente(db: Db, s: SessaoPortal) {
   const [rows, cat] = await Promise.all([tutoriaisVisiveis(db, s, 'noticia'), nomesDoCatalogo(db)]);
   return { items: [...rows].sort(doMaisRecente).map((t) => cartaoDaNoticia(t, cat, 'portal')) };
@@ -771,10 +788,9 @@ async function contarVisita(db: Db, s: SessaoPortal, articleId: string) {
     .onConflictDoUpdate({ target: [portalViews.articleId, portalViews.portalUserId], set: { times: sql`${portalViews.times} + 1`, lastAt: agora, clientId: s.cliente.id } });
 }
 
-/** O tutorial (ou a notícia) publicado: todo cliente vê (2.6.1). A notícia não abre como tutorial, nem o contrário. */
-async function tutorialVisivelOu404(db: Db, _s: SessaoPortal, numero: number, tipo: TipoDeArtigoDoPortal = 'tutorial') {
-  const [t] = await db.select().from(portalArticles)
-    .where(and(eq(portalArticles.number, numero), isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), eq(portalArticles.kind, tipo))).limit(1);
+/** O tutorial (ou a notícia) que esta sessão pode abrir. A notícia não abre como tutorial, nem o contrário. */
+async function tutorialVisivelOu404(db: Db, s: SessaoPortal, numero: number, tipo: TipoDeArtigoDoPortal = 'tutorial') {
+  const [t] = await db.select().from(portalArticles).where(and(visivel(s), eq(portalArticles.number, numero), eq(portalArticles.kind, tipo))).limit(1);
   if (!t) throw tipo === 'noticia' ? new AppError(404, 'Notícia não encontrada') : new NotFound('Tutorial');
   return t;
 }
@@ -809,11 +825,11 @@ export async function avaliar(db: Db, s: SessaoPortal, numero: number, resolveu:
     .onConflictDoUpdate({ target: [portalFeedback.articleId, portalFeedback.portalUserId], set: { helped: resolveu, clientId: s.cliente.id, updatedAt: new Date() } });
 }
 
-/** Um arquivo, se for de um tutorial (ou notícia) publicado: todo cliente vê todos (2.6.1). */
-export async function arquivoParaCliente(db: Db, _s: SessaoPortal, id: string): Promise<ArquivoParaMandar> {
+/** Um arquivo, se for de um tutorial (ou notícia) que esta sessão pode abrir. */
+export async function arquivoParaCliente(db: Db, s: SessaoPortal, id: string): Promise<ArquivoParaMandar> {
   const [row] = await db.select({ f: portalFiles, t: portalArticles }).from(portalFiles)
     .innerJoin(portalArticles, eq(portalArticles.id, portalFiles.articleId))
-    .where(and(eq(portalFiles.id, id), isNull(portalFiles.deletedAt), isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'))).limit(1);
+    .where(and(visivel(s), eq(portalFiles.id, id), isNull(portalFiles.deletedAt))).limit(1);
   if (!row) throw new NotFound('Arquivo');
   return paraMandar(row.f);
 }
@@ -822,7 +838,7 @@ export async function arquivoParaCliente(db: Db, _s: SessaoPortal, id: string): 
 export async function artigosDosAvisos(db: Db, ids: Array<string | null>) {
   const unicos = [...new Set(ids.filter((x): x is string => !!x))];
   const linhas = unicos.length ? await db.select().from(portalArticles).where(inArray(portalArticles.id, unicos)) : [];
-  return new Map(linhas.map((t) => [t.id, { id: t.id, tipo: tipoDe(t), titulo: t.title, caminho: caminhoDoArtigo(tipoDe(t), t.number, t.title), noAr: !t.deletedAt && t.status === 'publicado' }]));
+  return new Map(linhas.map((t) => [t.id, { id: t.id, tipo: tipoDe(t), titulo: t.title, caminho: caminhoDoArtigo(tipoDe(t), t.number, t.title), noAr: !t.deletedAt && t.status === 'publicado', soSupervisores: t.onlySupervisors }]));
 }
 
 /** A logo do cliente (o topo do portal fica com a cara dele). */

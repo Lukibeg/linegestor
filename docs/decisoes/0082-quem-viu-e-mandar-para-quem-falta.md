@@ -1,6 +1,6 @@
 # 0082 — Quem viu cada notícia e cada aviso, e mandar só para quem ainda não viu
 
-**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0083) · **Completa:** a 0081 (o aviso pelo WhatsApp
+**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0083 e pela 0084) · **Completa:** a 0081 (o aviso pelo WhatsApp
 oficial)
 
 ## O pedido
@@ -36,8 +36,8 @@ O Luan, 31/12:
      um dos dois está cadastrado só com ele.
    - Quem está sem aparece marcado (**sem WhatsApp**) e não recebe por ali. O login que é um e-mail recebe por e-mail.
 4. **Mandar para quem ainda não viu** manda o **mesmo aviso, com o mesmo link**: escolhe-se na hora se vai pelo WhatsApp (com o número e o
-   modelo), por e-mail ou pelos dois. No portal nada muda. Dá para mandar para **todos** também: aí são todos os contatos do público, com ou
-   sem acesso, como quando ele foi publicado.
+   modelo), por e-mail ou pelos dois. No portal nada muda. Dá para mandar para **todos** também: aí são todas as pessoas do público com
+   acesso ao portal, também quem já viu (0084).
    - Vale para o aviso no ar. O encerrado mostra quem viu, e não manda.
    - A linha do aviso diz o último envio (quando, por quem, para quem, quantos) e guarda os de antes.
    - Na notícia, o botão leva ao aviso dela que está no ar para todos. Sem nenhum, abre o Novo aviso já com a notícia e com **Só quem ainda

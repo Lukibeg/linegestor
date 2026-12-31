@@ -10,8 +10,11 @@
 import { paraBusca } from './formatos.js';
 import type { ContatoNoAcesso, ContatoParaAviso } from './portal.js';
 
-/** Um acesso do portal: a pessoa do cliente que entra com o login dela. `contatoId`: o contato do cliente que é ela. */
-export type AcessoDoCliente = { clienteId: string; nome: string; login: string; contatoId?: string | null };
+/**
+ * Um acesso do portal: a pessoa do cliente que entra com o login dela. `contatoId`: o contato do cliente que é ela. `supervisor` (decisão
+ * 0084): recebe e vê também o que é só para os supervisores.
+ */
+export type AcessoDoCliente = { clienteId: string; nome: string; login: string; contatoId?: string | null; supervisor?: boolean };
 
 const palavras = (nome: string) => paraBusca(nome).replace(/^(dra?|sra?|eng)\.?\s+/, '').split(/\s+/).filter(Boolean);
 const mesmoEmail = (a: string, b: string) => paraBusca(a) === paraBusca(b);
@@ -21,15 +24,16 @@ export const loginsQueSaoEmail = (acessos: readonly AcessoDoCliente[]): ContatoP
   acessos.filter((a) => a.login.includes('@')).map((a) => ({ clienteId: a.clienteId, nome: a.nome, email: a.login, whatsapp: null, doPortal: true }));
 
 /**
- * Os contatos que são a pessoa deste acesso, na empresa dela. O contato ligado vale sozinho (o login que é um e-mail só entra se ele não tem
- * e-mail). Sem ligação, ou com o contato desativado: os do mesmo e-mail (que é o login) e os do mesmo nome; sem um nome igual, o primeiro e o
- * último; sem isso, só o primeiro, quando um dos dois está cadastrado só com ele.
+ * Os contatos que são a pessoa deste acesso, na empresa dela. O contato ligado vale sozinho. Sem ligação, ou com o contato desativado: os do
+ * mesmo e-mail (que é o login) e os do mesmo nome; sem um nome igual, o primeiro e o último; sem isso, só o primeiro, quando um dos dois está
+ * cadastrado só com ele. O login que é um e-mail só entra quando nenhum deles tem e-mail: a pessoa recebe uma mensagem só.
  */
 export function contatosDoAcesso<C extends ContatoParaAviso>(a: AcessoDoCliente, contatos: readonly C[]): C[] {
   const daEmpresa = contatos.filter((c) => c.clienteId === a.clienteId);
   const doEmail = daEmpresa.filter((c) => c.email?.trim() && mesmoEmail(c.email, a.login));
+  const comOLogin = (dele: C[]) => (dele.some((c) => c.email) ? dele : [...dele, ...doEmail.filter((c) => c.doPortal)]);
   const ligado = a.contatoId ? daEmpresa.find((c) => c.id === a.contatoId) : undefined;
-  if (ligado) return [ligado, ...(ligado.email ? [] : doEmail.filter((c) => c.doPortal))];
+  if (ligado) return comOLogin([ligado]);
   const nome = palavras(a.nome);
   const parecido: Array<(outro: string[]) => boolean> = [
     (x) => x.join(' ') === nome.join(' '),
@@ -38,7 +42,7 @@ export function contatosDoAcesso<C extends ContatoParaAviso>(a: AcessoDoCliente,
   ];
   const outros = nome.length ? daEmpresa.filter((c) => !c.doPortal && !doEmail.includes(c) && palavras(c.nome).length) : [];
   const doNome = parecido.map((e) => outros.filter((c) => e(palavras(c.nome)))).find((l) => l.length) ?? [];
-  return [...doEmail, ...doNome];
+  return comOLogin([...doEmail.filter((c) => !c.doPortal), ...doNome]);
 }
 
 /** Para onde vai a mensagem de um acesso: o contato que é a pessoa, o WhatsApp e o e-mail (nulo: não recebe por ali). */

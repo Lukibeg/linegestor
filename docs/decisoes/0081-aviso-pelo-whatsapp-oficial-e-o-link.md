@@ -1,6 +1,6 @@
 # 0081 — O aviso sai pelo número e pelo modelo escolhidos no LineChat, e o link abre a página dele no portal, com login
 
-**Data:** 30/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0082) · **Muda:** a 0069 (item 9, por onde o aviso sai pelo WhatsApp)
+**Data:** 30/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0082 e mudada pela 0084, no item 4) · **Muda:** a 0069 (item 9, por onde o aviso sai pelo WhatsApp)
 
 ## O pedido
 
@@ -38,10 +38,11 @@ O Luan, 30/12:
    - Quem publica pode ligar o aviso a uma **notícia** (ou a um **tutorial**): o link leva a ela. Se ela sair do ar, o link mostra o aviso.
    - **A lista dos avisos** (`/portal/avisos`) guarda os que estão no ar e os encerrados, do mais novo ao mais antigo. Chega-se a ela pelo
      Início, pelas Notícias (que ganharam um lugar no menu, 0082) e por qualquer aviso. O encerrado continua abrindo, e diz que foi encerrado; o da lixeira, não.
-4. **Quem não tem acesso ao portal** recebe a mensagem e para na tela de entrar. Por isso:
-   - o Novo aviso diz, antes de publicar, quais clientes do público não têm ninguém com acesso, com o caminho para criar;
-   - a tela de entrar, para quem veio de um aviso, tem o **Pedir o meu acesso**, que chama o suporte no WhatsApp;
-   - o texto pronto do modelo convida a responder a mensagem.
+4. **Quem não tem acesso ao portal** não recebe a mensagem (0084; até ali recebia, e parava na tela de entrar).
+   - O Novo aviso diz, antes de publicar, quais clientes do público não têm ninguém com acesso, com o caminho para criar.
+   - A tela de entrar, para quem veio de um aviso (o link repassado por um colega, por exemplo), tem o **Pedir o meu acesso**, que chama o
+     suporte no WhatsApp.
+   - O texto pronto do modelo convida a responder a mensagem.
 5. **Mandar um teste** para um número só, antes de publicar: a mensagem chega como a de verdade. O link do teste só abre para a equipe
    (com o login do Gestão), e nada aparece no portal nem na lista (`portal_notices.test`).
 6. **Da notícia para o aviso:** a notícia publicada ganhou o **Avisar os clientes**, que abre o Novo aviso com ela e com o título. No

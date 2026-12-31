@@ -1,7 +1,8 @@
 /**
  * Quem viu uma notícia ou um aviso, e quem ainda não (Patch 2.6.6, decisão 0082). O pedido do Luan (31/12): "nas noticias eu consigo ter um
  * relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou". As duas listas são de pessoas com acesso ao
- * portal: "seja por usuário e n por empresa", "apenas os usuários que tem acesso ao portal e ainda n visualizaram".
+ * portal: "seja por usuário e n por empresa", "apenas os usuários que tem acesso ao portal e ainda n visualizaram". No que é só para
+ * supervisores (decisão 0084), as listas são só deles.
  *
  * Abre da lista das notícias, da página da notícia e da linha do aviso. O botão de baixo manda a mensagem só para quem falta: com um aviso
  * no ar, é ele que vai de novo (`MandarAviso.tsx`); na notícia que ainda não tem um, abre o Novo aviso já com ela e com essa opção marcada.
@@ -16,6 +17,7 @@ import { Abas, Carregando, Chip, mensagemErro, Modal } from '../../components/ui
 import { useAuth } from '../../lib/auth.js';
 import { data, plural } from '../../lib/format.js';
 import { quantosJaViram, SEM_WHATSAPP } from './contas.js';
+import { SoSupervisores } from './Supervisores.js';
 
 /** Do que é o relatório: uma notícia, ou um aviso (`levaA`: a notícia ou o tutorial que o link dele abre). */
 export type DoQueE = { tipo: 'noticia'; id: string; numero: number } | { tipo: 'aviso'; id: string; levaA: TipoDeArtigoDoPortal | null };
@@ -37,7 +39,7 @@ export function JanelaQuemViu({ o, onFechar }: { o: DoQueE; onFechar: () => void
   const d = q.data;
   const mandar = d && d.naoViram.length > 0 && pode ? enderecoDeMandar(o, d.avisoId) : null;
   return (
-    <Modal open onClose={onFechar} largura="max-w-2xl" titulo={<span className="min-w-0">{o.tipo === 'noticia' ? 'Quem viu a notícia' : 'Quem viu o aviso'}{d && <span className="block text-[12.5px] font-normal text-muted">{d.titulo}</span>}</span>}
+    <Modal open onClose={onFechar} largura="max-w-2xl" titulo={<span className="min-w-0">{o.tipo === 'noticia' ? 'Quem viu a notícia' : 'Quem viu o aviso'} {d?.soSupervisores && <SoSupervisores />}{d && <span className="block text-[12.5px] font-normal text-muted">{d.titulo}</span>}</span>}
       rodape={<>
         <button type="button" className="btn-secondary" onClick={onFechar}>Fechar</button>
         {mandar && <Link className="btn-primary" id="quem-viu-mandar" to={mandar} onClick={onFechar}><Send size={15} /> Mandar para quem ainda não viu</Link>}
@@ -55,7 +57,7 @@ function Listas({ o, d }: { o: DoQueE; d: QuemViu }) {
   return (
     <div className="flex flex-col gap-4" id="quem-viu" data-lista={aba}>
       <div>
-        <p className="text-[14px] font-semibold">{quantosJaViram({ pessoas: d.viram.length, de })}</p>
+        <p className="text-[14px] font-semibold">{quantosJaViram({ pessoas: d.viram.length, de }, d.soSupervisores)}</p>
         {de > 0 && (
           <div className="h-2 mt-2 rounded-full bg-surface-2 overflow-hidden" aria-hidden>
             <div className="h-full rounded-full bg-ok" style={{ width: `${(d.viram.length / de) * 100}%` }} />
@@ -85,10 +87,10 @@ function Listas({ o, d }: { o: DoQueE; d: QuemViu }) {
           </ul>
           {semWhatsApp && <p className="text-[12.5px] text-ink-2">Quem está sem WhatsApp não recebe a mensagem por lá. <Link className="link" to={SEM_WHATSAPP}>Pôr o WhatsApp nos acessos</Link></p>}
         </>
-      ) : <p className="text-[13.5px] text-muted">{de ? 'Todo mundo com acesso ao portal já viu.' : 'Ninguém deste público tem acesso ao portal ainda.'}</p>}
+      ) : <p className="text-[13.5px] text-muted">{quantosJaViram({ pessoas: d.viram.length, de }, d.soSupervisores)}.</p>}
       <p className="text-[12px] text-muted">
         {oQueConta(o)} A equipe não aparece aqui.
-        {d.semAcesso.length > 0 && <> {d.semAcesso.length === 1 ? 'Um cliente não tem' : `${d.semAcesso.length} clientes não têm`} ninguém com acesso ao portal e {d.semAcesso.length === 1 ? 'não entra' : 'não entram'} na conta. <Link className="link" to="/portal-do-cliente?aba=acessos">Criar os acessos</Link></>}
+        {d.semAcesso.length > 0 && <> {d.semAcesso.length === 1 ? 'Um cliente não tem' : `${d.semAcesso.length} clientes não têm`} {d.soSupervisores ? 'supervisor' : 'ninguém com acesso ao portal'} e {d.semAcesso.length === 1 ? 'não entra' : 'não entram'} na conta. <Link className="link" to="/portal-do-cliente?aba=acessos">{d.soSupervisores ? 'Marcar nos acessos' : 'Criar os acessos'}</Link></>}
       </p>
     </div>
   );

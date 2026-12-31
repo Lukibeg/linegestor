@@ -34,15 +34,16 @@ import { CorpoDoTutorial, mapaDeArquivos, tamanhoDoArquivo, temCorpo, VideoDoTut
 import { EtiquetaProduto } from '../../portal/comum.js';
 import { AvisarOsClientes, MandarTutorial } from './Index.js';
 import { JanelaQuemViu } from './QuemViu.js';
+import { QuemVe, SoSupervisores } from './Supervisores.js';
 
-type Form = { titulo: string; resumo: string; texto: string; produtoId: string; moduloId: string; topicoId: string; destaque: boolean; videoPrincipalId: string };
-const VAZIO: Form = { titulo: '', resumo: '', texto: '', produtoId: '', moduloId: '', topicoId: '', destaque: false, videoPrincipalId: '' };
+type Form = { titulo: string; resumo: string; texto: string; produtoId: string; moduloId: string; topicoId: string; destaque: boolean; videoPrincipalId: string; soSupervisores: boolean };
+const VAZIO: Form = { titulo: '', resumo: '', texto: '', produtoId: '', moduloId: '', topicoId: '', destaque: false, videoPrincipalId: '', soSupervisores: false };
 /** Um arquivo subindo; `principal` = o vídeo principal (não vai para o texto) */
 type Envio = { ref: string; nome: string; tipo: TipoArquivoPortal; progresso: number; principal?: boolean };
 
 const doTutorial = (t: Tutorial): Form => ({
   titulo: t.titulo, resumo: t.resumo ?? '', texto: t.texto ?? '', produtoId: t.produto?.id ?? '', moduloId: t.modulo?.id ?? '', topicoId: t.topico?.id ?? '', destaque: t.destaque,
-  videoPrincipalId: t.videoPrincipal?.id ?? '',
+  videoPrincipalId: t.videoPrincipal?.id ?? '', soSupervisores: t.soSupervisores,
 });
 
 let seq = 0;
@@ -146,8 +147,8 @@ function Formulario() {
       const d: TutorialGravar = {
         titulo: f.titulo, resumo: f.resumo || null, texto: f.texto || null, produtoId: f.produtoId || null, moduloId: f.moduloId || null,
         destaque: f.destaque, publicar, versao: versaoAberta.current, videoPrincipalId: f.videoPrincipalId || null, tipo,
-        // o tópico (2.6): a notícia não tem
-        ...(noticia ? {} : { topicoId: f.topicoId || null }),
+        // o tópico (2.6) é do tutorial; o "só supervisores" (2.6.6), da notícia
+        ...(noticia ? { soSupervisores: f.soSupervisores } : { topicoId: f.topicoId || null }),
       };
       return editando ? api.portalAdmin.atualizar(Number(numero), d) : api.portalAdmin.criar(d);
     },
@@ -255,7 +256,7 @@ function Formulario() {
     <Pagina
       voltar={<Voltar rota={lista} texto="Base dos clientes" />}
       titulo={editando ? <span className="flex flex-wrap items-center gap-2">{podeEscrever && <Pencil size={18} className="text-muted" />} {noticia ? 'Notícia' : 'Tutorial'} <span className="font-mono text-muted text-[15px]">#{t!.numero}</span>
-        {publicado ? <Chip tone="ok">publicado</Chip> : <Chip tone="muted">rascunho · o cliente não vê</Chip>}</span> : noticia ? 'Nova notícia' : 'Novo tutorial'}
+        {publicado ? <Chip tone="ok">publicado</Chip> : <Chip tone="muted">rascunho · o cliente não vê</Chip>}{t!.soSupervisores && <SoSupervisores />}</span> : noticia ? 'Nova notícia' : 'Novo tutorial'}
       sub={editando
         ? `${t!.visualizacoes} ${t!.visualizacoes === 1 ? 'visualização' : 'visualizações'} · ${t!.atualizadoPor ?? t!.autor ?? 'alguém'} mexeu ${relativo(t!.atualizadoEm)}`
         : noticia
@@ -358,13 +359,13 @@ function Formulario() {
         <Modal open onClose={() => setPronto(false)} titulo={<span className="flex items-center gap-2"><CheckCircle2 size={18} className="text-ok" /> Publicado no portal</span>} largura="max-w-md"
           rodape={<button className="btn-secondary" onClick={() => setPronto(false)}>Fechar</button>}>
           <div className="flex flex-col gap-3">
-            <p className="text-[14px]">“{t?.titulo ?? f.titulo}” já aparece{noticia ? ' no Início do portal' : ''} para <b>todos os clientes</b>{f.produtoId ? <>, em <b>{nomeDoProduto(f, opcoes.data)}</b></> : null}. Mande o link:</p>
+            <p className="text-[14px]">“{t?.titulo ?? f.titulo}” já aparece{noticia ? ' no Início do portal' : ''} para {f.soSupervisores ? <b>os supervisores dos clientes</b> : <b>todos os clientes</b>}{f.produtoId ? <>, em <b>{nomeDoProduto(f, opcoes.data)}</b></> : null}. Mande o link:</p>
             <div className="flex flex-wrap gap-2"><MandarTutorial t={{ titulo: t?.titulo ?? f.titulo, caminho, tipo }} /></div>
             <p className="text-[12.5px] text-muted">Quem não estiver logado entra com o login e a senha e cai direto {noticia ? 'na notícia' : 'no tutorial'}.</p>
             {t && (
               <div className="border-t border-line pt-3 flex flex-col items-start gap-2">
-                <p className="text-[14px]">Ou avise todos os clientes de uma vez, no portal, por e-mail e pelo WhatsApp, com este mesmo link:</p>
-                <AvisarOsClientes id={t.id} />
+                <p className="text-[14px]">Ou avise {f.soSupervisores ? 'todos os supervisores' : 'todos os clientes'} de uma vez, no portal, por e-mail e pelo WhatsApp, com este mesmo link:</p>
+                <AvisarOsClientes t={t} />
               </div>
             )}
           </div>
@@ -383,7 +384,7 @@ const nomeDoProduto = (f: Pick<Form, 'produtoId'>, opcoes?: OpcoesPortal) => opc
 /**
  * Onde o tutorial (ou a notícia) aparece no portal: o produto (ou Geral) e, no tutorial, o tópico. Desde o 2.6.1, todo cliente
  * vê tudo (é divulgação): o produto não esconde mais de quem não tem, e o módulo saiu (o tópico faz esse papel; o módulo que já
- * estava gravado num tutorial antigo continua lá, sem esconder nada).
+ * estava gravado num tutorial antigo continua lá, sem esconder nada). A notícia pode ser só para os supervisores (2.6.6, decisão 0084).
  */
 function OndeAparece({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: OpcoesPortal; mudar: (o: Partial<Form>) => void; noticia?: boolean }) {
   const produto = opcoes?.produtos.find((p) => p.id === f.produtoId);
@@ -397,8 +398,14 @@ function OndeAparece({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: 
         </select>
       </Campo>
       {!noticia && <CampoTopico f={f} mudar={mudar} produtoNome={produto?.nome ?? 'Geral'} />}
+      {noticia && (
+        <div>
+          <div className="label">Quem vê</div>
+          <QuemVe id="noticia-quem-ve" so={f.soSupervisores} onChange={(v) => mudar({ soSupervisores: v })} />
+        </div>
+      )}
       <p className="text-[12.5px] text-muted" id="tutorial-quem-ve">
-        Todo cliente com acesso ao portal vê{produto ? `, tenha ele o ${produto.nome} ou não` : ''}.
+        {noticia && f.soSupervisores ? 'Só quem está marcado como supervisor nos Acessos. Para os outros ela não aparece, nem pelo link.' : `Todo cliente com acesso ao portal vê${produto ? `, tenha ele o ${produto.nome} ou não` : ''}.`}
       </p>
     </section>
   );

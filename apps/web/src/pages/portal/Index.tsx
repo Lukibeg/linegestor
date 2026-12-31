@@ -4,10 +4,10 @@
  *  - Tutoriais: o passo a passo que os clientes veem (texto, prints, vídeos e arquivos), cada um de
  *    um produto (ou módulo) ou "Geral". Copiar o link ou mandar pelo WhatsApp sai daqui.
  *  - Notícias (08/12): as novidades e as matérias que a equipe publica, com o mesmo editor. Cada uma diz quem dos clientes já abriu e quem
- *    ainda não, e manda a mensagem só para quem falta (2.6.6, `QuemViu.tsx`).
+ *    ainda não, e manda a mensagem só para quem falta (2.6.6, `QuemViu.tsx`). Pode ser só para os supervisores (2.6.6, `Supervisores.tsx`).
  *  - Avisos (2.5): a faixa no alto do portal e, quando marcado, o mesmo aviso por e-mail e pelo WhatsApp, com um link que abre dentro do
  *    portal, com login (2.6.6): o do aviso ou o de uma notícia.
- *  - Acessos: quem da empresa de cada cliente pode entrar (o login e a senha que o suporte cria, 1.9; o bloqueio).
+ *  - Acessos: quem da empresa de cada cliente pode entrar (o login e a senha que o suporte cria, 1.9; o bloqueio) e quem é supervisor (2.6.6).
  *  - Uso (2.5): quem entrou, o que os clientes procuraram e não acharam, e os tutoriais que não resolvem.
  *  - Ajustes: o nome do portal, o contato do suporte, o que o portal mostra, o e-mail de envio e o espaço usado.
  */
@@ -29,6 +29,7 @@ import { AcessosDoPortal } from './Acessos.js';
 import { AjustesDoPortal } from './AjustesDoPortal.js';
 import { AvisosDoPortal } from './Avisos.js';
 import { JanelaQuemViu } from './QuemViu.js';
+import { SoSupervisores } from './Supervisores.js';
 import { UsoDoPortal } from './Uso.js';
 
 const ABAS = ['tutoriais', 'noticias', 'avisos', 'acessos', 'uso', 'ajustes'] as const;
@@ -84,8 +85,8 @@ export function MandarTutorial({ t, pequeno = false }: { t: { titulo: string; ca
 }
 
 /** Publicada, a novidade vira um aviso para os clientes (2.6.6): abre o Novo aviso já com ela, e o link da mensagem mostra ela inteira. */
-export function AvisarOsClientes({ id, pequeno = false }: { id: string; pequeno?: boolean }) {
-  return <Link className={pequeno ? 'btn-ghost btn-sm' : 'btn-secondary'} to={`/portal-do-cliente?aba=avisos&novidade=${encodeURIComponent(id)}`} title="Um aviso no portal, por e-mail e pelo WhatsApp, com o link desta novidade"><Megaphone size={14} /> Avisar os clientes</Link>;
+export function AvisarOsClientes({ t, pequeno = false }: { t: { id: string; soSupervisores: boolean }; pequeno?: boolean }) {
+  return <Link className={pequeno ? 'btn-ghost btn-sm' : 'btn-secondary'} to={`/portal-do-cliente?aba=avisos&novidade=${encodeURIComponent(t.id)}`} title="Um aviso no portal, por e-mail e pelo WhatsApp, com o link desta novidade"><Megaphone size={14} /> Avisar os {t.soSupervisores ? 'supervisores' : 'clientes'}</Link>;
 }
 
 /** A lista dos tutoriais ou das notícias (08/12): a mesma tela, com as palavras de cada um. */
@@ -170,6 +171,7 @@ function ItemTutorial({ t, pode }: { t: TutorialNaLista; pode: boolean }) {
         <span className="font-mono text-[12px] text-muted">#{t.numero}</span>
         <EtiquetaProduto t={t} />
         {t.situacao === 'rascunho' ? <Chip tone="muted">rascunho · o cliente não vê</Chip> : <Chip tone="ok">publicado</Chip>}
+        {t.soSupervisores && <SoSupervisores />}
         {t.destaque && <Chip tone="signal"><Star size={11} className="fill-current" /> em destaque nos Tutoriais</Chip>}
       </div>
       <Link to={`/portal-do-cliente/${t.numero}`} className="font-display font-semibold text-[16px] hover:text-accent after:absolute after:inset-0">{t.titulo}</Link>
@@ -182,7 +184,7 @@ function ItemTutorial({ t, pode }: { t: TutorialNaLista; pode: boolean }) {
         {/* os botões ficam por cima do link do cartão */}
         <div className="relative z-10 flex flex-wrap gap-1">
           {noticiaNoAr && <button type="button" className="btn-ghost btn-sm" onClick={() => setQuemViu(true)} title="Quem dos clientes já abriu esta notícia, e quem ainda não"><Users size={14} /> Quem viu</button>}
-          {noticiaNoAr && pode && <AvisarOsClientes id={t.id} pequeno />}
+          {noticiaNoAr && pode && <AvisarOsClientes t={t} pequeno />}
           {t.situacao === 'publicado' && <MandarTutorial t={t} pequeno />}
           {pode && <Link className="btn-ghost btn-sm" to={`/portal-do-cliente/${t.numero}`}><Pencil size={14} /> Editar</Link>}
         </div>
