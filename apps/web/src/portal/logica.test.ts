@@ -20,7 +20,7 @@ const andando = { codigo: 'IMP-2', titulo: 'Implantação', etapa: 'Curadoria', 
 
 describe('o menu do portal', () => {
   const ids = (m: MostraDoPortal, r?: ResumoDoPortal) => destinosDoMenu(m, r).map((d) => d.id);
-  it('o Início, as Notícias (2.6.6) e os Tutoriais existem sempre; o resto, o que os ajustes ligam', () => {
+  it('o Início, as Notícias (2.7) e os Tutoriais existem sempre; o resto, o que os ajustes ligam', () => {
     expect(ids(NADA)).toEqual(['inicio', 'noticias', 'tutoriais']);
     expect(ids({ ...NADA, chamados: true })).toEqual(['inicio', 'noticias', 'tutoriais', 'chamados']);
     expect(ids({ ...NADA, empresa: true })).toEqual(['inicio', 'noticias', 'tutoriais', 'empresa']);
@@ -60,7 +60,7 @@ describe('o menu do portal', () => {
     expect(destinoAtual('/portal/chamados/novo')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/SUP-440')).toBe('chamados');
     expect(destinoAtual('/portal/chamados/relatorio')).toBe('chamados');
-    // as notícias (no menu desde o 2.6.6) e os avisos, ao lado delas
+    // as notícias (no menu desde o 2.7) e os avisos, ao lado delas
     expect(destinoAtual('/portal/noticias')).toBe('noticias');
     expect(destinoAtual('/portal/noticias/14-o-relatorio-chegou')).toBe('noticias');
     expect(destinoAtual('/portal/avisos')).toBe('noticias');

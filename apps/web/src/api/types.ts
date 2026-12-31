@@ -520,7 +520,7 @@ export type CartaoTutorial = {
   destaque: boolean; atualizadoEm: string; caminho: string;
   /** tem o vídeo principal (1.9) */
   temVideo: boolean;
-  /** a notícia que só os supervisores dos clientes veem (2.6.6); o tutorial é sempre de todos */
+  /** a notícia que só os supervisores dos clientes veem (2.7); o tutorial é sempre de todos */
   soSupervisores: boolean;
 };
 /** `trecho`: onde a busca bateu (só com busca) */
@@ -529,8 +529,8 @@ export type Tutorial = TutorialNaLista & { texto: string | null; versao: number;
 export type GravadoTutorial = { numero: number; versao: number; situacao: 'rascunho' | 'publicado'; caminho: string };
 export type OpcoesPortal = { produtos: Array<ProdutoDoPortal & { modulos: Array<{ id: string; nome: string }> }> };
 /**
- * Um acesso ao portal (1.9: o login e a senha são do suporte; `senhaGuardada` = dá para ver a senha). `contato`, `whatsapp` e `email` (2.6.6):
- * o contato do cliente que é esta pessoa, e por onde os avisos chegam nela. `supervisor` (2.6.6): recebe e vê também o que é só para eles.
+ * Um acesso ao portal (1.9: o login e a senha são do suporte; `senhaGuardada` = dá para ver a senha). `contato`, `whatsapp` e `email` (2.7):
+ * o contato do cliente que é esta pessoa, e por onde os avisos chegam nela. `supervisor` (2.7): recebe e vê também o que é só para eles.
  */
 export type AcessoPortal = _OndeChega & {
   supervisor: boolean;

@@ -4,7 +4,7 @@
  *
  * As contas (para quem o aviso vale, a quem vai, a mensagem) estão em `packages/shared/src/portal-novo.test.ts`. Aqui: quem
  * publica, o que cada cliente vê, o e-mail de envio (a senha no cofre, nunca de volta) e o envio de verdade — com o
- * transporte de e-mail e o fetch do WhatsApp trocados (nada sai do servidor nos testes). Desde o 2.6.6, o WhatsApp sai pelo
+ * transporte de e-mail e o fetch do WhatsApp trocados (nada sai do servidor nos testes). Desde o 2.7, o WhatsApp sai pelo
  * número e pelo modelo escolhidos no aviso, com o link dele: o resto disso está em `portal-avisos-link.test.ts`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -46,7 +46,7 @@ beforeAll(async () => {
     // o e-mail da Maria é também o login dela no portal: recebe uma vez só
     { id: newId(), clientId: c.aurora, name: 'Maria Souza', phone: '5571999990000', email: 'Maria@Aurora.com.br' },
     { id: newId(), clientId: c.aurora, name: 'Financeiro da Aurora', email: 'financeiro@aurora.com.br' },
-    // contato sem acesso ao portal: não recebe (2.6.6, decisão 0084)
+    // contato sem acesso ao portal: não recebe (2.7, decisão 0084)
     { id: newId(), clientId: c.aurora, name: 'João Lima', phone: '5571955550000', email: 'joao@aurora.com.br' },
     { id: newId(), clientId: c.aurora, name: 'Saiu da empresa', phone: '5571977770000', email: 'saiu@aurora.com.br', active: false },
     { id: newId(), clientId: c.norte, name: 'Joana Prado', phone: '(71) 98888-7777' },

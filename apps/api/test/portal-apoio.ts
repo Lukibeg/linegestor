@@ -92,7 +92,7 @@ export async function montarCenario(app: App): Promise<Cenario> {
 }
 
 /**
- * O LineChat de mentira dos avisos (2.6.6): os números ligados, os modelos do número oficial e o envio. `enviadas`: o que "saiu";
+ * O LineChat de mentira dos avisos (2.7): os números ligados, os modelos do número oficial e o envio. `enviadas`: o que "saiu";
  * `lidas`: os endereços que foram lidos; `recusa`: o número em que o WhatsApp não entrega; `foraDoAr`: a leitura responde 503.
  */
 export const MODELO_DO_AVISO = {

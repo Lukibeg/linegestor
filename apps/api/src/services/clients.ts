@@ -781,7 +781,7 @@ export async function listarContatos(db: Db, clientId: string, opts: { soAtivos?
   return rows.map((r) => contatoDaLinha(r, r.phone ? porFone.get(r.phone) ?? 0 : 0));
 }
 
-/** Os contatos ativos destes clientes, pelo nome: de onde sai o WhatsApp e o e-mail de cada acesso ao portal, por onde os avisos chegam (2.6.6). */
+/** Os contatos ativos destes clientes, pelo nome: de onde sai o WhatsApp e o e-mail de cada acesso ao portal, por onde os avisos chegam (2.7). */
 export async function contatosAtivosDe(db: Db, ids: readonly string[]) {
   if (!ids.length) return [];
   return db.select({ id: clientContacts.id, clienteId: clientContacts.clientId, nome: clientContacts.name, email: clientContacts.email, whatsapp: clientContacts.phone, cargo: clientContacts.role }).from(clientContacts)

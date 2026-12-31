@@ -13,7 +13,7 @@
  *  - o da **equipe** é um número não oficial: os avisos de quem recebeu um chamado, do prazo vencendo,
  *    do Crítico que chegou. A sessão vai escondida, para não virar conversa no LineChat.
  *
- * O aviso do portal do cliente (2.6.6) não usa esses dois: quem publica escolhe o número oficial e o modelo, lidos do LineChat
+ * O aviso do portal do cliente (2.7) não usa esses dois: quem publica escolhe o número oficial e o modelo, lidos do LineChat
  * (`numerosOficiais` e `mandarModelo`, no fim).
  *
  * A chave é a do LineChat (a mesma da leitura dos chamados), ou uma própria, no cofre.
@@ -238,7 +238,7 @@ async function lerCanais(base: string, token: string): Promise<CanalDaApi[]> {
 /**
  * Os modelos de um canal: os aprovados, em ordem de nome, e os que ainda não dá para usar. A API é a de hoje (`/chat/v2/template`):
  * a situação vem em maiúsculas (`APPROVED`) e a variável entre colchetes. Com a leitura do formato de antes, a busca voltava vazia
- * com os modelos lá (2.6.6).
+ * com os modelos lá (2.7).
  */
 async function lerModelos(base: string, token: string, canalId: string): Promise<{ modelos: ModeloDoLineChat[]; naoAprovados: ModeloNaoAprovado[] }> {
   const modelos: ModeloDoLineChat[] = [];
@@ -283,7 +283,7 @@ export async function modelosDoLineChat(db: Db, vault: SecretsVault): Promise<Mo
 }
 
 // =====================================================================
-//  O AVISO DO PORTAL (2.6.6): o número e o modelo escolhidos no próprio aviso
+//  O AVISO DO PORTAL (2.7): o número e o modelo escolhidos no próprio aviso
 // =====================================================================
 
 const SEM_ELE = 'o aviso não vai pelo WhatsApp.';

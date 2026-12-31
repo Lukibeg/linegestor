@@ -7,10 +7,10 @@
  * na auditoria) e "Trocar a senha" cria outra quando a pessoa esquecer. O convite do 1.8 (a pessoa
  * criava a senha pelo link) saiu.
  *
- * **O WhatsApp e o e-mail da pessoa** (2.6.6, decisão 0083) são por onde os avisos chegam nela. Moram nos Contatos do cliente: aqui se escolhe
+ * **O WhatsApp e o e-mail da pessoa** (2.7, decisão 0083) são por onde os avisos chegam nela. Moram nos Contatos do cliente: aqui se escolhe
  * a pessoa na lista deles, ou se escreve e ela entra lá (`PessoaDoAcesso.tsx`). A lista mostra quem está sem.
  *
- * **Supervisor** (2.6.6, decisão 0084): marcado aqui, ao dar o acesso ou no Corrigir. O que a equipe publica só para supervisores (um aviso,
+ * **Supervisor** (2.7, decisão 0084): marcado aqui, ao dar o acesso ou no Corrigir. O que a equipe publica só para supervisores (um aviso,
  * uma notícia) chega e aparece só para eles.
  *
  * O acesso cai sozinho quando o cliente sai da base (arquivado, na lixeira ou sem produto ativo) e

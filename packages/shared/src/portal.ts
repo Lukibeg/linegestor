@@ -82,7 +82,7 @@ export const TutorialGravarSchema = z.object({
   versao: z.number().int().min(0).optional(),
   /** tutorial ou notícia (08/12): só vale ao criar — o tutorial não vira notícia depois */
   tipo: z.enum(TIPOS_DE_ARTIGO_DO_PORTAL).default('tutorial'),
-  /** a notícia só para supervisores (2.6.6, decisão 0084); no tutorial não vale. Sem o campo, ao atualizar, fica como estava */
+  /** a notícia só para supervisores (2.7, decisão 0084); no tutorial não vale. Sem o campo, ao atualizar, fica como estava */
   soSupervisores: z.boolean().optional(),
 });
 export type TutorialGravar = z.infer<typeof TutorialGravarSchema>;
@@ -170,7 +170,7 @@ export const LoginDoPortalSchema = z.string().trim().toLowerCase()
 
 const NomeDaPessoaSchema = z.string().trim().min(2, 'Escreva o nome da pessoa').max(120);
 /**
- * Por onde os avisos chegam na pessoa do acesso (2.6.6, decisão 0083): o contato do cliente que é ela (`id`, escolhido na lista; nulo, ela foi
+ * Por onde os avisos chegam na pessoa do acesso (2.7, decisão 0083): o contato do cliente que é ela (`id`, escolhido na lista; nulo, ela foi
  * escrita à mão), o WhatsApp e o e-mail. Ficam nos Contatos do cliente (`acesso-contato.ts` diz em qual).
  */
 export const ContatoNoAcessoSchema = z.object({ id: z.string().trim().max(60).nullish().transform((v) => v || null), whatsapp: TelefoneSchema, email: EmailDoContatoSchema });
@@ -846,7 +846,7 @@ export const NOME_PUBLICO_DO_AVISO: Record<PublicoDoAviso, string> = { todos: 'T
 
 const semRepetir = (v: string[]) => [...new Set(v)];
 /**
- * O aviso pelo WhatsApp oficial (2.6.6): o número que manda, o modelo aprovado (os dois lidos do LineChat) e o que vai em cada
+ * O aviso pelo WhatsApp oficial (2.7): o número que manda, o modelo aprovado (os dois lidos do LineChat) e o que vai em cada
  * variável dele — um texto com {link}, {nome}, {contato}, {cliente}, {titulo} e {texto}. As contas estão em `avisos-whatsapp.ts`.
  */
 export const WhatsAppDoAvisoSchema = z.object({
@@ -859,7 +859,7 @@ const doAviso = {
   titulo: z.string().trim().min(3, 'Escreva o título do aviso').max(120, 'O título vai até 120 letras'),
   texto: z.string().max(2000, 'O texto vai até 2.000 letras').nullish().transform((v) => (v && v.trim() ? textoLimpo(v) : null)),
   tom: z.enum(TONS_DO_AVISO).default('info'),
-  /** a notícia ou o tutorial que o link do aviso abre (2.6.6); nulo: o link abre o próprio aviso */
+  /** a notícia ou o tutorial que o link do aviso abre (2.7); nulo: o link abre o próprio aviso */
   artigoId: z.string().max(60).nullish().transform((v) => v || null),
 };
 /**
@@ -872,15 +872,15 @@ export const AvisoDoPortalGravarSchema = z.object({
   publico: z.enum(PUBLICOS_DO_AVISO).default('todos'),
   produtos: z.array(z.string().min(1).max(60)).max(50).default([]).transform(semRepetir),
   clientes: z.array(z.string().min(1).max(60)).max(500).default([]).transform(semRepetir),
-  /** dos clientes do público, só quem é supervisor vê e recebe (2.6.6, decisão 0084). Sem o campo, ao corrigir, fica como estava */
+  /** dos clientes do público, só quem é supervisor vê e recebe (2.7, decisão 0084). Sem o campo, ao corrigir, fica como estava */
   soSupervisores: z.boolean().optional(),
   /** até quando aparece (o instante, com o fuso); nulo: até alguém encerrar */
   fim: z.string().datetime({ offset: true, message: 'Escreva o dia e a hora em que o aviso sai do ar.' }).nullish().transform((v) => v ?? null),
   mandarEmail: z.boolean().default(false),
   mandarWhatsapp: z.boolean().default(false),
-  /** com `mandarWhatsapp`: o número, o modelo e as variáveis (2.6.6) */
+  /** com `mandarWhatsapp`: o número, o modelo e as variáveis (2.7) */
   whatsapp: WhatsAppDoAvisoSchema.nullish().transform((v) => v ?? null),
-  /** com uma notícia (ou um tutorial) ligada: manda só para quem tem acesso ao portal e ainda não a abriu (2.6.6, decisão 0082) */
+  /** com uma notícia (ou um tutorial) ligada: manda só para quem tem acesso ao portal e ainda não a abriu (2.7, decisão 0082) */
   soQuemNaoViu: z.boolean().default(false),
 }).superRefine((a, ctx) => {
   if (a.publico === 'produtos' && !a.produtos.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['produtos'], message: 'Escolha pelo menos um produto.' });
@@ -889,7 +889,7 @@ export const AvisoDoPortalGravarSchema = z.object({
 export type AvisoDoPortalGravar = z.infer<typeof AvisoDoPortalGravarSchema>;
 export type AvisoDoPortalGravarEntrada = z.input<typeof AvisoDoPortalGravarSchema>;
 /**
- * Mandar de novo um aviso que está no ar (2.6.6, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o
+ * Mandar de novo um aviso que está no ar (2.7, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o
  * mesmo link, só para quem tem acesso ao portal e ainda não viu, ou para todos os que têm acesso. Nada muda no portal.
  */
 export const MandarAvisoSchema = z.object({
@@ -900,7 +900,7 @@ export const MandarAvisoSchema = z.object({
 }).refine((d) => d.mandarEmail || d.mandarWhatsapp, { message: 'Marque por onde mandar: o WhatsApp, o e-mail ou os dois.', path: ['mandarWhatsapp'] });
 export type MandarAviso = z.infer<typeof MandarAvisoSchema>;
 export type MandarAvisoEntrada = z.input<typeof MandarAvisoSchema>;
-/** Mandar um teste do aviso pelo WhatsApp, para um número só, antes de publicar (2.6.6). */
+/** Mandar um teste do aviso pelo WhatsApp, para um número só, antes de publicar (2.7). */
 export const TestarAvisoSchema = z.object({
   ...doAviso, whatsapp: WhatsAppDoAvisoSchema,
   para: z.string().max(30).transform((v) => numeroWhatsApp(v) ?? '').refine((v) => !!v, 'Digite um WhatsApp válido: DDD + número, como (71) 99999-0000.'),
@@ -941,7 +941,7 @@ export function situacaoDoAviso(a: { ativo: boolean; fim: string | Date | null }
 }
 
 const PREFIXO_DO_TOM: Record<TomDoAviso, string> = { info: '', atencao: 'Atenção: ', manutencao: 'Manutenção programada: ', resolvido: 'Resolvido: ' };
-/** O aviso por e-mail (texto puro): o título, o texto, o link da página dele no portal (2.6.6) e o nome do portal. */
+/** O aviso por e-mail (texto puro): o título, o texto, o link da página dele no portal (2.7) e o nome do portal. */
 export function emailDoAviso(a: { titulo: string; texto: string | null; tom: TomDoAviso }, o: { portal: string; link: string }): { assunto: string; texto: string } {
   return { assunto: `${PREFIXO_DO_TOM[a.tom]}${a.titulo}`, texto: [a.titulo, a.texto, `Veja no portal: ${o.link}`, o.portal].filter(Boolean).join('\n\n') };
 }
@@ -974,27 +974,27 @@ export function contaDoEnvio(contatos: readonly ContatoParaAviso[]): ContaDoEnvi
 /** O aviso como o cliente vê (a faixa no alto do portal). */
 export type AvisoDoPortal = {
   id: string; titulo: string; texto: string | null; tom: TomDoAviso; desde: string; fim: string | null;
-  /** a página do aviso no portal (2.6.6): /portal/aviso/<código> */
+  /** a página do aviso no portal (2.7): /portal/aviso/<código> */
   caminho: string;
-  /** a notícia (ou o tutorial) do aviso, no ar (2.6.6): a faixa e a página levam a ela */
+  /** a notícia (ou o tutorial) do aviso, no ar (2.7): a faixa e a página levam a ela */
   artigo: { tipo: TipoDeArtigoDoPortal; titulo: string; caminho: string } | null;
   /** só os supervisores dos clientes veem (e a equipe) */
   soSupervisores: boolean;
 };
-/** O aviso na página dele e na lista dos avisos (2.6.6). `teste`: o "Mandar um teste", que só a equipe abre. */
+/** O aviso na página dele e na lista dos avisos (2.7). `teste`: o "Mandar um teste", que só a equipe abre. */
 export type PaginaDoAviso = AvisoDoPortal & { situacao: SituacaoDoAviso; teste: boolean };
 /** Como foi o envio de um canal: quantos eram, quantos foram e os que falharam (com o motivo). */
 export type EnvioDoCanal = { total: number; enviados: number; falhas: Array<{ para: string; erro: string }> };
 export type EnvioDoAviso = {
   email: EnvioDoCanal | null; whatsapp: EnvioDoCanal | null; comecouEm: string; terminouEm: string | null;
-  /** foi só para quem ainda não tinha visto (2.6.6); sem isto, para todos do público */
+  /** foi só para quem ainda não tinha visto (2.7); sem isto, para todos do público */
   soQuemNaoViu?: boolean;
   /** quem mandou, quando foi mandado de novo (o primeiro envio é de quem publicou) */
   por?: string | null;
 };
 /** O aviso como a equipe vê (Base dos clientes › Avisos). */
 export type AvisoDoPortalNaEquipe = Omit<AvisoDoPortal, 'artigo' | 'caminho'> & {
-  /** o endereço que vai na mensagem (2.6.6): a página do aviso no portal, com login */
+  /** o endereço que vai na mensagem (2.7): a página do aviso no portal, com login */
   link: string;
   /** o que o link abre; `noAr` falso: a novidade saiu do ar depois, e o link mostra só o aviso */
   artigo: { id: string; tipo: TipoDeArtigoDoPortal; titulo: string; caminho: string; noAr: boolean; soSupervisores: boolean } | null;
@@ -1002,13 +1002,13 @@ export type AvisoDoPortalNaEquipe = Omit<AvisoDoPortal, 'artigo' | 'caminho'> & 
   whatsapp: { numero: string; modelo: string } | null;
   publico: PublicoDoAviso; produtos: Array<{ id: string; nome: string }>; clientes: Array<{ id: string; nome: string }>;
   situacao: SituacaoDoAviso; mandarEmail: boolean; mandarWhatsapp: boolean;
-  /** o último envio e, quando foi mandado de novo (2.6.6), os de antes, do mais novo para o mais antigo */
+  /** o último envio e, quando foi mandado de novo (2.7), os de antes, do mais novo para o mais antigo */
   envio: EnvioDoAviso | null; enviosAnteriores: EnvioDoAviso[];
-  /** quantas pessoas do público com acesso ao portal já viram, e quantas são (2.6.6) */
+  /** quantas pessoas do público com acesso ao portal já viram, e quantas são (2.7) */
   viram: { pessoas: number; de: number };
   criadoPor: string | null; criadoEm: string;
 };
-/** O que dá para escolher no Novo aviso para o WhatsApp (2.6.6): os números oficiais do LineChat, com os modelos de cada um. */
+/** O que dá para escolher no Novo aviso para o WhatsApp (2.7): os números oficiais do LineChat, com os modelos de cada um. */
 export type OpcoesDoWhatsAppNoAviso = {
   /** por que o aviso ainda não sai pelo WhatsApp (nulo: pronto) */
   falta: string | null;

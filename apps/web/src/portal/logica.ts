@@ -101,7 +101,7 @@ export type Destino = { id: IdDoDestino; nome: string; para: string };
 
 /**
  * Os destinos do menu (o de cima, no computador, e a barra de baixo, no celular: no máximo cinco, ver `destinosDaBarra`). O
- * Início, as Notícias (2.6.6, o Luan: "podia ter uma parte de noticias/avisos aqui"; os Avisos ficam na aba ao lado) e os Tutoriais
+ * Início, as Notícias (2.7, o Luan: "podia ter uma parte de noticias/avisos aqui"; os Avisos ficam na aba ao lado) e os Tutoriais
  * existem sempre; os Chamados e a Empresa, quando os ajustes do portal ligam; a Implantação, quando a empresa tem uma — andando ou concluída (2.6.1, o Luan em 14/12: concluída, continua no menu para o cliente rever); os
  * Equipamentos (2.6), quando os ajustes ligam e a empresa tem aparelho da Ingline (sem nenhum, seria uma aba vazia).
  */
@@ -151,13 +151,13 @@ const CHAVE_DOS_DISPENSADOS = 'portal.avisos.dispensados';
 type Guardador = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 
 /**
- * Os avisos da faixa: os que esta pessoa ainda não fechou. `aqui` (2.6.6): na página do aviso, ou na da notícia que ele leva, a faixa
+ * Os avisos da faixa: os que esta pessoa ainda não fechou. `aqui` (2.7): na página do aviso, ou na da notícia que ele leva, a faixa
  * não o repete; na lista dos avisos, ela não aparece.
  */
 export const avisosAVista = (avisos: readonly AvisoDoPortal[], dispensados: readonly string[], aqui = ''): AvisoDoPortal[] =>
   aqui === '/portal/avisos' ? [] : avisos.filter((a) => !dispensados.includes(a.id) && a.caminho !== aqui && a.artigo?.caminho !== aqui);
 
-/** Os últimos avisos no Início (2.6.6), sem repetir os da faixa: os encerrados e os que a pessoa fechou, até três. */
+/** Os últimos avisos no Início (2.7), sem repetir os da faixa: os encerrados e os que a pessoa fechou, até três. */
 export const avisosNoInicio = (todos: readonly PaginaDoAviso[], dispensados: readonly string[]): PaginaDoAviso[] =>
   todos.filter((a) => a.situacao === 'encerrado' || dispensados.includes(a.id)).slice(0, 3);
 

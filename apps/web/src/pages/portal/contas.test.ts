@@ -54,7 +54,7 @@ describe('a frase de cada canal', () => {
   });
 });
 
-describe('o que já foi mandado por fora, numa frase (2.6.6)', () => {
+describe('o que já foi mandado por fora, numa frase (2.7)', () => {
   const d = (iso: string) => `[${iso}]`;
   const zap = { total: 15, enviados: 14, falhas: [] };
   const pelo = { numero: '557130348350', modelo: 'Aviso do portal' };
@@ -81,7 +81,7 @@ describe('o que já foi mandado por fora, numa frase (2.6.6)', () => {
   });
 });
 
-describe('quantas pessoas já viram a notícia ou o aviso (2.6.6)', () => {
+describe('quantas pessoas já viram a notícia ou o aviso (2.7)', () => {
   it('de quantas têm acesso ao portal, com o singular certo', () => {
     const viram = (pessoas: number, de: number) => quantosJaViram({ pessoas, de });
     expect(viram(9, 40)).toBe('9 de 40 pessoas com acesso ao portal já viram');
@@ -115,7 +115,7 @@ describe('quantas pessoas já viram a notícia ou o aviso (2.6.6)', () => {
   });
 });
 
-describe('o acesso com o WhatsApp e o e-mail da pessoa (2.6.6, decisão 0083)', () => {
+describe('o acesso com o WhatsApp e o e-mail da pessoa (2.7, decisão 0083)', () => {
   const duda = { id: 'c1', nome: 'Duda', whatsapp: '5571999990104', email: null };
   const diz = (r: Parameters<typeof oQueMudaNosContatos>[0], nome = 'Eduarda Alves', whatsapp: string | null = duda.whatsapp) => oQueMudaNosContatos(r, { nome, whatsapp, cliente: 'Clínica Aurora' });
   const liga = (o: Partial<Extract<ContatoDoAcesso, { faz: 'liga' }>> = {}): ContatoDoAcesso => ({ faz: 'liga', contato: duda, muda: [], fica: { whatsapp: duda.whatsapp, email: null }, escolhido: true, ...o });
@@ -155,7 +155,7 @@ describe('o acesso com o WhatsApp e o e-mail da pessoa (2.6.6, decisão 0083)', 
   });
 });
 
-describe('o número e o modelo do WhatsApp do aviso (2.6.6)', () => {
+describe('o número e o modelo do WhatsApp do aviso (2.7)', () => {
   const modelo = (o: Partial<ModeloDoLineChat> = {}): ModeloDoLineChat => ({
     id: 'm1', nome: 'Aviso Ingline', texto: 'Veja:\n[LINK]\nIngline', cabecalho: null, rodape: null, variaveis: ['LINK'], botoes: [], tipoArquivo: 'UNDEFINED', categoria: 'Utilidade', ...o,
   });

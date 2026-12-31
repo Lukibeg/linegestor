@@ -1,5 +1,5 @@
 /**
- * A QUEM VAI um aviso do portal, QUEM VIU e quem ainda não (Patch 2.6.6, decisões 0082 e 0084). Os pedidos do Luan (31/12): "nas noticias eu
+ * A QUEM VAI um aviso do portal, QUEM VIU e quem ainda não (Patch 2.7, decisões 0082 e 0084). Os pedidos do Luan (31/12): "nas noticias eu
  * consigo ter um relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou" e "eu quero que vá apenas
  * para quem tem o acesso ao portal por enquanto".
  *

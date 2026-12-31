@@ -1,5 +1,5 @@
 /**
- * Quem já viu uma notícia ou um aviso do portal, e quem ainda não (2.6.6, decisão 0082). O Luan, 31/12: "nas noticias eu consigo ter um
+ * Quem já viu uma notícia ou um aviso do portal, e quem ainda não (2.7, decisão 0082). O Luan, 31/12: "nas noticias eu consigo ter um
  * relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou" e, depois de ver a primeira versão (que
  * listava também os contatos sem acesso, por empresa), "eu quero q os que n viram sejam apenas os usuários que tem acesso ao portal e ainda n
  * visualizaram" e "seja por usuário e n por empresa".

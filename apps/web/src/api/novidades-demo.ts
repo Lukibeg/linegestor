@@ -1,12 +1,12 @@
 /**
- * O conteúdo da nota de novidades que a PRÉVIA mostra no login (a mesma de 2.6.6).
+ * O conteúdo da nota de novidades que a PRÉVIA mostra no login (a mesma de 2.7).
  * GERADO por `scripts/gerar-novidades-demo.mjs` a partir de `docs/novidades/` — não edite à mão.
  * No sistema de verdade a nota vem do banco, escrita na tela de Administração › Novidades.
  */
 export type ItemDemo = { kind: 'novo' | 'melhorou' | 'corrigido' | 'atencao'; title: string; text: string; imagem?: string };
 export type VideoDemo = { url: string; nome: string; tamanho: number; tipo: string };
 export const NOTA_DEMO: { version: string; title: string; summary: string; items: ItemDemo[]; video?: VideoDemo } = {
-  "version": "2.6.6",
+  "version": "2.7",
   "title": "Avise os clientes pelo WhatsApp oficial, veja quem viu e mande de novo só para quem falta",
   "summary": "No Novo aviso, você escolhe o número oficial e o modelo aprovado direto do LineChat, vê a mensagem como ela chega e manda um teste antes. O link abre o aviso dentro do portal, com login. Cada notícia e cada aviso mostram quem já viu e quem ainda não, e um botão manda a mensagem só para quem falta. O acesso ao portal agora tem o WhatsApp e o e-mail da pessoa, e diz se ela é supervisora: dá para mandar um aviso só para os supervisores.",
   "items": [

@@ -13,7 +13,7 @@
  *    visita dela não conta; desativado no Gestor (ou com a senha trocada lá), a sessão cai
  *  - **o que cada cliente vê** (2.6.1, o pedido do Luan de 14/12: "é como uma forma de divulgar"): todos os tutoriais e
  *    notícias publicados, de todos os produtos e módulos, tenha ele o produto ou não; o produto e o tópico só organizam.
- *    Arquivo só de tutorial publicado. A notícia só para supervisores (2.6.6, decisão 0084; o Luan: "vai ter coisas que eu quero que
+ *    Arquivo só de tutorial publicado. A notícia só para supervisores (2.7, decisão 0084; o Luan: "vai ter coisas que eu quero que
  *    apenas o supervisor receba") só existe, com os arquivos dela, para os acessos marcados assim e para a equipe
  *  - **os arquivos**: imagem e arquivo no banco (entram no backup diário); vídeo em disco
  *    (`PORTAL_DIR/videos`), pelo tamanho; imagem só raster (nunca SVG); arquivo baixa sempre
@@ -173,7 +173,7 @@ function cartao(t: LinhaTutorial, cat: Catalogo) {
     destaque: t.featured, atualizadoEm: t.updatedAt.toISOString(), caminho: caminhoDoArtigo(tipoDe(t), t.number, t.title),
     /** tem o vídeo principal (1.9): a lista mostra o "vídeo" */
     temVideo: !!t.mainVideoId,
-    /** a notícia que só os supervisores dos clientes veem (2.6.6); o tutorial é sempre de todos */
+    /** a notícia que só os supervisores dos clientes veem (2.7); o tutorial é sempre de todos */
     soSupervisores: t.onlySupervisors,
   };
 }
@@ -414,7 +414,7 @@ export async function arquivoParaEquipe(db: Db, id: string): Promise<ArquivoPara
 
 // ---------------------------------------------------------------------
 // Os acessos: o suporte cria o login e a senha, o cliente usa (decisão 0045, Patch 1.9). O WhatsApp e o e-mail da pessoa são os do contato
-// do cliente que é ela (decisão 0083, Patch 2.6.6)
+// do cliente que é ela (decisão 0083, Patch 2.7)
 // ---------------------------------------------------------------------
 
 function comoAcesso(u: LinhaAcesso, cliente: { nome: string; naBase: boolean; motivo: string | null } | undefined, pessoas: Map<string, string>, onde: OndeChega) {
@@ -697,7 +697,7 @@ export async function trocarSenha(db: Db, vault: SecretsVault, s: SessaoPortal, 
 
 /** Esta sessão vê o que é só para supervisores? Quem é, e a equipe (é como ela confere o que os clientes veem). */
 export const veOsDosSupervisores = (s: SessaoPortal) => s.equipe || s.usuario.supervisor;
-/** O que esta sessão vê: o publicado, de todos os produtos (2.6.1); o que é só para supervisores, só quem é (2.6.6). */
+/** O que esta sessão vê: o publicado, de todos os produtos (2.6.1); o que é só para supervisores, só quem é (2.7). */
 const visivel = (s: SessaoPortal) => and(isNull(portalArticles.deletedAt), eq(portalArticles.status, 'publicado'), veOsDosSupervisores(s) ? undefined : eq(portalArticles.onlySupervisors, false));
 
 async function tutoriaisVisiveis(db: Db, s: SessaoPortal, tipo: TipoDeArtigoDoPortal = 'tutorial') {
@@ -834,7 +834,7 @@ export async function arquivoParaCliente(db: Db, s: SessaoPortal, id: string): P
   return paraMandar(row.f);
 }
 
-/** As notícias e os tutoriais ligados aos avisos (2.6.6), pelo id. `noAr`: publicado e fora da lixeira. */
+/** As notícias e os tutoriais ligados aos avisos (2.7), pelo id. `noAr`: publicado e fora da lixeira. */
 export async function artigosDosAvisos(db: Db, ids: Array<string | null>) {
   const unicos = [...new Set(ids.filter((x): x is string => !!x))];
   const linhas = unicos.length ? await db.select().from(portalArticles).where(inArray(portalArticles.id, unicos)) : [];

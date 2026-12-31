@@ -1,5 +1,5 @@
 /**
- * Mandar de novo um aviso que está no ar, só para quem ainda não viu ou para todos os que têm acesso ao portal (Patch 2.6.6, decisões 0082 e
+ * Mandar de novo um aviso que está no ar, só para quem ainda não viu ou para todos os que têm acesso ao portal (Patch 2.7, decisões 0082 e
  * 0084; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"). O que é só para supervisores vai só para eles. O link é o mesmo
  * e nada muda no portal: sai só o e-mail e o WhatsApp.
  */

@@ -840,7 +840,7 @@ describe('os avisos (o WhatsApp dos chamados)', () => {
   });
 
   it('busca os modelos aprovados do número oficial no LineChat (o canal pelo número; o que ainda não dá para usar vem à parte)', async () => {
-    // 2.6.6: a resposta é a da API de hoje (`/chat/v2/template`): a situação em maiúsculas, a variável entre colchetes, os botões à
+    // 2.7: a resposta é a da API de hoje (`/chat/v2/template`): a situação em maiúsculas, a variável entre colchetes, os botões à
     // parte. Com o formato de antes, a busca de produção voltava vazia, com os modelos lá
     const pedidos: string[] = [];
     trocarFerramentasWhatsApp({

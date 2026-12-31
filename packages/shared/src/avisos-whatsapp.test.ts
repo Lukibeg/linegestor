@@ -1,5 +1,5 @@
 /**
- * O aviso do portal pelo WhatsApp oficial (Patch 2.6.6, decisão 0081): o pedido do Luan, em 30/12 — "eu vou criar um template só
+ * O aviso do portal pelo WhatsApp oficial (Patch 2.7, decisão 0081): o pedido do Luan, em 30/12 — "eu vou criar um template só
  * para aviso (…) acesse o link abaixo e você será direcionado para a novidade". As contas que a tela, o servidor e a prévia fazem
  * igual: o que vai em cada variável do modelo, o link do aviso (no texto ou no botão) e a mensagem como ela chega.
  */

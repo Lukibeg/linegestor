@@ -9,7 +9,7 @@
  *    para entrar ou no X") — fechar não marca como lido: continua no sininho. Aparecem os 3 mais novos; os
  *    outros esperam a vez (fechou um, aparece o próximo), e "Fechar todos" limpa a fila. O aviso lido em
  *    outro lugar (no sininho, em outra aba) sai da tela. Com a lista do sininho aberta, os cartões somem e
- *    não chegam outros (2.6.6): tudo o que eles dizem está nela.
+ *    não chegam outros (2.7): tudo o que eles dizem está nela.
  *  - no navegador: a notificação do sistema (a do Windows, do Mac), para quem ligou e o navegador
  *    permitiu, e só quando o Gestor não está na frente (outra aba, minimizado, outro programa) — com ele
  *    na frente, o cartão basta. Também fica até a pessoa clicar ou fechar (no Mac, depende do estilo de

@@ -1,6 +1,6 @@
 # 0083 — O acesso ao portal leva o WhatsApp e o e-mail da pessoa, guardados nos Contatos do cliente
 
-**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita · **Completa:** a 0045 (o suporte cria o login) e a 0082 (mandar só para quem
+**Data:** 31/12/2026 · **Patch:** 2.7 · **Situação:** aceita · **Completa:** a 0045 (o suporte cria o login) e a 0082 (mandar só para quem
 ainda não viu)
 
 ## O pedido

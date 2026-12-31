@@ -38,7 +38,7 @@ const canaisDoEnvio = (e: Pick<EnvioDoAviso, 'email' | 'whatsapp'>) => [resumoDo
 const SO_QUEM_FALTAVA = 'só para quem ainda não tinha visto';
 
 /**
- * O último envio do aviso, numa frase: quantos foram, por qual número e com qual modelo. O que foi mandado de novo (2.6.6) diz quando, por
+ * O último envio do aviso, numa frase: quantos foram, por qual número e com qual modelo. O que foi mandado de novo (2.7) diz quando, por
  * quem e para quem.
  */
 export function envioPorExtenso(a: { envio: EnvioDoAviso; whatsapp: AvisoDoPortalNaEquipe['whatsapp'] }, dataHora: (iso: string) => string): string {
@@ -58,7 +58,7 @@ export const mensagensQueSaem = (d: { mandarEmail?: boolean; mandarWhatsapp?: bo
 const gente = (n: number, soSupervisores: boolean) => (soSupervisores ? `${n} ${n === 1 ? 'supervisor' : 'supervisores'}` : `${n} ${n === 1 ? 'pessoa' : 'pessoas'} com acesso ao portal`);
 const NINGUEM = (soSupervisores: boolean) => (soSupervisores ? 'Nenhum cliente deste público tem um supervisor ainda' : 'Ninguém deste público tem acesso ao portal ainda');
 
-/** Quantas pessoas já viram a notícia ou o aviso, de quantas têm acesso ao portal (2.6.6; o Luan: "seja por usuário e n por empresa") ou são supervisoras. */
+/** Quantas pessoas já viram a notícia ou o aviso, de quantas têm acesso ao portal (2.7; o Luan: "seja por usuário e n por empresa") ou são supervisoras. */
 export function quantosJaViram({ pessoas, de }: AvisoDoPortalNaEquipe['viram'], soSupervisores = false): string {
   if (!de) return NINGUEM(soSupervisores);
   if (de === 1) return `${soSupervisores ? 'O único supervisor' : 'A única pessoa com acesso ao portal'} ${pessoas ? 'já viu' : 'ainda não viu'}`;
@@ -77,7 +77,7 @@ export function quemNaoRecebe(pessoas: readonly PessoaDoPublico[], d: { mandarEm
 /** Os cinco primeiros nomes, e quantos mais. */
 const osPrimeiros = (nomes: readonly string[]) => `${nomes.slice(0, 5).join(', ')}${nomes.length > 5 ? ` e mais ${nomes.length - 5}` : ''}`;
 
-// ---------- os acessos: o WhatsApp e o e-mail da pessoa (2.6.6, decisão 0083) ----------
+// ---------- os acessos: o WhatsApp e o e-mail da pessoa (2.7, decisão 0083) ----------
 
 /** Dos acessos que valem, os que estão sem WhatsApp: os avisos não chegam neles por lá. */
 export const acessosSemWhatsApp = <A extends Pick<AcessoPortal, 'situacao' | 'whatsapp'>>(lista: readonly A[]): A[] => lista.filter((a) => !a.whatsapp && (a.situacao === 'ativo' || a.situacao === 'sem_senha'));
@@ -151,7 +151,7 @@ export function quandoDoAviso(a: Pick<AvisoDoPortalNaEquipe, 'desde' | 'fim' | '
 }
 
 /**
- * Com o que o WhatsApp do Novo aviso abre (2.6.6): a escolha do último aviso, se o número e o modelo ainda estão no LineChat; senão,
+ * Com o que o WhatsApp do Novo aviso abre (2.7): a escolha do último aviso, se o número e o modelo ainda estão no LineChat; senão,
  * o único número oficial e o único modelo com cara de aviso. O que não dá para saber fica vazio, para a pessoa escolher.
  */
 export function escolhaInicial(o: OpcoesDoWhatsAppNoAviso): WhatsAppDoAviso {
@@ -162,7 +162,7 @@ export function escolhaInicial(o: OpcoesDoWhatsAppNoAviso): WhatsAppDoAviso {
   return { numero: n.numero, modeloId: m?.id ?? '', variaveis: m ? valoresSugeridosNoAviso(m, m.id === o.escolha?.modeloId ? o.escolha.variaveis : {}) : {} };
 }
 
-/** O que o link do aviso pode abrir (2.6.6): as notícias e, depois, os tutoriais, cada um dizendo o que é (e se é só para supervisores). */
+/** O que o link do aviso pode abrir (2.7): as notícias e, depois, os tutoriais, cada um dizendo o que é (e se é só para supervisores). */
 export function novidadesParaEscolher(noticias: ReadonlyArray<NovidadeDaLista>, tutoriais: ReadonlyArray<NovidadeDaLista>): Array<{ id: string; nome: string; dica: string }> {
   const opcao = (tipo: string) => (t: NovidadeDaLista) => ({ id: t.id, nome: t.titulo, dica: [tipo, t.produto?.nome, t.soSupervisores && 'só supervisores'].filter(Boolean).join(' · ') });
   return [...noticias.map(opcao('notícia')), ...tutoriais.map(opcao('tutorial'))];

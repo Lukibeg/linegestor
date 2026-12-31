@@ -9,7 +9,7 @@
  *
  * Embaixo da lista, "Além do sininho": o cartão na tela e a notificação do navegador (os avisos que
  * chegam, em AvisosQueChegam.tsx), que cada pessoa liga e desliga, e o "Testar o aviso". Com a lista
- * aberta, os cartões saem da tela (2.6.6).
+ * aberta, os cartões saem da tela (2.7).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

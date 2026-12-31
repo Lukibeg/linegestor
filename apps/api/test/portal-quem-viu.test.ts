@@ -1,5 +1,5 @@
 /**
- * Patch 2.6.6 (decisão 0082) — quem viu cada notícia e cada aviso do portal, quem ainda não, e mandar só para quem falta. O pedido do
+ * Patch 2.7 (decisão 0082) — quem viu cada notícia e cada aviso do portal, quem ainda não, e mandar só para quem falta. O pedido do
  * Luan (31/12): "nas noticias eu consigo ter um relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n
  * visualizou".
  *

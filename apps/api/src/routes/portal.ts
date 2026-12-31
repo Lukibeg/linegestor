@@ -215,7 +215,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/avisos', { preHandler: logado, schema: { ...tag, summary: 'Os avisos no ar para este cliente (a faixa no alto do portal); a equipe vê todos os que estão no ar' } },
     async (req) => avisos.vigentes(app.db, s(req)));
 
-  // 2.6.6 (decisão 0081): a página de cada aviso, que é o link da mensagem, e a lista deles, como um blog
+  // 2.7 (decisão 0081): a página de cada aviso, que é o link da mensagem, e a lista deles, como um blog
   app.get('/avisos/todos', { preHandler: logado, schema: { ...tag, summary: 'Todos os avisos da empresa, do mais novo ao mais antigo, com os encerrados' } },
     async (req) => avisos.todos(app.db, s(req)));
 

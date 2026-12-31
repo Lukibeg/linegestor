@@ -133,7 +133,7 @@ type TutorialRow = {
   videoPrincipalId: string | null;
   /** tutorial ou notícia (08/12: o feed do Início do portal) */
   tipo: TipoDeArtigoDoPortal;
-  /** a notícia que só os supervisores dos clientes veem (2.6.6) */
+  /** a notícia que só os supervisores dos clientes veem (2.7) */
   soSupervisores?: boolean;
   /** o tópico (2.6): a parte do produto onde o tutorial aparece no portal; nulo = "Outros" */
   topicoId: string | null;
@@ -144,9 +144,9 @@ type ArqPortalRow = { id: string; tutorialId: string | null; tipo: TipoArquivoPo
 /** Um acesso ao portal: o login e a senha do suporte (1.9). Na prévia a senha fica em texto — é a cópia "do cofre". */
 type AcessoRow = {
   id: string; clienteId: string; nome: string; login: string; senha: string | null; ativo: boolean;
-  /** o contato do cliente que é esta pessoa (2.6.6); nos exemplos, ele é achado pelo nome */
+  /** o contato do cliente que é esta pessoa (2.7); nos exemplos, ele é achado pelo nome */
   contatoId?: string | null;
-  /** supervisor (2.6.6): recebe e vê também o que é só para eles */
+  /** supervisor (2.7): recebe e vê também o que é só para eles */
   supervisor?: boolean;
   /** false = a senha foi criada pela pessoa no convite do 1.8 (não fica guardada) */
   senhaGuardada: boolean;
@@ -2183,7 +2183,7 @@ function semearPortal() {
   acesso('Hospital Vale Verde', 'Carlos Lima', 'carlos@hvaleverde.org.br', { acessos: 5, ultimoAcesso: daysAgo(6, 9) });
   acesso('Distribuidora Norte', 'Joana Prado', 'joana@distnorte.com.br', { ativo: false, acessos: 3, ultimoAcesso: daysAgo(40, 9) });
   acesso('Farmácia Central (arquivada)', 'Pedro Alves', 'pedro@centralfarma.com.br', { acessos: 21, ultimoAcesso: daysAgo(90, 9) });
-  // três com acesso há pouco (2.6.6): estão nos Contatos, e é para lá que vai a mensagem de quem ainda não viu. Só a Patrícia já entrou
+  // três com acesso há pouco (2.7): estão nos Contatos, e é para lá que vai a mensagem de quem ainda não viu. Só a Patrícia já entrou
   acesso('Clínica Aurora', 'Juliana Prates', 'juliana.prates', { ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(3) });
   acesso('Hospital Vale Verde', 'Renata Lopes', 'renata.lopes', { supervisor: true, ultimoAcesso: null, acessos: 0, criadoPorId: 'u3', criadoEm: daysAgo(3) });
   acesso('Home Care Viver Bem', 'Patrícia Gomes', 'patricia.gomes', { acessos: 2, ultimoAcesso: daysAgo(3, 10), criadoPorId: 'u3', criadoEm: daysAgo(5) });
@@ -2389,7 +2389,7 @@ function entrarComoEquipeDemo(u: UserRow, como?: 'codigo' | 'recuperacao'): EuPo
 }
 /** Senha nova ou usuário desativado no Gestor: a sessão do portal dele cai. */
 const derrubarPortalDaEquipeDemo = (idUsuario: string) => { if (S.portalSessao === PREFIXO_EQUIPE + idUsuario) S.portalSessao = null; };
-// 2.6.1: todo cliente vê todos os publicados, de todos os produtos (é divulgação); a notícia só para supervisores, só quem é e a equipe (2.6.6)
+// 2.6.1: todo cliente vê todos os publicados, de todos os produtos (é divulgação); a notícia só para supervisores, só quem é e a equipe (2.7)
 const visiveisDemo = (x: SessaoPortalDemo, tipo: TipoDeArtigoDoPortal = 'tutorial') =>
   tutoriaisVivos().filter((t) => t.tipo === tipo && t.situacao === 'publicado' && (!t.soSupervisores || !!x.u || !!x.a?.supervisor));
 // o portal do cliente novo (2.5): os avisos, o e-mail de envio, o Uso, a Minha empresa e a ponte para os chamados — o módulo
@@ -2400,7 +2400,7 @@ const portalNovoDemo = criarPortalDemo({
   semear: semearPortal,
   sessao: () => sessaoParaOsChamados(sessaoPortalDemo()),
   tutorialVisivel: (numero) => visiveisDemo(sessaoPortalDemo()).find((t) => t.numero === numero) ?? null,
-  // a novidade de um aviso (2.6.6): a notícia ou o tutorial que a página dele leva
+  // a novidade de um aviso (2.7): a notícia ou o tutorial que a página dele leva
   novidade: (id) => {
     const t = S.tutoriais.find((x) => x.id === id);
     if (!t) return null;

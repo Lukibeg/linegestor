@@ -219,7 +219,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.post('/avisos/destinatarios', { ...ver, schema: { ...tag, summary: 'A conta de a quem o aviso vai por e-mail e pelo WhatsApp (antes de publicar)', body: PublicoDoAvisoSchema } },
     async (req) => avisos.destinatarios(app.db, req.body));
 
-  // o WhatsApp do aviso (2.6.6): o número oficial e o modelo, lidos do LineChat na hora, e o teste para um número só
+  // o WhatsApp do aviso (2.7): o número oficial e o modelo, lidos do LineChat na hora, e o teste para um número só
   app.get('/avisos/whatsapp', { ...escrever, schema: { ...tag, summary: 'O que dá para escolher para o WhatsApp do aviso: os números oficiais do LineChat, os modelos aprovados de cada um e a escolha do último aviso' } },
     async () => avisos.opcoesDoWhatsApp(app));
 

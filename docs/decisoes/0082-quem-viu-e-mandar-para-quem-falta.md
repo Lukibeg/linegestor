@@ -1,6 +1,6 @@
 # 0082 — Quem viu cada notícia e cada aviso, e mandar só para quem ainda não viu
 
-**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0083 e pela 0084) · **Completa:** a 0081 (o aviso pelo WhatsApp
+**Data:** 31/12/2026 · **Patch:** 2.7 · **Situação:** aceita (completada pela 0083 e pela 0084) · **Completa:** a 0081 (o aviso pelo WhatsApp
 oficial)
 
 ## O pedido

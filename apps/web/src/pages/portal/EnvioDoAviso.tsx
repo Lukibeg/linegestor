@@ -1,5 +1,5 @@
 /**
- * Por onde o aviso vai fora do portal: o e-mail e o WhatsApp, com a conta de cada um, o número e o modelo do LineChat (2.6.6) e a mensagem
+ * Por onde o aviso vai fora do portal: o e-mail e o WhatsApp, com a conta de cada um, o número e o modelo do LineChat (2.7) e a mensagem
  * como ela chega. É a mesma parte no Novo aviso (`Avisos.tsx`) e no "Mandar para quem ainda não viu" (`MandarAviso.tsx`).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -97,7 +97,7 @@ function Canal({ id, icone, nome, marcado, falta, conta, onChange }: { id: strin
   );
 }
 
-/** Para quem a mensagem vai: só quem ainda não viu ou todos (2.6.6, decisão 0082). */
+/** Para quem a mensagem vai: só quem ainda não viu ou todos (2.7, decisão 0082). */
 export const ParaQuemMandar = ({ so, onChange }: { so: boolean; onChange: (so: boolean) => void }) => (
   <EscolherUm id="mandar-para" rotulo="Para quem mandar" opcoes={[[true, 'Só quem ainda não viu'], [false, 'Todos']]} valor={so} onChange={onChange} />
 );

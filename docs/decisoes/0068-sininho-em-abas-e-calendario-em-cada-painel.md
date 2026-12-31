@@ -27,7 +27,7 @@ em todos os painéis tenha uma aba de calendário ao lado de quadro, lista, rela
 5. O painel de Vendas não tem a aba (não tem prazo). O painel que não conta prazo (Configurar › As regras) mostra um aviso no
    lugar.
 6. O botão **Prazos dos chamados** do Calendário geral continua, desligado de começo.
-7. **Com a lista do sininho aberta, os cartões saem da tela** (2.6.6; o Luan, 31/12: *"quando eu abrir a aba lateral de notificações
+7. **Com a lista do sininho aberta, os cartões saem da tela** (2.7; o Luan, 31/12: *"quando eu abrir a aba lateral de notificações
    pode sumir as notificações que aparecem na tela"*). Eles ficavam por cima dela, com os mesmos avisos. Saem todos, os que esperavam a
    vez também, e não voltam quando a lista fecha; o que chega com ela aberta fica só nela. Nada é marcado como lido
    (`abriuOSino`, em `AvisosQueChegam.tsx`).

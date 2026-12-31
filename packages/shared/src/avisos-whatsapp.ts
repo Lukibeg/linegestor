@@ -1,5 +1,5 @@
 /**
- * O AVISO DO PORTAL PELO WHATSAPP OFICIAL (Patch 2.6.6, decisão 0081).
+ * O AVISO DO PORTAL PELO WHATSAPP OFICIAL (Patch 2.7, decisão 0081).
  *
  * O pedido do Luan (30/12): "eu vou criar um template só para aviso (…) por favor, acesse o link abaixo e você será direcionado
  * para a novidade. E aí, quando a pessoa clicar o link, já vai ser o link da novidade ali dentro". Cada aviso tem uma página no

@@ -1,5 +1,5 @@
 /**
- * O que é só para os supervisores do cliente (Patch 2.6.6, decisão 0084). O Luan, 31/12: "na criação eu defino se ele vai ser um supervisor ou
+ * O que é só para os supervisores do cliente (Patch 2.7, decisão 0084). O Luan, 31/12: "na criação eu defino se ele vai ser um supervisor ou
  * n pq vai ter coisas que eu quero que apenas o supervisor receba".
  *
  *  - `CampoSupervisor`: a marca no acesso da pessoa (o Dar acesso e o Corrigir);

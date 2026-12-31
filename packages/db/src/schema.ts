@@ -1417,11 +1417,11 @@ export const portalUsers = pgTable(
      */
     login: text('email').notNull(),
     /**
-     * O contato do cliente que é esta pessoa (2.6.6, decisão 0083): o WhatsApp e o e-mail dela moram lá, e é por eles que os avisos chegam.
+     * O contato do cliente que é esta pessoa (2.7, decisão 0083): o WhatsApp e o e-mail dela moram lá, e é por eles que os avisos chegam.
      * Nulo: nos acessos de antes, o contato ainda é achado pelo nome (`acesso-contato.ts`); ou a pessoa não está nos Contatos.
      */
     contactId: text('contact_id').references(() => clientContacts.id, { onDelete: 'set null' }),
-    /** Supervisor (2.6.6, decisão 0084): recebe e vê também o que é só para os supervisores */
+    /** Supervisor (2.7, decisão 0084): recebe e vê também o que é só para os supervisores */
     supervisor: boolean('supervisor').notNull().default(false),
     /** Hash Argon2 da senha (é com ele que o login confere); nulo = ainda sem senha */
     passwordHash: text('password_hash'),
@@ -1523,7 +1523,7 @@ export const portalArticles = pgTable(
      * texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado.
      */
     kind: text('kind').notNull().default('tutorial'),
-    /** A notícia que só os supervisores dos clientes veem (2.6.6, decisão 0084); o tutorial é de todos */
+    /** A notícia que só os supervisores dos clientes veem (2.7, decisão 0084); o tutorial é de todos */
     onlySupervisors: boolean('only_supervisors').notNull().default(false),
     /** Em destaque na página inicial do portal (até 08/12; o Início passou a mostrar as notícias e isto ficou sem uso) */
     featured: boolean('featured').notNull().default(false),
@@ -1576,7 +1576,7 @@ export const portalFiles = pgTable(
  * para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até
  * alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do
  * Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do
- * envio fica em `deliveries`. Desde o 2.6.6, cada aviso tem uma página no portal (`link_code`), que é o link da mensagem, e o
+ * envio fica em `deliveries`. Desde o 2.7, cada aviso tem uma página no portal (`link_code`), que é o link da mensagem, e o
  * WhatsApp sai pelo número e pelo modelo aprovado que quem publica escolheu.
  */
 export const portalNotices = pgTable(
@@ -1593,7 +1593,7 @@ export const portalNotices = pgTable(
     productIds: text('product_ids').array().notNull().default([]),
     /** Com `audience = clientes`: só estes clientes */
     clientIds: text('client_ids').array().notNull().default([]),
-    /** Dos clientes do público, só os supervisores veem e recebem (2.6.6, decisão 0084) */
+    /** Dos clientes do público, só os supervisores veem e recebem (2.7, decisão 0084) */
     onlySupervisors: boolean('only_supervisors').notNull().default(false),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull().defaultNow(),
     /** Até quando aparece (nulo: até alguém encerrar) */
@@ -1605,15 +1605,15 @@ export const portalNotices = pgTable(
     sendWhatsapp: boolean('send_whatsapp').notNull().default(false),
     /** Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) */
     deliveries: jsonb('deliveries'),
-    /** Os envios de antes, do mais novo para o mais antigo, quando o aviso foi mandado de novo (2.6.6): cada um como o de `deliveries` */
+    /** Os envios de antes, do mais novo para o mais antigo, quando o aviso foi mandado de novo (2.7): cada um como o de `deliveries` */
     pastDeliveries: jsonb('past_deliveries').notNull().default([]),
-    /** O código da página do aviso no portal (2.6.6): /portal/aviso/<codigo>, com login. Sorteado, e único */
+    /** O código da página do aviso no portal (2.7): /portal/aviso/<codigo>, com login. Sorteado, e único */
     linkCode: text('link_code').notNull(),
-    /** O que o link abre (2.6.6): uma notícia ou um tutorial do portal. Nulo: o próprio aviso */
+    /** O que o link abre (2.7): uma notícia ou um tutorial do portal. Nulo: o próprio aviso */
     articleId: text('article_id').references(() => portalArticles.id),
-    /** Por onde o WhatsApp saiu (2.6.6): {numero, modelo: {id, nome, texto, variaveis, botoes…}, variaveis: {nome: valor}}. O próximo aviso já abre com isto */
+    /** Por onde o WhatsApp saiu (2.7): {numero, modelo: {id, nome, texto, variaveis, botoes…}, variaveis: {nome: valor}}. O próximo aviso já abre com isto */
     whatsapp: jsonb('whatsapp'),
-    /** O "Mandar um teste" (2.6.6): existe só para o link abrir; não aparece no portal nem na lista */
+    /** O "Mandar um teste" (2.7): existe só para o link abrir; não aparece no portal nem na lista */
     test: boolean('test').notNull().default(false),
     createdById: text('created_by_id').references(() => users.id),
     updatedById: text('updated_by_id').references(() => users.id),
@@ -1663,7 +1663,7 @@ export const portalViews = pgTable(
 );
 
 /**
- * QUEM VIU um aviso do portal (2.6.6, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com
+ * QUEM VIU um aviso do portal (2.7, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com
  * quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez. A equipe (o login do Gestor) não conta. O
  * aviso que leva a uma notícia conta também quem a abriu, que está em `portal_views`.
  */

@@ -1,4 +1,4 @@
--- o link de cada aviso (2.6.6): os que já existem ganham um código sorteado antes de o campo virar obrigatório
+-- o link de cada aviso (2.7): os que já existem ganham um código sorteado antes de o campo virar obrigatório
 ALTER TABLE "portal_notices" ADD COLUMN "link_code" text;--> statement-breakpoint
 UPDATE "portal_notices" SET "link_code" = left(replace(gen_random_uuid()::text, '-', ''), 12);--> statement-breakpoint
 ALTER TABLE "portal_notices" ALTER COLUMN "link_code" SET NOT NULL;--> statement-breakpoint

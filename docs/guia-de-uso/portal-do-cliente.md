@@ -66,9 +66,9 @@ convite, que saiu). Na **ficha do cliente**, aba **Portal** (ou em Base dos clie
 escolhendo o cliente):
 
 1. **Dar acesso** e escolha a pessoa nos **Contatos** do cliente: o nome, o **WhatsApp** e o **e-mail** já vêm
-   preenchidos (2.6.6). Se ela não está lá, fique em **Outra pessoa** e escreva os três: ela entra nos Contatos
+   preenchidos (2.7). Se ela não está lá, fique em **Outra pessoa** e escreva os três: ela entra nos Contatos
    junto com o acesso. A frase embaixo dos campos diz o que vai mudar nos Contatos.
-2. **Supervisor** (2.6.6): ligue se a pessoa é supervisora no cliente. Ela recebe e vê também o que é só para supervisores (item 7.4).
+2. **Supervisor** (2.7): ligue se a pessoa é supervisora no cliente. Ela recebe e vê também o que é só para supervisores (item 7.4).
 3. O **login** já vem sugerido pelo nome (Maria Souza → `maria.souza`): pode ser o **e-mail** dela ou
    um **nome**, sem espaço e sem acento. Troque se quiser. É único no portal inteiro.
 4. A **senha** já vem sugerida, fácil de ditar (como `mabeto38`); o **Gerar** dá outra. Pode digitar a
@@ -82,7 +82,7 @@ cliente, num lugar só: trocou lá, vale no acesso; trocou no acesso, vale lá.
 - Sem WhatsApp, dá para salvar do mesmo jeito (a "Recepção" pode não ter um). A pessoa só não recebe os avisos por lá.
 - **Na lista**, quem está sem aparece como **sem WhatsApp**, e o **Ver só esses** mostra só quem falta. O **Pôr** abre o
   acesso para completar: escolha a pessoa nos Contatos ou escreva o número.
-- Os acessos de antes do 2.6.6 usam o contato com o **mesmo nome**, quando há um. Se o número da lista não for o
+- Os acessos de antes do 2.7 usam o contato com o **mesmo nome**, quando há um. Se o número da lista não for o
   certo, abra o lápis e escolha a pessoa.
 
 **A senha fica guardada** (cifrada, no cofre do sistema). Na lista, a coluna **Senha**:
@@ -129,7 +129,7 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
 
 - **Início**: "Olá, Maria!", a busca, um resumo dos chamados, da implantação e da empresa, as **notícias** (as três mais
   recentes; cada uma abre a matéria inteira) e os tutoriais novos. A lista dos produtos saiu daqui no 2.6.4: ela está em Tutoriais.
-- **Notícias** (no menu desde o 2.6.6): todas, da mais recente para a mais antiga, e os avisos da empresa dele.
+- **Notícias** (no menu desde o 2.7): todas, da mais recente para a mais antiga, e os avisos da empresa dele.
 - **Tutoriais**: no alto, os **Em destaque** (até seis, marcados no editor, como o tutorial geral com o passeio pelo módulo);
   embaixo, todos, **por produto e, dentro de cada um, pelos tópicos** (2.6), na ordem dos Ajustes, com os sem tópico no fim, em
   **Outros**. Cada tutorial é um **cartão separado** (também na busca e nos novos do Início).
@@ -175,7 +175,7 @@ celular, uma barra embaixo. A decisão 0069 conta tudo em detalhe.
   baixo do celular tem cinco lugares: quando há mais páginas que isso, as Notícias e, depois, a Empresa passam para o menu da logo.
 - **Minha empresa**: o cadastro da empresa na Ingline (produtos, números, aparelhos e contatos); a parte dos aparelhos tem o
   link **Ver os equipamentos**.
-- **Avisos**: a faixa no alto de todas as páginas, quando a equipe publica um. Desde o 2.6.6, cada aviso tem a página dele, como num
+- **Avisos**: a faixa no alto de todas as páginas, quando a equipe publica um. Desde o 2.7, cada aviso tem a página dele, como num
   blog, e a lista guarda também os encerrados: chega-se a ela pelo Início e pelas Notícias. Abrir o aviso, ou ler na faixa e fechar,
   conta como visto (7.3).
 - **A busca** não liga para acento e acha pedaço de palavra ("gravacao" acha "gravação").
@@ -236,7 +236,7 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
   é a primeira imagem do texto; o Início do portal mostra as três mais recentes, e o menu tem todas. O **Quem viu** de cada uma está em 7.3.
 - **Avisos** (Base dos clientes › Avisos): a faixa do alto do portal (uma manutenção, uma instabilidade) e a página do aviso, para
   todos, por produto ou para clientes escolhidos, com começo e fim. Marcando e-mail ou WhatsApp, vai também para **quem tem acesso ao
-  portal** nesses clientes (2.6.6; até aqui ia para todos os contatos). O aviso não é publicado se o canal não estiver pronto ou se não há
+  portal** nesses clientes (2.7; até aqui ia para todos os contatos). O aviso não é publicado se o canal não estiver pronto ou se não há
   ninguém para receber (a tela diz o que falta). O passo a passo do WhatsApp e do link está em 7.2.
 - **Uso** (Base dos clientes › Uso): quem entrou, os chamados pelo portal, o "Isso resolveu?" e as buscas sem resultado. Na
   tabela dos tutoriais, clicar num número (Não resolveu, Resolveu, Quem viu) abre quem está nele, com a empresa e quando.
@@ -244,7 +244,7 @@ Em Base dos clientes › **Ajustes** (mudar é de quem administra):
   **Responder**. A mensagem do cliente avisa a equipe no sininho e tira a marca "aguardando o cliente". O card da implantação não tem
   essa seção (2.6.4): só aparece no que já tinha mensagem, para ler.
 
-## 7.2 O aviso pelo WhatsApp oficial, com o link do portal (2.6.6)
+## 7.2 O aviso pelo WhatsApp oficial, com o link do portal (2.7)
 
 **Antes, uma vez só: o modelo no LineChat.** O WhatsApp oficial só começa uma conversa com um modelo aprovado. No LineChat, em Ajustes ›
 Modelos de mensagens › **Novo**, escolha o tipo **Atendimento** e o canal do número oficial, e crie um só para os avisos. Este texto está
@@ -295,7 +295,7 @@ abre.
 
 **Quem responde** a mensagem cai no atendimento do LineChat, como qualquer conversa. Quem não responde não aparece lá.
 
-## 7.3 Quem viu, e mandar só para quem ainda não viu (2.6.6)
+## 7.3 Quem viu, e mandar só para quem ainda não viu (2.7)
 
 **Quem viu** está em cada notícia publicada (na lista e na página dela) e em cada aviso (**Ver quem viu**). A janela tem duas listas, sempre de
 **pessoas com acesso ao portal**, com a empresa ao lado:
@@ -321,13 +321,13 @@ abrir a notícia. A equipe não entra na conta.
 O aviso encerrado mostra quem viu, mas não manda de novo. Na **notícia que ainda não tem um aviso no ar**, o botão abre o Novo aviso já com ela:
 publicando, o aviso aparece no portal para todos, e a mensagem vai só para quem tem acesso e ainda não abriu a notícia.
 
-## 7.4 Só para os supervisores (2.6.6)
+## 7.4 Só para os supervisores (2.7)
 
 Um **aviso** ou uma **notícia** pode ser só para os supervisores do cliente. Os colegas dele não recebem a mensagem e não veem nada no portal,
 nem pelo link.
 
 1. **Marque quem é supervisor**, no acesso da pessoa: ao dar o acesso ou, no que já existe, pelo lápis. Um cliente pode ter mais de um. Os
-   acessos de antes do 2.6.6 começam sem a marca. Para ver quem já é, escreva **supervisor** na busca dos Acessos.
+   acessos de antes do 2.7 começam sem a marca. Para ver quem já é, escreva **supervisor** na busca dos Acessos.
 2. **No aviso**, em **Quem vê e recebe**, escolha **Só os supervisores**. A tela diz quantos são e quais clientes ficam de fora, por ainda não ter
    um.
 3. **Na notícia**, a escolha é a mesma, em **Onde aparece no portal › Quem vê**. O aviso que leva a ela também vai só para eles.

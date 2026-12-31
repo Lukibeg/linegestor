@@ -66,7 +66,7 @@ export function PortalApp() {
       <Route path="a/:caminho" element={<Logado pagina={(eu) => <TutorialPagina eu={eu} />} />} />
       <Route path="noticias" element={<Logado pagina={(eu) => <Noticias eu={eu} />} />} />
       <Route path="noticias/:caminho" element={<Logado pagina={(eu) => <NoticiaPagina eu={eu} />} />} />
-      {/* os avisos (2.6.6), como um blog: a lista, e a página de cada um — o link que vai no WhatsApp e no e-mail */}
+      {/* os avisos (2.7), como um blog: a lista, e a página de cada um — o link que vai no WhatsApp e no e-mail */}
       <Route path="avisos" element={<Logado pagina={(eu) => <Avisos eu={eu} />} />} />
       <Route path="aviso/:codigo" element={<Logado pagina={(eu) => <AvisoPagina eu={eu} />} />} />
       <Route path="chamados" element={<Logado pagina={se((eu) => eu.mostra.chamados, (eu) => <Chamados eu={eu} />)} />} />
@@ -195,7 +195,7 @@ function Moldura({ eu, children }: { eu: EuPortal; children: ReactNode }) {
 
 /**
  * Os avisos da equipe no alto do portal (uma instabilidade de operadora, uma manutenção marcada), para a pessoa ver antes de
- * chamar o suporte. Cada pessoa fecha o que já leu, no aparelho dela; o aviso novo aparece de novo. Fechar conta como visto (2.6.6):
+ * chamar o suporte. Cada pessoa fecha o que já leu, no aparelho dela; o aviso novo aparece de novo. Fechar conta como visto (2.7):
  * a equipe vê quem leu. No aviso que leva a uma notícia, só abrir a notícia conta.
  */
 function FaixaDeAvisos() {
@@ -221,7 +221,7 @@ function FaixaDeAvisos() {
             <li key={a.id} className="p-aviso" data-tom={a.tom} role={a.tom === 'atencao' ? 'alert' : 'status'}>
               <Icone size={19} aria-hidden className="shrink-0 mt-[1px]" />
               <p className="min-w-0 flex-1"><b>{a.titulo}</b>{a.texto ? <span className="p-aviso-texto block whitespace-pre-line">{a.texto}</span> : null}
-                {/* a página do aviso (2.6.6) ou, quando ele leva a uma, a notícia ou o tutorial inteiro */}
+                {/* a página do aviso (2.7) ou, quando ele leva a uma, a notícia ou o tutorial inteiro */}
                 <Link to={a.artigo?.caminho ?? a.caminho} className="block w-fit font-semibold underline underline-offset-2 mt-0.5">{!a.artigo ? 'Ver o aviso' : a.artigo.tipo === 'noticia' ? 'Ver a notícia' : 'Ver o tutorial'}</Link>
               </p>
               <button type="button" className="p-aviso-fechar" onClick={() => fechar(a)} aria-label={`Fechar o aviso: ${a.titulo}`} title="Fechar"><X size={17} /></button>

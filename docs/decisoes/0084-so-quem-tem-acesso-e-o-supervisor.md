@@ -1,6 +1,6 @@
 # 0084 — O aviso vai só para quem tem acesso ao portal, e pode ser só para os supervisores
 
-**Data:** 31/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita · **Muda:** a 0069 (a quem o aviso vai), a 0081 (item 4) e a 0082 (item 4, o
+**Data:** 31/12/2026 · **Patch:** 2.7 · **Situação:** aceita · **Muda:** a 0069 (a quem o aviso vai), a 0081 (item 4) e a 0082 (item 4, o
 "Todos")
 
 ## O pedido

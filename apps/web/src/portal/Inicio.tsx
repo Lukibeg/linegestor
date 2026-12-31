@@ -4,7 +4,7 @@
  * A faixa azul-marinho com a saudação e a busca é o único lugar ousado do portal. Logo abaixo, o que está acontecendo com a
  * empresa da pessoa: os chamados em aberto (e se algum espera a resposta dela), a implantação que está andando (e quantas
  * respostas faltam) e o cadastro. Depois, as notícias (08/12: o feed que a equipe publica, no lugar dos tutoriais em
- * destaque), os últimos avisos que não estão na faixa do alto (2.6.6) e os tutoriais novos. Os produtos ficam na página Tutoriais
+ * destaque), os últimos avisos que não estão na faixa do alto (2.7) e os tutoriais novos. Os produtos ficam na página Tutoriais
  * (2.6.4, o Luan: "n precisa dessa parte de os produtos aqui").
  *
  * A equipe (o login do Gestor) vê só os tutoriais: os chamados, a implantação e a empresa são de um cliente.

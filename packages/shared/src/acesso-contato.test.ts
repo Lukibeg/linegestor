@@ -1,5 +1,5 @@
 /**
- * O acesso ao portal e o contato dele (2.6.6, decisão 0083). O Luan, 31/12: "no caso como vamos fazer essa questão dos avisos, todos os acesso
+ * O acesso ao portal e o contato dele (2.7, decisão 0083). O Luan, 31/12: "no caso como vamos fazer essa questão dos avisos, todos os acesso
  * na hora de cadastrar vamos ter que colocar o o email e o whatsapp". O acesso é ligado a um contato do cliente: o WhatsApp e o e-mail ficam
  * num lugar só, a aba Contatos.
  */

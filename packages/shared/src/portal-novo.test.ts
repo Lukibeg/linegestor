@@ -169,7 +169,7 @@ describe('os avisos do portal', () => {
     expect(avisoValePara({ publico: 'clientes', produtos: [], clientes: ['norte', 'aurora'] }, aurora)).toBe(true);
     expect(avisoValePara({ publico: 'clientes', produtos: ['plinepbx'], clientes: ['norte'] }, aurora)).toBe(false);
   });
-  it('só para supervisores (2.6.6, decisão 0084): dos clientes do público, só a pessoa marcada como supervisor', () => {
+  it('só para supervisores (2.7, decisão 0084): dos clientes do público, só a pessoa marcada como supervisor', () => {
     const maria = { clienteId: 'aurora', produtos: ['plinepbx'], supervisor: true };
     const recepcao = { ...maria, supervisor: false };
     const todos = { publico: 'todos' as const, produtos: [], clientes: [], soSupervisores: true };
@@ -189,7 +189,7 @@ describe('os avisos do portal', () => {
     expect(situacaoDoAviso({ ativo: false, fim: null }, agora)).toBe('encerrado');
     expect(situacaoDoAviso({ ativo: true, fim: new Date('2026-12-07T14:00:00Z') }, agora)).toBe('encerrado');
   });
-  it('o e-mail do aviso leva o título, o texto e o link da página dele no portal (2.6.6: antes era o do Início)', () => {
+  it('o e-mail do aviso leva o título, o texto e o link da página dele no portal (2.7: antes era o do Início)', () => {
     const link = 'https://gestao.exemplo.com.br/portal/aviso/k3mf8wq2tzan';
     expect(emailDoAviso({ ...aviso, tom: 'manutencao' }, { portal: 'Central de ajuda Ingline', link })).toEqual({
       assunto: 'Manutenção programada: Manutenção no sábado',

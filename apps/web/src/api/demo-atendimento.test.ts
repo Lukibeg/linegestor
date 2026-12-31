@@ -754,7 +754,7 @@ describe('as regras do servidor valem na prévia', () => {
     // os modelos do número oficial (o Buscar dos Ajustes): os aprovados, com as variáveis e o arquivo do cabeçalho
     const { canal, modelos } = await api.modelosDoLineChat();
     expect(canal.oficial).toBe(true);
-    // os dois de aviso são os do Novo aviso do portal (2.6.6)
+    // os dois de aviso são os do Novo aviso do portal (2.7)
     expect(modelos.filter((m) => !/^Aviso/.test(m.nome)).map((m) => [m.nome, m.variaveis, m.tipoArquivo])).toEqual([
       ['manutencao_programada', ['1', '2'], 'IMAGE'], ['ticket_aberto', ['1', '2'], 'UNDEFINED'], ['ticket_atualizacao', ['nome', 'chamado', 'mensagem'], 'UNDEFINED'],
     ]);

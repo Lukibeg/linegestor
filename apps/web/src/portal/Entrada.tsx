@@ -4,7 +4,7 @@
  * Cada pessoa do cliente entra com o login e a senha que o suporte criou (1.9, decisão 0045: o
  * login é o e-mail dela ou um nome, como "maria.souza"). Esqueceu a senha? O suporte vê ou troca.
  * Chegou por um link de tutorial ou de aviso sem estar logado? Depois de entrar, cai direto nele
- * (`?volta=`). Quem veio pelo link de um aviso (2.6.6) lê que é para isso, e tem ali o pedido de acesso: ele foi para todos os
+ * (`?volta=`). Quem veio pelo link de um aviso (2.7) lê que é para isso, e tem ali o pedido de acesso: ele foi para todos os
  * contatos da empresa, e muita gente ainda não tem login. O link de convite do 1.8 saiu: quem abrir um antigo é mandado falar com o suporte.
  *
  * A equipe entra aqui com o e-mail e a senha do Gestor (1.9, decisão 0044); quem usa o código de 6

@@ -1,5 +1,5 @@
 /**
- * O público das notícias e dos avisos do portal, e quem dele já viu (Patch 2.6.6, decisões 0082 e 0084). O pedido do Luan (31/12): "nas
+ * O público das notícias e dos avisos do portal, e quem dele já viu (Patch 2.7, decisões 0082 e 0084). O pedido do Luan (31/12): "nas
  * noticias eu consigo ter um relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou".
  *
  *  - **o público**: os clientes da base (fora do arquivo e da lixeira, com produto ativo; o interno não entra) e, deles, quem tem acesso ao

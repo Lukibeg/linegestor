@@ -1,5 +1,5 @@
 /**
- * O ACESSO AO PORTAL E O CONTATO DELE (Patch 2.6.6, decisão 0083). O Luan, 31/12: "no caso como vamos fazer essa questão dos avisos, todos
+ * O ACESSO AO PORTAL E O CONTATO DELE (Patch 2.7, decisão 0083). O Luan, 31/12: "no caso como vamos fazer essa questão dos avisos, todos
  * os acesso na hora de cadastrar vamos ter que colocar o o email e o whatsapp".
  *
  * O acesso é ligado a um contato do cliente, e o WhatsApp e o e-mail da pessoa ficam só lá (a aba Contatos): trocou num lugar, vale no outro.

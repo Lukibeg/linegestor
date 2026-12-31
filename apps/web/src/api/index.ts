@@ -280,7 +280,7 @@ export type Api = {
     espaco(): Promise<T.EspacoPortal>;
     acessos(q?: { q?: string; cliente?: string }): Promise<T.AcessoPortal[]>;
     acessosDoCliente(clienteId: string): Promise<T.AcessosDoCliente>;
-    /** o suporte escolhe o login (o e-mail ou um nome) e a senha (1.9, decisão 0045); o WhatsApp e o e-mail ficam nos Contatos do cliente (2.6.6) */
+    /** o suporte escolhe o login (o e-mail ou um nome) e a senha (1.9, decisão 0045); o WhatsApp e o e-mail ficam nos Contatos do cliente (2.7) */
     darAcesso(clienteId: string, d: AcessoCriarEntrada): Promise<{ id: string }>;
     /** a pessoa esqueceu (ou o acesso do 1.8 ainda não tinha senha): as sessões abertas caem */
     trocarSenhaDoAcesso(id: string, senha: string): Promise<{ ok: boolean }>;
@@ -302,7 +302,7 @@ export type Api = {
     avisos(): Promise<T.AvisosDoPortalNaEquipe>;
     /** a conta de a quem o aviso vai, antes de publicar */
     destinatariosDoAviso(d: T.PublicoDoAvisoEntrada): Promise<T.DestinatariosDoAviso>;
-    /** o WhatsApp do aviso (2.6.6): os números oficiais do LineChat, os modelos de cada um e a escolha do último aviso */
+    /** o WhatsApp do aviso (2.7): os números oficiais do LineChat, os modelos de cada um e a escolha do último aviso */
     whatsappDoAviso(): Promise<T.OpcoesDoWhatsAppNoAviso>;
     /** manda o aviso que está sendo escrito para um WhatsApp só, antes de publicar */
     testarAviso(d: T.TestarAvisoEntrada): Promise<{ ok: boolean; mensagem: string; link: string }>;
@@ -315,11 +315,11 @@ export type Api = {
     uso(dias?: number): Promise<T.UsoDoPortal>;
     /** quem respondeu o "Isso resolveu?" de um tutorial e quem o abriu, no período (08/12) */
     quemNoTutorial(numero: number, dias: number): Promise<T.QuemNoTutorial>;
-    /** quem dos clientes já abriu a notícia, quem ainda não, e o aviso no ar que leva a ela (2.6.6) */
+    /** quem dos clientes já abriu a notícia, quem ainda não, e o aviso no ar que leva a ela (2.7) */
     quemViuOArtigo(numero: number): Promise<T.QuemViu>;
-    /** quem dos clientes já viu o aviso e quem do público dele ainda não (2.6.6) */
+    /** quem dos clientes já viu o aviso e quem do público dele ainda não (2.7) */
     quemViuOAviso(id: string): Promise<T.QuemViu>;
-    /** manda de novo o aviso que está no ar, com o mesmo link: só para quem ainda não viu ou para todos (2.6.6) */
+    /** manda de novo o aviso que está no ar, com o mesmo link: só para quem ainda não viu ou para todos (2.7) */
     mandarAviso(id: string, d: T.MandarAvisoEntrada): Promise<T.AvisoDoPortalNaEquipe>;
     /** o e-mail de envio dos avisos (2.5): a senha nunca volta */
     email(): Promise<T.EmailAjustesTela>;
@@ -348,11 +348,11 @@ export type Api = {
     avaliar(numero: string, resolveu: boolean): Promise<{ ok: boolean }>;
     // 2.5: os avisos, os chamados, a implantação e a empresa (só para o cliente; a equipe, com o login do Gestor, recebe 403)
     avisos(): Promise<{ items: T.AvisoDoPortal[] }>;
-    /** a lista dos avisos da empresa (2.6.6), como a de um blog, com os encerrados */
+    /** a lista dos avisos da empresa (2.7), como a de um blog, com os encerrados */
     todosOsAvisos(): Promise<{ items: T.PaginaDoAviso[] }>;
-    /** a página de um aviso (2.6.6), que é o link da mensagem, pelo código dele */
+    /** a página de um aviso (2.7), que é o link da mensagem, pelo código dele */
     aviso(codigo: string): Promise<T.PaginaDoAviso>;
-    /** a pessoa leu o aviso na faixa e fechou: conta como visto (2.6.6) */
+    /** a pessoa leu o aviso na faixa e fechou: conta como visto (2.7) */
     vistoNoAviso(codigo: string): Promise<void>;
     /** o Início: cada parte nula quando desligada nos ajustes ou vazia */
     resumo(): Promise<T.ResumoDoPortal>;

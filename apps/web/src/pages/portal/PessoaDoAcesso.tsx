@@ -1,5 +1,5 @@
 /**
- * A pessoa do acesso ao portal: quem ela é nos Contatos do cliente, o nome, o WhatsApp e o e-mail (Patch 2.6.6, decisão 0083). O Luan, 31/12:
+ * A pessoa do acesso ao portal: quem ela é nos Contatos do cliente, o nome, o WhatsApp e o e-mail (Patch 2.7, decisão 0083). O Luan, 31/12:
  * "todos os acesso na hora de cadastrar vamos ter que colocar o o email e o whatsapp". É a mesma parte no Dar acesso e no Corrigir.
  *
  * O WhatsApp e o e-mail ficam nos Contatos, num lugar só. A frase embaixo dos campos diz, antes de salvar, o que vai mudar lá: a conta é a

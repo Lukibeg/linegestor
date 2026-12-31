@@ -1,5 +1,5 @@
 /**
- * Quem viu uma notícia ou um aviso, e quem ainda não (Patch 2.6.6, decisão 0082). O pedido do Luan (31/12): "nas noticias eu consigo ter um
+ * Quem viu uma notícia ou um aviso, e quem ainda não (Patch 2.7, decisão 0082). O pedido do Luan (31/12): "nas noticias eu consigo ter um
  * relatório de quem já visualizou? tbm quero ter uma opção de enviar para quem ainda n visualizou". As duas listas são de pessoas com acesso ao
  * portal: "seja por usuário e n por empresa", "apenas os usuários que tem acesso ao portal e ainda n visualizaram". No que é só para
  * supervisores (decisão 0084), as listas são só deles.

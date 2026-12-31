@@ -73,7 +73,7 @@ Convenções: dinheiro em centavos inteiros · CNPJ, DID e MAC guardados só com
 - [portal_notices](#portal_notices) — Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada.
 - [portal_feedback](#portal_feedback) — O "ISSO RESOLVEU?" de um tutorial (2.5): a última resposta de cada pessoa do cliente (sim ou não).
 - [portal_views](#portal_views) — QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ver quem marcou como resolveu e não resolveu, quem visualizou"): uma linha por pessoa e texto, com quantas vezes ela abriu e a primeira e a última vez.
-- [portal_notice_views](#portal_notice_views) — QUEM VIU um aviso do portal (2.6.6, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez.
+- [portal_notice_views](#portal_notice_views) — QUEM VIU um aviso do portal (2.7, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez.
 - [portal_searches](#portal_searches) — Uma BUSCA feita no portal por uma pessoa do cliente (2.5): o que ela escreveu e quantos tutoriais achou.
 - [ticket_panels](#ticket_panels) — Um PAINEL (o Kanban de uma equipe): Suporte, Desenvolvimento, e os que a administração criar (Interno, Administrativo, Comercial…).
 - [ticket_stages](#ticket_stages) — Uma ETAPA (coluna) de um painel, na ordem do quadro.
@@ -1022,8 +1022,8 @@ Uma pessoa do cliente com acesso ao portal. Desde o 1.9 (decisão 0045) o suport
 | `client_id` | texto | — | obrigatório · liga com **clients** |
 | `name` | texto | — | obrigatório |
 | `email` | texto | O login: o e-mail da pessoa ou um nome (como "maria.souza"), em minúsculas. Único no portal inteiro. A coluna se chama `email` porque no 1.8 o login era sempre o e-mail. | obrigatório |
-| `contact_id` | texto | O contato do cliente que é esta pessoa (2.6.6, decisão 0083): o WhatsApp e o e-mail dela moram lá, e é por eles que os avisos chegam. Nulo: nos acessos de antes, o contato ainda é achado pelo nome (`acesso-contato.ts`); ou a pessoa não está nos Contatos. | liga com **clientContacts** |
-| `supervisor` | sim/não | Supervisor (2.6.6, decisão 0084): recebe e vê também o que é só para os supervisores | obrigatório · padrão: false |
+| `contact_id` | texto | O contato do cliente que é esta pessoa (2.7, decisão 0083): o WhatsApp e o e-mail dela moram lá, e é por eles que os avisos chegam. Nulo: nos acessos de antes, o contato ainda é achado pelo nome (`acesso-contato.ts`); ou a pessoa não está nos Contatos. | liga com **clientContacts** |
+| `supervisor` | sim/não | Supervisor (2.7, decisão 0084): recebe e vê também o que é só para os supervisores | obrigatório · padrão: false |
 | `password_hash` | texto | Hash Argon2 da senha (é com ele que o login confere); nulo = ainda sem senha | — |
 | `password_secret_id` | texto | A mesma senha, cifrada no cofre, para a equipe ver (fica na auditoria); nulo = criada pela pessoa no 1.8, pelo convite | liga com **secrets** |
 | `active` | sim/não | false = bloqueado pela equipe: não entra, e a sessão aberta cai | obrigatório · padrão: true |
@@ -1079,7 +1079,7 @@ Um tópico dos tutoriais do portal (Patch 2.6): uma parte de um produto ("Equipa
 | `module_id` | texto | De qual módulo do produto (nulo = o produto inteiro) | liga com **productModules** |
 | `topic_id` | texto | O tópico (2.6): a parte do produto onde o tutorial aparece no portal (nulo = "Outros"; a notícia não tem) | liga com **portalTopics** |
 | `kind` | texto | tutorial | noticia (08/12): a notícia é o feed do Início do portal (no lugar do "Em destaque" dos tutoriais), com o mesmo texto, os mesmos arquivos e o mesmo "quem vê". Não muda depois de criado. | obrigatório · padrão: 'tutorial' |
-| `only_supervisors` | sim/não | A notícia que só os supervisores dos clientes veem (2.6.6, decisão 0084); o tutorial é de todos | obrigatório · padrão: false |
+| `only_supervisors` | sim/não | A notícia que só os supervisores dos clientes veem (2.7, decisão 0084); o tutorial é de todos | obrigatório · padrão: false |
 | `featured` | sim/não | Em destaque na página inicial do portal (até 08/12; o Início passou a mostrar as notícias e isto ficou sem uso) | obrigatório · padrão: false |
 | `main_video_id` | texto | O vídeo principal (1.9): fica no topo do tutorial, logo acima do passo a passo | — |
 | `status` | texto | rascunho = só a equipe vê · publicado = os clientes veem | obrigatório · padrão: 'rascunho' |
@@ -1112,7 +1112,7 @@ Um arquivo do portal: `imagem` (print no texto), `video` ou `arquivo` (para baix
 
 ## portal_notices
 
-Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada. Vale para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do envio fica em `deliveries`. Desde o 2.6.6, cada aviso tem uma página no portal (`link_code`), que é o link da mensagem, e o WhatsApp sai pelo número e pelo modelo aprovado que quem publica escolheu.
+Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a operadora instável, a manutenção marcada. Vale para todos os clientes, para os que têm certos produtos ou para os clientes escolhidos, de `starts_at` até `ends_at` (ou até alguém encerrar). Quem publica escolhe mandar também por e-mail e pelo WhatsApp aos contatos desses clientes (o pedido do Luan: "tem que ter a opção de, além desses avisos, enviar notificação por e-mail e por WhatsApp também"); o resultado do envio fica em `deliveries`. Desde o 2.7, cada aviso tem uma página no portal (`link_code`), que é o link da mensagem, e o WhatsApp sai pelo número e pelo modelo aprovado que quem publica escolheu.
 
 | Coluna | Tipo | O que guarda | Regras |
 |---|---|---|---|
@@ -1123,18 +1123,18 @@ Um AVISO DO PORTAL (2.5): a faixa que o cliente vê no alto do portal — a oper
 | `audience` | texto | todos | produtos | clientes | obrigatório · padrão: 'todos' |
 | `product_ids` | texto | Com `audience = produtos`: os clientes que têm algum destes produtos ativos | obrigatório · padrão: [] · lista |
 | `client_ids` | texto | Com `audience = clientes`: só estes clientes | obrigatório · padrão: [] · lista |
-| `only_supervisors` | sim/não | Dos clientes do público, só os supervisores veem e recebem (2.6.6, decisão 0084) | obrigatório · padrão: false |
+| `only_supervisors` | sim/não | Dos clientes do público, só os supervisores veem e recebem (2.7, decisão 0084) | obrigatório · padrão: false |
 | `starts_at` | data e hora | — | obrigatório |
 | `ends_at` | data e hora | Até quando aparece (nulo: até alguém encerrar) | — |
 | `active` | sim/não | false = encerrado à mão (sai do portal na hora) | obrigatório · padrão: true |
 | `send_email` | sim/não | Quem publicou pediu para mandar também por e-mail e pelo WhatsApp | obrigatório · padrão: false |
 | `send_whatsapp` | sim/não | — | obrigatório · padrão: false |
 | `deliveries` | JSON | Como foi o envio: {email: {total, enviados, falhas: [{para, erro}]}, whatsapp: {…}, comecouEm, terminouEm} (nulo: nada a mandar) | — |
-| `past_deliveries` | JSON | Os envios de antes, do mais novo para o mais antigo, quando o aviso foi mandado de novo (2.6.6): cada um como o de `deliveries` | obrigatório · padrão: [] |
-| `link_code` | texto | O código da página do aviso no portal (2.6.6): /portal/aviso/<codigo>, com login. Sorteado, e único | obrigatório |
-| `article_id` | texto | O que o link abre (2.6.6): uma notícia ou um tutorial do portal. Nulo: o próprio aviso | liga com **portalArticles** |
-| `whatsapp` | JSON | Por onde o WhatsApp saiu (2.6.6): {numero, modelo: {id, nome, texto, variaveis, botoes…}, variaveis: {nome: valor}}. O próximo aviso já abre com isto | — |
-| `test` | sim/não | O "Mandar um teste" (2.6.6): existe só para o link abrir; não aparece no portal nem na lista | obrigatório · padrão: false |
+| `past_deliveries` | JSON | Os envios de antes, do mais novo para o mais antigo, quando o aviso foi mandado de novo (2.7): cada um como o de `deliveries` | obrigatório · padrão: [] |
+| `link_code` | texto | O código da página do aviso no portal (2.7): /portal/aviso/<codigo>, com login. Sorteado, e único | obrigatório |
+| `article_id` | texto | O que o link abre (2.7): uma notícia ou um tutorial do portal. Nulo: o próprio aviso | liga com **portalArticles** |
+| `whatsapp` | JSON | Por onde o WhatsApp saiu (2.7): {numero, modelo: {id, nome, texto, variaveis, botoes…}, variaveis: {nome: valor}}. O próximo aviso já abre com isto | — |
+| `test` | sim/não | O "Mandar um teste" (2.7): existe só para o link abrir; não aparece no portal nem na lista | obrigatório · padrão: false |
 | `created_by_id` | texto | — | liga com **users** |
 | `updated_by_id` | texto | — | liga com **users** |
 | `created_at` | data e hora | Quando a linha foi criada | — |
@@ -1171,7 +1171,7 @@ QUEM VIU um tutorial (ou uma notícia) do portal (08/12, o Luan: "quero poder ve
 
 ## portal_notice_views
 
-QUEM VIU um aviso do portal (2.6.6, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez. A equipe (o login do Gestor) não conta. O aviso que leva a uma notícia conta também quem a abriu, que está em `portal_views`.
+QUEM VIU um aviso do portal (2.7, o Luan: "eu consigo ter um relatório de quem já visualizou?"): uma linha por pessoa e aviso, com quantas vezes ela abriu a página dele (ou fechou a faixa) e a primeira e a última vez. A equipe (o login do Gestor) não conta. O aviso que leva a uma notícia conta também quem a abriu, que está em `portal_views`.
 
 | Coluna | Tipo | O que guarda | Regras |
 |---|---|---|---|

@@ -6,20 +6,20 @@
  * As regras (as contas estão em `@gestor/shared/portal.ts`, as mesmas da prévia):
  *  - **para quem vale**: todos os clientes da base, os que têm certos produtos ativos, ou os clientes escolhidos; do momento
  *    em que é publicado até o `fim` — ou até alguém encerrar;
- *  - **a quem vai** por e-mail e WhatsApp (2.6.6, decisão 0084; o Luan: "eu quero que vá apenas para quem tem o acesso ao portal por
+ *  - **a quem vai** por e-mail e WhatsApp (2.7, decisão 0084; o Luan: "eu quero que vá apenas para quem tem o acesso ao portal por
  *    enquanto"): as pessoas dos clientes do público que têm acesso ao portal, no WhatsApp e no e-mail do contato que é cada uma — sem
  *    repetir endereço nem número. O contato sem acesso não recebe; o cliente arquivado, na lixeira ou sem produto ativo e o interno (a
  *    própria Ingline) também não;
- *  - **só para supervisores** (2.6.6, decisão 0084): do público, só os acessos marcados assim recebem a mensagem e veem o aviso no portal;
+ *  - **só para supervisores** (2.7, decisão 0084): do público, só os acessos marcados assim recebem a mensagem e veem o aviso no portal;
  *  - **o envio** sai ao publicar, em segundo plano (a tela não espera); a falha de um destinatário não derruba os outros, e o
  *    resultado fica guardado no aviso (`deliveries`). Corrigir o aviso não manda de novo. Sem o canal pronto, o aviso nem é
  *    publicado: a pessoa fica sabendo na hora;
- *  - **mandar de novo** (2.6.6, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o aviso no ar vai
+ *  - **mandar de novo** (2.7, decisão 0082; o Luan: "quero ter uma opção de enviar para quem ainda n visualizou"): o aviso no ar vai
  *    outra vez, com o mesmo link, só para quem ainda não viu, ou para todos os que têm acesso ao portal. No que leva a uma notícia,
  *    a primeira vez também pode ir só para quem ainda não a abriu. Quem viu e quem falta: `portalQuemViu.ts`;
- *  - **o WhatsApp** (2.6.6, decisão 0081) sai pelo número oficial e pelo modelo aprovado que quem publica escolhe, os dois lidos do
+ *  - **o WhatsApp** (2.7, decisão 0081) sai pelo número oficial e pelo modelo aprovado que quem publica escolhe, os dois lidos do
  *    LineChat na hora. O modelo leva o link do aviso;
- *  - **a página do aviso** (`/portal/aviso/<codigo>`, 2.6.6) é o link da mensagem: fica dentro do portal, com login, como a de um
+ *  - **a página do aviso** (`/portal/aviso/<codigo>`, 2.7) é o link da mensagem: fica dentro do portal, com login, como a de um
  *    blog, e a lista mostra todos os da empresa. O aviso pode levar a uma notícia (ou a um tutorial), que é o que o link abre;
  *  - nada se apaga de verdade: o aviso vai para a lixeira (marcado), e tudo fica na auditoria.
  */
@@ -103,7 +103,7 @@ export async function vigentes(db: Db, s: SessaoPortal): Promise<{ items: AvisoD
 
 /** Quantos avisos a lista mostra (os mais recentes). */
 const MAX_NA_LISTA = 100;
-/** A lista dos avisos no portal (2.6.6), como a de um blog: os da empresa, os encerrados também. */
+/** A lista dos avisos no portal (2.7), como a de um blog: os da empresa, os encerrados também. */
 export async function todos(db: Db, s: SessaoPortal): Promise<{ items: PaginaDoAviso[] }> {
   const linhas = (await daSessao(db, s)).slice(0, MAX_NA_LISTA);
   const artigos = await artigosDe(db, linhas);
@@ -111,7 +111,7 @@ export async function todos(db: Db, s: SessaoPortal): Promise<{ items: PaginaDoA
 }
 
 /**
- * A página de um aviso (2.6.6), que é o link da mensagem. O que não é para este acesso, o da lixeira e o código que não existe respondem igual.
+ * A página de um aviso (2.7), que é o link da mensagem. O que não é para este acesso, o da lixeira e o código que não existe respondem igual.
  * O teste (o "Mandar um teste") só a equipe abre.
  */
 export async function pagina(db: Db, s: SessaoPortal, codigo: string): Promise<PaginaDoAviso> {

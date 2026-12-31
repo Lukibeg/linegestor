@@ -297,7 +297,7 @@ li:has(> .p-noticia-capa):hover .p-noticia-capa { border-color: var(--line-stron
 .p-aviso-fechar { flex: none; width: 44px; height: 44px; margin: -6px 0; border-radius: 999px; display: grid; place-items: center; color: inherit; }
 .p-aviso-fechar:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 
-/* o ícone do tom na lista dos avisos (2.6.6): as mesmas cores da faixa */
+/* o ícone do tom na lista dos avisos (2.7): as mesmas cores da faixa */
 .p-tom { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); }
 .p-tom[data-tom='atencao'] { background: var(--signal-soft); color: var(--signal); }
 .p-tom[data-tom='manutencao'] { background: var(--roxo-soft); color: var(--roxo-ink); }

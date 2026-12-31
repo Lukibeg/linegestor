@@ -859,7 +859,7 @@ describe('os avisos do portal na prévia', () => {
   const DOS_TESTES = /\(teste\)$/;
   const vistos = async () => (await portal.avisos()).items.map((a) => a.titulo).filter((t) => DOS_TESTES.test(t)).sort();
 
-  /** O número e o modelo do exemplo (2.6.6): o que a tela manda quando o WhatsApp está marcado. */
+  /** O número e o modelo do exemplo (2.7): o que a tela manda quando o WhatsApp está marcado. */
   const peloWhatsApp = async () => {
     const { numeros } = await admin.whatsappDoAviso();
     const m = numeros[0]!.modelos.find((x) => x.nome === 'Aviso do portal')!;
@@ -1051,7 +1051,7 @@ describe('os avisos do portal na prévia', () => {
     ]));
   }, DEMORA);
 
-  // 2.6.6: o número e o modelo do LineChat, o teste e a página do aviso no portal (como `portal-avisos-link.test.ts` do servidor)
+  // 2.7: o número e o modelo do LineChat, o teste e a página do aviso no portal (como `portal-avisos-link.test.ts` do servidor)
   const codigoDe = (link: string) => link.split('/').pop()!;
 
   it('o número oficial e os modelos dele, para escolher; o que está em análise é dito; a última escolha volta', async () => {
@@ -1132,7 +1132,7 @@ describe('os avisos do portal na prévia', () => {
 });
 
 
-// 2.6.6 (decisão 0082): quem viu, quem falta e mandar só para quem falta, como `portal-quem-viu.test.ts` do servidor
+// 2.7 (decisão 0082): quem viu, quem falta e mandar só para quem falta, como `portal-quem-viu.test.ts` do servidor
 describe('quem viu as notícias e os avisos, na prévia', () => {
   const DA_NOTICIA = 'O relatório chegou aos Meus chamados';
   const numeroDa = async (titulo: string) => (await admin.tutoriais({ tipo: 'noticia', situacao: 'publicados' })).items.find((x) => x.titulo === titulo)!;
@@ -1223,7 +1223,7 @@ describe('quem viu as notícias e os avisos, na prévia', () => {
   }, DEMORA);
 });
 
-// 2.6.6 (decisão 0084): o supervisor, como `portal-supervisor.test.ts` do servidor
+// 2.7 (decisão 0084): o supervisor, como `portal-supervisor.test.ts` do servidor
 describe('o supervisor no portal, na prévia', () => {
   const RECEPCAO = 'recepcao.aurora';
   const codigoDe = (link: string) => link.split('/').pop()!;
@@ -1688,7 +1688,7 @@ describe('o ícone dos produtos no portal na prévia (2.6.4)', () => {
   }, DEMORA);
 });
 
-// 2.6.6 (decisão 0083): o acesso leva o WhatsApp e o e-mail da pessoa, como `portal-acesso-contato.test.ts` do servidor
+// 2.7 (decisão 0083): o acesso leva o WhatsApp e o e-mail da pessoa, como `portal-acesso-contato.test.ts` do servidor
 describe('dar acesso com o WhatsApp e o e-mail, na prévia', () => {
   const acessoDe = async (clienteId: string, login: string) => (await admin.acessosDoCliente(clienteId)).acessos.find((a) => a.login === login);
   const FONES = ['(71) 97000-0101', '(71) 97000-0102', '(71) 97000-0103'];

@@ -54,7 +54,7 @@ export const NUMERO_DA_EQUIPE = '5571999990100';
  * Os modelos aprovados do número oficial, como o LineChat devolve (o "Buscar os modelos" dos Ajustes,
  * 2.0: o pedido do Luan — "vou usar o meu WhatsApp oficial, então temos que usar os templates"). Os
  * ids são de exemplo; o texto tem as variáveis entre colchetes, como o LineChat escreve. Os dois de aviso são os do Novo aviso
- * do portal (2.6.6): um com o link no texto, o outro com o link num botão.
+ * do portal (2.7): um com o link no texto, o outro com o link num botão.
  */
 export const MODELOS_DO_LINECHAT: ModeloDoLineChat[] = [
   {

@@ -147,7 +147,7 @@ function Formulario() {
       const d: TutorialGravar = {
         titulo: f.titulo, resumo: f.resumo || null, texto: f.texto || null, produtoId: f.produtoId || null, moduloId: f.moduloId || null,
         destaque: f.destaque, publicar, versao: versaoAberta.current, videoPrincipalId: f.videoPrincipalId || null, tipo,
-        // o tópico (2.6) é do tutorial; o "só supervisores" (2.6.6), da notícia
+        // o tópico (2.6) é do tutorial; o "só supervisores" (2.7), da notícia
         ...(noticia ? { soSupervisores: f.soSupervisores } : { topicoId: f.topicoId || null }),
       };
       return editando ? api.portalAdmin.atualizar(Number(numero), d) : api.portalAdmin.criar(d);
@@ -384,7 +384,7 @@ const nomeDoProduto = (f: Pick<Form, 'produtoId'>, opcoes?: OpcoesPortal) => opc
 /**
  * Onde o tutorial (ou a notícia) aparece no portal: o produto (ou Geral) e, no tutorial, o tópico. Desde o 2.6.1, todo cliente
  * vê tudo (é divulgação): o produto não esconde mais de quem não tem, e o módulo saiu (o tópico faz esse papel; o módulo que já
- * estava gravado num tutorial antigo continua lá, sem esconder nada). A notícia pode ser só para os supervisores (2.6.6, decisão 0084).
+ * estava gravado num tutorial antigo continua lá, sem esconder nada). A notícia pode ser só para os supervisores (2.7, decisão 0084).
  */
 function OndeAparece({ f, opcoes, mudar, noticia = false }: { f: Form; opcoes?: OpcoesPortal; mudar: (o: Partial<Form>) => void; noticia?: boolean }) {
   const produto = opcoes?.produtos.find((p) => p.id === f.produtoId);

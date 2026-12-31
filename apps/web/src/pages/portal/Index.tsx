@@ -4,10 +4,10 @@
  *  - Tutoriais: o passo a passo que os clientes veem (texto, prints, vídeos e arquivos), cada um de
  *    um produto (ou módulo) ou "Geral". Copiar o link ou mandar pelo WhatsApp sai daqui.
  *  - Notícias (08/12): as novidades e as matérias que a equipe publica, com o mesmo editor. Cada uma diz quem dos clientes já abriu e quem
- *    ainda não, e manda a mensagem só para quem falta (2.6.6, `QuemViu.tsx`). Pode ser só para os supervisores (2.6.6, `Supervisores.tsx`).
+ *    ainda não, e manda a mensagem só para quem falta (2.7, `QuemViu.tsx`). Pode ser só para os supervisores (2.7, `Supervisores.tsx`).
  *  - Avisos (2.5): a faixa no alto do portal e, quando marcado, o mesmo aviso por e-mail e pelo WhatsApp, com um link que abre dentro do
- *    portal, com login (2.6.6): o do aviso ou o de uma notícia.
- *  - Acessos: quem da empresa de cada cliente pode entrar (o login e a senha que o suporte cria, 1.9; o bloqueio) e quem é supervisor (2.6.6).
+ *    portal, com login (2.7): o do aviso ou o de uma notícia.
+ *  - Acessos: quem da empresa de cada cliente pode entrar (o login e a senha que o suporte cria, 1.9; o bloqueio) e quem é supervisor (2.7).
  *  - Uso (2.5): quem entrou, o que os clientes procuraram e não acharam, e os tutoriais que não resolvem.
  *  - Ajustes: o nome do portal, o contato do suporte, o que o portal mostra, o e-mail de envio e o espaço usado.
  */
@@ -84,7 +84,7 @@ export function MandarTutorial({ t, pequeno = false }: { t: { titulo: string; ca
   );
 }
 
-/** Publicada, a novidade vira um aviso para os clientes (2.6.6): abre o Novo aviso já com ela, e o link da mensagem mostra ela inteira. */
+/** Publicada, a novidade vira um aviso para os clientes (2.7): abre o Novo aviso já com ela, e o link da mensagem mostra ela inteira. */
 export function AvisarOsClientes({ t, pequeno = false }: { t: { id: string; soSupervisores: boolean }; pequeno?: boolean }) {
   return <Link className={pequeno ? 'btn-ghost btn-sm' : 'btn-secondary'} to={`/portal-do-cliente?aba=avisos&novidade=${encodeURIComponent(t.id)}`} title="Um aviso no portal, por e-mail e pelo WhatsApp, com o link desta novidade"><Megaphone size={14} /> Avisar os {t.soSupervisores ? 'supervisores' : 'clientes'}</Link>;
 }

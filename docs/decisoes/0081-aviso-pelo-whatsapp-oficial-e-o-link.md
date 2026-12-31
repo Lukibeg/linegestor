@@ -1,6 +1,6 @@
 # 0081 — O aviso sai pelo número e pelo modelo escolhidos no LineChat, e o link abre a página dele no portal, com login
 
-**Data:** 30/12/2026 · **Patch:** 2.6.6 · **Situação:** aceita (completada pela 0082 e mudada pela 0084, no item 4) · **Muda:** a 0069 (item 9, por onde o aviso sai pelo WhatsApp)
+**Data:** 30/12/2026 · **Patch:** 2.7 · **Situação:** aceita (completada pela 0082 e mudada pela 0084, no item 4) · **Muda:** a 0069 (item 9, por onde o aviso sai pelo WhatsApp)
 
 ## O pedido
 

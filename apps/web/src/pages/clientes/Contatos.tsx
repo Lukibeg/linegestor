@@ -9,7 +9,7 @@
  * lista fica com ele ("Engenharia (fora da lista)") até alguém trocar.
  *
  * A janela do contato (`JanelaContato`) é a mesma no Abrir chamado e na ficha do chamado. A escolha de um deles
- * (`ContatosParaEscolher`), a mesma no Abrir chamado e no acesso ao portal (2.6.6).
+ * (`ContatosParaEscolher`), a mesma no Abrir chamado e no acesso ao portal (2.7).
  */
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +33,7 @@ export function useDepoisDoContato(clienteId: string) {
     qc.invalidateQueries({ queryKey: ['client-contatos', clienteId] }),
     qc.invalidateQueries({ queryKey: ['client', clienteId] }),
     qc.invalidateQueries({ queryKey: ['atendimento', 'cadastro', clienteId] }),
-    // o acesso ao portal mostra o WhatsApp e o e-mail do contato dele (2.6.6)
+    // o acesso ao portal mostra o WhatsApp e o e-mail do contato dele (2.7)
     qc.invalidateQueries({ queryKey: ['portal-admin', 'acessos'] }),
   ]);
 }

@@ -85,7 +85,7 @@ Na ideia 7: *"esse avisos tem q ter a opção de alem desses avisos ai pode envi
      aviso (quantos foram e quem não recebeu). Corrigir não manda de novo. Sem o canal pronto, o aviso com ele marcado nem é
      publicado. O cliente interno, o arquivado e o sem produto ativo não recebem.
    - **O e-mail** é uma conta SMTP (Base dos clientes › Ajustes, só quem administra): a senha vai para o cofre e nunca volta. O
-     WhatsApp sai pelo número do cliente já configurado em Painéis › Ajustes › Avisos e WhatsApp. (Desde o 2.6.6, pelo número oficial e
+     WhatsApp sai pelo número do cliente já configurado em Painéis › Ajustes › Avisos e WhatsApp. (Desde o 2.7, pelo número oficial e
      pelo modelo escolhidos no próprio aviso, com o link da página dele no portal: a 0081.)
 10. **O Uso** (Base dos clientes › Uso). O "Isso resolveu?" de cada tutorial fica guardado (uma resposta por pessoa: a última) e a
     busca que a pessoa envia também. A tela mostra quem entrou, os tutoriais que não resolvem e o que os clientes procuram e não
@@ -161,7 +161,7 @@ Na prévia, o Luan pediu três mudanças, e depois outras em comentários na pr�
   **0042** (quem viu: `portal_views`). No servidor falta **preencher a conta de e-mail** e **marcar
   os campos da Curadoria** que o cliente preenche.
 - Ficou para depois, de propósito: avisar o cliente por e-mail ou WhatsApp quando a equipe responde no portal; um modelo de
-  WhatsApp só para os avisos (veio no 2.6.6, a 0081); restaurar um aviso da
+  WhatsApp só para os avisos (veio no 2.7, a 0081); restaurar um aviso da
   lixeira. (As Novidades para o cliente, a ideia 8, viraram as notícias de 08/12.)
 - Para conferir a cara na prévia sem tela, a captura da página inteira reinicia a animação da pétala: peça o estado final das
   animações (`animations='disabled'` no Playwright).

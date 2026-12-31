@@ -1,5 +1,5 @@
 /**
- * Patch 2.6.6 (decisão 0084) — o supervisor no portal do cliente. O Luan, 31/12: "tbm quero q vc crie um lógina que na criação eu defino se ele
+ * Patch 2.7 (decisão 0084) — o supervisor no portal do cliente. O Luan, 31/12: "tbm quero q vc crie um lógina que na criação eu defino se ele
  * vai ser um supervisor ou n pq vai ter coisas que eu quero que apenas o supervisor receba" e, sobre os avisos, "eu quero que vá apenas para
  * quem tem o acesso ao portal por enquanto".
  *

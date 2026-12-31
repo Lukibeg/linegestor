@@ -1,5 +1,5 @@
 /**
- * Portal do cliente — os avisos, como um blog (Patch 2.6.6, decisão 0081).
+ * Portal do cliente — os avisos, como um blog (Patch 2.7, decisão 0081).
  *
  * O pedido do Luan (30/12): "o link no caso eu quero que abra o login, e a pessoa logue se for necessário, porque o aviso vai estar
  * dentro do portal como se fosse um blog". Cada aviso tem a sua página (/portal/aviso/<código>), que é o link do WhatsApp e do
@@ -23,7 +23,7 @@ export const ICONE_DO_TOM: Record<TomDoAviso, typeof Info> = { info: Info, atenc
 /** O tom como o cliente lê (o nome que a equipe vê ao escolher explica quando usar cada um). */
 const NOME_DO_TOM: Record<TomDoAviso, string> = { info: 'Aviso', atencao: 'Atenção', manutencao: 'Manutenção programada', resolvido: 'Resolvido' };
 
-/** O que só os supervisores da empresa veem (2.6.6, decisão 0084): quem vê fica sabendo que os colegas, não. */
+/** O que só os supervisores da empresa veem (2.7, decisão 0084): quem vê fica sabendo que os colegas, não. */
 export const SO_SUPERVISORES = 'Só para supervisores';
 
 /** As duas partes do blog do portal: as Notícias e os Avisos. */

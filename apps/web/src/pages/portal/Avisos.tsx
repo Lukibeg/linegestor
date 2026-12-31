@@ -4,13 +4,13 @@
  * de, além desses avisos, enviar notificação por e-mail e por WhatsApp também").
  *
  *  - Publicar: o título, o texto, o tom, para quem é (todos, quem tem certos produtos, só alguns clientes), se é só para os supervisores
- *    deles (2.6.6, decisão 0084) e até quando. Antes de publicar a tela conta quantas pessoas recebem, e mostra a mensagem como ela chega.
- *  - O envio sai uma vez, ao publicar, para quem tem acesso ao portal (2.6.6; o Luan: "eu quero que vá apenas para quem tem o acesso ao
+ *    deles (2.7, decisão 0084) e até quando. Antes de publicar a tela conta quantas pessoas recebem, e mostra a mensagem como ela chega.
+ *  - O envio sai uma vez, ao publicar, para quem tem acesso ao portal (2.7; o Luan: "eu quero que vá apenas para quem tem o acesso ao
  *    portal por enquanto"), no WhatsApp e no e-mail da pessoa. O resultado fica na linha do aviso: quantos foram e quem não recebeu.
  *  - Corrigir muda o que aparece no portal e não manda de novo. Encerrar tira do portal na hora; a lixeira tira da lista.
- *  - Quem viu (2.6.6, decisão 0082): cada aviso diz quantas pessoas com acesso ao portal já viram e abre a lista (`QuemViu.tsx`). No que
+ *  - Quem viu (2.7, decisão 0082): cada aviso diz quantas pessoas com acesso ao portal já viram e abre a lista (`QuemViu.tsx`). No que
  *    está no ar, "Mandar para quem ainda não viu" manda o mesmo link outra vez, só para elas (`MandarAviso.tsx`, `?mandar=`).
- *  - Cada aviso tem uma página no portal (2.6.6), como a de um blog: é o link que vai no e-mail e no WhatsApp, e dá para copiar daqui.
+ *  - Cada aviso tem uma página no portal (2.7), como a de um blog: é o link que vai no e-mail e no WhatsApp, e dá para copiar daqui.
  *    Quem não está logado entra e cai nela. O link pode abrir uma notícia (ou um tutorial) no lugar. O WhatsApp sai pelo número e pelo
  *    modelo escolhidos na janela (`EnvioDoAviso.tsx`). Da notícia publicada, "Avisar os clientes" abre a janela já com ela
  *    (`?novidade=`), e o "Quem viu" dela também, para mandar só a quem ainda não a abriu (`&so=nao-viram`).

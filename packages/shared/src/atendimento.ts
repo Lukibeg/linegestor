@@ -3208,7 +3208,7 @@ export function parametrosDoModelo(m: Pick<ModeloAprovado, 'variaveis'>, valores
 }
 
 /**
- * Troca as variáveis do texto do modelo pelo que vai em cada uma (a prévia): `[nome]`, como o LineChat escreve (2.6.6), ou
+ * Troca as variáveis do texto do modelo pelo que vai em cada uma (a prévia): `[nome]`, como o LineChat escreve (2.7), ou
  * `{{nome}}`, como a Meta. A que não tem valor fica como está.
  */
 export function textoDoModelo(texto: string, valores: Record<string, string>): string {
@@ -3266,16 +3266,16 @@ export function faltaNoModeloAprovado(m: ModeloAprovado | null | undefined): str
   return null;
 }
 
-/** Um modelo aprovado no LineChat, para escolher em Ajustes › Avisos e WhatsApp e no Novo aviso do portal (2.6.6). */
+/** Um modelo aprovado no LineChat, para escolher em Ajustes › Avisos e WhatsApp e no Novo aviso do portal (2.7). */
 export type ModeloDoLineChat = {
   id: string; nome: string; texto: string; rodape: string | null; variaveis: string[];
   tipoArquivo: TipoArquivoDoModelo; categoria: string | null;
-  /** o cabeçalho, quando é um texto (2.6.6) */
+  /** o cabeçalho, quando é um texto (2.7) */
   cabecalho: string | null;
-  /** os botões (2.6.6); no de link, o endereço, com a parte que muda entre colchetes no fim */
+  /** os botões (2.7); no de link, o endereço, com a parte que muda entre colchetes no fim */
   botoes: Array<{ texto: string; url: string | null }>;
 };
-/** Um modelo do número que ainda não dá para usar (2.6.6): em análise, recusado, pausado… A tela diz qual e por quê. */
+/** Um modelo do número que ainda não dá para usar (2.7): em análise, recusado, pausado… A tela diz qual e por quê. */
 export type ModeloNaoAprovado = { nome: string; situacao: string };
 export type ModelosDoLineChat = {
   /** o canal do número oficial no LineChat (os modelos são dele) */
@@ -3283,7 +3283,7 @@ export type ModelosDoLineChat = {
   modelos: ModeloDoLineChat[];
   naoAprovados: ModeloNaoAprovado[];
 };
-/** Um número oficial ligado no LineChat, com os modelos dele (o Novo aviso do portal, 2.6.6). */
+/** Um número oficial ligado no LineChat, com os modelos dele (o Novo aviso do portal, 2.7). */
 export type NumeroDoLineChat = { numero: string; modelos: ModeloDoLineChat[]; naoAprovados: ModeloNaoAprovado[] };
 
 // =====================================================================

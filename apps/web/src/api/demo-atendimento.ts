@@ -424,7 +424,7 @@ export type AcessoDoPortalDemo = {
   /** o relatório de Uso: os chamados que nasceram pelo portal e as mensagens dos clientes, desde `desde` */
   uso: (desde: Date) => { chamadosPeloPortal: number; mensagensDoCliente: number };
   /**
-   * o WhatsApp dos avisos do portal (2.6.6): o que falta para ele sair (nulo: pronto), os números oficiais do LineChat com os
+   * o WhatsApp dos avisos do portal (2.7): o que falta para ele sair (nulo: pronto), os números oficiais do LineChat com os
    * modelos de cada um, e o envio — que na prévia confere tudo e para aí
    */
   whatsapp: { falta: () => string | null; numeros: () => NumeroDoLineChat[]; mandar: (para: string) => { ok: boolean; mensagem: string } };

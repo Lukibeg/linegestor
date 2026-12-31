@@ -1,5 +1,5 @@
 /**
- * Patch 2.6.6 (decisão 0081) — o aviso pelo WhatsApp oficial e a página do aviso no portal. O pedido do Luan (30/12): "eu vou criar
+ * Patch 2.7 (decisão 0081) — o aviso pelo WhatsApp oficial e a página do aviso no portal. O pedido do Luan (30/12): "eu vou criar
  * um template só para aviso (…) acesse o link abaixo e você será direcionado para a novidade" e "eu quero que abra o login, e a
  * pessoa logue se for necessário, porque o aviso vai estar dentro do portal como se fosse um blog".
  *
