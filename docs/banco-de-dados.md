@@ -1702,7 +1702,8 @@ A CONVERSA COM A IA de uma proposta (2.6.1, decisão 0074): cada pedido do Luan 
 | `proposal_id` | texto | — | obrigatório · liga com **proposals** |
 | `n` | número inteiro | 1, 2, 3… na proposta | obrigatório |
 | `request` | texto | O que a pessoa pediu | obrigatório |
-| `status` | texto | trabalhando, pronto, respondido, erro, aplicado, descartado, substituido (`SITUACOES_DO_PEDIDO`) | obrigatório · padrão: 'trabalhando' |
+| `images` | JSON | As imagens que foram com o pedido (2.6.5): [{id, nome, bytes, caminho}], no volume das propostas | obrigatório · padrão: [] |
+| `status` | texto | trabalhando, pronto, respondido, erro, parado, aplicado, descartado, substituido (`SITUACOES_DO_PEDIDO`) | obrigatório · padrão: 'trabalhando' |
 | `answer` | texto | O que a IA respondeu | — |
 | `steps` | JSON | Os passos, em frases curtas, enquanto ela trabalha | obrigatório · padrão: [] |
 | `files` | JSON | Os arquivos gerados (como os da versão), quando ela mudou alguma coisa | obrigatório · padrão: [] |

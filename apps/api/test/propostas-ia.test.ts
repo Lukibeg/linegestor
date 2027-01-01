@@ -6,14 +6,16 @@
  * é conferida pelo `servicos/propostas/teste_sessoes.py`): o que se testa é o Gestão em volta — o laço, as ferramentas, o que fica
  * guardado, o Aplicar e o Descartar, a ficha, o uso e quem pode o quê.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { proposalAiTurns } from '@gestor/db';
 import { fichaNova, type DadosDaProposta, type FichaDaProposta } from '@gestor/shared';
 import { makeApp, Session, type App } from './helpers.js';
 import { usarFerramentasDasPropostas, type RespostaDoGerador } from '../src/services/propostas.js';
-import { esperarConversas } from '../src/services/propostasIa.js';
+import { esperarConversas, esquecerLimitesDasPropostas } from '../src/services/propostasIa.js';
 import { trocarFerramentasIa } from '../src/services/baseIa.js';
 import { esperarSegundoPlano } from '../src/services/atendimento/avisos.js';
 
@@ -37,32 +39,45 @@ const gerador = async (d: DadosDaProposta, ajustes: Array<{ nome: string; base64
     arquivos: [{ nome: `PropostaContrato_Ingline_${d.numero_proposta}.pdf`, tipo: 'pdf', empresa: 'Ingline', base64: b64('%PDF normal') }],
   };
 };
-type PastaFalsa = { ajustes: Map<string, string>; dados: DadosDaProposta; gerou: boolean; fechada: boolean };
+type PastaFalsa = { ajustes: Map<string, string>; bom: Map<string, string> | null; dados: DadosDaProposta; gerou: boolean; fechada: boolean; voltou: boolean };
 const pastas = new Map<string, PastaFalsa>();
-const aberturas: Array<{ dados: DadosDaProposta; ajustes: string[] }> = [];
+const aberturas: Array<{ dados: DadosDaProposta; ajustes: string[]; imagens: string[] }> = [];
 let nPasta = 0;
+/** o gerar de mentira devolve as páginas que mudaram, como o de verdade (desligado, para os roteiros simples) */
+let mostraPaginas = false;
+/** a pasta que sumiu (o contêiner reiniciou no meio) */
+let semPasta = false;
+/** o gerador de mentira para com erro quando um ajuste diz "quebrado" */
 const sessao = {
-  abrir: async (dados: DadosDaProposta, ajustes: Array<{ nome: string; base64: string }>) => {
+  abrir: async (dados: DadosDaProposta, ajustes: Array<{ nome: string; base64: string }>, imagens: Array<{ nome: string; base64: string }> = []) => {
     const id = `p${++nPasta}`;
-    pastas.set(id, { ajustes: new Map(ajustes.map((a) => [a.nome, de64(a.base64)])), dados, gerou: false, fechada: false });
-    aberturas.push({ dados, ajustes: ajustes.map((a) => `${a.nome}=${de64(a.base64)}`) });
+    pastas.set(id, { ajustes: new Map(ajustes.map((a) => [a.nome, de64(a.base64)])), bom: null, dados, gerou: false, fechada: false, voltou: false });
+    aberturas.push({ dados, ajustes: ajustes.map((a) => `${a.nome}=${de64(a.base64)}`), imagens: imagens.map((i) => i.nome) });
     return { ok: true as const, sessao: id };
   },
   ferramenta: async (id: string, nome: string, args: Record<string, any>) => {
     const p = pastas.get(id)!;
+    if (semPasta) return { ok: false, texto: 'A pasta de trabalho dessa conversa não existe mais (passou de 30 minutos parada).' };
+    if (nome === 'panorama') return { ok: true, texto: 'A PROPOSTA DE AGORA, saida/x.pdf: 16 páginas\nO GERADOR, gerador/gerar_proposta.py' };
     if (nome === 'trocar_texto') { p.ajustes.set(String(args.caminho).replace(/^gerador\//, ''), String(args.novo)); return { ok: true, texto: 'Trocado.' }; }
-    if (nome === 'gerar_proposta') { p.gerou = true; return { ok: true, texto: 'Gerou.', arquivos: ['x.pdf'] }; }
+    if (nome === 'gerar_proposta') {
+      if ([...p.ajustes.values()].some((t) => t.includes('quebrado'))) return { ok: false, texto: 'O gerador parou com erro:\nNameError: totalx' };
+      p.gerou = true;
+      p.bom = new Map(p.ajustes);
+      return { ok: true, texto: 'Gerou.', arquivos: ['x.pdf'], ...(mostraPaginas ? { imagens: [PNG] } : {}) };
+    }
     if (nome === 'ver_paginas') return { ok: true, texto: 'Páginas 1 a 1.', imagens: [PNG] };
     if (nome === 'ler_arquivo') return { ok: true, texto: '1\timport os' };
     return { ok: false, texto: `Não existe a ferramenta ${nome}.` };
   },
   dados: async (id: string, dados: DadosDaProposta) => { pastas.get(id)!.dados = dados; return { ok: true as const }; },
-  fim: async (id: string) => {
+  fim: async (id: string, voltar = false) => {
     const p = pastas.get(id)!;
     p.fechada = true;
+    p.voltou = voltar;
     return {
       ok: true as const,
-      ajustes: [...p.ajustes].map(([nome, t]) => ({ nome, base64: b64(t) })),
+      ajustes: [...(voltar ? p.bom ?? [] : p.ajustes)].map(([nome, t]) => ({ nome, base64: b64(t) })),
       arquivos: p.gerou ? [
         { nome: `PropostaContrato_Ingline_${p.dados.numero_proposta}.pdf`, tipo: 'pdf' as const, empresa: 'Ingline' as const, base64: b64(`%PDF da IA ${p.dados.cliente}`) },
         { nome: `PropostaContrato_Ingline_${p.dados.numero_proposta}.docx`, tipo: 'docx' as const, empresa: 'Ingline' as const, base64: b64('PK') },
@@ -72,13 +87,22 @@ const sessao = {
   },
 };
 
+/** o relógio e a espera da conversa, de mentira: os testes não esperam de verdade, e podem pular minutos */
+const esperas: number[] = [];
+let agora: (() => number) | null = null;
+
 // ---------- a OpenAI de mentira: uma resposta por volta, em roteiro ----------
 
-type Volta = { texto?: string; chamadas?: Array<[string, Record<string, unknown>]> } | Error | (() => Promise<never>);
+type Fala = { texto?: string; chamadas?: Array<[string, Record<string, unknown>]> };
+type Volta = Fala | Error | (() => Promise<Response>);
 let roteiro: Volta[] = [];
+/** o que ela responde quando o roteiro acaba */
+let depois: Volta = { texto: 'Acabou o roteiro.' };
 const corpos: any[] = [];
-function responderCom(...voltas: Volta[]) { roteiro = voltas; corpos.length = 0; }
-const fala = (v: Exclude<Volta, Error | (() => Promise<never>)>, i: number) => ({
+function responderCom(...voltas: Volta[]) { roteiro = voltas; corpos.length = 0; esperas.length = 0; depois = { texto: 'Acabou o roteiro.' }; }
+/** o erro do provedor, com o status e os cabeçalhos dele */
+const recusa = (status: number, mensagem: string, headers: Record<string, string> = {}) => async () => new Response(JSON.stringify({ error: { message: mensagem } }), { status, headers });
+const fala = (v: Fala, i: number) => ({
   choices: [{
     message: { role: 'assistant', content: v.texto ?? null, ...(v.chamadas ? { tool_calls: v.chamadas.map(([nome, args], j) => ({ id: `c${i}_${j}`, type: 'function', function: { name: nome, arguments: JSON.stringify(args) } })) } : {}) },
     finish_reason: v.chamadas ? 'tool_calls' : 'stop',
@@ -109,8 +133,8 @@ const criar = async (numero: string) => {
   return r.json().id as string;
 };
 const conversa = async (id: string) => (await camila.get(`/comercial/propostas/${id}/conversa`)).json();
-async function pedir(id: string, texto: string) {
-  const r = await camila.post(`/comercial/propostas/${id}/conversa`, { texto });
+async function pedir(id: string, texto: string, imagens?: Array<{ nome: string; conteudo: string }>) {
+  const r = await camila.post(`/comercial/propostas/${id}/conversa`, { texto, ...(imagens ? { imagens } : {}) });
   expect(r.statusCode, r.body).toBe(202);
   await esperarConversas();
   return (await conversa(id)).pedidos.at(-1);
@@ -120,13 +144,12 @@ const auditoria = async () => ((await s.get('/admin/audit?pageSize=100&entityTyp
 beforeAll(async () => {
   app = await makeApp();
   pasta = await mkdtemp(join(tmpdir(), 'propostas-ia-'));
-  usarFerramentasDasPropostas({ pasta: () => pasta, gerar: gerador, sessao });
+  usarFerramentasDasPropostas({ pasta: () => pasta, gerar: gerador, sessao, esperar: async (ms) => { esperas.push(ms); }, agora: () => agora?.() ?? Date.now() });
   trocarFerramentasIa({
     fetchFn: (async (_url: string, init: RequestInit) => {
       const corpo = JSON.parse(String(init.body));
       corpos.push(corpo);
-      const v = roteiro.shift();
-      if (!v) return new Response(JSON.stringify(fala({ texto: 'Acabou o roteiro.' }, 99)), { status: 200 });
+      const v = roteiro.shift() ?? depois;
       if (typeof v === 'function') return v();
       if (v instanceof Error) return new Response(JSON.stringify({ error: { message: v.message } }), { status: 500 });
       return new Response(JSON.stringify(fala(v, corpos.length)), { status: 200 });
@@ -139,6 +162,7 @@ beforeAll(async () => {
   expect(leitura.statusCode, leitura.body).toBe(201);
   lia = await pessoa('Lia Rocha', 'lia@gestor.local', 'Leitor do Comercial');
 });
+beforeEach(() => esquecerLimitesDasPropostas());
 afterAll(async () => {
   usarFerramentasDasPropostas(null);
   trocarFerramentasIa({ fetchFn: (...a) => fetch(...a) });
@@ -179,14 +203,16 @@ describe('a conversa com a IA na proposta', () => {
       n: 1, texto: 'Coloque "válida até o Natal" no rodapé.', situacao: 'pronto', resposta: 'Coloquei a frase do Natal no rodapé de todas as páginas.',
       ajustes: ['gerar_proposta.py'], mudouFicha: false, erro: null, versao: null, por: 'Camila Souza', resumo: { total_mensal: 'R$ 750,00' },
     });
-    expect(p.passos).toEqual(['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas']);
-    expect(p.arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf', 'PropostaContrato_Ingline_IA.002.docx']);
+    expect(p.passos).toEqual(['Lendo a proposta e o gerador', 'Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas']);
+    // um arquivo só (2.6.5): o PDF, com a proposta e o contrato
+    expect(p.arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
     const pdf = await camila.get(p.arquivos[0].url.replace(/^comercial/, '/comercial'));
     expect(pdf.statusCode).toBe(200);
     expect(pdf.body).toBe('%PDF da IA Escritório Exemplo');
     // a 1ª volta leva as instruções, o pedido e as ferramentas; o resultado de ver_paginas leva a imagem
     expect(corpos[0].model).toBe('gpt-teste');
     expect(corpos[0].messages[0].content).toMatch(/qualquer coisa/);
+    expect(corpos[0].messages[0].content).toMatch(/O vendedor recebe só o PDF/);
     expect(corpos[0].messages[1].content).toContain('válida até o Natal');
     expect(corpos[0].tools.map((t: any) => t.function.name)).toEqual(['listar_arquivos', 'ler_arquivo', 'buscar', 'trocar_texto', 'escrever_arquivo', 'rodar_python', 'mudar_ficha', 'gerar_proposta', 'ler_texto_pdf', 'ver_paginas', 'concluir']);
     expect(corpos[3].messages.at(-1).content[1]).toEqual({ type: 'image_url', image_url: { url: `data:image/png;base64,${PNG}` } });
@@ -201,7 +227,7 @@ describe('a conversa com a IA na proposta', () => {
     let soltar: () => void = () => {};
     let chamada: () => void = () => {};
     const chamou = new Promise<void>((ok) => { chamada = ok; });
-    responderCom(() => new Promise((_ok, falha) => { soltar = () => falha(new Error('cancelado')); chamada(); }));
+    responderCom(() => new Promise((ok) => { soltar = () => ok(new Response(JSON.stringify({ error: { message: 'Incorrect API key provided' } }), { status: 401 })); chamada(); }));
     const r1 = await camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'Mais uma coisa.' });
     expect(r1.statusCode).toBe(202);
     const r2 = await camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'E outra.' });
@@ -212,7 +238,7 @@ describe('a conversa com a IA na proposta', () => {
     await esperarConversas();
     const p = (await conversa(id)).pedidos.at(-1);
     expect(p).toMatchObject({ n: 2, situacao: 'erro' });
-    expect(p.erro).toMatch(/Não deu para falar com a IA|cancelado/);
+    expect(p.erro).toMatch(/A chave da IA foi recusada/);
     // o resultado pronto de antes continua valendo
     expect((await conversa(id)).pedidos[0].situacao).toBe('pronto');
   });
@@ -242,11 +268,17 @@ describe('a conversa com a IA na proposta', () => {
 
   it('Aplicar: vira a versão, a proposta guarda o gerador ajustado e o Gerar da ficha usa os ajustes', async () => {
     const p = (await conversa(id)).pedidos.at(-1);
+    // o resultado que ficou pronto antes do 2.6.5 ainda tem o .docx guardado: não aparece e não vai para a versão
+    const [turno] = await app.db.select().from(proposalAiTurns).where(eq(proposalAiTurns.id, p.id));
+    const pdf = (turno!.files as any[])[0];
+    await app.db.update(proposalAiTurns).set({ files: [{ ...pdf, id: 'docx-de-antes', nome: 'PropostaContrato_Ingline_IA.002.docx', tipo: 'docx' }, pdf] }).where(eq(proposalAiTurns.id, p.id));
+    expect((await conversa(id)).pedidos.at(-1).arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
     const r = await camila.post(`/comercial/propostas/${id}/conversa/${p.id}/aplicar`, {});
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json()).toMatchObject({ versao: 1, coluna: 'gerada' });
     expect(r.json().versoes[0]).toMatchObject({ n: 1, gerador: 'ajustado pela IA (pedido 4)', resumo: { total_mensal: 'R$ 750,00' } });
-    expect(r.json().versoes[0].arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf', 'PropostaContrato_Ingline_IA.002.docx']);
+    expect(r.json().versoes[0].arquivos.map((a: any) => a.nome)).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
+    expect(await readdir(join(pasta, id, 'v1'))).toEqual(['PropostaContrato_Ingline_IA.002.pdf']);
     expect((await conversa(id)).pedidos.at(-1)).toMatchObject({ situacao: 'aplicado', versao: 1 });
     // aplicar de novo não vale
     expect((await camila.post(`/comercial/propostas/${id}/conversa/${p.id}/aplicar`, {})).statusCode).toBe(400);
@@ -302,12 +334,252 @@ describe('a conversa com a IA na proposta', () => {
     expect(geracoes[0]!.ajustes).toContain('gerar_proposta.py=rodapé de Ano Novo');
   });
 
-  it('a IA que dá erro: o pedido fica com o erro e a pasta é fechada', async () => {
-    responderCom(new Error('a OpenAI caiu'));
+  it('a IA que cai de vez: o Gestão tenta de novo por uns minutos; só depois o pedido fica com o erro, e a pasta é fechada', async () => {
+    responderCom();
+    depois = new Error('a OpenAI caiu');
     const p = await pedir(id, 'Mude a capa.');
     expect(p.situacao).toBe('erro');
     expect(p.erro).toMatch(/OpenAI está sobrecarregada ou fora do ar/);
+    expect(p.passos).toEqual(['Lendo a proposta e o gerador', 'O provedor da IA está cheio agora: esperando para continuar']);
+    expect(corpos).toHaveLength(7);
+    expect(esperas.reduce((a, b) => a + b, 0)).toBeGreaterThan(120_000);
     expect(pastas.get(`p${nPasta}`)!.fechada).toBe(true);
+  });
+});
+
+/**
+ * O Luan, 29/12: "veja esse erro na hora de gerar uma alteração na proposta, n quero isso" ("A IA passou de 40 passos sem terminar").
+ * A IA gastava os passos lendo o gerador aos pedaços e o pedido parava com tudo perdido. Agora ela começa sabendo a proposta, e nada do
+ * que já ficou pronto se perde.
+ */
+describe('a conversa que não para no meio (2.6.5)', () => {
+  let id = '';
+  const MUDAR: Fala = { chamadas: [['trocar_texto', { caminho: 'gerador/gerar_proposta.py', antigo: 'x', novo: 'desconto no total' }], ['gerar_proposta', {}]] };
+  beforeAll(async () => { id = await criar('IA.100'); });
+
+  it('a 1ª fala já leva o pedido, a ficha, a proposta de agora e o gerador', async () => {
+    responderCom(MUDAR, { chamadas: [['concluir', { resposta: 'Pus o desconto embaixo do total.' }]] });
+    const p = await pedir(id, 'Desconto de 1500 por dez meses no total.');
+    expect(p).toMatchObject({ situacao: 'pronto', resposta: 'Pus o desconto embaixo do total.' });
+    const primeira = corpos[0].messages[1].content as string;
+    expect(primeira).toMatch(/^O PEDIDO:\nDesconto de 1500 por dez meses no total\./);
+    expect(primeira).toContain('pbx.cheio = "750,00" (LinePBX: mensalidade, valor cheio)');
+    expect(primeira).toContain('O GERADOR, gerador/gerar_proposta.py');
+    // a regra que faltava: condição sobre o total não mexe no preço de um produto
+    expect(corpos[0].messages[0].content).toMatch(/desconto ou condição sobre o TOTAL/i);
+    // saiu em duas voltas
+    expect(corpos).toHaveLength(2);
+  });
+
+  it('o pedido que continua de um resultado não aplicado diz o que ele mexeu na ficha (para ela poder voltar)', async () => {
+    responderCom({ chamadas: [['mudar_ficha', { campos_json: '{"pbx.valor": "600,00"}' }]] }, { chamadas: [['concluir', { resposta: 'Baixei o LinePBX.' }]] });
+    expect(await pedir(id, 'Quero 150 de desconto.')).toMatchObject({ situacao: 'pronto', mudouFicha: true });
+    responderCom({ chamadas: [['mudar_ficha', { campos_json: '{"pbx.valor": ""}' }]] }, { chamadas: [['concluir', { resposta: 'Voltei o preço e pus o desconto no total.' }]] });
+    const p = await pedir(id, 'Não no LinePBX: no total.');
+    expect(corpos[0].messages[1].content).toContain('pbx.valor: "" na ficha salva, "600,00" agora');
+    // o texto vazio limpa o campo: o desconto sai do produto
+    expect(corpos[1].messages.at(-1).content).toMatch(/Mudou: pbx\.valor/);
+    expect((pastas.get(`p${nPasta}`)!.dados as any).linepbx.valor_mensal).toBe('750,00');
+    expect(p.situacao).toBe('pronto');
+  });
+
+  it('o provedor cheio ou fora do ar: espera o que ele pediu (ou um pouco mais a cada vez) e continua', async () => {
+    responderCom(recusa(429, 'Rate limit reached', { 'retry-after': '25' }), recusa(503, 'overloaded'), MUDAR, { chamadas: [['concluir', { resposta: 'Feito.' }]] });
+    const p = await pedir(id, 'Mude o título.');
+    expect(p).toMatchObject({ situacao: 'pronto', resposta: 'Feito.' });
+    expect(esperas[0]).toBeGreaterThanOrEqual(25_000);
+    expect(esperas).toHaveLength(2);
+    expect(p.passos).toContain('O provedor da IA está cheio agora: esperando para continuar');
+  });
+
+  it('o provedor que pede para esperar demais (horas) não segura o pedido: o erro vem na hora', async () => {
+    responderCom(recusa(429, 'Rate limit reached', { 'retry-after': '7200' }));
+    const p = await pedir(id, 'Mude o título.');
+    expect(p.situacao).toBe('erro');
+    expect(esperas).toEqual([]);
+  });
+
+  it('a resposta vazia ou cortada não é o fim: o Gestão pede para continuar', async () => {
+    const cortada = async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Vou mudar o' }, finish_reason: 'length' }], usage: {} }), { status: 200 });
+    responderCom({ texto: '' }, cortada, MUDAR, { chamadas: [['concluir', { resposta: 'Feito.' }]] });
+    const p = await pedir(id, 'Mude o título.');
+    expect(p).toMatchObject({ situacao: 'pronto', resposta: 'Feito.' });
+    // nenhuma fala vazia da IA volta para o provedor (a Anthropic e o Google recusam)
+    expect(corpos[2].messages.map((m: any) => m.role)).toEqual(['system', 'user']);
+    expect(corpos[2].messages[1].content).toMatch(/\[Gestão\] A sua última resposta veio vazia ou cortada/);
+  });
+
+  it('disse que terminou sem ter mudado nada: o Gestão cobra uma vez; se era só uma resposta, vale', async () => {
+    responderCom({ texto: 'Vou ajustar o total.' }, MUDAR, { chamadas: [['concluir', { resposta: 'Ajustei.' }]] });
+    expect(await pedir(id, 'Ajuste o total.')).toMatchObject({ situacao: 'pronto', resposta: 'Ajustei.' });
+    expect(corpos[1].messages.at(-1)).toMatchObject({ role: 'user', content: expect.stringMatching(/Nada mudou na proposta neste pedido/) });
+    responderCom({ chamadas: [['concluir', { resposta: 'O desconto já está lá.' }]] }, { chamadas: [['concluir', { resposta: 'O desconto já está na página 6.' }]] });
+    expect(await pedir(id, 'Confira se o desconto entrou.')).toMatchObject({ situacao: 'respondido', resposta: 'O desconto já está na página 6.' });
+    expect(corpos[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringMatching(/Nada mudou na proposta neste pedido/) });
+    // a pergunta é respondida na hora, sem cobrança
+    responderCom({ texto: 'São 16 páginas.' });
+    expect(await pedir(id, 'Quantas páginas tem?')).toMatchObject({ situacao: 'respondido', resposta: 'São 16 páginas.' });
+    expect(corpos).toHaveLength(1);
+  });
+
+  it('só termina depois de ver as páginas que mudaram: concluir junto com o gerar (ou sem gerar) volta com as imagens', async () => {
+    mostraPaginas = true;
+    responderCom({ chamadas: [...MUDAR.chamadas!, ['concluir', { resposta: 'Feito.' }]] }, { chamadas: [['concluir', { resposta: 'Conferi: ficou certo.' }]] });
+    expect(await pedir(id, 'Mude o cartão.')).toMatchObject({ situacao: 'pronto', resposta: 'Conferi: ficou certo.' });
+    expect(corpos).toHaveLength(2);
+    expect(corpos[1].messages.filter((m: any) => m.role === 'tool').at(-1).content).toMatch(/olhe as imagens das páginas que mudaram/);
+    expect(corpos[1].messages.at(-1).content[1].type).toBe('image_url');
+    // mudou e concluiu sem gerar: o Gestão gera, mostra e só então ela termina
+    responderCom({ chamadas: [['trocar_texto', { caminho: 'gerador/gerar_proposta.py', antigo: 'x', novo: 'cartão maior' }], ['concluir', { resposta: 'Feito.' }]] }, { texto: 'Conferi no fim.' });
+    expect(await pedir(id, 'Mude o cartão de novo.')).toMatchObject({ situacao: 'pronto', resposta: 'Conferi no fim.' });
+    expect(corpos).toHaveLength(2);
+    expect(corpos[1].messages.at(-1).content[1].type).toBe('image_url');
+    mostraPaginas = false;
+  });
+
+  it('a pasta que some no meio (o contêiner reiniciou): para na hora, com o porquê, sem gastar as voltas', async () => {
+    responderCom(async () => { semPasta = true; return new Response(JSON.stringify(fala({ chamadas: [['ler_arquivo', { caminho: 'gerador/gerar_proposta.py' }]] }, 1)), { status: 200 }); });
+    const p = await pedir(id, 'Mude o rodapé.');
+    semPasta = false;
+    expect(p).toMatchObject({ situacao: 'erro', erro: expect.stringMatching(/pasta de trabalho dessa conversa não existe mais/) });
+    expect(corpos).toHaveLength(1);
+  });
+
+  it('o modelo que não aceita respostas tão longas: tenta com o limite menor', async () => {
+    responderCom(recusa(400, 'max_tokens is too large: 16000. This model supports at most 8192 completion tokens'), { texto: 'São 16.' });
+    expect(await pedir(id, 'Quantas páginas?')).toMatchObject({ situacao: 'respondido', resposta: 'São 16.' });
+    expect(corpos.map((c) => c.max_completion_tokens)).toEqual([16000, 8000]);
+    expect(esperas).toEqual([]);
+  });
+
+  it('terminou com o gerador quebrado: o erro volta para ela consertar, em vez de o pedido falhar', async () => {
+    responderCom(
+      { chamadas: [['trocar_texto', { caminho: 'gerador/gerar_proposta.py', antigo: 'x', novo: 'quebrado' }], ['concluir', { resposta: 'Mudei.' }]] },
+      { chamadas: [['trocar_texto', { caminho: 'gerador/gerar_proposta.py', antigo: 'x', novo: 'consertado' }], ['concluir', { resposta: 'Mudei e conferi.' }]] },
+    );
+    const p = await pedir(id, 'Mude o rodapé.');
+    expect(p).toMatchObject({ situacao: 'pronto', resposta: 'Mudei e conferi.', ajustes: ['gerar_proposta.py'] });
+    expect(corpos[1].messages.at(-1).content).toMatch(/o gerador parou com erro[\s\S]*NameError: totalx/);
+  });
+
+  it('não consegue consertar: volta ao último que gerou e entrega o que ficou pronto', async () => {
+    const quebrar: Fala = { chamadas: [['trocar_texto', { caminho: 'gerador/gerar_proposta.py', antigo: 'x', novo: 'quebrado' }], ['concluir', { resposta: 'Pus a tabela; falta alinhar.' }]] };
+    responderCom(MUDAR, quebrar, quebrar, quebrar, quebrar);
+    const p = await pedir(id, 'Ponha uma tabela.');
+    expect(p).toMatchObject({ situacao: 'pronto', erro: null });
+    expect(p.resposta).toMatch(/A última mudança deixou o gerador com erro/);
+    expect(pastas.get(`p${nPasta}`)!.voltou).toBe(true);
+    const [t] = await app.db.select().from(proposalAiTurns).where(eq(proposalAiTurns.id, p.id));
+    const { readFile } = await import('node:fs/promises');
+    expect(await readFile(join(pasta, (t!.aiFiles as any[])[0].caminho), 'utf8')).toBe('desconto no total');
+  });
+
+  it('a IA que se perde: no limite, o que ficou pronto é entregue com a explicação dela, e nunca o erro dos passos', async () => {
+    responderCom(MUDAR);
+    const ler: Fala = { chamadas: [['ler_arquivo', { caminho: 'gerador/gerar_proposta.py' }]] };
+    // só ao fim do tempo ela recebe a última chance, com o concluir e mais nada
+    depois = async () => new Response(JSON.stringify(fala(corpos.at(-1).tools.length === 1 ? { chamadas: [['concluir', { resposta: 'Pus o desconto; faltou conferir o contrato.' }]] } : ler, corpos.length)), { status: 200 });
+    const p = await pedir(id, 'Mude tudo.');
+    expect(p).toMatchObject({ situacao: 'pronto', erro: null });
+    expect(p.resposta).toBe('Pus o desconto; faltou conferir o contrato.');
+    expect(corpos).toHaveLength(121);
+    expect(corpos.at(-1).tools.map((t: any) => t.function.name)).toEqual(['concluir']);
+    // antes do fim, o aviso para ela terminar
+    expect(corpos.some((c) => /\[Gestão\] Falta pouco/.test(JSON.stringify(c.messages.at(-1))))).toBe(true);
+    expect(JSON.stringify(p)).not.toMatch(/passos sem terminar/);
+  });
+
+  it('o limite sem nada pronto: diz que a proposta continua como estava, com a explicação da IA', async () => {
+    const t0 = Date.now();
+    let passou = 0;
+    agora = () => t0 + passou;
+    responderCom(async () => { passou = 26 * 60_000; return new Response(JSON.stringify(fala({ chamadas: [['ler_arquivo', { caminho: 'gerador/gerar_proposta.py' }]] }, 1)), { status: 200 }); },
+      { chamadas: [['concluir', { resposta: 'Não achei a cláusula pedida.' }]] });
+    const p = await pedir(id, 'Mude a cláusula 99.');
+    agora = null;
+    expect(p).toMatchObject({ situacao: 'erro', resposta: 'Não achei a cláusula pedida.', arquivos: [] });
+    expect(p.erro).toMatch(/a proposta continua como estava/);
+  });
+
+  it('o provedor cai de vez depois de já ter gerado: o que ficou pronto não se perde', async () => {
+    responderCom(MUDAR);
+    depois = new Error('caiu');
+    const p = await pedir(id, 'Mude o subtítulo.');
+    expect(p).toMatchObject({ situacao: 'pronto', erro: null });
+    expect(p.resposta).toMatch(/confira o PDF antes de aplicar/i);
+  });
+
+  it('a conversa não cresce sem fim: só as últimas imagens das páginas e o texto recente vão de novo', async () => {
+    const ver: Fala = { chamadas: Array.from({ length: 4 }, () => ['ver_paginas', { arquivo: 'x.pdf', de: 1 }] as [string, Record<string, unknown>]) };
+    responderCom(MUDAR, ver, ver, ver, { chamadas: [['concluir', { resposta: 'Conferi.' }]] });
+    await pedir(id, 'Confira página por página.');
+    const imagens = corpos.at(-1).messages.flatMap((m: any) => (Array.isArray(m.content) ? m.content : [])).filter((c: any) => c.type === 'image_url');
+    expect(imagens).toHaveLength(8);
+  });
+});
+
+describe('as imagens no pedido (2.6.5)', () => {
+  const PNG_DE_VERDADE = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+  let id = '';
+  beforeAll(async () => { id = await criar('IA.200'); });
+
+  it('vão para a IA ver (com o tipo de verdade) e para a pasta de trabalho, ficam com o pedido e abrem na conversa', async () => {
+    responderCom({ chamadas: [['trocar_texto', { caminho: 'gerador/gerar_proposta.py', antigo: 'x', novo: 'logo na capa' }]] }, { chamadas: [['concluir', { resposta: 'Pus a logo.' }]] });
+    const p = await pedir(id, 'Ponha esta logo na capa, como no exemplo.', [{ nome: 'logo do cliente.png', conteudo: `data:image/png;base64,${PNG_DE_VERDADE}` }, { nome: 'exemplo.jpg', conteudo: JPG }]);
+    expect(p.situacao).toBe('pronto');
+    expect(p.imagens.map((i: any) => [i.nome, i.bytes])).toEqual([['logo do cliente.png', 70], ['exemplo.jpg', 7]]);
+    const fala1 = corpos[0].messages[1].content;
+    expect(fala1[0].text).toContain('1. imagens/logo do cliente.png\n2. imagens/exemplo.jpg');
+    expect(fala1.slice(1).map((c: any) => c.image_url.url)).toEqual([`data:image/png;base64,${PNG_DE_VERDADE}`, `data:image/jpeg;base64,${JPG}`]);
+    expect(aberturas.at(-1)!.imagens).toEqual(['logo do cliente.png', 'exemplo.jpg']);
+    const r = await lia.get(p.imagens[1].url.replace(/^comercial/, '/comercial'));
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.headers['content-type']).toBe('image/jpeg');
+    expect(r.headers['x-content-type-options']).toBe('nosniff');
+    expect(r.rawPayload).toEqual(Buffer.from(JPG, 'base64'));
+    expect(await auditoria()).toEqual(expect.arrayContaining([expect.stringContaining('Pediu à IA na proposta IA.200, com 2 imagens: Ponha esta logo')]));
+  });
+
+  it('o pedido seguinte ainda enxerga as imagens dos pedidos de antes ("um pouco maior")', async () => {
+    responderCom({ texto: 'Está na capa.' });
+    await pedir(id, 'Onde ficou a logo?');
+    expect(aberturas.at(-1)!.imagens).toEqual(['pedido-1-logo do cliente.png', 'pedido-1-exemplo.jpg']);
+    expect(corpos[0].messages[1].content[0].text).toContain('imagens/pedido-1-exemplo.jpg (do pedido 1, de antes)');
+  });
+
+  it('só imagem de verdade (PNG, JPG ou WEBP), até 5 MB; o que não serve é dito e o pedido não começa', async () => {
+    const mandar = (nome: string, conteudo: string) => camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'Use isto.', imagens: [{ nome, conteudo }] });
+    const pdf = await mandar('foto.png', b64('%PDF-1.7'));
+    expect(pdf.statusCode).toBe(400);
+    expect(pdf.json().error).toMatch(/"foto\.png" não é uma imagem que a IA lê \(PNG, JPG ou WEBP\)/);
+    const grande = await mandar('grande.jpg', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(5 * 1024 * 1024)]).toString('base64'));
+    expect(grande.statusCode).toBe(400);
+    expect(grande.json().error).toMatch(/passa de 5 MB/);
+    expect((await conversa(id)).pedidos).toHaveLength(2);
+  });
+});
+
+describe('parar um pedido (2.6.5)', () => {
+  it('Parar encerra o pedido na hora: a proposta fica como estava e dá para pedir de novo', async () => {
+    const id = await criar('IA.300');
+    let chamada: () => void = () => {};
+    const chamou = new Promise<void>((ok) => { chamada = ok; });
+    responderCom(() => new Promise(() => { chamada(); }));
+    const r = await camila.post(`/comercial/propostas/${id}/conversa`, { texto: 'Mude a capa.' });
+    const pedidoId = r.json().pedidos.at(-1).id;
+    await chamou;
+    expect((await lia.post(`/comercial/propostas/${id}/conversa/${pedidoId}/parar`, {})).statusCode).toBe(403);
+    const parou = await camila.post(`/comercial/propostas/${id}/conversa/${pedidoId}/parar`, {});
+    expect(parou.statusCode, parou.body).toBe(200);
+    expect(parou.json().pedidos.at(-1)).toMatchObject({ situacao: 'parado', erro: null, arquivos: [] });
+    await esperarConversas();
+    expect(pastas.get(`p${nPasta}`)!.fechada).toBe(true);
+    expect((await conversa(id)).pedidos.at(-1).situacao).toBe('parado');
+    expect((await camila.post(`/comercial/propostas/${id}/conversa/${pedidoId}/parar`, {})).statusCode).toBe(400);
+    responderCom({ texto: 'São 7.' });
+    expect(await pedir(id, 'Quantas páginas?')).toMatchObject({ n: 2, situacao: 'respondido' });
+    expect(await auditoria()).toEqual(expect.arrayContaining([expect.stringContaining('Parou o pedido 1 da IA na proposta IA.300')]));
   });
 });
 

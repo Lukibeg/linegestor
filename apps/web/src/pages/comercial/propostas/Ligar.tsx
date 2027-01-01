@@ -12,7 +12,7 @@ import { Carregando, Modal, Spinner, useToast } from '../../../components/ui/ind
 import { CHAVE_DAS_PROPOSTAS, erroDasPropostas } from './comum.js';
 
 export function JanelaDeLigar({ proposta, onFechar, onLigada }: {
-  proposta: Pick<PropostaNaLista, 'id' | 'numero' | 'cliente' | 'versao'>;
+  proposta: Pick<PropostaNaLista, 'id' | 'numero' | 'cliente' | 'versao' | 'origem'>;
   onFechar: () => void;
   onLigada?: (p: Proposta) => void;
 }) {
@@ -79,7 +79,7 @@ export function JanelaDeLigar({ proposta, onFechar, onLigada }: {
         )}
         {escolhida && (
           <p className="text-[12.5px] text-muted rounded-lg bg-surface-2 px-3 py-2.5">
-            A proposta vai para a parte Propostas do card da {escolhida.codigo}, com os arquivos de cada versão, e o histórico do card anota cada versão nova.
+            A proposta vai para a parte Propostas do card da {escolhida.codigo}, com {proposta.origem === 'fora' ? 'os arquivos' : 'o PDF'} de cada versão, e o histórico do card anota cada versão nova.
           </p>
         )}
         {ligar.isError && <p className="text-bad text-sm" role="alert">{erroDasPropostas(ligar.error)}</p>}

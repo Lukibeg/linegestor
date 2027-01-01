@@ -105,7 +105,7 @@ export type EstadoDaPrevia = {
   /** `whatsapp`: o número dos avisos dos chamados (2.0.1, em Administração › Usuários); `whatsappAvisos` falso = pausado */
   users: Array<{ id: string; name: string; email: string; password: string; roleId: string; active: boolean; lastLoginAt: string | null; whatsapp?: string | null; whatsappAvisos?: boolean }>;
   roles: Array<{ id: string; key: string | null; permissions: string[] }>;
-  clients: Array<{ id: string; tradeName: string; isInternal: boolean; deletedAt: string | null; archived?: boolean }>;
+  clients: Array<{ id: string; tradeName: string; legalName?: string; cnpj?: string; isInternal: boolean; deletedAt: string | null; archived?: boolean }>;
   products: Array<{ id: string; code: string; name: string; color: string; sortOrder: number; active: boolean; deletedAt: string | null }>;
   subs: Array<{ clientId: string; productCode: string; deactivatedAt: string | null }>;
   carriers: Array<{ id: string; name: string; active: boolean }>;
@@ -113,7 +113,7 @@ export type EstadoDaPrevia = {
   dids: Array<{ id: string; number: string; circuitId: string | null; clientId: string | null; deletedAt: string | null }>;
   models: Array<{ id: string; name: string }>;
   devices: Array<{ id: string; modelId: string; mac: string | null; serialNumber: string | null; clientId: string | null; deletedAt: string | null }>;
-  units: Array<{ id: string; clientId: string; name: string; isMain: boolean; deletedAt: string | null }>;
+  units: Array<{ id: string; clientId: string; name: string; isMain: boolean; address?: string | null; deletedAt: string | null }>;
   /** os contatos dos clientes (2.0, a aba Contatos): o Abrir chamado puxa daqui, e o robô acha o cliente pelo WhatsApp */
   contatos: Array<{ id: string; clientId: string; nome: string; whatsapp: string | null; email: string | null; cargo: string | null; ativo: boolean; criadoEm: string; atualizadoEm: string }>;
   ajustesIa: {

@@ -1,0 +1,1 @@
+ALTER TABLE "proposal_ai_turns" ADD COLUMN "images" jsonb DEFAULT '[]'::jsonb NOT NULL;

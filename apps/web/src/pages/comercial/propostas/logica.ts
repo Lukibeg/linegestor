@@ -4,7 +4,7 @@
  */
 import {
   CAMPOS_DA_FICHA, aplicarCamposNaFicha, brlDaProposta, contratoDaFicha, nomeDoArquivoDaProposta, paginasDaPropostaIngline, totalMensalDaFicha,
-  type ColunaDaProposta, type FichaDaProposta, type PedidoDaConversa, type PropostaMontada,
+  type ClienteParaAFicha, type ColunaDaProposta, type FichaDaProposta, type PedidoDaConversa, type Proposta, type PropostaMontada,
 } from '@gestor/shared';
 
 export type LinhaDoResumo = { rotulo: string; valor: string; riscado?: string; total?: true };
@@ -65,6 +65,13 @@ export function linhasDoResumo(S: FichaDaProposta, B: Pick<PropostaMontada, 'dad
   return caixas;
 }
 
+/** De onde vieram os dados do cliente que a ficha já trouxe (2.6.5); só com o nome da negociação, nada a dizer. */
+export function deOndeVeioOCliente(c: ClienteParaAFicha | null): string | null {
+  if (c?.origem === 'proposta') return `Os dados do cliente vieram da ${c.numero}: troque o que precisar.`;
+  if (c?.origem === 'cadastro') return 'Os dados do cliente vieram do cadastro dele: confira e troque o que precisar.';
+  return null;
+}
+
 export type Soltar = { acao: 'ligar' } | { acao: 'desligar' } | { acao: 'nada' } | { acao: 'recusa'; texto: string };
 
 /** O cartão solto noutra coluna: a coluna sai do que a proposta tem, então só ligar e desligar mudam pelo quadro. */
@@ -85,6 +92,12 @@ export function textoDaEtapaDoGerar(segundos: number): string {
   return 'Quase lá…';
 }
 
+/** A última versão tem um arquivo que a pessoa pôs no lugar (2.6.5): qual é. O Gerar e a IA não partem dele, e a tela avisa. */
+export function versaoTrocada(p: Pick<Proposta, 'versoes'> | null | undefined): number | null {
+  const v = p?.versoes[0];
+  return v?.arquivos.some((a) => a.troca) ? v.n : null;
+}
+
 // ---------- a conversa com a IA (2.6.1, decisão 0074) ----------
 
 /** O pedido em que a IA trabalha agora (um por vez) e o resultado pronto que o Aplicar usa (o último). */
@@ -102,10 +115,18 @@ export function rotuloDoPedido(p: PedidoDaConversa): { texto: string; tom: TomDo
     case 'pronto': return { texto: 'Pronto para aplicar', tom: 'ok' };
     case 'respondido': return { texto: 'Respondido', tom: 'neutro' };
     case 'erro': return { texto: 'Não deu certo', tom: 'bad' };
+    case 'parado': return { texto: 'Parado', tom: 'neutro' };
     case 'aplicado': return { texto: p.versao ? `Virou a v${p.versao}` : 'Aplicado', tom: 'neutro' };
     case 'descartado': return { texto: 'Descartado', tom: 'neutro' };
     case 'substituido': return { texto: 'Veio um pedido depois', tom: 'neutro' };
   }
+}
+
+/** Os passos de um pedido na tela (2.6.5): enquanto trabalha, os últimos 5; depois, recolhidos (`antes`: quantos ficam de fora). */
+export function passosNaTela(p: PedidoDaConversa, aberto: boolean): { antes: number; mostra: string[] } {
+  if (aberto) return { antes: 0, mostra: p.passos };
+  const mostra = p.situacao === 'trabalhando' ? p.passos.slice(-5) : [];
+  return { antes: p.passos.length - mostra.length, mostra };
 }
 
 /** Os nomes dos campos como estão na tela (o aviso do Preencher com IA diz quais mudaram). */

@@ -1,6 +1,6 @@
 # 0074 — A IA nas Propostas: a conversa de cada proposta, o Preencher com IA e as observações do e-mail
 
-**Data:** 18/12/2026 · **Patch:** 2.6.1 · **Situação:** aceita · **Revê:** a 0072 (o gerador "sem mudar nada" e a regra do
+**Data:** 18/12/2026 · **Patch:** 2.6.1 · **Situação:** aceita · **Revista** no 2.6.5 (0080: os limites, as imagens e o Parar) · **Revê:** a 0072 (o gerador "sem mudar nada" e a regra do
 guia "nunca ajuste a proposta à mão")
 
 ## O pedido
@@ -28,7 +28,8 @@ qualquer coisa"*. Por fim: *"eu quero que tudo, inclusive isso entre no 2.6.1"*.
    junto em cada Gerar dela, daqui em diante. O pacote das outras propostas não muda.
 5. **Uma pergunta (terminada em ?) só é respondida**, sem mudar nada.
 6. **Limites**: um pedido de cada vez por proposta, 20 pedidos por pessoa por hora, 40 voltas e 8 minutos por pedido. Um pedido
-   parado há 15 minutos (o sistema reiniciou) vira erro, com o aviso de pedir de novo.
+   parado há 15 minutos (o sistema reiniciou) vira erro, com o aviso de pedir de novo. **Revista no 2.6.5** (0080): o pedido não para
+   mais no meio com tudo perdido.
 7. **O Preencher com IA** na ficha: cola-se o texto do cliente e a IA devolve os campos; entra só o que veio, o número da
    proposta nunca muda, e a tela diz quais campos foram preenchidos.
 8. **As "Outras observações" do e-mail** passam pela IA (o modelo da Ingline sai primeiro; a IA reescreve sem mudar valores nem

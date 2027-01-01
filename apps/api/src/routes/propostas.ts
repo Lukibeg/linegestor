@@ -7,7 +7,7 @@
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { AnexarPropostaSchema, CriarPropostaSchema, EmailComIaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, PedidoNaConversaSchema, PreencherComIaSchema, PropostaGravarSchema } from '@gestor/shared';
+import { AnexarPropostaSchema, CriarPropostaSchema, EmailComIaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, PedidoNaConversaSchema, PreencherComIaSchema, PropostaGravarSchema, SubstituirArquivoSchema } from '@gestor/shared';
 import { atorDaPessoa } from '../services/atendimento/contexto.js';
 import * as svc from '../services/propostas.js';
 import * as ia from '../services/propostasIa.js';
@@ -30,6 +30,12 @@ const routes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/da-negociacao/:negociacaoId', { ...ver, schema: { tags, summary: 'A parte Propostas do card (2.6.1): as propostas ligadas a ele, com os arquivos da última versão', params: z.object({ negociacaoId: z.string().min(1) }) } },
     async (req) => svc.daNegociacao(app.db, ator(req), req.params.negociacaoId));
+
+  app.get('/cliente-da-negociacao/:negociacaoId', { ...ver, schema: { tags, summary: 'Os dados do cliente para a Nova proposta do card (2.6.5): os da proposta mais nova dele, completados pelo cadastro', params: z.object({ negociacaoId: z.string().min(1) }) } },
+    async (req) => svc.clienteDaNegociacao(app.db, ator(req), req.params.negociacaoId));
+
+  app.get('/clientes', { ...ver, schema: { tags, summary: 'Os clientes para escolher na ficha (2.6.5), pelo nome, pela razão social ou pelo CNPJ, com os dados prontos', querystring: z.object({ busca: z.string().max(120).default('') }) } },
+    async (req) => svc.clientesParaAFicha(app.db, ator(req), req.query.busca));
 
   app.post('/', { ...trabalhar, schema: { tags, summary: 'Criar uma proposta (o número é o nome: o mesmo número é a mesma proposta); pela Nova proposta do card, já ligada a ele', body: CriarPropostaSchema } },
     async (req, reply) => {
@@ -73,14 +79,29 @@ const routes: FastifyPluginAsyncZod = async (app) => {
   app.get('/:id/conversa', { ...ver, schema: { tags, summary: 'A conversa com a IA da proposta: a IA (ligada ou não) e os pedidos, com os passos, a resposta e o resultado', params: Id } },
     async (req) => ia.conversa(app.db, ator(req), req.params.id));
 
-  app.post('/:id/conversa', { ...trabalhar, schema: { tags, summary: 'Pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos até ficar pronta)', params: Id, body: PedidoNaConversaSchema } },
+  // com as imagens (2.6.5): até 6 de 5 MB, em base64
+  app.post('/:id/conversa', { ...trabalhar, bodyLimit: 45 * 1024 * 1024, schema: { tags, summary: 'Pedir à IA, com ou sem imagens (ela trabalha em segundo plano: a conversa mostra os passos até ficar pronta)', params: Id, body: PedidoNaConversaSchema } },
     async (req, reply) => {
-      const r = await ia.pedir(app, ator(req), req.params.id, req.body.texto);
+      const r = await ia.pedir(app, ator(req), req.params.id, req.body);
       await auditar(req, 'ai_request', req.params.id, r.resumo);
       return reply.status(202).send(r.conversa);
     });
 
   const IdDoPedido = Id.extend({ pedidoId: z.string().min(1) });
+  app.post('/:id/conversa/:pedidoId/parar', { ...trabalhar, schema: { tags, summary: 'Parar o pedido em andamento (2.6.5): sem resultado, a proposta fica como estava', params: IdDoPedido } },
+    async (req) => {
+      const r = await ia.parar(app, ator(req), req.params.id, req.params.pedidoId);
+      await auditar(req, 'ai_stop', req.params.id, r.resumo);
+      return r.conversa;
+    });
+
+  app.get('/:id/conversa/:pedidoId/imagens/:imagemId', { ...ver, schema: { tags, summary: 'Uma imagem que foi com um pedido (2.6.5)', params: IdDoPedido.extend({ imagemId: z.string().min(1) }) } },
+    async (req, reply) => {
+      const a = await ia.imagemDoPedido(app.db, ator(req), req.params.id, req.params.pedidoId, req.params.imagemId);
+      return reply.header('Content-Type', a.mime).header('Content-Disposition', contentDisposition('inline', a.nome))
+        .header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=3600').send(a.bytes);
+    });
+
   app.post('/:id/conversa/:pedidoId/aplicar', { ...trabalhar, schema: { tags, summary: 'Aplicar o resultado da IA: vira a versão nova, e a proposta passa a guardar o gerador ajustado', params: IdDoPedido } },
     async (req) => {
       const r = await ia.aplicar(app, ator(req), req.params.id, req.params.pedidoId);
@@ -114,15 +135,32 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       return r.proposta;
     });
 
-  app.post('/:id/gerar', { ...trabalhar, schema: { tags, summary: 'Gerar a versão nova (o gerar_proposta.py): o PDF e o .docx, e, ligada a uma negociação, o PDF no card', params: Id } },
+  app.post('/:id/gerar', { ...trabalhar, schema: { tags, summary: 'Gerar a versão nova (o gerar_proposta.py): um PDF só, com a proposta e o contrato; ligada a uma negociação, o histórico do card anota', params: Id } },
     async (req) => {
       const r = await svc.gerar(app, ator(req), req.params.id);
       await auditar(req, 'generate', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
       return r.proposta;
     });
 
+  // ---------- o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080): 20 MB em base64 ----------
+
+  const IdDoArquivo = Id.extend({ versaoId: z.string().min(1), arquivoId: z.string().min(1) });
+  app.post('/:id/versoes/:versaoId/arquivos/:arquivoId/substituir', { ...trabalhar, bodyLimit: 30 * 1024 * 1024, schema: { tags, summary: 'Substituir o arquivo de uma versão por um seu (PDF ou Word), com o total e a ativação dele; o original fica guardado', params: IdDoArquivo, body: SubstituirArquivoSchema } },
+    async (req) => {
+      const r = await svc.substituirArquivo(app, ator(req), req.params.id, req.params.versaoId, req.params.arquivoId, req.body);
+      await auditar(req, 'replace_file', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
+    });
+
+  app.post('/:id/versoes/:versaoId/arquivos/:arquivoId/voltar', { ...trabalhar, schema: { tags, summary: 'Voltar ao arquivo original da versão (com o total e a ativação de antes)', params: IdDoArquivo } },
+    async (req) => {
+      const r = await svc.voltarAoOriginal(app, ator(req), req.params.id, req.params.versaoId, req.params.arquivoId);
+      await auditar(req, 'restore_file', req.params.id, r.resumo + (r.noCard ? `; ${r.noCard}` : ''));
+      return r.proposta;
+    });
+
   app.get('/:id/versoes/:versaoId/arquivos/:arquivoId', {
-    ...ver, schema: { tags, summary: 'Um arquivo de uma versão (o PDF abre; com ?baixar=1, baixa)', params: Id.extend({ versaoId: z.string().min(1), arquivoId: z.string().min(1) }), querystring: z.object({ baixar: z.string().optional() }) },
+    ...ver, schema: { tags, summary: 'Um arquivo de uma versão (o PDF abre; com ?baixar=1, baixa)', params: IdDoArquivo, querystring: z.object({ baixar: z.string().optional() }) },
   }, async (req, reply) => {
     const a = await svc.arquivo(app.db, ator(req), req.params.id, req.params.versaoId, req.params.arquivoId);
     const baixar = !!req.query.baixar || a.mime !== 'application/pdf';

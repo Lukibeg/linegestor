@@ -1,8 +1,8 @@
 """
 Os arquivos de exemplo das Propostas na PRÉVIA (Patch 2.6). Na prévia o gerador não roda (é Python, no servidor): o "Gerar"
 devolve sempre estes arquivos, feitos pelo gerador DE VERDADE (servicos/propostas/gerador) para a Padaria Estrela — a
-negociação "PABX em nuvem — 40 ramais" do Comercial de exemplo. Para o arquivo não pesar na prévia, a proposta da Ingline vai
-com a capa, o resumo, o investimento e o aceite, e a da VoiceNet com as duas primeiras páginas.
+negociação "PABX em nuvem — 40 ramais" do Comercial de exemplo. Para o arquivo não pesar na prévia, o PDF da Ingline vai com a
+capa, o resumo, o investimento, o aceite e o contrato inteiro, e o da VoiceNet com as duas primeiras páginas.
 
     python3 scripts/midia-das-propostas-demo.py      (escreve apps/web/src/api/propostas-demo-midia.ts)
 """
@@ -31,7 +31,8 @@ def paginas(pdf, quais):
 def da_ingline(r):
     titulos = [(p.extract_text() or "").replace(" ", "").upper()[:40] for p in r.pages]
     achar = lambda t: next(i for i, x in enumerate(titulos) if t in x)
-    return [0, 1, achar("INVESTIMENTO"), achar("ACEITE")]
+    aceite = achar("ACEITE")   # a última página da proposta: dali em diante é o contrato
+    return [0, 1, achar("INVESTIMENTO"), *range(aceite, len(r.pages))]
 
 with tempfile.TemporaryDirectory() as d:
     entrada = os.path.join(d, "dados.json"); json.dump(DADOS, open(entrada, "w"), ensure_ascii=False)
@@ -40,19 +41,16 @@ with tempfile.TemporaryDirectory() as d:
     ler = lambda n: open(os.path.join(saida, n), "rb").read()
     ingline = paginas(ler("PropostaContrato_Ingline_PES.002.pdf"), da_ingline)
     voicenet = paginas(ler("PropostaContrato_VoiceNet_BA-PES.002.pdf"), lambda r: [0, 1])
-    docx = ler("PropostaContrato_Ingline_PES.002.docx")
 
 url = lambda tipo, b: f"data:{tipo};base64,{base64.b64encode(b).decode()}"
-DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 ts = f"""/**
  * Os arquivos de exemplo das Propostas na prévia (Patch 2.6), feitos pelo gerador de verdade para a Padaria Estrela
- * (scripts/midia-das-propostas-demo.py). Na prévia o "Gerar" devolve sempre estes: a proposta da Ingline com a capa, o resumo,
- * o investimento e o aceite; a da VoiceNet com as duas primeiras páginas; e o .docx do contrato.
+ * (scripts/midia-das-propostas-demo.py). Na prévia o "Gerar" devolve sempre estes: o PDF da Ingline com a capa, o resumo, o
+ * investimento, o aceite e o contrato inteiro; e o da VoiceNet com as duas primeiras páginas.
  */
 export const PROPOSTA_INGLINE_DEMO = '{url('application/pdf', ingline)}';
 export const PROPOSTA_VOICENET_DEMO = '{url('application/pdf', voicenet)}';
-export const CONTRATO_DOCX_DEMO = '{url(DOCX, docx)}';
-export const BYTES_DOS_ARQUIVOS_DEMO = {{ ingline: {len(ingline)}, voicenet: {len(voicenet)}, docx: {len(docx)} }};
+export const BYTES_DOS_ARQUIVOS_DEMO = {{ ingline: {len(ingline)}, voicenet: {len(voicenet)} }};
 """
 open(os.path.join(RAIZ, "apps/web/src/api/propostas-demo-midia.ts"), "w").write(ts)
-print("ingline", len(ingline), "voicenet", len(voicenet), "docx", len(docx))
+print("ingline", len(ingline), "voicenet", len(voicenet))

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FichaDaPropostaSchema, fichaNova, montarProposta, type FichaDaProposta, type PedidoDaConversa } from '@gestor/shared';
-import { estadoDaConversa, linhasDoResumo, mesclarPreenchimento, rotuloDoPedido, soltarNaColuna, textoDaEtapaDoGerar } from './logica.js';
+import { deOndeVeioOCliente, estadoDaConversa, linhasDoResumo, mesclarPreenchimento, passosNaTela, rotuloDoPedido, soltarNaColuna, textoDaEtapaDoGerar, versaoTrocada } from './logica.js';
 
 function ficha(mudar: (f: FichaDaProposta) => void): FichaDaProposta {
   const f = FichaDaPropostaSchema.parse({});
@@ -80,6 +80,16 @@ describe('o resumo do lado (as linhas da ficha)', () => {
   });
 });
 
+describe('os dados do cliente que já vieram (2.6.5)', () => {
+  const dados = { cliente: 'Padaria Estrela', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' };
+  it('a tela diz de onde vieram: a proposta anterior ou o cadastro; só o nome da negociação, nada', () => {
+    expect(deOndeVeioOCliente({ dados, origem: 'proposta', numero: 'PES.002' })).toBe('Os dados do cliente vieram da PES.002: troque o que precisar.');
+    expect(deOndeVeioOCliente({ dados, origem: 'cadastro', numero: null })).toBe('Os dados do cliente vieram do cadastro dele: confira e troque o que precisar.');
+    expect(deOndeVeioOCliente({ dados, origem: 'negociacao', numero: null })).toBeNull();
+    expect(deOndeVeioOCliente(null)).toBeNull();
+  });
+});
+
 describe('soltar um cartão noutra coluna do quadro', () => {
   it('em No Comercial: abre a janela de ligar (também do rascunho)', () => {
     expect(soltarNaColuna('gerada', 'comercial', 1)).toEqual({ acao: 'ligar' });
@@ -105,9 +115,19 @@ describe('o Gerar, enquanto o servidor trabalha', () => {
   });
 });
 
+describe('a última versão com um arquivo da pessoa (2.6.5)', () => {
+  const v = (n: number, troca: boolean) => ({ n, arquivos: [{ id: `a${n}`, ...(troca ? { troca: { por: 'Luan', em: '2026-12-29T19:00:00.000Z', enviado: 'x.pdf' } } : {}) }] });
+  it('diz qual é (o Gerar e a IA não partem dela); só a última conta', () => {
+    expect(versaoTrocada({ versoes: [v(2, true), v(1, false)] as never })).toBe(2);
+    expect(versaoTrocada({ versoes: [v(2, false), v(1, true)] as never })).toBeNull();
+    expect(versaoTrocada({ versoes: [] })).toBeNull();
+    expect(versaoTrocada(null)).toBeNull();
+  });
+});
+
 describe('a conversa com a IA (2.6.1)', () => {
   const p = (n: number, situacao: PedidoDaConversa['situacao']): PedidoDaConversa => ({
-    id: `p${n}`, n, texto: `pedido ${n}`, situacao, resposta: null, passos: [], arquivos: [], ajustes: [], mudouFicha: false,
+    id: `p${n}`, n, texto: `pedido ${n}`, imagens: [], situacao, resposta: null, passos: [], arquivos: [], ajustes: [], mudouFicha: false,
     resumo: null, erro: null, versao: null, por: 'Luan', em: '2026-12-18T12:00:00.000Z', fim: null,
   });
   it('acha o pedido que trabalha e o resultado pronto (o último), e diz em palavras a situação', () => {
@@ -118,6 +138,14 @@ describe('a conversa com a IA (2.6.1)', () => {
     expect(rotuloDoPedido({ ...p(1, 'aplicado'), versao: 4 })).toEqual({ texto: 'Virou a v4', tom: 'neutro' });
     expect(rotuloDoPedido(p(1, 'erro')).tom).toBe('bad');
     expect(rotuloDoPedido(p(1, 'trabalhando')).tom).toBe('signal');
+    expect(rotuloDoPedido(p(1, 'parado'))).toEqual({ texto: 'Parado', tom: 'neutro' });
+  });
+  it('os passos na tela (2.6.5): enquanto trabalha, os últimos 5; depois, recolhidos, com quantos foram', () => {
+    const passos = Array.from({ length: 12 }, (_, i) => `passo ${i + 1}`);
+    expect(passosNaTela({ ...p(1, 'trabalhando'), passos }, false)).toEqual({ antes: 7, mostra: ['passo 8', 'passo 9', 'passo 10', 'passo 11', 'passo 12'] });
+    expect(passosNaTela({ ...p(1, 'trabalhando'), passos: passos.slice(0, 3) }, false)).toEqual({ antes: 0, mostra: ['passo 1', 'passo 2', 'passo 3'] });
+    expect(passosNaTela({ ...p(1, 'pronto'), passos }, false)).toEqual({ antes: 12, mostra: [] });
+    expect(passosNaTela({ ...p(1, 'pronto'), passos }, true)).toEqual({ antes: 0, mostra: passos });
   });
   it('o Preencher com IA põe na ficha só o que veio (o número não muda) e diz quais campos', () => {
     const f = fichaNova('2026-12-18');

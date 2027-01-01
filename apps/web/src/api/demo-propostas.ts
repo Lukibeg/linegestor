@@ -9,12 +9,13 @@
  * abrem (não pesam na prévia inteira).
  */
 import {
-  AnexarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, NovaVersaoAnexadaSchema, PropostaGravarSchema, brlDaProposta,
-  chaveDoNumeroDaProposta, colunaDaProposta, diaEmBrasilia, montarProposta, tipoDoArquivoAnexado, type OrigemDaProposta, type PropostaDoCard,
-  aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, type PedidoDaConversa, type ResultadoDoPreenchimento,
-  nomeDoArquivoDaProposta, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha,
+  AnexarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, MAX_BYTES_DO_ANEXO_DA_PROPOSTA, NovaVersaoAnexadaSchema, PropostaGravarSchema, SubstituirArquivoSchema, brlDaProposta,
+  chaveDoNumeroDaProposta, clientesParaEscolher, colunaDaProposta, dadosDoCadastro, dadosDoClienteDaFicha, diaEmBrasilia, juntarDadosDoCliente, montarProposta, paraBusca,
+  tipoDoArquivoAnexado, type FonteDoCliente, type OrigemDaProposta, type PropostaDoCard,
+  PedidoNaConversaSchema, aplicarCamposNaFicha, cnpjDaPropostaLimpo, limparHtmlDoEmail, problemaDaImagemDoPedido, tipoDoRecibo, type PedidoDaConversa, type ResultadoDoPreenchimento,
+  nomeDoArquivoDaProposta, nomeDoSubstituto, paginasDaPropostaIngline, produtosDaFicha, totalMensalDaFicha, trocarValores, voltarValores,
   type ArquivoDaProposta, type EmailDaProposta, type FichaDaProposta, type NegociacaoDaProposta, type NegociacaoParaLigar, type Proposta, type PropostaNaLista,
-  type ResumoDoGerador, type VersaoDaProposta, type DadosDaProposta,
+  type ResumoDoGerador, type ValoresDeAntes, type VersaoDaProposta, type DadosDaProposta,
 } from '@gestor/shared';
 import type { Api } from './index.js';
 import { ApiError, type TrashItem } from './types.js';
@@ -30,7 +31,11 @@ export type ContextoPropostasDemo = {
   agora?: () => Date;
 };
 
-type ArquivoRow = Omit<ArquivoDaProposta, 'url'> & { conteudo: string };
+type ArquivoRow = Omit<ArquivoDaProposta, 'url' | 'troca'> & {
+  conteudo: string;
+  /** o arquivo da pessoa no lugar do original (2.6.5) */
+  troca?: { porId: string; em: string; enviado: string; original: ArquivoRow; valores: ValoresDeAntes };
+};
 type VersaoRow = { id: string; n: number; dados: DadosDaProposta; resumo: ResumoDoGerador; gerador: string; arquivos: ArquivoRow[]; criadoPorId: string | null; criadoEm: string };
 /** um pedido da conversa com a IA (2.6.1): na prévia, a IA não roda; o resultado é o exemplo */
 type PedidoRow = Omit<PedidoDaConversa, 'arquivos' | 'por' | 'versao'> & { arquivos: ArquivoRow[]; criadoPorId: string | null; versaoId: string | null };
@@ -54,8 +59,16 @@ const GERADOR_DA_ANEXADA = 'anexada (feita fora)';
 /** as conversas da prévia em andamento (os testes esperam) */
 const conversas = new Set<Promise<void>>();
 export async function esperarConversasDemo() { while (conversas.size) await Promise.allSettled([...conversas]); }
-const PASSOS_DA_PREVIA = ['Lendo gerador/gerar_proposta.py', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'];
+const PASSOS_DA_PREVIA = ['Lendo a proposta e o gerador', 'Mudando gerador/gerar_proposta.py', 'Gerando a proposta', 'Conferindo as páginas'];
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** o arquivo que chegou em base64 (com ou sem o "data:…"): o tamanho e os primeiros bytes (o tipo de verdade) */
+function lerBase64(conteudo: string) {
+  const base64 = conteudo.startsWith('data:') ? conteudo.slice(conteudo.indexOf(',') + 1) : conteudo;
+  return {
+    base64, bytes: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0),
+    inicio: Uint8Array.from(atob(base64.slice(0, 16)), (c) => c.charCodeAt(0)),
+  };
+}
 
 export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   const { S } = ctx;
@@ -93,11 +106,14 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       versao: ultima?.n ?? 0, alteradaEm: r.alteradoEm, criadaPor: nomeDe(r.criadoPorId), negociacao: negociacaoVisivel(r.negociacaoId, a),
     };
   }
+  const arquivoParaTela = ({ conteudo, troca, ...f }: ArquivoRow): ArquivoDaProposta => ({
+    ...f, url: conteudo, ...(troca ? { troca: { por: nomeDe(troca.porId), em: troca.em, enviado: troca.enviado } } : {}),
+  });
   function paraTela(r: PropostaRow, a: AtorDemo): Proposta {
     const versoes: VersaoDaProposta[] = [...r.versoes].reverse().map((v) => ({
       id: v.id, n: v.n, em: v.criadoEm, por: nomeDe(v.criadoPorId), resumo: copia(v.resumo), gerador: v.gerador,
       layoutAntigo: !!v.resumo.contrato_layout && v.resumo.contrato_layout !== 'tema da proposta',
-      arquivos: v.arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })),
+      arquivos: v.arquivos.map(arquivoParaTela),
     }));
     return { ...naLista(r, a), ficha: copia(r.ficha), versoes, email: r.email ? copia(r.email) : null };
   }
@@ -114,10 +130,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   function conferirAnexos(arquivos: Array<{ nome: string; conteudo: string }>): ArquivoRow[] {
     return arquivos.map((f) => {
       const nome = f.nome.replace(/[\\/]+/g, '-').trim().slice(0, 200);
-      const base64 = f.conteudo.startsWith('data:') ? f.conteudo.slice(f.conteudo.indexOf(',') + 1) : f.conteudo;
-      const binario = atob(base64.slice(0, 16));
-      const inicio = Uint8Array.from(binario, (c) => c.charCodeAt(0));
-      const bytes = Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+      const { base64, bytes, inicio } = lerBase64(f.conteudo);
       if (bytes > MAX_BYTES_DO_ANEXO_DA_PROPOSTA) throw bad(`"${nome}" passa de 20 MB.`);
       const tipo = tipoDoArquivoAnexado(nome, inicio);
       if (!tipo) throw bad(`"${nome}" não é PDF nem Word (.docx). Anexe a proposta em PDF ou em Word.`);
@@ -132,7 +145,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     return {
       ia: { ativa: true, modelo: 'prévia (a IA não roda aqui)', provedor: 'Prévia' },
       pedidos: r.pedidos.map(({ arquivos, criadoPorId, versaoId, ...p }): PedidoDaConversa => ({
-        ...copia(p), arquivos: arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })), por: nomeDe(criadoPorId),
+        ...copia(p), arquivos: arquivos.map(arquivoParaTela), por: nomeDe(criadoPorId),
         versao: versaoId ? r.versoes.find((v) => v.id === versaoId)?.n ?? null : null,
       })),
     };
@@ -142,6 +155,21 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     if (!r) throw erro(404, 'Proposta não encontrado');
     return r;
   }
+
+  // ---------- os dados do cliente na Nova proposta (2.6.5, decisão 0079) ----------
+
+  /** as propostas com ficha, da mexida por último para a mais antiga */
+  const propostasComoFontes = () => X.propostas.filter((p) => !p.deletedAt && p.origem === 'gestao').sort((p, q) => q.alteradoEm.localeCompare(p.alteradoEm))
+    .map((p) => ({ numero: p.numero, negociacaoId: p.negociacaoId, clienteId: p.clienteId, dados: dadosDoClienteDaFicha(p.ficha.geral) }));
+  /** o cadastro, com o endereço da matriz e os contatos ativos */
+  const cadastroComoFontes = (quais: (c: EstadoDaPrevia['clients'][number]) => boolean): FonteDoCliente[] => S.clients.filter((c) => !c.deletedAt && quais(c))
+    .sort((a, b) => a.tradeName.localeCompare(b.tradeName, 'pt-BR')).map((c) => ({
+      numero: null, cadastro: true,
+      dados: dadosDoCadastro({
+        nome: c.tradeName, razao: c.legalName ?? '', cnpj: c.cnpj ?? '', endereco: S.units.find((u) => u.clientId === c.id && u.isMain && !u.deletedAt)?.address ?? null,
+        contatos: S.contatos.filter((x) => x.clientId === c.id && x.ativo),
+      }),
+    }));
 
   // ---------- criar e gravar ----------
 
@@ -183,12 +211,12 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       ...(vnDocs ? { voicenet: { total_mensal: brlDaProposta(R.vn!.mens), ativacao: R.vn!.isento ? 'ISENTO' : brlDaProposta(R.vn!.ativFinal ?? 0) } } : {}),
     };
   }
+  /** um arquivo só (2.6.5): o PDF com a proposta e o contrato e, com os documentos próprios da VoiceNet, o dela */
   function arquivosNaPrevia(f: FichaDaProposta, numero: string): ArquivoRow[] {
     const m = X.midia!;
     const vnNumero = f.vn.numero.trim() || numero;
     return [
       { id: ctx.id(), nome: nomeDoArquivoDaProposta(numero, 'Ingline'), tipo: 'pdf', empresa: 'Ingline', bytes: m.BYTES_DOS_ARQUIVOS_DEMO.ingline, conteudo: m.PROPOSTA_INGLINE_DEMO },
-      { id: ctx.id(), nome: nomeDoArquivoDaProposta(numero, 'Ingline', 'docx'), tipo: 'docx', empresa: 'Ingline', bytes: m.BYTES_DOS_ARQUIVOS_DEMO.docx, conteudo: m.CONTRATO_DOCX_DEMO },
       ...(f.prod.vn && f.vn.docs ? [
         { id: ctx.id(), nome: nomeDoArquivoDaProposta(vnNumero, 'VoiceNet'), tipo: 'pdf' as const, empresa: 'VoiceNet' as const, bytes: m.BYTES_DOS_ARQUIVOS_DEMO.voicenet, conteudo: m.PROPOSTA_VOICENET_DEMO },
       ] : []),
@@ -197,9 +225,20 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
   /** a versão no card (2.6.1): os arquivos ficam na parte Propostas; o histórico ganha só a anotação (sem o PDF) */
   function levarAoCard(r: PropostaRow, v: VersaoRow, a: AtorDemo): null {
     if (!r.negociacaoId) return null;
-    const como = r.origem === 'fora' ? 'feita fora do Gestão e anexada' : 'gerada nas Propostas do Comercial';
-    x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}), ${como}. Os arquivos estão na parte Propostas deste card.`);
+    const como = r.origem === 'fora' ? 'feita fora do Gestão e anexada. Os arquivos estão' : 'gerada nas Propostas do Comercial. O PDF está';
+    x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}), ${como} na parte Propostas deste card.`);
     return null;
+  }
+  /** o arquivo de uma versão (2.6.5: para trocar), ou 404 */
+  function arquivoOu404(id: string, versaoId: string, arquivoId: string) {
+    const r = linhaOu404(id);
+    const v = r.versoes.find((y) => y.id === versaoId);
+    const i = v ? v.arquivos.findIndex((y) => y.id === arquivoId) : -1;
+    if (!v || i < 0) throw erro(404, 'Arquivo não encontrado');
+    return { r, v, i };
+  }
+  function anotarTroca(r: PropostaRow, v: VersaoRow, a: AtorDemo, oQue: string) {
+    if (r.negociacaoId) x().anotarNaNegociacao(a, r.negociacaoId, `Proposta ${r.numero} (v${v.n}): ${oQue}. Está na parte Propostas deste card.`);
   }
   function gerarLinha(r: PropostaRow, a: AtorDemo, quando: string): VersaoRow {
     const m = montarProposta(r.ficha, diaEmBrasilia(agora()));
@@ -225,7 +264,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       return f;
     };
     // a Padaria Estrela: a proposta revisada, ligada à negociação (o PDF no campo Proposta do card)
-    const estrela = base('PES.002', { cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua das Flores, 120, Pituba, Salvador - BA, CEP 41810-000', email_com: 'rosa@padariaestrela.exemplo.com.br' });
+    const estrela = base('PES.002', { cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua das Flores, 120, Pituba, Salvador - BA, CEP 41810-000', email_com: 'rosa@padariaestrela.exemplo.com.br', email_fin: 'contas@padariaestrela.exemplo.com.br' });
     Object.assign(estrela.prod, { pbx: true, vn: true });
     Object.assign(estrela.pbx, { ramais: '40', agentes: '0', eq_tel: '32', eq_head: '8', cheio: '980,00' });
     Object.assign(estrela.vn, { canais: '10', ddr: '40', cheio: '270,00', docs: true, numero: 'BA-PES.002', operadora: 'Vivo', ativ_cheio: '600,00', isento: true });
@@ -281,6 +320,23 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
         .slice(0, 40)
         .map((t): NegociacaoParaLigar => ({ id: t.id, codigo: t.codigo, titulo: t.titulo, empresa: t.empresa, etapa: t.etapa, resultado: t.resultado, painel: t.painel }));
     },
+    async clienteDaNegociacao(negociacaoId) {
+      await ctx.wait(90); exigirVer(); await preparar();
+      const n = x().negociacoesParaAsPropostas(eu()).find((t) => t.id === negociacaoId);
+      if (!n) throw erro(404, 'Negociação não encontrado');
+      const propostas = propostasComoFontes();
+      const doMesmo = (p: (typeof propostas)[number]) => (p.clienteId && n.clienteId ? p.clienteId === n.clienteId : !!n.empresa && paraBusca(p.dados.cliente) === paraBusca(n.empresa));
+      return juntarDadosDoCliente([
+        ...propostas.filter((p) => p.negociacaoId === n.id), ...propostas.filter((p) => p.negociacaoId !== n.id && doMesmo(p)),
+        ...(n.clienteId ? cadastroComoFontes((c) => c.id === n.clienteId) : []),
+        { numero: null, dados: { cliente: n.empresa ?? '', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' } },
+      ])!;
+    },
+    async clientes(busca) {
+      await ctx.wait(120); exigirVer(); await preparar();
+      if (busca.trim().length < 2) return [];
+      return clientesParaEscolher([...propostasComoFontes(), ...cadastroComoFontes((c) => !c.archived && !c.isInternal)], busca);
+    },
     async criar(ficha, negociacaoId = null) {
       await ctx.wait(150); const f = lerFicha({ ficha }); exigirTrabalhar(); await preparar();
       const quando = agora().toISOString();
@@ -299,7 +355,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       return X.propostas.filter((p) => !p.deletedAt && p.negociacaoId === negociacaoId).sort((p, q) => q.alteradoEm.localeCompare(p.alteradoEm))
         .map((p): PropostaDoCard => {
           const ultima = p.versoes[p.versoes.length - 1];
-          return { ...naLista(p, a), arquivos: ultima ? ultima.arquivos.map(({ conteudo, ...f }) => ({ ...f, url: conteudo })) : [] };
+          return { ...naLista(p, a), arquivos: ultima ? ultima.arquivos.map(arquivoParaTela) : [] };
         });
     },
     async anexar(d) {
@@ -328,7 +384,7 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       if (!dados.success) throw bad(dados.error.issues[0]?.message ?? 'Dados inválidos');
       exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
-      if (r.origem !== 'fora') throw bad(`A proposta ${r.numero} foi gerada no Gestão: a versão nova sai do Gerar. Para uma proposta feita fora, use o Anexar com outro número.`);
+      if (r.origem !== 'fora') throw bad(`A proposta ${r.numero} foi gerada no Gestão: a versão nova sai do Gerar. Para pôr um arquivo seu, use o Substituir, na versão.`);
       const a = eu();
       const arquivos = conferirAnexos(dados.data.arquivos);
       const quando = agora().toISOString();
@@ -340,6 +396,39 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
       Object.assign(r, { alteradoEm: quando, alteradoPorId: a.id });
       if (r.negociacaoId) levarAoCard(r, v, a);
       ctx.audit('attach', 'proposal', `Anexou a v${v.n} da proposta ${r.numero} (feita fora; ${umOuMais(arquivos.length)})`, id);
+      return paraTela(r, a);
+    },
+    // ---------- o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080) ----------
+    async substituirArquivo(id, versaoId, arquivoId, d) {
+      await ctx.wait(500); exigirTrabalhar(); await preparar();
+      const dados = SubstituirArquivoSchema.parse(d);
+      const { r, v, i } = arquivoOu404(id, versaoId, arquivoId);
+      const [chegou] = conferirAnexos([dados.arquivo]) as [ArquivoRow];
+      const { troca, ...antes } = v.arquivos[i]!;
+      const a = eu();
+      const quando = agora().toISOString();
+      const t = trocarValores(v.resumo, dados, troca?.valores);
+      v.arquivos[i] = {
+        ...chegou, nome: nomeDoSubstituto(r.origem, antes.nome, chegou.nome, chegou.tipo), empresa: antes.empresa,
+        troca: { porId: a.id, em: quando, enviado: chegou.nome, original: troca?.original ?? antes, valores: t.valores },
+      };
+      v.resumo = t.resumo;
+      Object.assign(r, { alteradoEm: quando, alteradoPorId: a.id });
+      anotarTroca(r, v, a, troca ? 'o arquivo trocado mudou de novo' : `o ${antes.tipo === 'pdf' ? 'PDF' : 'Word'} foi trocado por um feito fora do Gestão`);
+      ctx.audit('replace_file', 'proposal', `Substituiu o arquivo da v${v.n} da proposta ${r.numero} (${antes.nome}) por "${chegou.nome}"`, id);
+      return paraTela(r, a);
+    },
+    async voltarAoOriginal(id, versaoId, arquivoId) {
+      await ctx.wait(200); exigirTrabalhar(); await preparar();
+      const { r, v, i } = arquivoOu404(id, versaoId, arquivoId);
+      const { troca } = v.arquivos[i]!;
+      if (!troca) throw bad('Este arquivo já é o original da versão.');
+      const a = eu();
+      v.arquivos[i] = troca.original;
+      v.resumo = voltarValores(v.resumo, troca.valores);
+      Object.assign(r, { alteradoEm: agora().toISOString(), alteradoPorId: a.id });
+      anotarTroca(r, v, a, `voltou o ${troca.original.tipo === 'pdf' ? 'PDF' : 'Word'} original`);
+      ctx.audit('restore_file', 'proposal', `Voltou ao arquivo original da v${v.n} da proposta ${r.numero} (${troca.original.nome})`, id);
       return paraTela(r, a);
     },
     async ler(id) { await ctx.wait(100); exigirVer(); await preparar(); return paraTela(linhaOu404(id), eu()); },
@@ -397,24 +486,37 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
     },
     // ---------- a IA (2.6.1): na prévia ela não roda; o resultado é o exemplo, e a resposta diz ----------
     async conversa(id) { await ctx.wait(80); exigirVer(); await preparar(); return conversaDe(linhaOu404(id)); },
-    async pedirIa(id, texto) {
+    async pedirIa(id, pedido) {
       await ctx.wait(150); exigirTrabalhar(); await preparar();
       const r = linhaOu404(id);
       exigirDoGestao(r);
-      const t = texto.trim();
-      if (t.length < 3) throw bad('Escreva o que a IA deve fazer.');
+      const lido = PedidoNaConversaSchema.safeParse(pedido);
+      if (!lido.success) throw bad(lido.error.issues[0]!.message);
+      const t = lido.data.texto;
+      const imagens = lido.data.imagens.map(({ nome, conteudo }) => {
+        const { base64, bytes, inicio } = lerBase64(conteudo);
+        const problema = problemaDaImagemDoPedido({ nome, bytes, inicio });
+        if (problema) throw bad(problema);
+        return { id: ctx.id(), nome, bytes, url: `data:${tipoDoRecibo(inicio)};base64,${base64}` };
+      });
       if (r.pedidos.some((p) => p.situacao === 'trabalhando')) throw erro(409, 'A IA ainda está trabalhando no pedido anterior desta proposta. Espere ela terminar.');
       const a = eu();
       const p: PedidoRow = {
-        id: ctx.id(), n: r.pedidos.length + 1, texto: t, situacao: 'trabalhando', resposta: null, passos: [], arquivos: [], ajustes: ajustesDe(r), mudouFicha: false,
+        id: ctx.id(), n: r.pedidos.length + 1, texto: t, imagens, situacao: 'trabalhando', resposta: null, passos: [], arquivos: [], ajustes: ajustesDe(r), mudouFicha: false,
         resumo: null, erro: null, criadoPorId: a.id, versaoId: null, em: agora().toISOString(), fim: null,
       };
       r.pedidos.push(p);
-      ctx.audit('ai_request', 'proposal', `Pediu à IA na proposta ${r.numero}: ${t.slice(0, 160)}`, id);
+      const comImagens = imagens.length ? `, com ${imagens.length} ${imagens.length === 1 ? 'imagem' : 'imagens'}` : '';
+      ctx.audit('ai_request', 'proposal', `Pediu à IA na proposta ${r.numero}${comImagens}: ${t.slice(0, 160)}`, id);
       const pergunta = /\?\s*$/.test(t);
       const job = (async () => {
-        for (const passo of pergunta ? ['Olhando os arquivos'] : PASSOS_DA_PREVIA) { await ctx.wait(450); p.passos = [...p.passos, passo]; }
+        for (const passo of pergunta ? PASSOS_DA_PREVIA.slice(0, 1) : PASSOS_DA_PREVIA) {
+          await ctx.wait(450);
+          if (p.situacao === 'parado') return;
+          p.passos = [...p.passos, passo];
+        }
         await ctx.wait(400);
+        if (p.situacao === 'parado') return;
         p.fim = agora().toISOString();
         if (pergunta) {
           p.situacao = 'respondido';
@@ -425,11 +527,21 @@ export function criarPropostasDemo(ctx: ContextoPropostasDemo): PropostasDemo {
         p.ajustes = ['gerar_proposta.py'];
         p.arquivos = arquivosNaPrevia(r.ficha, r.numero);
         p.resumo = { total_mensal: resumoNaPrevia(r.ficha).total_mensal, ativacao: resumoNaPrevia(r.ficha).ativacao };
-        p.resposta = `Na prévia, a IA não roda de verdade: este é um exemplo do resultado. No servidor, ela faz o que você pediu ("${t.slice(0, 120)}"), gera a proposta e confere as páginas antes de devolver.`;
+        p.resposta = `Na prévia, a IA não roda de verdade: este é um exemplo do resultado. No servidor, ela ${imagens.length ? `vê ${imagens.length === 1 ? 'a imagem' : 'as imagens'}, ` : ''}faz o que você pediu ("${t.slice(0, 120)}"), gera a proposta e confere as páginas antes de devolver.`;
         for (const o of r.pedidos) if (o !== p && o.situacao === 'pronto') o.situacao = 'substituido';
       })();
       conversas.add(job);
       void job.finally(() => conversas.delete(job));
+      return conversaDe(r);
+    },
+    async pararIa(id, pedidoId) {
+      await ctx.wait(80); exigirTrabalhar(); await preparar();
+      const r = linhaOu404(id);
+      const p = r.pedidos.find((x) => x.id === pedidoId);
+      if (!p) throw erro(404, 'Pedido não encontrado');
+      if (p.situacao !== 'trabalhando') throw bad('Esse pedido já terminou.');
+      Object.assign(p, { situacao: 'parado', fim: agora().toISOString() });
+      ctx.audit('ai_stop', 'proposal', `Parou o pedido ${p.n} da IA na proposta ${r.numero}`, id);
       return conversaDe(r);
     },
     async aplicarIa(id, pedidoId) {

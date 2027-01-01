@@ -1,6 +1,6 @@
 # 0075 — As Propostas no card do Comercial e a proposta feita fora
 
-**Data:** 21/12/2026 · **Patch:** 2.6.1 · **Situação:** aceita · **Revê:** a 0072 (o PDF no campo de arquivo do card)
+**Data:** 21/12/2026 · **Patch:** 2.6.1 · **Situação:** aceita · **Revista** no 2.6.5 (0080: a gerada no Gestão também recebe um arquivo de fora, no lugar do de uma versão) · **Revê:** a 0072 (o PDF no campo de arquivo do card)
 
 ## O pedido
 

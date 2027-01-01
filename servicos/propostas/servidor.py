@@ -16,10 +16,10 @@ Ingline e, quando há, da VoiceNet). Erro de dados (código 1) volta com a mensa
 A conversa com a IA (2.6.1, `sessoes.py`): "ajustes" são os arquivos do gerador que a IA mudou numa proposta; entram por cima do
 pacote só na geração dela.
 
-    POST /sessao                 {"dados", "ajustes"}  -> {"ok": true, "sessao": "<id>"}
+    POST /sessao                 {"dados", "ajustes", "imagens"?}  -> {"ok": true, "sessao": "<id>"}
     POST /sessao/<id>/ferramenta {"nome", "args"}      -> {"ok", "texto", "imagens"?, "arquivos"?}
     POST /sessao/<id>/dados      {"dados"}             -> {"ok": true}
-    POST /sessao/<id>/fim        {}                    -> {"ok": true, "ajustes", "arquivos", "resumo"}
+    POST /sessao/<id>/fim        {"voltar"?}           -> {"ok": true, "ajustes", "arquivos", "resumo"}
 """
 import base64
 import hashlib
@@ -165,7 +165,7 @@ class Pedido(BaseHTTPRequestHandler):
             if not isinstance(corpo.get("dados"), dict):
                 return self._responder(400, {"ok": False, "erro": "O pedido não trouxe os dados da proposta."})
             try:
-                return self._responder(200, {"ok": True, "sessao": sessoes.abrir(ajustes, corpo["dados"])})
+                return self._responder(200, {"ok": True, "sessao": sessoes.abrir(ajustes, corpo["dados"], corpo.get("imagens"))})
             except (ValueError, KeyError) as e:
                 return self._responder(400, {"ok": False, "erro": f"Os ajustes da proposta não valem: {e}"})
         partes = self.path.strip("/").split("/")
@@ -178,7 +178,7 @@ class Pedido(BaseHTTPRequestHandler):
                     sessoes.trocar_dados(sessao, corpo["dados"])
                     return self._responder(200, {"ok": True})
                 if acao == "fim":
-                    return self._responder(200, {"ok": True, **sessoes.fim(sessao)})
+                    return self._responder(200, {"ok": True, **sessoes.fim(sessao, voltar=bool(corpo.get("voltar")))})
             except KeyError:
                 return self._responder(404, {"ok": False, "erro": "A pasta de trabalho dessa conversa não existe mais (passou de 30 minutos parada)."})
         return self._responder(404, {"ok": False, "erro": "Não existe."})

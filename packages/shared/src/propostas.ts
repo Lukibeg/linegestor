@@ -12,6 +12,7 @@
  * (`propostas.ficha.json`, gerado por `scripts/fixtures-da-ficha-de-proposta.mjs`, que roda o código dela).
  */
 import { z } from 'zod';
+import { paraBusca } from './formatos.js';
 
 // =====================================================================
 //  A FICHA (o que a tela preenche; as mesmas chaves da ficha do claude.ai)
@@ -123,8 +124,8 @@ export function cnpjNaMascara(s: string): string {
 
 /** O número no nome do arquivo, como o gerar_proposta.py: PropostaContrato_Ingline_PDS.004.pdf */
 export const numeroNoArquivo = (numero: string) => String(numero || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '').replace(/^[ .-]+|[ .-]+$/g, '');
-export const nomeDoArquivoDaProposta = (numero: string, empresa: 'Ingline' | 'VoiceNet', extensao: 'pdf' | 'docx' = 'pdf') =>
-  `PropostaContrato_${empresa}_${numeroNoArquivo(numero) || '…'}.${extensao}`;
+export const nomeDoArquivoDaProposta = (numero: string, empresa: 'Ingline' | 'VoiceNet') =>
+  `PropostaContrato_${empresa}_${numeroNoArquivo(numero) || '…'}.pdf`;
 
 export type ProdutosDaFicha = FichaDaProposta['prod'];
 /** As páginas da proposta Ingline, sem o contrato (a tabela do GUIA_DA_PROPOSTA.md). */
@@ -539,6 +540,71 @@ export type CriarProposta = z.infer<typeof CriarPropostaSchema>;
 export const LigarPropostaSchema = z.object({ negociacaoId: z.string().min(1) });
 export type LigarProposta = z.infer<typeof LigarPropostaSchema>;
 
+// ---------- os dados do cliente na Nova proposta (2.6.5, decisão 0079) ----------
+
+const CAMPOS_DO_CLIENTE = ['cliente', 'razao', 'cnpj', 'endereco', 'email_com', 'email_fin'] as const;
+/**
+ * O que é do cliente, e não da proposta (o Luan, 29/12: "independente de quantas propostas eu construir, ele vai ficar igual…
+ * no momento que eu gerar uma nova proposta, ele já tem que estar ali preenchido. Se eu quiser trocar, eu troco").
+ */
+export type DadosDoCliente = Pick<FichaDaProposta['geral'], (typeof CAMPOS_DO_CLIENTE)[number]>;
+/** De onde eles podem vir: uma proposta (o número dela), o cadastro ou só o nome que está na negociação. */
+export type FonteDoCliente = { numero: string | null; cadastro?: boolean; dados: DadosDoCliente };
+/** Os dados prontos para a ficha, com a origem (a tela diz de onde vieram). */
+export type ClienteParaAFicha = { dados: DadosDoCliente; origem: 'proposta' | 'cadastro' | 'negociacao'; numero: string | null };
+
+/** Só os campos do cliente de uma ficha. */
+export const dadosDoClienteDaFicha = (g: FichaDaProposta['geral']) => Object.fromEntries(CAMPOS_DO_CLIENTE.map((c) => [c, txt(g[c])])) as DadosDoCliente;
+/** A ficha ainda não tem os dados do cliente: no máximo, o nome curto. */
+export const semDadosDoCliente = (d: DadosDoCliente) => CAMPOS_DO_CLIENTE.every((c) => c === 'cliente' || !txt(d[c]));
+
+/**
+ * O cadastro do cliente virando os dados da ficha: o CNPJ só quando o dígito confere, e o e-mail do contato do Financeiro. A razão
+ * social igual ao nome não é a do contrato: fica vazia, e a ficha cobra.
+ */
+export function dadosDoCadastro(c: { nome: string; razao: string; cnpj: string; endereco: string | null; contatos: Array<{ cargo: string | null; email: string | null }> }): DadosDoCliente {
+  return {
+    cliente: c.nome, razao: paraBusca(c.razao) === paraBusca(c.nome) ? '' : c.razao, cnpj: cnpjDaPropostaValido(c.cnpj) ? cnpjComMascara(c.cnpj) : '',
+    endereco: c.endereco ?? '', email_com: '', email_fin: c.contatos.find((x) => x.email && paraBusca(x.cargo).startsWith('financeir'))?.email ?? '',
+  };
+}
+
+type ChavesDaEmpresa = { cnpj: string; razao: string; cliente: string };
+const chavesDaEmpresa = (d: DadosDoCliente): ChavesDaEmpresa => ({ cnpj: cnpjDaPropostaLimpo(d.cnpj), razao: paraBusca(d.razao), cliente: paraBusca(d.cliente) });
+/** A mesma empresa: pelo CNPJ, quando as duas têm; senão, pela razão social ou pelo nome curto. */
+const mesmaEmpresa = (a: ChavesDaEmpresa, b: ChavesDaEmpresa) =>
+  (a.cnpj && b.cnpj ? a.cnpj === b.cnpj : (!!a.razao && a.razao === b.razao) || (!!a.cliente && a.cliente === b.cliente));
+
+/**
+ * Os dados do cliente, das fontes na ordem (a proposta mais nova primeiro, o cadastro depois): vale a primeira que tem a razão
+ * social ou o CNPJ, e o que está vazio nela vem das outras da mesma empresa. Duas empresas nunca se misturam.
+ */
+export function juntarDadosDoCliente(fontes: FonteDoCliente[]): ClienteParaAFicha | null {
+  const base = fontes.find((f) => txt(f.dados.razao) || txt(f.dados.cnpj)) ?? fontes[0];
+  if (!base) return null;
+  const dados = { ...base.dados }, chaves = chavesDaEmpresa(base.dados);
+  for (const f of fontes) {
+    if (f === base || !mesmaEmpresa(chaves, chavesDaEmpresa(f.dados))) continue;
+    for (const c of CAMPOS_DO_CLIENTE) if (!txt(dados[c])) dados[c] = f.dados[c];
+  }
+  return { dados, origem: base.numero ? 'proposta' : base.cadastro ? 'cadastro' : 'negociacao', numero: base.numero };
+}
+
+/** Os clientes para escolher na ficha enquanto a pessoa escreve: um por empresa, pelo nome, pela razão social ou pelo CNPJ. */
+export function clientesParaEscolher(fontes: FonteDoCliente[], busca: string, max = 8): ClienteParaAFicha[] {
+  const empresas: Array<{ fontes: FonteDoCliente[]; chaves: ChavesDaEmpresa[] }> = [];
+  for (const f of fontes) {
+    if (semDadosDoCliente(f.dados)) continue;
+    const k = chavesDaEmpresa(f.dados);
+    const ja = empresas.find((e) => e.chaves.some((x) => mesmaEmpresa(x, k)));
+    if (ja) { ja.fontes.push(f); ja.chaves.push(k); } else empresas.push({ fontes: [f], chaves: [k] });
+  }
+  const q = paraBusca(busca), cnpj = cnpjDaPropostaLimpo(busca);
+  return empresas
+    .filter((e) => e.chaves.some((k) => `${k.cliente} ${k.razao}`.includes(q) || (cnpj.length >= 3 && k.cnpj.includes(cnpj))))
+    .slice(0, max).map((e) => juntarDadosDoCliente(e.fontes)!);
+}
+
 // ---------- a proposta feita fora, anexada (2.6.1, decisão 0075) ----------
 
 /** De onde veio a proposta: gerada no Gestão, ou feita fora e anexada (sem ficha, sem Gerar). */
@@ -563,6 +629,32 @@ export type AnexarProposta = z.infer<typeof AnexarPropostaSchema>;
 export const NovaVersaoAnexadaSchema = z.object({ totalMensal: z.string().trim().max(40).default(''), arquivos: ArquivosAnexadosSchema });
 export type NovaVersaoAnexada = z.infer<typeof NovaVersaoAnexadaSchema>;
 
+// ---------- o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080) ----------
+
+/** O arquivo que entra no lugar e, se mudaram, o total por mês e a ativação como estão nele (vazio: ficam os que estavam). */
+export const SubstituirArquivoSchema = z.object({
+  arquivo: AnexoDaPropostaSchema, totalMensal: z.string().trim().max(40).default(''), ativacao: z.string().trim().max(40).default(''),
+});
+export type SubstituirArquivo = z.infer<typeof SubstituirArquivoSchema>;
+/** O nome dele na versão: na gerada, o de sempre (o cliente recebe a proposta com o nome dela); na feita fora, o do arquivo novo. */
+export const nomeDoSubstituto = (origem: OrigemDaProposta, deAntes: string, enviado: string, tipo: 'pdf' | 'docx') =>
+  (origem === 'fora' ? enviado : `${deAntes.replace(/\.(pdf|docx)$/i, '')}.${tipo}`);
+
+/** Os valores do resumo que uma troca mudou, como eram antes (nulo: não havia), para o Voltar ao original */
+export type ValoresDeAntes = Partial<Record<'total_mensal' | 'ativacao', string | null>>;
+/** O resumo da versão com o total e a ativação do arquivo novo, e como eram os que mudaram (de uma troca para a outra, valem os primeiros). */
+export function trocarValores(resumo: ResumoDoGerador, d: { totalMensal: string; ativacao: string }, antes: ValoresDeAntes = {}): { resumo: ResumoDoGerador; valores: ValoresDeAntes } {
+  const novos = { ...(d.totalMensal ? { total_mensal: d.totalMensal } : {}), ...(d.ativacao ? { ativacao: d.ativacao } : {}) };
+  const mudaram = (Object.keys(novos) as Array<keyof ValoresDeAntes>).filter((k) => novos[k] !== resumo[k]);
+  return { resumo: { ...resumo, ...novos }, valores: { ...Object.fromEntries(mudaram.map((k) => [k, resumo[k] ?? null])), ...antes } };
+}
+/** O resumo de volta ao que era, só no que a troca mudou. */
+export function voltarValores(resumo: ResumoDoGerador, valores: ValoresDeAntes): ResumoDoGerador {
+  const volta = { ...resumo };
+  for (const [k, v] of Object.entries(valores) as Array<[keyof ValoresDeAntes, string | null]>) { if (v === null) delete volta[k]; else volta[k] = v; }
+  return volta;
+}
+
 /** O tipo do arquivo anexado, pelo começo dele: o PDF começa com "%PDF"; o Word (.docx) é um zip com o nome .docx. Outro: nulo. */
 export function tipoDoArquivoAnexado(nome: string, inicio: Uint8Array): 'pdf' | 'docx' | null {
   const b = (i: number) => inicio[i] ?? -1;
@@ -571,8 +663,12 @@ export function tipoDoArquivoAnexado(nome: string, inicio: Uint8Array): 'pdf' | 
   return null;
 }
 
-/** Um arquivo de uma versão (o PDF ou o .docx, da Ingline ou da VoiceNet). */
-export type ArquivoDaProposta = { id: string; nome: string; tipo: 'pdf' | 'docx'; empresa: 'Ingline' | 'VoiceNet'; bytes: number; url: string };
+/** Um arquivo de uma versão: na gerada, o PDF com a proposta e o contrato (um da Ingline e, com os documentos dela, um da VoiceNet); na feita fora, o PDF ou o .docx anexado. */
+export type ArquivoDaProposta = {
+  id: string; nome: string; tipo: 'pdf' | 'docx'; empresa: 'Ingline' | 'VoiceNet'; bytes: number; url: string;
+  /** a pessoa pôs um arquivo dela no lugar deste (2.6.5): quem, quando e o nome que ele tinha; o original fica guardado */
+  troca?: { por: string | null; em: string; enviado: string };
+};
 /** O resumo que o script imprime (as chaves que a tela usa; o resto fica guardado). */
 export type ResumoDoGerador = {
   modelo_contrato?: string; paginas_proposta?: number; paginas_contrato?: number; contrato_layout?: string; contrato_palavras_conferidas?: number;

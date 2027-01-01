@@ -344,6 +344,13 @@
       "when": 1798025247824,
       "tag": "0048_icones_dos_produtos",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798571628395,
+      "tag": "0049_imagens_da_conversa",
+      "breakpoints": true
     }
   ]
 }

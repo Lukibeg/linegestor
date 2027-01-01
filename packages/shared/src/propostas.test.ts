@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AnexarPropostaSchema, CriarPropostaSchema, FichaDaPropostaSchema, LigarPropostaSchema, NovaVersaoAnexadaSchema, assinaturaDoEmail, cnpjNaMascara, cnpjDaPropostaValido, colunaDaProposta, chaveDoNumeroDaProposta, dicaDoValor, fichaNova, tipoDoArquivoAnexado,
-  lerValorDaProposta, limparHtmlDoEmail, montarEmailDaProposta, montarProposta, nomeDoArquivoDaProposta, paginasDaPropostaIngline, pedidoDasObservacoes,
-  produtosDaFicha, totalMensalDaFicha, type FichaDaProposta,
+  clientesParaEscolher, dadosDoCadastro, juntarDadosDoCliente, lerValorDaProposta, limparHtmlDoEmail, montarEmailDaProposta, montarProposta, nomeDoArquivoDaProposta, paginasDaPropostaIngline, pedidoDasObservacoes, semDadosDoCliente,
+  nomeDoSubstituto, produtosDaFicha, totalMensalDaFicha, trocarValores, voltarValores, type FichaDaProposta,
 } from './propostas.js';
 
 type Caso = { ficha: Record<string, unknown>; dados: unknown; faltas: string[]; avisos: string[]; resumo: unknown; email: { html: string; assunto: string } };
@@ -91,7 +91,7 @@ describe('os detalhes da ficha', () => {
 
   it('o nome dos arquivos e as páginas, como o script', () => {
     expect(nomeDoArquivoDaProposta('PDS.004', 'Ingline')).toBe('PropostaContrato_Ingline_PDS.004.pdf');
-    expect(nomeDoArquivoDaProposta('BA/PDS 1', 'VoiceNet', 'docx')).toBe('PropostaContrato_VoiceNet_BA-PDS1.docx');
+    expect(nomeDoArquivoDaProposta('BA/PDS 1', 'VoiceNet')).toBe('PropostaContrato_VoiceNet_BA-PDS1.pdf');
     expect(nomeDoArquivoDaProposta('', 'Ingline')).toBe('PropostaContrato_Ingline_….pdf');
     const R = (agentes: number) => ({ pbx: { valor: 1, cheio: 1, ramais: 1, agentes, servidores: 1, comodato: true, eq: null } });
     expect(paginasDaPropostaIngline({ pbx: true, chat: true, vn: true }, R(12))).toBe(10);
@@ -169,5 +169,90 @@ describe('a proposta feita fora, anexada (2.6.1, decisão 0075)', () => {
     expect(CriarPropostaSchema.parse({ ficha: fichaNova('2026-12-21'), negociacaoId: 't1' }).negociacaoId).toBe('t1');
     expect(CriarPropostaSchema.parse({ ficha: fichaNova('2026-12-21') }).negociacaoId).toBeNull();
     expect(LigarPropostaSchema.parse({ negociacaoId: 't1', campoId: 'c1' })).toEqual({ negociacaoId: 't1' });
+  });
+});
+
+describe('os dados do cliente na Nova proposta (2.6.5)', () => {
+  const padaria = { cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20', endereco: 'Rua das Flores, 120, Salvador - BA', email_com: 'rosa@estrela.exemplo', email_fin: 'contas@estrela.exemplo' };
+  const vazio = { cliente: '', razao: '', cnpj: '', endereco: '', email_com: '', email_fin: '' };
+
+  it('vêm da proposta mais nova do cliente, os seis campos', () => {
+    expect(juntarDadosDoCliente([
+      { numero: 'PES.003', dados: { ...padaria, endereco: 'Rua Nova, 9' } },
+      { numero: 'PES.002', dados: padaria },
+    ])).toEqual({ dados: { ...padaria, endereco: 'Rua Nova, 9' }, origem: 'proposta', numero: 'PES.003' });
+  });
+
+  it('o que está vazio na mais nova vem das outras da mesma empresa', () => {
+    const r = juntarDadosDoCliente([
+      { numero: 'PES.003', dados: { ...vazio, cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00793490000120' } },
+      { numero: 'PES.002', dados: padaria },
+    ])!;
+    expect(r.numero).toBe('PES.003');
+    expect(r.dados).toEqual({ ...padaria, cnpj: '00793490000120' });
+  });
+
+  it('nunca mistura duas empresas: com o CNPJ diferente, o vazio fica vazio', () => {
+    const filial = { ...vazio, cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA FILIAL LTDA', cnpj: '11.444.777/0001-61' };
+    expect(juntarDadosDoCliente([{ numero: 'PES.004', dados: filial }, { numero: 'PES.002', dados: padaria }])!.dados).toEqual(filial);
+  });
+
+  it('a proposta só com o nome (a que ele acabou de começar) não esconde a que tem os dados', () => {
+    expect(juntarDadosDoCliente([{ numero: 'PES.003', dados: { ...vazio, cliente: 'Estrela' } }, { numero: 'PES.002', dados: padaria }])).toEqual({ dados: padaria, origem: 'proposta', numero: 'PES.002' });
+  });
+
+  it('sem proposta com os dados, o cadastro; sem cadastro, só o nome da negociação; sem nada, nulo', () => {
+    const cadastro = { ...vazio, cliente: 'Padaria Estrela', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20' };
+    expect(juntarDadosDoCliente([{ numero: null, cadastro: true, dados: cadastro }, { numero: null, dados: { ...vazio, cliente: 'Padaria' } }])).toEqual({ dados: cadastro, origem: 'cadastro', numero: null });
+    expect(juntarDadosDoCliente([{ numero: null, dados: { ...vazio, cliente: 'Padaria' } }])).toEqual({ dados: { ...vazio, cliente: 'Padaria' }, origem: 'negociacao', numero: null });
+    expect(juntarDadosDoCliente([])).toBeNull();
+  });
+
+  it('para escolher: um por empresa, pelo nome, pela razão social ou pelo CNPJ (sem ligar para acento e pontuação)', () => {
+    const otica = { ...vazio, cliente: 'Ótica Clara', razao: 'ÓTICA CLARA LTDA', cnpj: '11.444.777/0001-61' };
+    const fontes = [
+      { numero: 'PES.003', dados: { ...padaria, email_com: '' } }, { numero: 'OTC.001', dados: otica }, { numero: 'PES.002', dados: padaria },
+      { numero: null, cadastro: true, dados: { ...vazio, cliente: 'Padaria Estrela (matriz)', razao: 'PADARIA ESTRELA LTDA', cnpj: '00.793.490/0001-20' } },
+      { numero: null, cadastro: true, dados: { ...vazio, cliente: 'Padaria do Porto', razao: 'PORTO PANIFICADORA LTDA', cnpj: '12.ABC.345/01DE-35' } },
+    ];
+    expect(clientesParaEscolher(fontes, 'padaria').map((c) => `${c.dados.cliente} ${c.numero ?? c.origem}`)).toEqual(['Padaria Estrela PES.003', 'Padaria do Porto cadastro']);
+    expect(clientesParaEscolher(fontes, 'padaria')[0]!.dados.email_com).toBe('rosa@estrela.exemplo');
+    expect(clientesParaEscolher(fontes, 'otica').map((c) => c.numero)).toEqual(['OTC.001']);
+    expect(clientesParaEscolher(fontes, '11444777').map((c) => c.numero)).toEqual(['OTC.001']);
+    expect(clientesParaEscolher(fontes, 'panific').map((c) => c.origem)).toEqual(['cadastro']);
+    expect(clientesParaEscolher(fontes, 'nada disso')).toEqual([]);
+    expect(clientesParaEscolher(fontes, 'padaria', 1)).toHaveLength(1);
+  });
+
+  it('o cadastro: o CNPJ que confere, com a máscara, e o e-mail do Financeiro; a razão social igual ao nome fica vazia (a ficha cobra)', () => {
+    const c = { nome: 'Porto Peças', razao: 'PORTO COMÉRCIO DE PEÇAS LTDA', cnpj: '11444777000161', endereco: 'Av. do Porto, 500', contatos: [{ cargo: 'TI', email: 'ti@porto.exemplo' }, { cargo: 'Financeiro', email: null }, { cargo: 'financeira', email: 'contas@porto.exemplo' }] };
+    expect(dadosDoCadastro(c)).toEqual({ cliente: 'Porto Peças', razao: 'PORTO COMÉRCIO DE PEÇAS LTDA', cnpj: '11.444.777/0001-61', endereco: 'Av. do Porto, 500', email_com: '', email_fin: 'contas@porto.exemplo' });
+    expect(dadosDoCadastro({ nome: 'Academia Ação', razao: 'ACADEMIA ACAO', cnpj: '11444777000100', endereco: null, contatos: [] })).toEqual({ ...vazio, cliente: 'Academia Ação' });
+  });
+
+  it('só com o nome curto, ainda não tem os dados do cliente', () => {
+    expect(semDadosDoCliente({ ...vazio, cliente: 'Padaria Estrela' })).toBe(true);
+    expect(semDadosDoCliente({ ...vazio, cnpj: '00.793.490/0001-20' })).toBe(false);
+    expect(semDadosDoCliente({ ...vazio, email_com: 'rosa@estrela.exemplo' })).toBe(false);
+  });
+});
+
+describe('o arquivo da pessoa no lugar do de uma versão (2.6.5, decisão 0080)', () => {
+  it('na gerada, o nome de sempre com a extensão do arquivo novo; na feita fora, o nome do arquivo novo', () => {
+    expect(nomeDoSubstituto('gestao', 'PropostaContrato_Ingline_EXE.001.pdf', 'mudada.pdf', 'pdf')).toBe('PropostaContrato_Ingline_EXE.001.pdf');
+    expect(nomeDoSubstituto('gestao', 'PropostaContrato_Ingline_EXE.001.pdf', 'mudada.docx', 'docx')).toBe('PropostaContrato_Ingline_EXE.001.docx');
+    expect(nomeDoSubstituto('fora', 'proposta v1.pdf', 'corrigida.pdf', 'pdf')).toBe('corrigida.pdf');
+  });
+  it('o total e a ativação do arquivo novo entram; o Voltar desfaz só o que ele mudou, com os valores da primeira troca', () => {
+    const gerado = { paginas_proposta: 7, total_mensal: 'R$ 750,00', ativacao: 'R$ 2.500,00' };
+    const t1 = trocarValores(gerado, { totalMensal: 'R$ 690,00', ativacao: 'R$ 2.500,00' });
+    expect(t1).toEqual({ resumo: { ...gerado, total_mensal: 'R$ 690,00' }, valores: { total_mensal: 'R$ 750,00' } });
+    const t2 = trocarValores(t1.resumo, { totalMensal: 'R$ 600,00', ativacao: 'ISENTO' }, t1.valores);
+    expect(t2.valores).toEqual({ total_mensal: 'R$ 750,00', ativacao: 'R$ 2.500,00' });
+    expect(voltarValores(t2.resumo, t2.valores)).toEqual(gerado);
+    // vazio: ficam os que estavam; o que não existia sai no Voltar
+    expect(trocarValores(gerado, { totalMensal: '', ativacao: '' })).toEqual({ resumo: gerado, valores: {} });
+    const semTotal = trocarValores({}, { totalMensal: 'R$ 100,00', ativacao: '' });
+    expect(voltarValores(semTotal.resumo, semTotal.valores)).toEqual({});
   });
 });

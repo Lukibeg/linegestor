@@ -561,6 +561,10 @@ export type Api = {
     listar(): Promise<T.PropostaNaLista[]>;
     /** as negociações que dá para ligar (os painéis de Vendas que a pessoa vê) */
     negociacoes(busca?: string): Promise<T.NegociacaoParaLigar[]>;
+    /** os dados do cliente para a Nova proposta do card (2.6.5): os da proposta mais nova dele, completados pelo cadastro */
+    clienteDaNegociacao(negociacaoId: string): Promise<T.ClienteParaAFicha>;
+    /** os clientes para escolher na ficha (2.6.5), pelo nome, pela razão social ou pelo CNPJ, com os dados prontos */
+    clientes(busca: string): Promise<T.ClienteParaAFicha[]>;
     /** criar; pela Nova proposta do card (2.6.1), já ligada à negociação */
     criar(ficha: T.FichaDaProposta, negociacaoId?: string | null): Promise<T.Proposta>;
     /** a parte Propostas do card (2.6.1): as ligadas a ele, com os arquivos da última versão */
@@ -569,6 +573,9 @@ export type Api = {
     anexar(d: T.AnexarProposta): Promise<T.Proposta>;
     /** a versão nova de uma feita fora */
     anexarVersao(id: string, d: T.NovaVersaoAnexada): Promise<T.Proposta>;
+    /** o arquivo da pessoa no lugar do de uma versão (2.6.5); o original fica guardado */
+    substituirArquivo(id: string, versaoId: string, arquivoId: string, d: T.SubstituirArquivo): Promise<T.Proposta>;
+    voltarAoOriginal(id: string, versaoId: string, arquivoId: string): Promise<T.Proposta>;
     ler(id: string): Promise<T.Proposta>;
     gravar(id: string, ficha: T.FichaDaProposta): Promise<T.Proposta>;
     /** gera a versão nova (o gerar_proposta.py, no servidor; na prévia, os arquivos de exemplo) */
@@ -579,8 +586,10 @@ export type Api = {
     // a IA (2.6.1, decisão 0074)
     /** a conversa com a IA da proposta: a IA (ligada ou não) e os pedidos */
     conversa(id: string): Promise<T.ConversaDaProposta>;
-    /** pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos) */
-    pedirIa(id: string, texto: string): Promise<T.ConversaDaProposta>;
+    /** pedir à IA (ela trabalha em segundo plano: a conversa mostra os passos); com imagens (2.6.5), em base64 ou "data:…" */
+    pedirIa(id: string, pedido: { texto: string; imagens?: Array<{ nome: string; conteudo: string }> }): Promise<T.ConversaDaProposta>;
+    /** parar o pedido em andamento (2.6.5): sem resultado, a proposta fica como estava */
+    pararIa(id: string, pedidoId: string): Promise<T.ConversaDaProposta>;
     aplicarIa(id: string, pedidoId: string): Promise<T.Proposta>;
     descartarIa(id: string, pedidoId: string): Promise<T.ConversaDaProposta>;
     /** o e-mail com as "Outras observações", pela IA */

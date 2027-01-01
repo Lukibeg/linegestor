@@ -5,22 +5,23 @@
  * Gerar manda a ficha para o gerador no servidor (o script e os modelos de sempre, sem mudar nada) e guarda cada versão.
  *
  * O número é o nome: a proposta nasce quando ele é escrito, e daí em diante salva sozinha. Ligada a uma negociação, ela fica
- * na parte Propostas do card (2.6.1). Pela Nova proposta do card, a ficha abre numa janela por cima dele (`naJanela`), já com a
- * empresa do card, e a proposta nasce ligada a ele. A feita fora (2.6.1) abre na tela dela (`FeitaFora.tsx`).
+ * na parte Propostas do card (2.6.1). Pela Nova proposta do card, a ficha abre numa janela por cima dele (`naJanela`), já com os
+ * dados do cliente (2.6.5), e a proposta nasce ligada a ele. A feita fora (2.6.1) abre na tela dela (`FeitaFora.tsx`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Bot, Check, Link2, Trash2, Unlink, WandSparkles } from 'lucide-react';
 import {
-  cnpjNaMascara, dicaDoValor, fichaNova, FichaDaPropostaSchema, hojeNaFicha, montarProposta,
-  type ArquivoDaProposta, type FichaDaProposta, type Proposta,
+  cnpjNaMascara, dicaDoValor, fichaNova, FichaDaPropostaSchema, hojeNaFicha, montarProposta, semDadosDoCliente,
+  type ArquivoDaProposta, type ClienteParaAFicha, type FichaDaProposta, type Proposta,
 } from '@gestor/shared';
 import { api, IS_DEMO } from '../../../api/index.js';
 import { ApiError } from '../../../api/types.js';
 import { Pagina } from '../../../components/layout/AppShell.js';
 import { Abas, Carregando, Confirmar, Modal, Spinner, Vazio, useToast } from '../../../components/ui/index.js';
-import { estadoDaConversa, linhasDoResumo, mesclarPreenchimento, textoDaEtapaDoGerar } from './logica.js';
+import { deOndeVeioOCliente, estadoDaConversa, linhasDoResumo, mesclarPreenchimento, textoDaEtapaDoGerar, versaoTrocada } from './logica.js';
+import { NomeDoCliente } from './Cliente.js';
 import { ConversaComIa, chaveDaConversa } from './Conversa.js';
 import { JanelaDeLigar } from './Ligar.js';
 import { Marcar, SecaoDoEmail } from './Email.js';
@@ -55,17 +56,20 @@ export type FichaNaJanela = { negociacao: { id: string; codigo: string; empresa:
 
 type Estado = { tipo: 'ok' | 'salvando' | 'erro'; quando?: Date; erro?: string };
 
-export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | null; podeMexer: boolean; naJanela?: FichaNaJanela }) {
+/** `cliente`: os dados do cliente que a Nova proposta do card já traz (2.6.5). */
+export function Editor({ inicial, podeMexer, naJanela, cliente = null }: { inicial: Proposta | null; podeMexer: boolean; naJanela?: FichaNaJanela; cliente?: ClienteParaAFicha | null }) {
   const qc = useQueryClient();
   const toast = useToast();
   const nav = useNavigate();
   const [ficha, setFicha] = useState<FichaDaProposta>(() => {
     if (inicial) return normal(inicial.ficha);
     const f = fichaNova(hojeNaFicha());
-    // a Nova proposta do card: a empresa do card já vem
-    if (naJanela?.negociacao.empresa) f.geral.cliente = naJanela.negociacao.empresa;
+    // a Nova proposta do card: os dados do cliente já vêm (2.6.5); sem eles, a empresa do card
+    if (cliente) Object.assign(f.geral, cliente.dados);
+    else if (naJanela?.negociacao.empresa) f.geral.cliente = naJanela.negociacao.empresa;
     return f;
   });
+  const [clienteDe, setClienteDe] = useState(cliente);
   const [proposta, setProposta] = useState<Proposta | null>(inicial);
   const [salvo, setSalvo] = useState(() => (inicial ? JSON.stringify(normal(inicial.ficha)) : ''));
   const [estado, setEstado] = useState<Estado>({ tipo: 'ok' });
@@ -140,6 +144,15 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
   // ---------- mudar a ficha ----------
   const mudar = <K extends keyof FichaDaProposta>(secao: K, d: Partial<FichaDaProposta[K]>) => setFicha((f) => ({ ...f, [secao]: { ...f[secao], ...d } }));
 
+  /** os dados do cliente entram na ficha: o escolhido na caixa do nome ou, ao ligar, o da negociação (2.6.5) */
+  const usarCliente = (c: ClienteParaAFicha) => { mudar('geral', c.dados); setClienteDe(c); };
+  const trazerDaNegociacao = async (negociacaoId: string) => {
+    const vazia = () => semDadosDoCliente(fichaRef.current.geral);
+    const c = vazia() ? await api.propostas.clienteDaNegociacao(negociacaoId).catch(() => null) : null;
+    // o nome curto que a pessoa já escreveu fica
+    if (c && c.origem !== 'negociacao' && vazia()) usarCliente({ ...c, dados: { ...c.dados, cliente: fichaRef.current.geral.cliente.trim() || c.dados.cliente } });
+  };
+
   // ---------- gerar ----------
   const [segundos, setSegundos] = useState(0);
   const gerar = useMutation({
@@ -195,6 +208,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
   const titulo = proposta ? `Proposta ${proposta.numero}` : 'Nova proposta';
   const desativado = !podeMexer;
   const proxima = (proposta?.versoes[0]?.n ?? 0) + 1;
+  const trocada = versaoTrocada(proposta);
 
   return (
     <Pagina titulo={titulo} sub={proposta ? (g.cliente.trim() || g.razao.trim() || 'Sem cliente ainda') : 'Escreva o número da proposta: ele é o nome dela, e daí em diante a ficha salva sozinha.'}
@@ -220,7 +234,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
             </div>
           )}
           <fieldset disabled={desativado} className="flex flex-col gap-4 min-w-0">
-            <Secao id="cli" titulo="Cliente" intro={<>Campos com <Req /> são obrigatórios.</>}>
+            <Secao id="cli" titulo="Cliente" intro={<>Campos com <Req /> são obrigatórios. <span id="proposta-cliente-de">{deOndeVeioOCliente(clienteDe)}</span></>}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Texto id="g-numero" rotulo="Nº da proposta" obrig valor={g.numero} onChange={(v) => mudar('geral', { numero: v })} placeholder="PES.002" ajuda="O nome da proposta: vai na capa e no nome do arquivo." mono
                   erro={estado.tipo === 'erro' && /proposta/i.test(estado.erro ?? '') && /existe|número/i.test(estado.erro ?? '') ? estado.erro : undefined} autoFocus={!proposta} />
@@ -229,7 +243,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
                   <input type="date" className="input" id="g-data" value={g.data} onChange={(e) => mudar('geral', { data: e.target.value })} />
                   <p className="text-[12.5px] text-muted mt-1">Sai por extenso na proposta e no contrato.</p>
                 </div>
-                <Texto id="g-cliente" rotulo="Nome curto do cliente" valor={g.cliente} onChange={(v) => mudar('geral', { cliente: v })} placeholder="Padaria Estrela" ajuda="Na capa, no rodapé e na assinatura. Vazio: usa a razão social." largo />
+                <NomeDoCliente dados={g} onChange={(v) => mudar('geral', { cliente: v })} onEscolher={usarCliente} />
                 <Texto id="g-razao" rotulo="Razão social" obrig valor={g.razao} onChange={(v) => mudar('geral', { razao: v })} placeholder="NOME EMPRESARIAL LTDA" largo />
                 <div>
                   <label className="label" htmlFor="g-cnpj">CNPJ<Req /></label>
@@ -352,7 +366,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
             </div>
             {!!m.faltas.length && <Lista itens={m.faltas} cor="text-bad" id="proposta-faltas" />}
             {!!m.avisos.length && <Lista itens={m.avisos} cor="text-signal" id="proposta-avisos" />}
-            {!caixas.length ? <p className="text-[13px] text-muted">Marque um produto para ver os valores e os arquivos.</p> : caixas.map((c) => (
+            {!caixas.length ? <p className="text-[13px] text-muted">Marque um produto para ver os valores e o nome do arquivo.</p> : caixas.map((c) => (
               <div key={c.titulo} className="border-t border-line pt-3" data-caixa={c.titulo}>
                 <h3 className="font-display font-semibold text-[14.5px] mb-1.5">{c.titulo}</h3>
                 <dl className="flex flex-col gap-1">
@@ -373,6 +387,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
                 <button type="button" className="btn-primary h-11 justify-center" id="proposta-gerar" disabled={!!m.faltas.length || !temNumero || gerar.isPending} onClick={() => gerar.mutate()}>
                   {gerar.isPending ? <><Spinner className="text-white" /> {textoDaEtapaDoGerar(segundos)}</> : proxima > 1 ? `Gerar a v${proxima}` : 'Gerar proposta'}
                 </button>
+                {trocada && <p className="text-[12.5px] text-signal" id="proposta-trocada">A v{trocada} tem um arquivo trocado: a v{proxima} sai da ficha, sem o que foi mudado fora.</p>}
                 {gerar.isError && <p className="text-bad text-[13px]" role="alert" id="proposta-gerar-erro">{erroDasPropostas(gerar.error)}</p>}
                 {!gerar.isError && (
                   <p className="text-[12.5px] text-muted">
@@ -389,7 +404,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
               {proposta.negociacao ? (
                 <>
                   <div className="min-w-0"><ChipDaNegociacaoDaProposta n={proposta.negociacao} /></div>
-                  <p className="text-[12.5px] text-muted">{proposta.negociacao.titulo}. Ela fica na parte Propostas do card, com os arquivos de cada versão.</p>
+                  <p className="text-[12.5px] text-muted">{proposta.negociacao.titulo}. Ela fica na parte Propostas do card, com o PDF de cada versão.</p>
                   {podeMexer && <button type="button" className="btn-ghost btn-sm self-start -ml-2" onClick={() => setDesligar(true)}><Unlink size={14} aria-hidden /> Desligar</button>}
                 </>
               ) : (
@@ -401,7 +416,7 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
             </section>
           )}
 
-          {!!proposta?.versoes.length && <Versoes versoes={proposta.versoes} ver={setVendo} />}
+          {!!proposta?.versoes.length && <Versoes versoes={proposta.versoes} ver={setVendo} mexer={podeMexer ? { proposta, onMudou: (p) => { setProposta(p); depois(p); if (p.negociacao) void qc.invalidateQueries({ queryKey: ['atendimento'] }); } } : undefined} />}
 
           {proposta && podeMexer && (
             <button type="button" className="btn-ghost btn-sm self-start text-muted" onClick={() => setLixeira(true)}><Trash2 size={14} aria-hidden /> Mandar para a lixeira</button>
@@ -416,12 +431,12 @@ export function Editor({ inicial, podeMexer, naJanela }: { inicial: Proposta | n
         setPreenchendo(false);
         toast.push(r.nomes.length ? 'ok' : 'erro', r.nomes.length ? `A IA preencheu ${r.nomes.length === 1 ? '1 campo' : `${r.nomes.length} campos`}. Confira antes de gerar.` : 'A IA não achou nada para a ficha nesse texto.');
       }} />}
-      {ligando && proposta && <JanelaDeLigar proposta={proposta} onFechar={() => setLigando(false)} onLigada={(p) => { setProposta(p); depois(p); }} />}
+      {ligando && proposta && <JanelaDeLigar proposta={proposta} onFechar={() => setLigando(false)} onLigada={(p) => { setProposta(p); depois(p); if (p.negociacao) void trazerDaNegociacao(p.negociacao.id); }} />}
       <Confirmar open={desligar} onClose={() => setDesligar(false)} onConfirm={() => tirarDaNegociacao.mutate()} loading={tirarDaNegociacao.isPending} botao="Desligar"
         titulo="Desligar da negociação?" texto={<>A proposta volta para Geradas e sai da parte Propostas do card da {proposta?.negociacao?.codigo ?? 'negociação'}. As anotações do histórico continuam.</>} />
       <Confirmar open={lixeira} onClose={() => setLixeira(false)} onConfirm={() => apagar.mutate()} loading={apagar.isPending} perigoso botao="Mandar para a lixeira"
         titulo={`Mandar a ${proposta?.numero ?? ''} para a lixeira?`} texto="Ela sai do quadro e do card, com as versões. A Administração restaura pela lixeira." />
-      {vendo && <JanelaDoPdf arquivo={vendo} onFechar={() => setVendo(null)} aviso="Na prévia, o PDF é sempre o de exemplo (Padaria Estrela). No servidor, sai o desta ficha." />}
+      {vendo && <JanelaDoPdf arquivo={vendo} onFechar={() => setVendo(null)} aviso={vendo.troca ? undefined : 'Na prévia, o PDF é sempre o de exemplo (Padaria Estrela). No servidor, sai o desta ficha.'} />}
     </Pagina>
   );
 }
